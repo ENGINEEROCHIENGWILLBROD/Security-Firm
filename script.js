@@ -1,0 +1,1489 @@
+'use strict';
+/* CREST SECURITY MANAGEMENT SYSTEM - Phase 2 (local mode)
+   Data lives in this browser's localStorage. All reads/writes go through
+   load(), save() and the db object, so Firebase can replace them later. */
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let _n = 0;
+const uid = () => Date.now().toString(36) + (_n++).toString(36) + Math.random().toString(36).slice(2, 5);
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const nowT = () => new Date().toTimeString().slice(0, 5);
+const KEY = 'csms_phase2';
+
+/* ---------- Demo accounts (replace with Firebase Auth) ---------- */
+const USERS = [
+  { email: 'admin@crest.demo', pass: 'admin123', name: 'Admin Demo', role: 'admin', dept: 'Administration' },
+  { email: 'supervisor@crest.demo', pass: 'super123', name: 'Supervisor Demo', role: 'supervisor', dept: 'Area Supervisor' },
+  { email: 'guard@crest.demo', pass: 'guard123', name: 'Guard Demo', role: 'guard', dept: 'Senior security guard (in charge)' }
+];
+/* ---------- Departments (Management portal) ---------- */
+const DEPTS = ['Senior security guard (in charge)', 'Area Supervisor', 'Field officer', 'Operation manager', 'General manager', 'Store officer', 'Accountant', 'HR Manager', 'Finance Manager', 'Administration Manager', 'Control Room Supervisor', 'Training Manager', 'Compliance Officer', 'ICT Manager'];
+const LOGIN_DEPTS = ['Administration'].concat(DEPTS);
+const ROLE_OF = { 'Senior security guard (in charge)': 'guard', 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'General manager': 'supervisor', 'Store officer': 'staff', 'Accountant': 'staff', 'HR Manager': 'supervisor', 'Finance Manager': 'supervisor', 'Administration Manager': 'supervisor', 'Control Room Supervisor': 'supervisor', 'Training Manager': 'supervisor', 'Compliance Officer': 'staff', 'ICT Manager': 'supervisor' };
+const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 'Rev.', 'Pastor', 'Sheikh', 'Capt.', 'Maj.', 'Col.', 'Lt.', 'Gen.', 'Amb.', 'Adv.', 'Sir', 'Madam'];
+let user = null;
+const state = { page: 'overview', q: {}, edit: null };
+const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
+const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer';
+const allowed = k => k === 'storeTrainees' ? (isStore() || user.role === 'admin') : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+
+/* ---------- Modules ---------- */
+const M = {
+  guards: { title: 'All Guards', sub: 'Every guard on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Guard', fields: [
+    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Guard number', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
+    { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Terminated'], pill: 1 }] },
+  clients: { title: 'Clients', sub: 'Contracts, signed agreements, renewals and client assignments.', icon: '▤', noun: 'Client', fields: [
+    { k: 'name', l: 'Client name', req: 1 }, { k: 'assignment', l: 'Assignment' }, { k: 'areaId', l: 'Area', type: 'ref', ref: 'areas' }, { k: 'phone', l: 'Phone', type: 'tel' },
+    { k: 'email', l: 'Email', type: 'email' }, { k: 'address', l: 'Address', nl: 1 }] },
+  sites: { title: 'Site Management', sub: 'Client premises and security posts.', icon: '⌖', noun: 'Site', fields: [
+    { k: 'name', l: 'Site name', req: 1 }, { k: 'clientId', l: 'Client', type: 'ref', ref: 'clients' }, { k: 'location', l: 'Location' },
+    { k: 'need', l: 'Guards required', type: 'number' }, { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'Inactive'], pill: 1 }] },
+  deployment: { title: 'Guard Deployment', sub: 'Permanent posts and reliever cover, with a history of every change.', icon: '⇄', noun: 'Deployment', addLabel: 'Deploy new guard', newGuard: [
+    { k: 'g_name', l: 'Full name', req: 1 }, { k: 'g_idno', l: 'Guard number (ID)', req: 1 }, { k: 'g_phone', l: 'Phone', type: 'tel' },
+    { k: 'g_status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Terminated'] }], fields: [
+    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1, newOpt: 1 },
+    { k: 'assignType', l: 'Assignment type', type: 'sel', opts: ['Permanent', 'Reliever'], def: 'Permanent', pill: 1 },
+    { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'shift', l: 'Shift', type: 'sel', opts: ['Day', 'Night'] },
+    { k: 'reliefReason', l: 'Relief reason', type: 'sel', opts: ['Off day', 'Annual leave', 'Sick leave', 'Emergency', 'Replacement'], blank: 1, rel: 1, req: 1 },
+    { k: 'replacesId', l: 'Replacement for', type: 'ref', ref: 'guards', perm: 1, rel: 1, req: 1 },
+    { k: 'startDate', l: 'Start date', type: 'date', def: '@today', req: 1 }, { k: 'endDate', l: 'End date (relief)', type: 'date', rel: 1, req: 1 },
+    { k: 'availability', l: 'Reliever availability', type: 'sel', opts: ['Available', 'Deployed', 'Unavailable'], def: 'Deployed', rel: 1, pill: 1 },
+    { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
+  attendance: { title: 'Attendance', sub: 'Daily clock-in and clock-out records.', icon: '◷', noun: 'Record', fields: [
+    { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1 },
+    { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'timeIn', l: 'Time in', type: 'time', def: '@now' }, { k: 'timeOut', l: 'Time out', type: 'time' },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['Present', 'Late', 'Absent', 'Off duty'], pill: 1 }] },
+  occurrence: { title: 'Occurrence Book', sub: 'Daily site log and shift handovers.', icon: '▣', noun: 'Entry', fields: [
+    { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'time', l: 'Time', type: 'time', def: '@now' },
+    { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'guardId', l: 'Recorded by', type: 'ref', ref: 'guards' },
+    { k: 'type', l: 'Entry type', type: 'sel', opts: ['Routine patrol', 'Visitor', 'Vehicle', 'Handover', 'Maintenance issue', 'Other'] },
+    { k: 'details', l: 'Details', type: 'area', req: 1 }] },
+  incidents: { title: 'Incident Reports', sub: 'Record, review and close out incidents.', icon: '⚠', noun: 'Incident', fields: [
+    { k: 'title', l: 'Incident', req: 1 }, { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'time', l: 'Time', type: 'time', def: '@now' },
+    { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'guardId', l: 'Reported by', type: 'ref', ref: 'guards' },
+    { k: 'severity', l: 'Severity', type: 'sel', opts: ['Low', 'Medium', 'High', 'Critical'], pill: 1 },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['Open', 'Under review', 'Closed'], pill: 1 },
+    { k: 'description', l: 'What happened', type: 'area', nl: 1, req: 1 }, { k: 'action', l: 'Action taken', type: 'area', nl: 1 }] },
+  patrols: { title: 'Patrol Management', sub: 'Patrol rounds and checkpoint coverage.', icon: '◎', noun: 'Patrol', fields: [
+    { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 },
+    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards' }, { k: 'start', l: 'Start', type: 'time' }, { k: 'end', l: 'End', type: 'time' },
+    { k: 'checks', l: 'Checkpoints checked', type: 'number' }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
+  supervisors: { title: 'Supervisors', sub: 'Other supervisor records (no login account).', icon: '♟', noun: 'Supervisor', fields: [
+    { k: 'name', l: 'Full name', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' }, { k: 'area', l: 'Area covered' },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave'], pill: 1 }] }
+};
+Object.assign(M, {
+  trAttendance: { title: 'Training Attendance', sub: 'Who attended each training session.', icon: '◷', noun: 'Attendance', addLabel: 'Record attendance', fields: [
+    { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'programmeId', l: 'Programme', type: 'ref', ref: 'trProgrammes', req: 1 },
+    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1 }, { k: 'status', l: 'Status', type: 'sel', opts: ['Present', 'Late', 'Absent'], pill: 1 },
+    { k: 'remarks', l: 'Remarks', nl: 1 }] },
+  trProgrammes: { title: 'Training Programmes', sub: 'Courses offered to guards and their progress.', icon: '▤', noun: 'Programme', fields: [
+    { k: 'name', l: 'Programme name', req: 1 }, { k: 'category', l: 'Category', type: 'sel', opts: ['Induction', 'First aid', 'Fire safety', 'Patrol and surveillance', 'Customer care', 'Report writing', 'Other'] },
+    { k: 'hours', l: 'Duration (hours)', type: 'number' }, { k: 'trainer', l: 'Trainer' },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['Planned', 'Ongoing', 'Completed'], pill: 1 }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
+  trAssess: { title: 'Training Assessment & Exams', sub: 'Assessment and exam results for each guard.', icon: '✎', noun: 'Result', addLabel: 'Record result', fields: [
+    { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'programmeId', l: 'Programme', type: 'ref', ref: 'trProgrammes', req: 1 },
+    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1 }, { k: 'type', l: 'Type', type: 'sel', opts: ['Assessment', 'Exam'] },
+    { k: 'score', l: 'Score (%)', type: 'number' }, { k: 'passMark', l: 'Pass mark (%)', type: 'number', def: '50' },
+    { k: 'result', l: 'Result', type: 'sel', opts: ['Pass', 'Fail', 'Pending'], pill: 1 }, { k: 'remarks', l: 'Remarks', nl: 1 }] },
+  trSkills: { title: 'Guard Skills & Competency', sub: 'Skills each guard has and how competent he is.', icon: '★', noun: 'Skill', fields: [
+    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1 }, { k: 'skill', l: 'Skill', req: 1 },
+    { k: 'level', l: 'Competency level', type: 'sel', opts: ['Beginner', 'Competent', 'Advanced', 'Expert'], pill: 1 },
+    { k: 'certified', l: 'Certified', type: 'sel', opts: ['No', 'Yes'] }, { k: 'date', l: 'Date assessed', type: 'date', def: '@today' }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
+  trSchedule: { title: 'Training Schedule', sub: 'Training sessions. Status changes by itself: Scheduled, then Ongoing from the start date, then Ended after the end date.', icon: '▦', noun: 'Session', addLabel: 'Add session', fields: [
+    { k: 'programmeId', l: 'Programme', type: 'ref', ref: 'trProgrammes', req: 1 },
+    { k: 'startDate', l: 'Start date', type: 'date', def: '@today', req: 1 }, { k: 'endDate', l: 'End date', type: 'date', req: 1, minFrom: 'startDate' },
+    { k: 'startTime', l: 'Start time', type: 'time' }, { k: 'endTime', l: 'End time', type: 'time' }, { k: 'venue', l: 'Venue' }, { k: 'trainer', l: 'Trainer' },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['Scheduled', 'Cancelled'], pill: 1, hint: 'Leave on Scheduled. It becomes Ongoing on the start date and Ended after the end date automatically. Choose Cancelled only to stop a session.' }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
+  trainees: { title: 'Trainees', sub: 'Recruits who are in training with the Training Manager.', icon: '☺', noun: 'Trainee', addLabel: 'Add trainee', fields: [
+    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'ID No', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
+    { k: 'recruited', l: 'Date recruited', type: 'date', def: '@today', req: 1 },
+    { k: 'sessionId', l: 'Training session', type: 'session', hint: 'Pick the session created under Training Schedule. The start and end dates below fill in automatically.' },
+    { k: 'startDate', l: 'Start date', type: 'date', eff: 1 }, { k: 'endDate', l: 'End date', type: 'date', eff: 1, minFrom: 'startDate' },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['In training', 'Completed', 'Withdrawn'], pill: 1 }] }
+});
+const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a glance.', icon: '⌂' } }, M, {
+  management: { title: 'Management', sub: 'Department portal.', icon: '▦' },
+  trReports: { title: 'Training Reports', sub: 'Training summary and results.', icon: '▥' },
+  trCompleted: { title: 'Completed Training Programmes', sub: 'Open a finished session, select the trainees who completed it or were present, and transfer a copy of them to the Store Officer.', icon: '✔' },
+  storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
+  trRegister: { title: 'Trainee Attendance', sub: 'Mark the register for every trainee recruited since the Training Manager started.', icon: '◷' },
+  leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
+  areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
+  shifts: { title: 'Shift', sub: 'Day and night shift guards. Search a guard or use Change shift.', icon: '◐' },
+  reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
+  settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
+const ORDER = ['overview', 'storeTrainees', 'areas', 'guards', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
+
+/* ---------- Storage ---------- */
+let db;
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees');
+/* Training sessions: status follows the dates; trainees take their dates from the session */
+const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
+function syncSessions() {
+  let ch = false;
+  (db.trSchedule || []).forEach(x => { if (!x.startDate && x.date) { x.startDate = x.date; ch = true; } if (!x.endDate && x.startDate) { x.endDate = x.startDate; ch = true; } const n = sessStatus(x); if (n !== x.status) { x.status = n; ch = true; } });
+  return ch;
+}
+function ensureRecurring() {
+  if (db.trProgrammes.some(p => String(p.name).trim().toLowerCase() === 'recurring training')) return false;
+  db.trProgrammes.unshift({ id: uid(), name: 'Recurring Training', category: 'Other', hours: '', trainer: '', status: 'Ongoing', notes: 'Training that repeats. Pick it when you add a session.', created: new Date().toISOString(), by: 'System' }); return true;
+}
+const trDates = t => { const x = db.trSchedule.find(y => y.id === t.sessionId); return { startDate: x ? x.startDate : (t.startDate || ''), endDate: x ? x.endDate : (t.endDate || '') }; };
+const sessLabel = x => nameOf('trProgrammes', x.programmeId) + ' · ' + (x.startDate || '') + ' to ' + (x.endDate || '') + ' · ' + x.status;
+function inPeriod(t) {
+  const f = state.trFrom, e = state.trTo; if (!f && !e) return true;
+  const d = trDates(t); if (!d.startDate && !d.endDate) return false;
+  const a = d.startDate || d.endDate, b = d.endDate || d.startDate; return (!e || a <= e) && (!f || b >= f);
+}
+function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); ensureRecurring(); syncSessions();
+  db.clients.forEach(c => { if (Array.isArray(c.guardIds)) return; const ss = db.sites.filter(x => x.clientId === c.id); c.names = c.names || [c.name]; c.assignment = c.assignment || (ss[0] ? ss[0].name : ''); c.areaId = c.areaId || '';
+    c.guardIds = db.guards.filter(g => g.status !== 'Terminated' && ss.some(x => x.id === g.siteId)).map(g => g.id);
+    c.guardIds.forEach(gid => { if (!db.gassign.some(r => r.guardId === gid && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', from: String((db.guards.find(g => g.id === gid) || {}).created || '').slice(0, 10) || today(), to: '', by: 'System' }); }); }); db.deployment.forEach(d => { if (!d.assignType) d.assignType = 'Permanent'; });
+  db.clients.forEach(c => { if (Array.isArray(c.dayGuardIds)) return; const sh = gid => { const d = db.deployment.find(x => x.guardId === gid && x.assignType !== 'Reliever'); return d && d.shift === 'Night' ? 'Night' : 'Day'; };
+    c.dayGuardIds = (c.guardIds || []).filter(x => sh(x) === 'Day'); c.nightGuardIds = (c.guardIds || []).filter(x => sh(x) === 'Night'); });
+  db.gassign.forEach(r => { if (!r.shift) { const c = db.clients.find(x => x.id === r.clientId); r.shift = c && (c.nightGuardIds || []).includes(r.guardId) ? 'Night' : 'Day'; } }); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { toast('Could not save: browser storage is blocked or full'); return false; } }
+function load() {
+  try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
+  if (!db || typeof db !== 'object') { db = seed(); save(); }
+  normalize(); save();
+}
+function seed() {
+  const d = today(), t = new Date().toISOString(), mk = o => Object.assign({ id: uid(), created: t, by: 'Sample' }, o);
+  const cinfo = [['Sunrise Properties', 'Ann Karanja', '0700 000 101', 'ann@sunrise.example', 'Town centre'], ['Metro Logistics', 'Tom Mbugua', '0700 000 102', 'tom@metro.example', 'Industrial area'], ['Greenview Estates', 'Rose Wekesa', '0700 000 103', 'rose@greenview.example', 'Suburb'], ['Apex Retail', 'Paul Ndungu', '0700 000 104', 'paul@apex.example', 'Mall road']];
+  const clients = cinfo.map(c => mk({ name: c[0], names: [c[0]], assignment: '', areaId: '', guardIds: [], phone: c[2], email: c[3], address: c[4] }));
+  const sites = [['Office Complex', 'Town centre', 4], ['Warehouse', 'Industrial area', 3], ['Residential Estate', 'Suburb', 3], ['Retail Centre', 'Mall road', 3]]
+    .map((s, i) => mk({ name: s[0], clientId: clients[i].id, location: s[1], need: s[2], status: 'Active' }));
+  const names = ['Peter Otieno', 'Mary Wanjiku', 'James Kiptoo', 'Grace Achieng', 'Samuel Mutua', 'Faith Njeri', 'David Kamau', 'Esther Atieno', 'Joseph Mwangi', 'Lucy Chebet', 'Brian Omondi', 'Agnes Wairimu'];
+  const guards = names.map((n, i) => mk({ name: n, idno: 'CS-' + String(i + 1).padStart(3, '0'), phone: '', siteId: i === 11 ? '' : sites[i % 4].id, status: 'Active' }));
+  const gassign = [];
+  clients.forEach((c, i) => { c.assignment = sites[i].name + ' guarding'; c.guardIds = guards.filter(g => g.siteId === sites[i].id).map(g => g.id); const nt = gid => { const x = guards.findIndex(g => g.id === gid); return x < 11 && x % 3 === 2; }; c.nightGuardIds = c.guardIds.filter(nt); c.dayGuardIds = c.guardIds.filter(x => !nt(x)); c.guardIds.forEach(gid => gassign.push(mk({ guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', shift: nt(gid) ? 'Night' : 'Day', from: addDays(d, -30), to: '' }))); });
+  gassign.push(mk({ guardId: guards[0].id, clientId: clients[1].id, clientName: clients[1].name, assignment: 'Warehouse guarding', areaName: '—', shift: 'Day', from: addDays(d, -120), to: addDays(d, -31) }));
+  const attendance = guards.slice(0, 10).map((g, i) => mk({ date: d, guardId: g.id, siteId: g.siteId, timeIn: i === 9 ? '' : (i === 3 ? '06:20' : '06:00'), timeOut: '', status: i === 9 ? 'Absent' : (i === 3 ? 'Late' : 'Present') }));
+  const deployment = guards.slice(0, 11).map((g, i) => mk({ guardId: g.id, siteId: g.siteId, assignType: 'Permanent', shift: i % 3 === 2 ? 'Night' : 'Day', startDate: d }));
+  const e = new Date(); e.setDate(e.getDate() + 2); const end = e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0');
+  const rel = mk({ guardId: guards[11].id, siteId: guards[0].siteId, assignType: 'Reliever', shift: 'Day', reliefReason: 'Sick leave', replacesId: guards[0].id, startDate: d, endDate: end, availability: 'Deployed' });
+  deployment.push(rel);
+  const depHistory = [{ id: uid(), at: t, by: 'Sample', action: 'Assigned', depId: rel.id, guardId: rel.guardId, guardName: guards[11].name, siteName: sites[0].name, assignType: 'Reliever', shift: 'Day', reason: 'Sick leave', replacesName: guards[0].name, start: d, end, availability: 'Deployed', changes: '' }];
+  const cdates = [[-335, 30], [-200, 165], [-400, 330], [10, 375]];
+  const contracts = sites.map((st, i) => mk({ clientId: clients[i].id, number: 'CSC-2026-00' + (i + 1), siteId: st.id, startDate: addDays(d, cdates[i][0]), endDate: addDays(d, cdates[i][1]), renewalDeadline: addDays(d, cdates[i][1] - (i === 0 ? 10 : 30)), notes: '', history: [], renewals: 0 }));
+  const supervisors = [mk({ name: 'Supervisor One', area: 'Town centre and suburb', status: 'Active' }), mk({ name: 'Supervisor Two', area: 'Industrial area and mall road', status: 'Active' })];
+  const incidents = [
+    mk({ title: 'Attempted entry at loading bay', date: d, time: '05:40', siteId: sites[1].id, guardId: guards[1].id, severity: 'High', status: 'Open', description: 'Unknown person seen at the rear gate and left when challenged.', action: 'Gate secured, supervisor informed.' }),
+    mk({ title: 'Broken gate lock', date: d, time: '04:10', siteId: sites[2].id, guardId: guards[2].id, severity: 'Low', status: 'Closed', description: 'Pedestrian gate lock found broken at start of shift.', action: 'Client notified, lock replaced.' })];
+  const occurrence = [
+    mk({ date: d, time: '06:05', siteId: sites[0].id, guardId: guards[0].id, type: 'Handover', details: 'Night guard handed over keys and radio. All in order.' }),
+    mk({ date: d, time: '07:30', siteId: sites[3].id, guardId: guards[3].id, type: 'Vehicle', details: 'Delivery van KXX 000A entered through service gate and was logged.' }),
+    mk({ date: d, time: '08:15', siteId: sites[0].id, guardId: guards[4].id, type: 'Routine patrol', details: 'Perimeter patrol complete. Nothing to report.' })];
+  const patrols = [mk({ date: d, siteId: sites[0].id, guardId: guards[4].id, start: '08:00', end: '08:40', checks: 8, notes: 'All checkpoints clear.' })];
+  const trainees = [['Kevin Maina', 'TR-001', -9], ['Beatrice Auma', 'TR-002', -6], ['Hassan Ali', 'TR-003', -4], ['Joyce Muthoni', 'TR-004', -2], ['Daniel Rono', 'TR-005', 0]].map(x => mk({ name: x[0], idno: x[1], phone: '', recruited: addDays(d, x[2]), programmeId: '', status: 'In training' }));
+  return { clients, contracts, gassign, sites, guards, attendance, deployment, supervisors, incidents, occurrence, patrols, depHistory, trainees };
+}
+
+/* ---------- Helpers ---------- */
+const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); return r ? r.name : '—'; };
+const tone = v => ({ Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Permanent: 'info', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
+const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
+function cell(f, v, plain, r) {
+  if (f.cur && r) { const t = curText(r.id) || (v ? nameOf('sites', v) : '—'); return plain ? t : esc(t); }
+  if (f.type === 'session' && r) { const ss = db.trSchedule.find(x => x.id === v), t = ss ? nameOf('trProgrammes', ss.programmeId) : (r.programmeId ? nameOf('trProgrammes', r.programmeId) : '—'); return plain ? t : esc(t); }
+  if (f.eff && r) { const t = trDates(r)[f.k] || ''; return plain ? t : esc(t || '—'); }
+  if (f.type === 'ref') return plain ? nameOf(f.ref, v) : esc(nameOf(f.ref, v));
+  if (plain) return v == null ? '' : v;
+  return f.pill ? pill(v) : esc(v);
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+function download(name, text, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function csv(k) {
+  const f = M[k].fields, rows = [f.map(x => x.tl || x.l)].concat(db[k].map(r => f.map(x => cell(x, r[x.k], 1, r))));
+  download(`crest-${k}-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
+}
+const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p class="muted">${P[k].sub}</p></div><div class="head-actions">${extra || ''}</div></div>`;
+
+/* ---------- Deployment: relievers and history ---------- */
+const permDep = id => db.deployment.find(d => d.guardId === id && d.assignType !== 'Reliever');
+function logDep(action, rec, old) {
+  const ch = [], val = (f, v) => v ? String(cell(f, v, 1)) : '';
+  if (old) M.deployment.fields.forEach(f => { const a = val(f, old[f.k]), b = val(f, rec[f.k]); if (a !== b) ch.push(f.l + ': ' + (a || 'none') + ' → ' + (b || 'none')); });
+  db.depHistory.push({ id: uid(), at: new Date().toISOString(), by: user ? user.name : 'System', action, depId: rec.id, guardId: rec.guardId, guardName: nameOf('guards', rec.guardId), siteName: nameOf('sites', rec.siteId),
+    assignType: rec.assignType || 'Permanent', shift: rec.shift || '', reason: rec.reliefReason || '', replacesName: rec.replacesId ? nameOf('guards', rec.replacesId) : '', start: rec.startDate || '', end: rec.endDate || '', availability: rec.availability || '', changes: old ? (ch.join('; ') || 'No changes') : '' });
+  if (db.depHistory.length > 1000) db.depHistory.splice(0, db.depHistory.length - 1000);
+}
+function histRow(h) {
+  const rel = h.assignType === 'Reliever', inner = [h.reason, h.replacesName && 'covering ' + h.replacesName].filter(Boolean).join(', ');
+  const what = (rel ? 'Reliever' : 'Permanent') + ' at ' + h.siteName + (h.shift ? ', ' + h.shift + ' shift' : '') + (rel && inner ? ' (' + inner + ')' : '');
+  const dates = rel ? (h.start || '?') + ' to ' + (h.end || '?') : (h.start ? 'from ' + h.start : '');
+  return `<div class="row"><div class="grow"><strong>${esc(h.guardName)}</strong><p>${esc(what)}${dates ? ', ' + esc(dates) : ''}</p>${h.changes ? `<p>${esc(h.changes)}</p>` : ''}<p>${esc(h.by)}, ${esc(new Date(h.at).toLocaleString())}</p></div>${pill(h.action)}</div>`;
+}
+const histList = (arr, n) => arr.length ? arr.slice().sort((a, b) => b.at.localeCompare(a.at)).slice(0, n).map(histRow).join('') : '<p class="empty">No deployment changes recorded yet.</p>';
+function depPanels() {
+  const last = {}; db.deployment.filter(d => d.assignType === 'Reliever').sort((a, b) => String(a.startDate).localeCompare(String(b.startDate))).forEach(d => { last[d.guardId] = d; });
+  return `<div class="grid2" style="margin-top:14px"><section class="panel"><div class="panel-head"><h2>Deployment history</h2></div>${histList(db.depHistory, 15)}</section>` +
+    `<section class="panel"><div class="panel-head"><h2>Reliever availability</h2></div>${tally(Object.values(last), d => d.availability)}<p class="muted" style="margin-top:10px">Based on each reliever's latest assignment.</p></section></div>`;
+}
+function showHist(id) {
+  const r = db.deployment.find(x => x.id === id); if (!r) return;
+  state.edit = null;
+  $('#modalForm').innerHTML = `<h2>Deployment history: ${esc(nameOf('guards', r.guardId))}</h2><div class="hist">${histList(db.depHistory.filter(h => h.guardId === r.guardId), 50)}</div><div class="form-acts"><button type="button" class="btn" data-act="close">Close</button></div>`;
+  $('#modal').hidden = false;
+}
+function syncDep() {
+  const g = $('#modalForm [name=guardId]');
+  document.querySelectorAll('#modalForm [data-ng]').forEach(l => { const off = !g || g.value !== '__new'; l.hidden = off; l.querySelectorAll('input,select,textarea').forEach(i => { i.disabled = off; }); });
+  const t = $('#modalForm [name=assignType]'); if (!t) return;
+  document.querySelectorAll('#modalForm [data-rel]').forEach(l => { l.hidden = t.value !== 'Reliever'; l.querySelectorAll('input,select,textarea').forEach(i => { i.disabled = t.value !== 'Reliever'; }); });
+}
+function prepDep(o, id) {
+  if (o.assignType !== 'Reliever') { Object.assign(o, { assignType: 'Permanent', reliefReason: '', replacesId: '', endDate: '', availability: '' }); return true; }
+  const bad = m => { toast(m); return false; };
+  if (!o.startDate || !o.endDate) return bad('Enter both the relief start date and end date');
+  if (o.endDate < o.startDate) return bad('The end date must be on or after the start date');
+  if (o.replacesId === o.guardId) return bad('A reliever cannot replace themselves');
+  const clash = db.deployment.find(d => d.id !== id && d.assignType === 'Reliever' && d.guardId === o.guardId && d.startDate <= o.endDate && o.startDate <= (d.endDate || '9999-12-31'));
+  if (clash) return bad(nameOf('guards', o.guardId) + ' already has relief cover for those dates at ' + nameOf('sites', clash.siteId));
+  return true;
+}
+document.addEventListener('change', e => {
+  if (!state.edit || state.edit.k !== 'deployment') return;
+  if (e.target.name === 'assignType' || e.target.name === 'guardId') syncDep();
+  else if (e.target.name === 'replacesId') { const d = permDep(e.target.value), f = $('#modalForm').elements; if (d) { f.siteId.value = d.siteId; if (d.shift) f.shift.value = d.shift; } }
+});
+
+/* ---------- Pages ---------- */
+function dash() {
+  const d = today(), att = db.attendance.filter(a => a.date === d), onDuty = a => a.status === 'Present' || a.status === 'Late';
+  const sites = db.sites.filter(s => s.status === 'Active'), open = db.incidents.filter(i => i.status !== 'Closed').length;
+  const cnt = f => new Set(att.filter(f).map(a => a.guardId)).size;
+  const duty = cnt(onDuty), absent = cnt(a => a.status === 'Absent'), leave = leaveCount();
+  const box = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+  const rows = sites.map(s => {
+    const need = Number(s.need) || 0, on = att.filter(a => a.siteId === s.id && onDuty(a)).length, ab = att.filter(a => a.siteId === s.id && a.status === 'Absent').length;
+    return `<tr><td>${esc(s.name)}</td><td>${need}</td><td>${db.guards.filter(g => g.siteId === s.id && g.status === 'Active').length}</td><td>${on}</td><td>${ab}</td><td>${Math.max(0, need - on)}</td></tr>`;
+  }).join('') || '<tr><td colspan="6">No active sites yet</td></tr>';
+  const days = s => s ? Math.max(0, Math.floor((Date.now() - new Date(s + 'T00:00:00')) / 864e5)) : '';
+  const dep = db.deployment.slice().sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))).slice(0, 8).map(r =>
+    `<tr><td>${esc(nameOf('guards', r.guardId))}</td><td>${esc(nameOf('sites', r.siteId))}</td><td>${esc(r.assignType || '')}</td><td>${esc(r.startDate || '')}</td><td>${esc(r.endDate || 'None')}</td><td>${days(r.startDate)}</td></tr>`).join('') || '<tr><td colspan="6">No deployments yet</td></tr>';
+  const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
+  const btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
+    .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
+    + (allowed('guards') ? btn('VIEW GUARDS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
+  const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
+  const strip = [
+    '<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>',
+    '<rect x="4" y="12" width="26" height="14" rx="3"/><circle cx="14" cy="19" r="4"/><path d="M30 16 L42 10 V28 L30 22M12 26 V38 H26"/>',
+    '<rect x="10" y="22" width="28" height="20" rx="3"/><path d="M15 22 V15 a9 9 0 0 1 18 0 V22"/><circle cx="24" cy="31" r="3"/>',
+    '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>',
+    '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(ico).join('');
+  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'CREST SECURITY DASHBOARD'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
+    `<div class="dsh-cards">${box('TOTAL GUARDS', db.guards.length)}${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${allowed('leave') ? `<button type="button" class="dsh-card dsh-card-btn" data-page="leave" aria-label="Open leave dashboard"><span class="dsh-lbl">ON LEAVE</span><div class="dsh-num">${leave}</div><span class="dsh-open">OPEN ›</span></button>` : box('ON LEAVE', leave)}${box('OPEN INCIDENTS', open)}${box('ACTIVE SITES', sites.length)}</div>` +
+    `<div class="dsh-btns">${btns}</div>` +
+    (allowed('guards') ? `<div class="dsh-sec">SEARCH GUARD</div><div class="dsh-search"><label for="dq">GUARD NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
+    `<div class="dsh-sec">GUARDS BY SITE</div><div class="dsh-tbl"><table><thead><tr><th>SITE</th><th>REQUIRED</th><th>ASSIGNED</th><th>ON DUTY</th><th>ABSENT</th><th>SHORT</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+    `<div class="dsh-sec">RECENT DEPLOYMENTS</div><div class="dsh-tbl"><table><thead><tr><th>GUARD</th><th>SITE</th><th>TYPE</th><th>START</th><th>END</th><th>DAYS ON SITE</th></tr></thead><tbody>${dep}</tbody></table></div></div>`;
+}
+const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
+function list(k) {
+  const m = M[k];
+  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '')) +
+    `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>` +
+    `<div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div></div>`;
+}
+function drawRows(k) {
+  const m = M[k], q = (state.q[k] || '').toLowerCase(), cols = m.fields.filter(f => !f.nl), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
+  const rows = db[k].filter(r => !q || m.fields.some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && gHistText(r.id).includes(q))).filter(r => k !== 'trainees' || inPeriod(r)).sort((a, b) => key(b).localeCompare(key(a)));
+  $('#count').textContent = rows.length + ' of ' + db[k].length;
+  if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
+    $('#periodNote').textContent = f || e ? `Sessions from ${f || 'the beginning'} to ${e || 'today onwards'}: ${ss.length ? ss.map(x => nameOf('trProgrammes', x.programmeId) + ' (' + x.startDate + ' to ' + x.endDate + ')').join('; ') : 'none'}. Only trainees on those sessions are listed.` : 'Pick a From date and a To date to list only the trainees who were on a session in that period. All trainees are shown until you search.'; }
+  if (k === 'guards' && $('#ghist')) $('#ghist').innerHTML = q && rows.length && rows.length <= 5 ? guardHistPanels(rows) : '';
+  $('#rows').innerHTML = rows.length ? rows.map(r => `<tr>${cols.map(f => `<td>${cell(f, r[f.k], 0, r)}</td>`).join('')}<td class="acts">${k === 'deployment' ? `<button class="btn sm" data-act="hist" data-id="${r.id}">History</button> ` : ''}${k === 'guards' ? `<button class="btn sm" data-cact="gdet" data-id="${r.id}">Details</button> ` : can('edit') ? `<button class="btn sm" data-act="edit" data-k="${k}" data-id="${r.id}">Edit</button> ` : ''}${can('delete') ? `<button class="btn sm danger" data-act="del" data-k="${k}" data-id="${r.id}">Delete</button>` : ''}</td></tr>`).join('')
+    : `<tr><td class="empty" colspan="${cols.length + 1}">${db[k].length ? 'No matches for your search.' : 'No ' + m.title.toLowerCase() + ' yet.' + (can('add') ? ' Use “Add ' + m.noun.toLowerCase() + '” to create the first one.' : '')}</td></tr>`;
+}
+function tally(arr, fn) {
+  const t = {}; arr.forEach(x => { const k = fn(x) || 'Unspecified'; t[k] = (t[k] || 0) + 1; });
+  const e = Object.entries(t);
+  return e.length ? `<div class="tally">${e.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${v}</strong></div>`).join('')}</div>` : '<p class="muted">No records yet.</p>';
+}
+function reports() {
+  const att = db.attendance.filter(a => a.date === today());
+  const box = (t, b) => `<section class="panel"><div class="panel-head"><h2>${t}</h2></div>${b}</section>`;
+  return `<div class="print-head"><img src="${esc(coLogo())}" alt=""><div><strong>${esc(co().name)}</strong><p>Operations report, ${today()}</p></div></div>` +
+    head('reports', '<button class="btn primary" data-act="print">Print report</button>') +
+    `<div class="stats"><div class="stat"><b>${db.guards.length}</b><strong>Guards</strong></div><div class="stat"><b>${db.sites.length}</b><strong>Sites</strong></div><div class="stat"><b>${db.incidents.length}</b><strong>Incidents</strong></div><div class="stat"><b>${db.occurrence.length}</b><strong>Occurrence entries</strong></div></div>` +
+    `<div class="grid2">${box('Incidents by severity', tally(db.incidents, i => i.severity))}${box('Incidents by status', tally(db.incidents, i => i.status))}</div>` +
+    `<div class="grid2">${box('Attendance today', tally(att, a => a.status))}${box('Guards by site', tally(db.guards, g => nameOf('sites', g.siteId)))}</div>` +
+    `<div class="grid2">${box('Contracts by status', tally(db.contracts, cStatus))}${box('Contracts by client', tally(db.contracts, c => nameOf('clients', c.clientId)))}</div>` +
+    (can('edit') ? `<section class="panel"><div class="panel-head"><h2>Export data</h2></div><div class="head-actions">${['guards', 'sites', 'attendance', 'occurrence', 'incidents', 'patrols'].map(k => `<button class="btn" data-act="csv" data-k="${k}">${M[k].title}</button>`).join('')}<button class="btn" data-cact="ccsv">Contracts</button></div></section>` : '');
+}
+function settings() {
+  return head('settings') + companySection() +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Backup and restore</h2></div><p class="muted">Download every record as one file, or restore from an earlier backup.</p><div class="head-actions" style="margin-top:12px"><button class="btn" data-act="backup">Download backup</button><label class="btn" style="display:inline-block;cursor:pointer">Restore from backup<input type="file" id="restore" accept=".json" hidden></label></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Sample data</h2></div><p class="muted">The app starts with fictional sample records. Delete them before entering real company data.</p><div class="head-actions" style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete all records</button><button class="btn" data-act="reseed">Load sample data</button></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Before real use</h2></div><p class="muted">Records are stored in this browser only, and the demo sign-in is not secure. Firebase Authentication and Firestore security rules come next, so staff can share one live database with proper roles.</p></section>`;
+}
+
+/* ---------- Company profile ---------- */
+const co = () => Object.assign({ name: 'Crest Security Services Ltd.' }, db.company || {});
+const coLogo = () => (db.company && db.company.logo) || 'logo.png';
+const webUrl = v => { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; return /^https?:\/\/[^\s"'<>]+$/.test(v) ? v : ''; };
+function coAddr() {
+  const c = db.company || {}, L = [];
+  const l1 = [c.box && (/^p\.?\s?o/i.test(c.box) ? c.box : 'P.O. Box ' + c.box), c.location, c.county].filter(Boolean).map(esc).join(', ');
+  const l2 = [c.tel && 'Tel: ' + esc(c.tel), c.mobile && 'Mobile: ' + esc(c.mobile)].filter(Boolean).join(' &nbsp;|&nbsp; ');
+  const w = webUrl(c.website), l3 = [w && `<a href="${esc(w)}" target="_blank" rel="noopener noreferrer">${esc(c.website)}</a>`, c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`].filter(Boolean).join(' &nbsp;|&nbsp; ');
+  [l1, l2, l3].forEach(l => { if (l) L.push(`<div>${l}</div>`); });
+  return L.length ? `<div class="dsh-addr">${L.join('')}</div>` : '';
+}
+function applyBrand() { const i = document.querySelector('#login img'); if (i) { i.src = coLogo(); i.alt = co().name; } }
+function readLogo(file, cb) {
+  if (!/^image\//.test(file.type)) return toast('Choose an image file');
+  if (file.size > 8e6) return toast('That image is too large (max 8 MB)');
+  const r = new FileReader();
+  r.onload = () => { const im = new Image(); im.onload = () => {
+    const k = Math.min(1, 400 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+    const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, cv.width, cv.height);
+    let d = cv.toDataURL('image/png'); if (d.length > 450000) { cx.globalCompositeOperation = 'destination-over'; cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); d = cv.toDataURL('image/jpeg', .85); }
+    cb(d); }; im.onerror = () => toast('That image could not be read'); im.src = r.result; };
+  r.readAsDataURL(file);
+}
+function companySection() {
+  const c = db.company || {}, f = (l, n, v, t) => `<label>${l}<input name="${n}" type="${t || 'text'}" value="${esc(v || '')}" autocomplete="off"></label>`;
+  return `<section class="panel"><div class="panel-head"><h2>Company profile</h2></div><p class="muted">Shown on the dashboard of everyone who signs in.</p><form id="companyForm" class="dp-form" style="padding:12px 0 0">` +
+    `<label style="grid-column:1/-1">Company name<input name="name" required maxlength="80" value="${esc(c.name || co().name)}" autocomplete="off"></label>` +
+    `<div style="grid-column:1/-1" class="co-logo"><img id="coPrev" src="${esc(coLogo())}" alt="Logo preview"><div><label class="btn" style="display:inline-block;cursor:pointer;width:auto">Upload logo<input type="file" id="coLogo" accept="image/*" hidden></label> <button type="button" class="btn" data-co="rmlogo">Remove logo</button><p class="muted" style="margin:6px 0 0">PNG, JPG or SVG. It is resized automatically.</p></div></div>` +
+    f('P.O. Box', 'box', c.box) + f('Location', 'location', c.location) + f('County', 'county', c.county) + f('Tel', 'tel', c.tel, 'tel') + f('Mobile', 'mobile', c.mobile, 'tel') + f('Website link', 'website', c.website) + f('Email', 'email', c.email, 'email') +
+    `<div class="dp-actions"><button class="btn primary" type="submit">Save company profile</button></div></form></section>`;
+}
+document.addEventListener('change', e => {
+  if (e.target.id !== 'coLogo' || !e.target.files[0]) return;
+  readLogo(e.target.files[0], d => { state.pendLogo = d; state.rmLogo = false; $('#coPrev').src = d; toast('Logo ready. Press Save company profile.'); });
+  e.target.value = '';
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-co="rmlogo"]'); if (!b) return; state.pendLogo = ''; state.rmLogo = true; $('#coPrev').src = 'logo.png'; toast('Logo will be removed when you save'); });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'companyForm') return; e.preventDefault(); if (!user || user.role !== 'admin') return;
+  const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), c = {};
+  ['name', 'box', 'location', 'county', 'tel', 'mobile', 'website', 'email'].forEach(k => c[k] = g(k));
+  if (!c.name) return toast('Type the company name');
+  if (c.website && !webUrl(c.website)) return toast('The website link is not valid');
+  c.logo = state.rmLogo ? '' : (state.pendLogo || (db.company || {}).logo || ''); c.updated = new Date().toISOString();
+  db.company = c; state.pendLogo = ''; state.rmLogo = false; save(); applyBrand(); render(); toast('Company profile saved');
+});
+
+/* ---------- Management: Department Portal ---------- */
+const genPass = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(8); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < 8; i++) a[i] = Math.floor(Math.random() * 4294967296); } return Array.from(a, n => c[n % c.length]).join(''); };
+const fullName = u => (u.salutation ? u.salutation + ' ' : '') + u.name;
+const toUser = s => ({ email: s.email, name: s.name, salutation: s.salutation || '', role: ROLE_OF[s.designation] || 'staff', dept: s.designation, staffId: s.id });
+const fmtD = d => { if (!d) return '—'; const x = new Date(d + 'T00:00:00'); return isNaN(x) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const staffStatus = s => s.status === 'Resigned' ? 'Resigned' : (s.mustChange ? 'Awaiting first login' : 'Active');
+const staffPill = s => `<span class="pill ${s.status === 'Resigned' ? 'danger' : s.mustChange ? 'warning' : 'success'}">${staffStatus(s)}</span>`;
+function staffDetails(s) {
+  const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : esc(v)}</strong></div>`, res = s.status === 'Resigned';
+  $('#sCard').innerHTML = `<h2>${esc(fullName(s))}</h2><div class="dlist">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + (isSup(s) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + row('Email (login)', s.email) + row('Start date', s.startDate ? fmtD(s.startDate) : '') +
+    `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
+    ((res || user.role !== 'admin') ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
+      `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button><button class="btn primary" type="submit">Save</button></div></form>`);
+  $('#sModal').hidden = false;
+}
+const emailTaken = em => USERS.some(u => u.email === em) || db.staff.some(s => s.email === em);
+const isSup = s => s.designation === 'Area Supervisor';
+const areaName = id => (db.areas.find(a => a.id === id) || {}).name || '—';
+const SHIFTS = ['Day', 'Night'];
+const staffTbl = sup => `<div class="table-wrap"><table><thead><tr><th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th>${sup ? '<th>Area</th><th>Shift</th>' : '<th>Designation</th><th>Department</th>'}<th>Start date</th><th>Resignation date</th><th>Status</th><th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
+const supLabel = s => fullName(s) + ' (' + (s.mno || s.idno) + ')';
+function supervisorPortal() {
+  const adm = user.role === 'admin', act = db.staff.filter(s => isSup(s) && s.status !== 'Resigned');
+  return `<div class="page-head"><div><h1>SUPERVISOR PORTAL</h1><p class="muted">Area Supervisors added under Management appear here. Use Indicate to give a supervisor an area and shift.</p></div></div>` +
+    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">Indicate</button>' : ''}<span class="muted" id="scount"></span></div>` +
+    (adm ? `<form id="indForm" class="staff-form" hidden><datalist id="supList">${act.map(s => `<option value="${esc(supLabel(s))}"></option>`).join('')}</datalist><div class="srow-scroll"><div class="srow srow3">` +
+      `<label>Supervisor (search)<input name="sup" list="supList" required autocomplete="off" placeholder="Type a name"></label>` +
+      `<label>Area<span class="selbox"><select name="area" required><option value="">${db.areas.length ? 'Select…' : 'Add areas under Area first'}</option>${db.areas.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></span></label>` +
+      `<label>Shift<span class="selbox"><select name="shift" required><option value="">Select…</option>${SHIFTS.map(x => `<option>${x}</option>`).join('')}</select></span></label>` +
+      `<div class="sacts"><button type="button" class="btn" data-sact="indcancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></div></form>` : '') +
+    staffTbl(true) + `</div><div style="height:22px"></div>`;
+}
+function areasPage() {
+  const rows = db.areas.map(a => {
+    const cl = db.clients.filter(c => c.areaId === a.id), sup = supOfArea(a.id), none = '<span class="muted">None yet</span>';
+    const asg = cl.length ? cl.map(c => `<button type="button" class="lnk" data-aasg="${c.id}">${esc(c.assignment || '—')}<small class="muted">${esc(c.name)} · ${(c.guardIds || []).length} guard${(c.guardIds || []).length === 1 ? '' : 's'}</small></button>`).join('<hr style="border:0;border-top:1px solid #e3e8ef;margin:5px 0">') : none;
+    const sp = sup.length ? sup.map(s => `<button type="button" class="lnk inline" data-asup="${s.id}">${esc(fullName(s))}</button>` + (s.shift ? ' <small class="muted">(' + esc(s.shift) + ')</small>' : '')).join('<br>') : none;
+    return `<tr class="click-row" data-aopen="${a.id}"><td><button type="button" class="lnk">${esc(a.name)}</button></td><td>${asg}</td><td>${sp}</td><td class="acts"><button class="btn sm danger" data-sact="areadel" data-id="${a.id}">Delete</button></td></tr>`;
+  }).join('');
+  return `<div class="page-head"><div><h1>AREAS</h1><p class="muted">List the areas here (for example Eastern, Western). They appear in the Area drop-down under Supervisors &gt; Indicate and when adding a client. Each area shows its assignments and its supervisor. Click an area, an assignment or a supervisor to see the details and the guards signed in.</p></div></div>` +
+    `<div class="panel"><form id="areaForm" class="toolbar"><input class="search" name="area" placeholder="New area name" aria-label="Area name" required autocomplete="off"><button class="btn primary" type="submit">Add area</button></form>` +
+    `<div class="table-wrap"><table><thead><tr><th>Area</th><th>Assignment (client, guards)</th><th>Supervisor of the area</th><th></th></tr></thead><tbody>${rows || '<tr><td class="empty" colspan="4">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></div>`;
+}
+function drawStaff() {
+  const sup = state.page === 'supervisors', q = (state.q.staff || '').toLowerCase(), all = db.staff.filter(s => sup ? isSup(s) : !isSup(s));
+  const rows = all.filter(s => !q || [s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+  $('#scount').textContent = rows.length + ' of ' + all.length;
+  $('#srows').innerHTML = rows.length ? rows.map(s => `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.email)}</small></td><td>${esc(s.idno)}</td><td>${esc(s.mno)}</td><td>${esc(s.phone)}</td>${sup ? `<td>${esc(areaName(s.areaId))}</td><td>${esc(s.shift || '—')}</td>` : `<td>${esc(s.designation)}</td><td>${esc(deptName(s.deptId))}${s.deptId && (deptById(s.deptId) || {}).headId === s.id ? ' <small><strong>(Head)</strong></small>' : ''}</td>`}<td>${fmtD(s.startDate)}</td><td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`).join('')
+    : `<tr><td class="empty" colspan="${sup ? 10 : 10}">${all.length ? 'No matches for your search.' : (sup ? 'No supervisors yet. Add an Area Supervisor under Management.' : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sact]'); if (!b || !user) return;
+  const a = b.dataset.sact, s = db.staff.find(x => x.id === b.dataset.id);
+  if (a === 'details') { if (s) staffDetails(s); return; }
+  if (a === 'close') { $('#sModal').hidden = true; return; }
+  if (user.role !== 'admin') return;
+  if (a === 'add') { state.mv = 'register'; render(); window.scrollTo(0, 0); }
+  else if (a === 'cancel') { state.mv = 'home'; render(); window.scrollTo(0, 0); }
+  else if (a === 'dismiss') { state.notice = null; render(); }
+  else if (a === 'indicate') { const f = $('#indForm'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); }
+  else if (a === 'indcancel') { const f = $('#indForm'); f.reset(); f.hidden = true; }
+  else if (a === 'areadel') {
+    const ar = db.areas.find(x => x.id === b.dataset.id); if (!ar) return;
+    if (db.staff.some(x => x.areaId === ar.id && x.status !== 'Resigned')) return toast('Area is in use. Indicate those supervisors to another area first.');
+    if (db.clients.some(x => x.areaId === ar.id)) return toast('Area is in use by a client assignment. Edit those clients first.');
+    if (confirm('Delete the area “' + ar.name + '”?')) { db.areas = db.areas.filter(x => x.id !== ar.id); save(); render(); toast('Area deleted'); }
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'sq') { state.q.staff = e.target.value; drawStaff(); } });
+document.addEventListener('submit', e => {
+  if (e.target.id === 'areaForm') {
+    e.preventDefault(); if (!user || user.role !== 'admin') return;
+    const n = String(new FormData(e.target).get('area') || '').trim(); if (!n) return;
+    if (db.areas.some(a => a.name.toLowerCase() === n.toLowerCase())) return toast('That area already exists');
+    db.areas.push({ id: uid(), name: n, created: new Date().toISOString() }); save(); render(); toast('Area added'); return;
+  }
+  if (e.target.id === 'indForm') {
+    e.preventDefault(); if (!user || user.role !== 'admin') return;
+    const f = new FormData(e.target), label = String(f.get('sup') || '').trim().toLowerCase();
+    const s = db.staff.find(x => isSup(x) && x.status !== 'Resigned' && supLabel(x).toLowerCase() === label) || (() => { const m = db.staff.filter(x => isSup(x) && x.status !== 'Resigned' && fullName(x).toLowerCase().includes(label)); return m.length === 1 ? m[0] : null; })();
+    if (!s) return toast('Pick a supervisor from the search list');
+    const ar = db.areas.find(a => a.id === f.get('area')), sh = String(f.get('shift') || '');
+    if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift');
+    s.areaId = ar.id; s.shift = sh; save(); render(); toast(fullName(s) + ' will cover ' + ar.name + ' (' + sh + ' shift)'); return;
+  }
+  if (e.target.id === 'resignForm') {
+    e.preventDefault(); if (!user || user.role !== 'admin') return;
+    const s = db.staff.find(x => x.id === e.target.dataset.id), d = String(new FormData(e.target).get('resignDate') || ''); if (!s || !d) return;
+    if (s.startDate && d < s.startDate) return toast('Resignation date cannot be before the start date');
+    s.status = 'Resigned'; s.resignDate = d; db.departments.forEach(x => { if (x.headId === s.id) x.headId = null; }); save(); $('#sModal').hidden = true; drawStaff(); toast(s.name + ' marked as resigned'); return;
+  }
+  if (e.target.id !== 'staffForm') return; e.preventDefault();
+  if (!user || user.role !== 'admin') return;
+  const f = new FormData(e.target), o = {}; ['salutation', 'name', 'idno', 'mno', 'phone', 'designation', 'email', 'startDate'].forEach(k => o[k] = String(f.get(k) || '').trim());
+  o.email = o.email.toLowerCase(); const pass = String(f.get('pass') || '').trim();
+  if (!SALUTES.includes(o.salutation)) return toast('Choose a salutation');
+  if (!DEPTS.includes(o.designation)) return toast('Choose a designation');
+  if (!o.startDate) return toast('Choose a start date');
+  const deptId = String(f.get('deptId') || ''), needDept = e.target.dataset.req === '1';
+  if (needDept && !deptId) return toast('Choose a department');
+  if (deptId && !activeDepts().some(d => d.id === deptId)) return toast('Choose an active department');
+  if (pass.length < 6) return toast('Temporary password needs at least 6 characters');
+  if (emailTaken(o.email)) return toast('That email already has an account');
+  if (db.staff.some(s => s.idno === o.idno)) return toast('That ID No is already registered');
+  db.staff.push(Object.assign({ id: uid() }, o, { deptId, pass, status: 'Active', mustChange: true, created: new Date().toISOString(), by: user.name }));
+  save(); state.notice = { note: isSup(o) ? 'Area Supervisors are listed under Supervisors in the menu, not on this page.' : '', title: 'Account created for ' + fullName(o) + ' (' + o.designation + ')', name: fullName(o), email: o.email, pass }; state.mv = 'home'; render(); window.scrollTo(0, 0);
+});
+
+/* ---------- Department Portal ---------- */
+const DP_ITEMS = [['depts', '＋', 'Add departments'], ['rename', '✎', 'Edit department names'], ['heads', '★', 'Assign department heads'], ['regemp', '♙', 'Register department employees'], ['assign', '⇄', 'Assign employees to departments'], ['perf', '▥', 'View department performance'], ['status', '◐', 'Activate or deactivate departments'], ['rpt', '⎙', 'Generate departmental reports']];
+const deptById = id => db.departments.find(d => d.id === id);
+const deptName = id => (deptById(id) || {}).name || 'Unassigned';
+const deptStaff = id => db.staff.filter(s => s.deptId === id);
+const deptHead = d => { const s = db.staff.find(x => x.id === d.headId); return s && s.deptId === d.id && s.status !== 'Resigned' ? s : null; };
+const isActiveDept = d => d.active !== false;
+const activeDepts = () => db.departments.filter(isActiveDept);
+const yrOverlap = (l, y) => { const a = l.start > y + '-01-01' ? l.start : y + '-01-01', b = l.end < y + '-12-31' ? l.end : y + '-12-31'; return b < a ? 0 : Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5) + 1; };
+function deptStats(d) {
+  const all = deptStaff(d.id), act = all.filter(s => s.status !== 'Resigned'), ids = new Set(all.map(s => s.id));
+  const lv = db.leaves.filter(l => l.kind === 'Management' && ids.has(l.refId)), y = today().slice(0, 4);
+  const ten = act.filter(s => s.startDate).map(s => Math.max(0, (Date.now() - new Date(s.startDate + 'T00:00:00')) / (864e5 * 365.25)));
+  const target = Number(d.target) || 0;
+  return { all, act, resigned: all.length - act.length, target, level: target ? Math.round(act.length / target * 100) : null, attr: all.length ? Math.round((all.length - act.length) / all.length * 100) : 0,
+    onLeave: new Set(lv.filter(l => leaveStatus(l) === 'On leave').map(l => l.refId)).size, leaveDays: lv.reduce((n, l) => n + yrOverlap(l, y), 0), tenure: ten.length ? (ten.reduce((a, b) => a + b, 0) / ten.length).toFixed(1) : null, leaves: lv, head: deptHead(d) };
+}
+const dpHd = (t, sub) => `<div class="page-head"><div><h1>${t}</h1><p class="muted">${sub}</p></div></div>`;
+function dpBar(v) {
+  return `<div class="dp-bar no-print"><div class="menu-wrap dp-menu" id="dpMenu"><button class="menu-btn" data-dpt="toggle" aria-label="Department portal menu" aria-haspopup="true" aria-expanded="false">☰</button><div class="menu-drop" id="dpDrop" hidden><nav class="nav" aria-label="Department portal menu">` +
+    `<button class="nav-item${v === 'home' ? ' active' : ''}" data-mv="home"><span class="nav-icon">▦</span><span>Department staff list</span></button>` +
+    DP_ITEMS.map(i => `<button class="nav-item${v === i[0] ? ' active' : ''}" data-mv="${i[0]}"><span class="nav-icon">${i[1]}</span><span>${i[2]}</span></button>`).join('') +
+    `<button class="nav-item" data-dpa="dash"><span class="nav-icon">⌂</span><span>Back to main dashboard</span></button></nav></div></div><button class="btn" data-dpa="dash">← Back to main dashboard</button></div>`;
+}
+function management() {
+  const v = state.mv || 'home', f = { home: dpHome, register: () => dpRegister(false), regemp: () => dpRegister(true), depts: dpDepts, rename: dpRename, heads: dpHeads, assign: dpAssign, perf: dpPerf, status: dpStatus, rpt: dpReport }[v] || dpHome;
+  return dpBar(v) + f();
+}
+function dpHome() {
+  const n = state.notice;
+  return dpHd('DEPARTMENT PORTAL', 'Add management staff and create their sign-in accounts. Use the ☰ menu for departments, heads, performance and reports.') +
+    (n ? `<div class="notice"><strong>${esc(n.title)}</strong><div>Email: <code>${esc(n.email)}</code></div><div>Temporary password: <code>${esc(n.pass)}</code></div>${n.note ? `<small><strong>${esc(n.note)}</strong></small>` : ''}<small>Give these to ${esc(n.name)}. They will be asked to create their own password at first sign-in. This password is not shown again.</small><button class="btn sm" data-sact="dismiss">Dismiss</button></div>` : '') +
+    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search department staff" aria-label="Search" value="${esc(state.q.staff || '')}"><button class="btn primary" data-sact="add">+ Add new</button><span class="muted" id="scount"></span></div>` + staffTbl(false) + `</div>`;
+}
+function dpRegister(req) {
+  const ds = activeDepts(), fld = (l, h) => `<label>${l}${h}</label>`;
+  return dpHd(req ? 'REGISTER DEPARTMENT EMPLOYEE' : 'REGISTER NEW MANAGEMENT', 'Fill in the details and create the account. The person signs in with the email and temporary password, then creates their own password.') +
+    (req && !ds.length ? `<div class="notice warn"><strong>There is no active department yet.</strong><button class="btn sm" data-mv="depts">Add a department</button></div>` : '') +
+    `<form id="staffForm" class="panel dp-form" data-req="${req ? 1 : 0}">` +
+    fld('Name', `<span class="namebox"><span class="selbox"><select name="salutation" required aria-label="Salutation"><option value="">Title</option>${SALUTES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span><input name="name" required autocomplete="off" placeholder="Full name"></span>`) +
+    fld('ID No', '<input name="idno" required autocomplete="off">') + fld('M/No', '<input name="mno" required autocomplete="off">') + fld('Phone', '<input name="phone" type="tel" required>') +
+    fld('Designation', `<span class="selbox"><select name="designation" required><option value="">Select…</option>${DEPTS.map(d => `<option>${esc(d)}</option>`).join('')}</select></span>`) +
+    fld('Department', `<span class="selbox"><select name="deptId"${req ? ' required' : ''}><option value="">${req ? 'Select…' : 'Unassigned'}</option>${ds.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></span>`) +
+    fld('Start date', `<input name="startDate" type="date" value="${today()}" required>`) + fld('Email (their login)', '<input name="email" type="email" required autocomplete="off">') +
+    fld('Temporary password', `<input name="pass" value="${genPass()}" required minlength="6" autocomplete="off">`) +
+    `<div class="dp-actions"><button type="button" class="btn" data-sact="cancel">Cancel</button><button class="btn primary" type="submit">Create account</button></div></form>`;
+}
+function dpDeptTable() {
+  return `<div class="table-wrap"><table><thead><tr><th>Department</th><th>Status</th><th>Head</th><th>Employees</th><th>Target</th></tr></thead><tbody>${db.departments.length ? db.departments.map(d => { const st = deptStats(d); return `<tr><td>${esc(d.name)}</td><td>${deptPill(d)}</td><td>${st.head ? esc(fullName(st.head)) : '<span class="muted">Vacant</span>'}</td><td>${st.act.length}</td><td>${st.target || '—'}</td></tr>`; }).join('') : '<tr><td class="empty" colspan="5">No departments yet.</td></tr>'}</tbody></table></div>`;
+}
+const deptPill = d => `<span class="pill ${isActiveDept(d) ? 'success' : 'danger'}">${isActiveDept(d) ? 'Active' : 'Inactive'}</span>`;
+function dpDepts() {
+  return dpHd('ADD DEPARTMENTS', 'Create the departments of the company. Then assign heads and employees to them.') +
+    `<div class="panel"><form id="deptForm" class="dp-row"><label>Department name<input name="name" required maxlength="60" autocomplete="off" placeholder="e.g. Operations"></label><label>Target employees (optional)<input name="target" type="number" min="1" max="9999" inputmode="numeric"></label><button class="btn primary" type="submit">Add department</button></form></div>` +
+    `<div class="panel"><h3 class="dp-h3">Departments</h3>${dpDeptTable()}</div>`;
+}
+function dpRename() {
+  return dpHd('EDIT DEPARTMENT NAMES', 'Change a name, then press Save on that row.') +
+    `<div class="panel"><div class="table-wrap"><table><thead><tr><th>Current name</th><th>New name</th><th></th></tr></thead><tbody>${db.departments.length ? db.departments.map(d => `<tr><td>${esc(d.name)}</td><td><input class="dp-in" id="rn-${d.id}" value="${esc(d.name)}" maxlength="60" aria-label="New name for ${esc(d.name)}"></td><td class="acts"><button class="btn sm primary" data-dpa="rename" data-id="${d.id}">Save</button></td></tr>`).join('') : '<tr><td class="empty" colspan="3">No departments yet. Add one first.</td></tr>'}</tbody></table></div></div>`;
+}
+function dpHeads() {
+  return dpHd('ASSIGN DEPARTMENT HEADS', 'A head must be an employee of that department. Assign employees to the department first if the list is empty.') +
+    `<div class="panel"><div class="table-wrap"><table><thead><tr><th>Department</th><th>Current head</th><th>Choose head</th><th></th></tr></thead><tbody>${db.departments.length ? db.departments.map(d => {
+      const st = deptStats(d), h = st.head;
+      return `<tr><td>${esc(d.name)}<br>${deptPill(d)}</td><td>${h ? esc(fullName(h)) : '<span class="muted">Vacant</span>'}</td><td>${st.act.length ? `<span class="selbox"><select class="dp-in" id="hd-${d.id}" aria-label="Head of ${esc(d.name)}"><option value="">— No head —</option>${st.act.map(s => `<option value="${s.id}"${h && h.id === s.id ? ' selected' : ''}>${esc(fullName(s) + ' · ' + s.designation)}</option>`).join('')}</select></span>` : '<span class="muted">No employees in this department</span>'}</td><td class="acts">${st.act.length ? `<button class="btn sm primary" data-dpa="head" data-id="${d.id}">Assign</button>` : ''}</td></tr>`;
+    }).join('') : '<tr><td class="empty" colspan="4">No departments yet. Add one first.</td></tr>'}</tbody></table></div></div>`;
+}
+function dpAssign() {
+  return dpHd('ASSIGN EMPLOYEES TO DEPARTMENTS', 'Pick a department in the list. It saves as soon as you choose.') +
+    `<div class="panel"><div class="toolbar"><input class="search" id="aq" type="search" placeholder="Search employees" aria-label="Search" value="${esc(state.q.asg || '')}"><span class="muted" id="acount"></span></div><div class="table-wrap"><table><thead><tr><th>Employee</th><th>Designation</th><th>Department</th></tr></thead><tbody id="arows"></tbody></table></div></div>`;
+}
+function drawAssign() {
+  const q = (state.q.asg || '').toLowerCase(), all = db.staff.filter(s => s.status !== 'Resigned');
+  const rows = all.filter(s => !q || [fullName(s), s.designation, s.mno, deptName(s.deptId)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => fullName(a).localeCompare(fullName(b)));
+  $('#acount').textContent = rows.length + ' of ' + all.length;
+  $('#arows').innerHTML = rows.length ? rows.map(s => `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.mno)}</small></td><td>${esc(s.designation)}</td><td><span class="selbox"><select class="dp-in" data-asg="${s.id}" aria-label="Department for ${esc(fullName(s))}"><option value="">Unassigned</option>${db.departments.map(d => `<option value="${d.id}"${s.deptId === d.id ? ' selected' : ''}${!isActiveDept(d) && s.deptId !== d.id ? ' disabled' : ''}>${esc(d.name)}${isActiveDept(d) ? '' : ' (inactive)'}</option>`).join('')}</select></span></td></tr>`).join('')
+    : `<tr><td class="empty" colspan="3">${all.length ? 'No matches for your search.' : 'No employees yet. Register employees first.'}</td></tr>`;
+}
+function dpPerf() {
+  const ds = db.departments, S = ds.map(d => [d, deptStats(d)]), un = db.staff.filter(s => !deptById(s.deptId) && s.status !== 'Resigned').length;
+  const k = (n, l) => `<div class="dp-kpi"><b>${n}</b><span>${l}</span></div>`;
+  return dpHd('DEPARTMENT PERFORMANCE', 'Based on the staffing and leave records in this system. Set a target number of employees to see the staffing level.') +
+    `<div class="dp-kpis">${k(activeDepts().length + ' / ' + ds.length, 'Active departments')}${k(S.reduce((n, x) => n + x[1].act.length, 0), 'Employees in departments')}${k(un, 'Unassigned employees')}${k(S.reduce((n, x) => n + x[1].onLeave, 0), 'On leave today')}</div>` +
+    `<div class="panel"><div class="table-wrap"><table><thead><tr><th>Department</th><th>Head</th><th>Employees</th><th>Target</th><th>Staffing level</th><th>On leave today</th><th>Leave days (${today().slice(0, 4)})</th><th>Resigned</th><th>Attrition</th><th>Avg tenure (yrs)</th></tr></thead><tbody>${S.length ? S.map(([d, s]) => `<tr><td>${esc(d.name)}<br>${deptPill(d)}</td><td>${s.head ? esc(fullName(s.head)) : '<span class="muted">Vacant</span>'}</td><td>${s.act.length}</td><td>${s.target || '—'}</td><td>${s.level === null ? '<span class="muted">No target</span>' : `<div class="bar" title="${s.level}%"><span style="width:${Math.min(100, s.level)}%"></span></div>${s.level}%`}</td><td>${s.onLeave}</td><td>${s.leaveDays}</td><td>${s.resigned}</td><td>${s.attr}%</td><td>${s.tenure === null ? '—' : s.tenure}</td></tr>`).join('') : '<tr><td class="empty" colspan="10">No departments yet.</td></tr>'}</tbody></table></div></div>`;
+}
+function dpStatus() {
+  return dpHd('ACTIVATE OR DEACTIVATE DEPARTMENTS', 'Inactive departments cannot receive new employees. Existing employees stay on record.') +
+    `<div class="panel"><div class="table-wrap"><table><thead><tr><th>Department</th><th>Employees</th><th>Head</th><th>Status</th><th></th></tr></thead><tbody>${db.departments.length ? db.departments.map(d => { const s = deptStats(d); return `<tr><td>${esc(d.name)}</td><td>${s.act.length}</td><td>${s.head ? esc(fullName(s.head)) : '<span class="muted">Vacant</span>'}</td><td>${deptPill(d)}</td><td class="acts"><button class="btn sm ${isActiveDept(d) ? 'danger' : 'primary'}" data-dpa="status" data-id="${d.id}">${isActiveDept(d) ? 'Deactivate' : 'Activate'}</button></td></tr>`; }).join('') : '<tr><td class="empty" colspan="5">No departments yet. Add one first.</td></tr>'}</tbody></table></div></div>`;
+}
+function rptSel() { const r = state.rpt; return r ? (r === 'all' ? db.departments : db.departments.filter(d => d.id === r)) : null; }
+function dpReport() {
+  const sel = rptSel(), y = today().slice(0, 4);
+  let out = dpHd('DEPARTMENTAL REPORTS', 'Choose a department (or all), then generate. You can print or save it as PDF, or download it as CSV.') +
+    `<div class="panel no-print"><div class="dp-row"><label>Department<span class="selbox"><select id="rptDept"><option value="all"${state.rpt === 'all' ? ' selected' : ''}>All departments</option>${db.departments.map(d => `<option value="${d.id}"${state.rpt === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></span></label><button class="btn primary" data-dpa="gen">Generate report</button>${sel && sel.length ? '<button class="btn" data-dpa="print">Print / Save PDF</button><button class="btn" data-dpa="csv">Download CSV</button>' : ''}</div></div>`;
+  if (!sel) return out;
+  if (!sel.length) return out + '<div class="panel"><p class="muted">No departments to report on yet.</p></div>';
+  out += `<div class="dp-report"><div class="rpt-head"><img src="${esc(coLogo())}" alt=""><div><strong>${esc(co().name)}</strong><p>Departmental report · ${esc(sel.length === 1 ? sel[0].name : 'All departments')} · ${fmtD(today())}</p><small>Prepared by ${esc(fullName(user))}</small></div></div>`;
+  sel.forEach(d => {
+    const s = deptStats(d);
+    out += `<div class="panel rpt-sec"><h3 class="dp-h3">${esc(d.name)} ${deptPill(d)}</h3><div class="dp-kpis">` +
+      [[s.head ? fullName(s.head) : 'Vacant', 'Head'], [s.act.length, 'Active employees'], [s.target || '—', 'Target'], [s.level === null ? '—' : s.level + '%', 'Staffing level'], [s.onLeave, 'On leave today'], [s.leaveDays, 'Leave days ' + y], [s.resigned, 'Resigned'], [s.attr + '%', 'Attrition']].map(x => `<div class="dp-kpi"><b>${esc(x[0])}</b><span>${x[1]}</span></div>`).join('') + `</div>` +
+      `<h4 class="dp-h4">Employees</h4><div class="table-wrap"><table><thead><tr><th>Name</th><th>Designation</th><th>ID No</th><th>M/No</th><th>Phone</th><th>Start</th><th>Resignation</th><th>Status</th></tr></thead><tbody>${s.all.length ? s.all.map(e => `<tr><td>${esc(fullName(e))}${s.head && s.head.id === e.id ? ' <strong>(Head)</strong>' : ''}</td><td>${esc(e.designation)}</td><td>${esc(e.idno)}</td><td>${esc(e.mno)}</td><td>${esc(e.phone)}</td><td>${fmtD(e.startDate)}</td><td>${fmtD(e.resignDate)}</td><td>${staffStatus(e)}</td></tr>`).join('') : '<tr><td class="empty" colspan="8">No employees in this department.</td></tr>'}</tbody></table></div>` +
+      `<h4 class="dp-h4">Leave records</h4><div class="table-wrap"><table><thead><tr><th>Employee</th><th>Type</th><th>Start</th><th>End</th><th>Days</th><th>Status</th></tr></thead><tbody>${s.leaves.length ? s.leaves.slice().sort((a, b) => String(b.start).localeCompare(String(a.start))).map(l => `<tr><td>${esc(l.name)}</td><td>${esc(l.type)}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${leaveStatus(l)}</td></tr>`).join('') : '<tr><td class="empty" colspan="6">No leave recorded.</td></tr>'}</tbody></table></div></div>`;
+  });
+  return out + '</div>';
+}
+function dpCsv() {
+  const sel = rptSel(); if (!sel || !sel.length) return toast('Generate a report first');
+  const y = today().slice(0, 4), rows = [['Department', 'Department status', 'Name', 'Designation', 'Head of department', 'ID No', 'M/No', 'Phone', 'Email', 'Start date', 'Resignation date', 'Status', 'Leave days ' + y]];
+  sel.forEach(d => { const s = deptStats(d); s.all.forEach(e => rows.push([d.name, isActiveDept(d) ? 'Active' : 'Inactive', fullName(e), e.designation, s.head && s.head.id === e.id ? 'Yes' : 'No', e.idno, e.mno, e.phone, e.email, e.startDate || '', e.resignDate || '', staffStatus(e), s.leaves.filter(l => l.refId === e.id).reduce((n, l) => n + yrOverlap(l, y), 0)])); });
+  download(`crest-department-report-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-dpt],[data-mv],[data-dpa]');
+  if (!t) { if (!e.target.closest('#dpMenu')) { const d = $('#dpDrop'); if (d) d.hidden = true; } return; }
+  if (!user || user.role !== 'admin') return;
+  if (t.dataset.dpt) { const d = $('#dpDrop'); d.hidden = !d.hidden; t.setAttribute('aria-expanded', String(!d.hidden)); return; }
+  if (t.dataset.mv) { state.mv = t.dataset.mv; if (state.mv === 'rpt') state.rpt = state.rpt || null; render(); window.scrollTo(0, 0); return; }
+  const a = t.dataset.dpa, id = t.dataset.id, d = deptById(id);
+  if (a === 'dash') { state.mv = 'home'; location.hash = 'overview'; }
+  else if (a === 'rename' && d) {
+    const n = String(($('#rn-' + id) || {}).value || '').trim();
+    if (!n) return toast('Type the new name');
+    if (db.departments.some(x => x.id !== id && x.name.toLowerCase() === n.toLowerCase())) return toast('Another department already has that name');
+    if (n === d.name) return toast('That is already the name');
+    d.name = n; save(); render(); toast('Department renamed');
+  } else if (a === 'head' && d) {
+    const v = ($('#hd-' + id) || {}).value, s = db.staff.find(x => x.id === v);
+    if (v && !(s && s.deptId === d.id && s.status !== 'Resigned')) return toast('Choose an employee of this department');
+    d.headId = v || null; save(); render(); toast(v ? fullName(s) + ' is now head of ' + d.name : 'Head removed from ' + d.name);
+  } else if (a === 'status' && d) {
+    const on = isActiveDept(d), n = deptStats(d).act.length;
+    if (on && n && !confirm(d.name + ' still has ' + n + ' employee' + (n === 1 ? '' : 's') + '. Deactivate it anyway? They stay on record.')) return;
+    d.active = !on; save(); render(); toast(d.name + (on ? ' deactivated' : ' activated'));
+  } else if (a === 'gen') { state.rpt = $('#rptDept').value; render(); }
+  else if (a === 'print') window.print();
+  else if (a === 'csv') dpCsv();
+});
+document.addEventListener('input', e => { if (e.target.id === 'aq') { state.q.asg = e.target.value; drawAssign(); } });
+document.addEventListener('change', e => {
+  const sel = e.target.closest('select[data-asg]'); if (!sel || !user || user.role !== 'admin') return;
+  const s = db.staff.find(x => x.id === sel.dataset.asg); if (!s) return;
+  const nd = sel.value, old = s.deptId || ''; if (nd === old) return;
+  const od = deptById(old); if (od && od.headId === s.id) od.headId = null;
+  s.deptId = nd || ''; save(); drawAssign(); toast(fullName(s) + (nd ? ' assigned to ' + deptName(nd) : ' is now unassigned'));
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'deptForm') return; e.preventDefault(); if (!user || user.role !== 'admin') return;
+  const f = new FormData(e.target), n = String(f.get('name') || '').trim(), tg = parseInt(f.get('target'), 10);
+  if (!n) return toast('Type the department name');
+  if (db.departments.some(d => d.name.toLowerCase() === n.toLowerCase())) return toast('That department already exists');
+  db.departments.push({ id: uid(), name: n, active: true, headId: null, target: tg > 0 ? tg : '', created: new Date().toISOString(), by: user.name });
+  save(); render(); toast('Department added');
+});
+
+/* ---------- Leave ---------- */
+const LEAVE_TYPES = ['Annual leave', 'Sick leave', 'Maternity leave', 'Paternity leave', 'Compassionate leave', 'Study leave', 'Emergency leave', 'Unpaid leave'];
+const leaveStatus = l => { const t = today(); return t < l.start ? 'Upcoming' : t > l.end ? 'Completed' : 'On leave'; };
+const leaveDays = l => Math.round((new Date(l.end + 'T00:00:00') - new Date(l.start + 'T00:00:00')) / 864e5) + 1;
+const leaveCount = () => { const k = new Set(db.guards.filter(g => g.status === 'On leave').map(g => 'Guard' + g.id)); db.leaves.filter(l => leaveStatus(l) === 'On leave').forEach(l => k.add(l.kind + l.refId)); return k.size; };
+function findPerson(no) {
+  const n = String(no || '').trim().toLowerCase(); if (!n) return null;
+  const g = db.guards.find(x => String(x.idno || '').toLowerCase() === n);
+  if (g) return { kind: 'Guard', refId: g.id, name: g.name, number: g.idno, idno: g.idno, phone: g.phone || '', site: g.siteId ? nameOf('sites', g.siteId) : '', designation: 'Security guard', status: g.status || '' };
+  const s = db.staff.find(x => String(x.mno || '').toLowerCase() === n);
+  if (s) return s.status === 'Resigned' ? { resigned: true, name: fullName(s) } : { kind: 'Management', refId: s.id, name: fullName(s), number: s.mno, idno: s.idno, phone: s.phone || '', site: '', designation: s.designation, status: staffStatus(s), email: s.email };
+  return null;
+}
+function leavePage() {
+  const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
+  return `<div class="page-head"><div><h1>LEAVE DASHBOARD</h1><p class="muted">Record leave for security guards and management staff. Enter the Guard No (or M/No for management) and the details fill in.</p></div></div>` +
+    `<div class="panel"><form id="leaveForm"><datalist id="lvNames">${names}</datalist><div class="srow-scroll"><div class="srow srow4">` +
+    `<label>Type<span class="selbox"><select name="type" required><option value="">Select…</option>${LEAVE_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
+    `<label>Full name<input id="lvName" list="lvNames" autocomplete="off" placeholder="Type a name or number"></label>` +
+    `<label>Guard No / M/No<input id="lvNo" name="no" required autocomplete="off"></label>` +
+    `<label>ID No<input id="lvId" readonly tabindex="-1"></label><label>Phone<input id="lvPhone" readonly tabindex="-1"></label></div></div>` +
+    `<p class="muted lv-msg" id="lvMsg"></p><div id="lvCard"></div>` +
+    `<div class="lv-setup"><button type="button" class="btn primary" data-lact="setup" id="lvSetup">Set up</button></div>` +
+    `<div id="lvDates" class="lv-dates" hidden><div class="srow srow5"><label>Start date<input type="date" name="start" value="${today()}"></label><label>End date<input type="date" name="end"></label><div class="sacts"><button type="button" class="btn" data-lact="cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></div></form></div>` +
+    `<div class="panel"><div class="toolbar"><input class="search" id="lq" type="search" placeholder="Search leave records" aria-label="Search" value="${esc(state.q.leave || '')}"><span class="muted" id="lcount"></span></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>Guard No / M/No</th><th>ID No</th><th>Phone</th><th>Category</th><th>Site / Designation</th><th>Start</th><th>End</th><th>Days</th><th>Status</th></tr></thead><tbody id="lrows"></tbody></table></div></div>`;
+}
+function drawLeaves() {
+  const q = (state.q.leave || '').toLowerCase(), all = db.leaves;
+  const rows = all.filter(l => !q || [l.type, l.name, l.number, l.idno, l.phone, l.kind, l.site, l.designation, l.start, l.end, fmtD(l.start), fmtD(l.end), leaveStatus(l)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.start).localeCompare(String(a.start)));
+  $('#lcount').textContent = rows.length + ' of ' + all.length;
+  $('#lrows').innerHTML = rows.length ? rows.map(l => `<tr><td>${esc(l.type)}</td><td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(l.idno)}</td><td>${esc(l.phone)}</td><td>${esc(l.kind)}</td><td>${esc(l.site || l.designation || '')}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${pill(leaveStatus(l))}</td></tr>`).join('')
+    : `<tr><td class="empty" colspan="11">${all.length ? 'No matches for your search.' : 'No leave recorded yet.'}</td></tr>`;
+}
+let lvPerson = null;
+function lvFill() {
+  const no = $('#lvNo').value, p = findPerson(no); lvPerson = p && !p.resigned ? p : null;
+  $('#lvName').value = lvPerson ? lvPerson.name : ''; $('#lvId').value = lvPerson ? lvPerson.idno : ''; $('#lvPhone').value = lvPerson ? lvPerson.phone : '';
+  $('#lvMsg').textContent = !no.trim() ? '' : !p ? 'No guard or management staff found with that number.' : p.resigned ? p.name + ' has resigned and cannot be given leave.' : '';
+  const hist = lvPerson ? db.leaves.filter(l => l.kind === lvPerson.kind && l.refId === lvPerson.refId).sort((a, b) => String(b.start).localeCompare(String(a.start))) : [];
+  const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? esc(v) : '—'}</strong></div>`;
+  $('#lvCard').innerHTML = lvPerson ? `<div class="lv-card"><h3>Record</h3><div class="dlist">` + row('Category', lvPerson.kind) + row('Full name', lvPerson.name) + row(lvPerson.kind === 'Guard' ? 'Guard No' : 'M/No', lvPerson.number) + row('ID No', lvPerson.idno) + row('Phone', lvPerson.phone) +
+    (lvPerson.kind === 'Guard' ? row('Assigned site', lvPerson.site) : row('Designation', lvPerson.designation)) + row('Status', lvPerson.status) + `</div>` +
+    `<h3>Leave history</h3>` + (hist.length ? `<div class="dlist">${hist.map(l => `<div class="drow"><span>${esc(l.type)}</span><strong>${fmtD(l.start)} – ${fmtD(l.end)} (${leaveStatus(l)})</strong></div>`).join('')}</div>` : '<p class="muted">No leave on record.</p>') + `</div>` : '';
+}
+document.addEventListener('input', e => {
+  if (e.target.id === 'lq') { state.q.leave = e.target.value; drawLeaves(); }
+  else if (e.target.id === 'lvNo') { lvFill(); }
+  else if (e.target.id === 'lvName') {
+    const v = e.target.value.trim().toLowerCase(), g = db.guards.find(x => (x.name + ' (' + x.idno + ')').toLowerCase() === v), s = db.staff.find(x => x.status !== 'Resigned' && (fullName(x) + ' (' + x.mno + ')').toLowerCase() === v);
+    if (g || s) { $('#lvNo').value = g ? g.idno : s.mno; lvFill(); }
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lact]'); if (!b) return;
+  if (b.dataset.lact === 'setup') {
+    const f = $('#leaveForm');
+    if (!f.type.value) return toast('Choose the type of leave first');
+    if (!lvPerson) return toast('Enter a valid Guard No or M/No first');
+    $('#lvDates').hidden = false; f.end.focus();
+  } else if (b.dataset.lact === 'cancel') $('#lvDates').hidden = true;
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'leaveForm') return; e.preventDefault();
+  const f = e.target; if (!user || !lvPerson) return toast('Enter a valid Guard No or M/No first');
+  const type = f.type.value, start = f.start.value, end = f.end.value;
+  if (!LEAVE_TYPES.includes(type)) return toast('Choose the type of leave');
+  if (!start || !end) return toast('Choose a start date and an end date');
+  if (end < start) return toast('End date cannot be before the start date');
+  if (db.leaves.some(l => l.kind === lvPerson.kind && l.refId === lvPerson.refId && !(end < l.start || start > l.end))) return toast(lvPerson.name + ' already has leave in that period');
+  db.leaves.push({ id: uid(), type, kind: lvPerson.kind, refId: lvPerson.refId, name: lvPerson.name, number: lvPerson.number, idno: lvPerson.idno, phone: lvPerson.phone, site: lvPerson.site, designation: lvPerson.designation, email: lvPerson.email || '', start, end, created: new Date().toISOString(), by: user.name });
+  save(); lvPerson = null; render(); toast('Leave saved');
+});
+
+/* ---------- Clients: contracts, agreements, renewals, contacts ---------- */
+const RENEW_WARN = 30, RENEW_LIST = 90, MAX_FILE = 2200000;
+const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+function cStatus(c) {
+  const t = today();
+  if (c.endDate && c.endDate < t) return 'Expired';
+  if (c.startDate && c.startDate > t) return 'Upcoming';
+  if (c.renewalDeadline && c.renewalDeadline < t) return 'Renewal overdue';
+  if (c.renewalDeadline && dayDiff(t, c.renewalDeadline) <= RENEW_WARN) return 'Renewal due';
+  return 'Active';
+}
+const cSites = c => c.siteId ? db.sites.filter(s => s.id === c.siteId) : db.sites.filter(s => s.clientId === c.clientId);
+const cNeed = c => cSites(c).reduce((n, s) => n + (Number(s.need) || 0), 0);
+const cGuards = c => { const cl = db.clients.find(x => x.id === c.clientId); return cl ? (cl.guardIds || []).map(id => db.guards.find(g => g.id === id)).filter(g => g && g.status !== 'Terminated') : []; };
+const cSiteLabel = c => c.siteId ? nameOf('sites', c.siteId) : 'All client sites';
+const dueText = d => { const n = dayDiff(today(), d); return n === 0 ? 'today' : n > 0 ? 'in ' + n + ' day' + (n === 1 ? '' : 's') : 'overdue by ' + (-n) + ' day' + (n === -1 ? '' : 's'); };
+const mailLink = v => v ? `<a href="mailto:${esc(v)}">${esc(v)}</a>` : '—';
+const telLink = v => v ? `<a href="tel:${esc(String(v).replace(/[^\d+]/g, ''))}">${esc(v)}</a>` : '—';
+function dataBlob(d) {
+  const i = d.indexOf(','), semi = d.indexOf(';'), mime = d.slice(5, semi > 0 && semi < i ? semi : i) || 'application/octet-stream', bin = atob(d.slice(i + 1)), a = new Uint8Array(bin.length);
+  for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
+  return new Blob([a], { type: mime });
+}
+function cFile(id, dl) {
+  const c = db.contracts.find(x => x.id === id); if (!c || !c.file) return toast('No signed agreement uploaded for this contract');
+  try {
+    const u = URL.createObjectURL(dataBlob(c.file.data));
+    if (dl) { const a = document.createElement('a'); a.href = u; a.download = c.file.name; document.body.appendChild(a); a.click(); a.remove(); }
+    else if (!window.open(u, '_blank')) toast('Your browser blocked the new tab. Use Download instead.');
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch (x) { toast('Could not open the agreement file'); }
+}
+function readAgreement(file, cb) {
+  if (!(/^(application\/pdf|image\/)/.test(file.type) || /\.(pdf|docx?|jpe?g|png|webp)$/i.test(file.name))) return toast('Upload a PDF, a Word file or a photo/scan (JPG, PNG)');
+  const fin = (d, type, name) => { if (d.length > MAX_FILE) return toast('That file is too large (about 1.5 MB maximum). Compress it or use a smaller scan'); cb({ name, type, size: file.size, data: d, at: new Date().toISOString() }); };
+  const r = new FileReader();
+  if (/^image\//.test(file.type)) {
+    r.onload = () => { const im = new Image(); im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+      fin(cv.toDataURL('image/jpeg', .8), 'image/jpeg', file.name.replace(/\.[^.]+$/, '') + '.jpg'); };
+      im.onerror = () => toast('That image could not be read'); im.src = r.result; };
+  } else r.onload = () => fin(r.result, file.type || 'application/octet-stream', file.name);
+  r.onerror = () => toast('That file could not be read');
+  r.readAsDataURL(file);
+}
+function clientsPage() {
+  const t = today(), cs = db.contracts, n = f => cs.filter(f).length, stat = (b, l, al) => `<div class="stat${al ? ' alert' : ''}"><b>${b}</b><strong>${l}</strong></div>`;
+  const due = cs.filter(c => c.endDate >= t && c.renewalDeadline && dayDiff(t, c.renewalDeadline) <= RENEW_LIST).sort((a, b) => a.renewalDeadline.localeCompare(b.renewalDeadline));
+  const dueRows = due.map(c => { const s = cStatus(c); return `<tr><td>${esc(nameOf('clients', c.clientId))}</td><td>${esc(c.number)}</td><td>${fmtD(c.renewalDeadline)}</td><td>${pill(s === 'Active' ? 'Active' : s)} <small class="muted">${esc(dueText(c.renewalDeadline))}</small></td><td>${fmtD(c.endDate)}</td><td class="acts">${can('edit') ? `<button class="btn sm primary" data-cact="crenew" data-id="${c.id}">Renew</button>` : ''}</td></tr>`; }).join('');
+  return head('clients', (can('edit') ? '<button class="btn" data-cact="ccsv">Export CSV</button>' : '') + (can('add') ? '<button class="btn" data-act="add" data-k="clients">+ Add client</button><button class="btn primary" data-cact="cadd">+ Register contract</button>' : '')) +
+    `<div class="stats">${stat(cs.length, 'Contracts')}${stat(n(c => c.startDate <= t && c.endDate >= t), 'Active contracts')}${stat(n(c => ['Renewal due', 'Renewal overdue'].includes(cStatus(c))), 'Renewals due', 1)}${stat(n(c => c.endDate < t), 'Expired')}</div>` +
+    `<section class="panel"><div class="panel-head"><h2>Renewal deadlines</h2><span class="muted">Next ${RENEW_LIST} days and overdue</span></div><div class="table-wrap"><table><thead><tr><th>Client</th><th>Contract no</th><th>Renewal deadline</th><th>Status</th><th>Expiry</th><th></th></tr></thead><tbody>${dueRows || '<tr><td class="empty" colspan="6">No renewal deadlines in the next ' + RENEW_LIST + ' days.</td></tr>'}</tbody></table></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Client contracts</h2></div><div class="toolbar"><input class="search" id="cq" type="search" placeholder="Search contracts and clients" aria-label="Search" value="${esc(state.q.clients || '')}"><span class="muted" id="ccount"></span></div><div class="table-wrap"><table><thead><tr><th>Client</th><th>Contract no</th><th>Site</th><th>Commencement</th><th>Expiry</th><th>Renewal deadline</th><th>Guards assigned</th><th>Signed agreement</th><th>Status</th><th></th></tr></thead><tbody id="crows"></tbody></table></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Clients, assignments and guards</h2></div><div class="table-wrap"><table><thead><tr><th>Client</th><th>Assignment</th><th>Area</th><th>Guards assigned</th><th>Phone</th><th>Email</th><th>Address</th><th>Contracts</th><th></th></tr></thead><tbody id="clrows"></tbody></table></div></section>`;
+}
+function drawClients() {
+  const q = (state.q.clients || '').toLowerCase(), has = v => String(v || '').toLowerCase().includes(q);
+  const cs = db.contracts.filter(c => !q || [nameOf('clients', c.clientId), c.number, cSiteLabel(c), cStatus(c), c.startDate, fmtD(c.startDate), c.endDate, fmtD(c.endDate), c.renewalDeadline, fmtD(c.renewalDeadline), c.notes, c.file && c.file.name].some(has))
+    .sort((a, b) => String(a.endDate).localeCompare(String(b.endDate)));
+  $('#ccount').textContent = cs.length + ' of ' + db.contracts.length;
+  $('#crows').innerHTML = cs.length ? cs.map(c => {
+    const g = cGuards(c).length, need = cNeed(c);
+    return `<tr><td>${esc(nameOf('clients', c.clientId))}</td><td>${esc(c.number)}</td><td>${esc(cSiteLabel(c))}</td><td>${fmtD(c.startDate)}</td><td>${fmtD(c.endDate)}</td><td>${fmtD(c.renewalDeadline)}</td><td><strong>${g}</strong>${need ? ` <small class="muted">of ${need} required</small>` : ''}</td>` +
+      `<td>${c.file ? `<button class="btn sm" data-cact="cfile" data-id="${c.id}">View</button>` : '<span class="muted">Not uploaded</span>'}</td><td>${pill(cStatus(c))}</td>` +
+      `<td class="acts"><button class="btn sm" data-cact="cview" data-id="${c.id}">Details</button> ${can('edit') ? `<button class="btn sm" data-cact="cedit" data-id="${c.id}">Edit</button> <button class="btn sm" data-cact="crenew" data-id="${c.id}">Renew</button> ` : ''}${can('delete') ? `<button class="btn sm danger" data-cact="cdel" data-id="${c.id}">Delete</button>` : ''}</td></tr>`;
+  }).join('') : `<tr><td class="empty" colspan="10">${db.contracts.length ? 'No matches for your search.' : 'No contracts yet.' + (can('add') ? ' Use “Register contract” to add the first one.' : '')}</td></tr>`;
+  const cl = db.clients.filter(c => !q || [c.name, c.assignment, c.areaId ? areaName(c.areaId) : '', c.phone, c.email, c.address].concat((c.guardIds || []).map(id => nameOf('guards', id))).some(has)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  $('#clrows').innerHTML = cl.length ? cl.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.assignment || '—')}</td><td>${esc(c.areaId ? areaName(c.areaId) : '—')}</td><td>${(c.guardIds || []).length ? ['Day', 'Night'].map(sh => { const a = (sh === 'Day' ? c.dayGuardIds : c.nightGuardIds) || []; return a.length ? '<strong>' + sh + ' (' + a.length + ')</strong><br><small class="muted">' + esc(a.map(id => nameOf('guards', id)).join(', ')) + '</small>' : ''; }).filter(Boolean).join('<br>') : '—'}</td><td>${telLink(c.phone)}</td><td>${mailLink(c.email)}</td><td>${esc(c.address || '—')}</td><td>${db.contracts.filter(x => x.clientId === c.id).length}</td>` +
+    `<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="clients" data-id="${c.id}">Edit</button> ` : ''}${can('delete') ? `<button class="btn sm danger" data-act="del" data-k="clients" data-id="${c.id}">Delete</button>` : ''}</td></tr>`).join('')
+    : `<tr><td class="empty" colspan="9">${db.clients.length ? 'No matches for your search.' : 'No clients yet.' + (can('add') ? ' Use “Add client” to enter the first one.' : '')}</td></tr>`;
+}
+function siteOpts(clientId, sel) {
+  return '<option value="">All sites of this client</option>' + db.sites.filter(s => s.clientId === clientId).map(s => `<option value="${s.id}"${s.id === sel ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+}
+function contractForm(id, renew) {
+  const c = id ? db.contracts.find(x => x.id === id) : null;
+  if (id && !c) return;
+  if (!can(c ? 'edit' : 'add')) return;
+  if (!db.clients.length) return toast('Add the client first (Add client), then register the contract');
+  state.edit = { k: 'contracts', id: id || '', renew: !!renew }; state.pendFile = null;
+  const v = k => esc(c && c[k] != null ? c[k] : ''), file = c && c.file;
+  const fileBox = lbl => `<label>${lbl}<input type="file" id="cFile" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="cFileName">${file ? 'Current file: ' + esc(file.name) + '. Choose a file to replace it.' : 'PDF, Word file or photo of the signed agreement (about 1.5 MB maximum).'}</small></label>`;
+  if (renew) {
+    $('#modalForm').innerHTML = `<h2>Renew contract</h2><p class="muted">${esc(nameOf('clients', c.clientId))}, contract ${esc(c.number)}. Currently expires ${fmtD(c.endDate)}.</p>` +
+      calField('New expiry date *', 'endDate', '', { min: addDays(c.endDate, 1) }) +
+      calField('New renewal deadline *', 'renewalDeadline', '', { maxFrom: 'endDate' }) +
+      fileBox('Renewed signed agreement (optional)') + `<label>Renewal notes<textarea name="notes" rows="2"></textarea></label>` +
+      `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save renewal</button></div>`;
+  } else {
+    $('#modalForm').innerHTML = `<h2>${c ? 'Edit contract' : 'Register client contract'}</h2>` +
+      `<label>Client *<select name="clientId" required><option value="">Select…</option>${db.clients.map(x => `<option value="${x.id}"${c && c.clientId === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` +
+      `<label>Contract number *<input name="number" required value="${v('number')}" autocomplete="off"></label>` +
+      `<label>Site covered<select name="siteId">${siteOpts(c ? c.clientId : '', c ? c.siteId : '')}</select></label>` +
+      calField('Commencement date *', 'startDate', c ? c.startDate : '') +
+      calField('Expiry date *', 'endDate', c ? c.endDate : '', { minFrom: 'startDate' }) +
+      calField('Renewal deadline *', 'renewalDeadline', c ? c.renewalDeadline : '', { minFrom: 'startDate', maxFrom: 'endDate', hint: '<small class="muted">Fills in 30 days before expiry. Change it if the contract needs more notice.</small>' }) +
+      fileBox('Signed agreement') + (file ? '<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" name="rmFile" value="1" style="width:auto"> Remove the current signed agreement</label>' : '') +
+      `<label>Notes<textarea name="notes" rows="2">${v('notes')}</textarea></label>` +
+      `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">${c ? 'Save contract' : 'Register contract'}</button></div>`;
+  }
+  $('#modal').hidden = false;
+  const first = $('#modalForm select,#modalForm input'); if (first) first.focus();
+}
+function saveContract(form) {
+  const { id, renew } = state.edit, f = form.elements, g = n => f[n] ? String(f[n].value || '').trim() : '', c = id ? db.contracts.find(x => x.id === id) : null, t = new Date().toISOString();
+  if (id && !c) return closeModal();
+  const old = c ? JSON.parse(JSON.stringify(c)) : null;
+  let msg;
+  if (renew) {
+    const end = g('endDate'), dl = g('renewalDeadline');
+    if (!end) return toast('Enter the new expiry date');
+    if (end <= c.endDate) return toast('The new expiry date must be after the current one (' + fmtD(c.endDate) + ')');
+    if (end < today()) return toast('The new expiry date is already in the past');
+    if (!dl) return toast('Enter the new renewal deadline');
+    if (dl > end) return toast('The renewal deadline must be on or before the new expiry date');
+    if (dl <= c.renewalDeadline && dl < today()) return toast('The new renewal deadline is already in the past');
+    c.history = (c.history || []).concat({ at: t, by: user.name, prevEnd: c.endDate, newEnd: end, note: g('notes') });
+    c.endDate = end; c.renewalDeadline = dl; c.renewals = (c.renewals || 0) + 1; c.updated = t; if (state.pendFile) c.file = state.pendFile;
+    msg = 'Contract renewed until ' + fmtD(end);
+  } else {
+    const o = { clientId: g('clientId'), number: g('number'), siteId: g('siteId'), startDate: g('startDate'), endDate: g('endDate'), renewalDeadline: g('renewalDeadline'), notes: g('notes') };
+    if (!db.clients.some(x => x.id === o.clientId)) return toast('Choose the client');
+    if (!o.number) return toast('Enter the contract number');
+    if (db.contracts.some(x => x.id !== id && String(x.number).toLowerCase() === o.number.toLowerCase())) return toast('Contract number ' + o.number + ' is already registered');
+    if (!o.startDate) return toast('Enter the commencement date');
+    if (!o.endDate) return toast('Enter the expiry date');
+    if (o.endDate < o.startDate) return toast('The expiry date cannot be before the commencement date');
+    if (!o.renewalDeadline) return toast('Enter the renewal deadline');
+    if (o.renewalDeadline < o.startDate || o.renewalDeadline > o.endDate) return toast('The renewal deadline must fall between the commencement and expiry dates');
+    if (o.siteId) { const s = db.sites.find(x => x.id === o.siteId); if (!s || s.clientId !== o.clientId) return toast('That site does not belong to the chosen client'); }
+    if (state.pendFile) o.file = state.pendFile; else if (f.rmFile && f.rmFile.checked) o.file = null;
+    if (c) { Object.assign(c, o, { updated: t }); if (o.file === null) delete c.file; }
+    else db.contracts.push(Object.assign({ id: uid(), history: [], renewals: 0, created: t, by: user.name }, o));
+    msg = c ? 'Contract updated' : 'Contract registered';
+  }
+  if (!save()) {
+    if (old) db.contracts[db.contracts.findIndex(x => x.id === id)] = old; else db.contracts.pop();
+    return toast('Not saved: browser storage is full. Use a smaller agreement file or delete old files.');
+  }
+  state.pendFile = null; closeModal(); render(); toast(msg);
+}
+function contractDetails(id) {
+  const c = db.contracts.find(x => x.id === id); if (!c) return;
+  const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : v}</strong></div>`, cl = db.clients.find(x => x.id === c.clientId) || {}, gs = cGuards(c), need = cNeed(c), s = cStatus(c);
+  $('#sCard').innerHTML = `<h2>Contract ${esc(c.number)}</h2><div class="dlist">` +
+    row('Client', esc(cl.name)) + row('Status', pill(s)) + row('Site covered', esc(cSiteLabel(c))) + row('Commencement date', fmtD(c.startDate)) + row('Expiry date', fmtD(c.endDate)) +
+    row('Renewal deadline', fmtD(c.renewalDeadline) + (c.endDate >= today() && c.renewalDeadline ? ' <small class="muted">(' + esc(dueText(c.renewalDeadline)) + ')</small>' : '')) +
+    row('Guards assigned', gs.length + (need ? ' of ' + need + ' required' : '')) + (gs.length ? row('Guards', esc(gs.map(g => g.name).join(', '))) : '') +
+    row('Signed agreement', c.file ? esc(c.file.name) + '<br><button type="button" class="btn sm" data-cact="cfile" data-id="' + c.id + '">Open</button> <button type="button" class="btn sm" data-cact="cdl" data-id="' + c.id + '">Download</button>' : 'Not uploaded') +
+    row('Times renewed', c.renewals || 0) + row('Notes', esc(c.notes)) + `</div>` +
+    `<h3 style="font-size:14px;margin-top:6px">Client information</h3><div class="dlist">${row('Assignment', esc(cl.assignment))}${row('Area', esc(cl.areaId ? areaName(cl.areaId) : ''))}${row('Phone', telLink(cl.phone))}${row('Email', mailLink(cl.email))}${row('Address', esc(cl.address))}</div>` +
+    ((c.history || []).length ? `<h3 style="font-size:14px;margin-top:6px">Renewal history</h3><div class="dlist">${c.history.slice().reverse().map(h => `<div class="drow"><span>${esc(new Date(h.at).toLocaleDateString('en-GB'))} by ${esc(h.by)}</span><strong>${fmtD(h.prevEnd)} → ${fmtD(h.newEnd)}${h.note ? '<br><small class="muted">' + esc(h.note) + '</small>' : ''}</strong></div>`).join('')}</div>` : '') +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${can('edit') ? `<button type="button" class="btn" data-cact="cedit" data-id="${c.id}">Edit</button><button type="button" class="btn primary" data-cact="crenew" data-id="${c.id}">Renew</button>` : ''}</div>`;
+  $('#sModal').hidden = false;
+}
+function ccsv() {
+  const rows = [['Client', 'Contract no', 'Site', 'Commencement date', 'Expiry date', 'Renewal deadline', 'Guards assigned', 'Guards required', 'Status', 'Signed agreement', 'Times renewed', 'Assignment', 'Area', 'Phone', 'Email', 'Notes']]
+    .concat(db.contracts.map(c => { const cl = db.clients.find(x => x.id === c.clientId) || {}; return [cl.name, c.number, cSiteLabel(c), c.startDate, c.endDate, c.renewalDeadline, cGuards(c).length, cNeed(c), cStatus(c), c.file ? c.file.name : '', c.renewals || 0, cl.assignment, cl.areaId ? areaName(cl.areaId) : '', cl.phone, cl.email, c.notes]; }));
+  download(`crest-contracts-${today()}.csv`, rows.map(r => r.map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cact]'); if (!b || !user) return;
+  const a = b.dataset.cact, id = b.dataset.id;
+  if (a === 'cadd') contractForm();
+  else if (a === 'cedit') { $('#sModal').hidden = true; contractForm(id); }
+  else if (a === 'crenew') { $('#sModal').hidden = true; contractForm(id, true); }
+  else if (a === 'cview') contractDetails(id);
+  else if (a === 'cfile') cFile(id, false);
+  else if (a === 'cdl') cFile(id, true);
+  else if (a === 'ccsv') ccsv();
+  else if (a === 'cdel') {
+    const c = db.contracts.find(x => x.id === id); if (!c || !can('delete')) return;
+    if (confirm('Delete contract ' + c.number + ' for ' + nameOf('clients', c.clientId) + '? The signed agreement stored with it is deleted too. This cannot be undone.')) { db.contracts = db.contracts.filter(x => x.id !== id); save(); render(); toast('Contract deleted'); }
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'cq') { state.q.clients = e.target.value; drawClients(); } });
+document.addEventListener('change', e => {
+  if (!state.edit || state.edit.k !== 'contracts') return;
+  const f = $('#modalForm').elements, n = e.target.name;
+  if (e.target.id === 'cFile') { const fl = e.target.files[0]; if (fl) readAgreement(fl, d => { state.pendFile = d; $('#cFileName').textContent = 'Ready to save: ' + d.name; }); e.target.value = ''; }
+  else if (n === 'clientId') f.siteId.innerHTML = siteOpts(e.target.value, '');
+  else if (n === 'renewalDeadline') e.target.dataset.manual = '1';
+  else if (n === 'endDate' && !state.edit.renew && f.renewalDeadline && (!f.renewalDeadline.value || !f.renewalDeadline.dataset.manual) && e.target.value) {
+    let d = addDays(e.target.value, -30); if (f.startDate.value && d < f.startDate.value) d = f.startDate.value; f.renewalDeadline.value = d; calSync(f.renewalDeadline);
+  }
+});
+
+/* ---------- Client assignments, guards and assignment history ---------- */
+const curRec = gid => db.gassign.filter(r => r.guardId === gid && !r.to).sort((a, b) => String(b.from).localeCompare(String(a.from)))[0] || null;
+const curText = gid => { const r = curRec(gid); return r ? r.assignment + ' (' + r.clientName + ')' : ''; };
+const gHist = gid => db.gassign.filter(r => r.guardId === gid).sort((a, b) => String(b.from).localeCompare(String(a.from)) || (a.to ? 0 : -1));
+const gHistText = gid => gHist(gid).map(r => [r.assignment, r.clientName, r.areaName].join(' ')).join(' ').toLowerCase();
+const closeRec = (gid, cid) => db.gassign.forEach(r => { if (r.guardId === gid && r.clientId === cid && !r.to) r.to = today(); });
+const supOfArea = id => db.staff.filter(s => s.areaId === id && s.status !== 'Resigned');
+function histItems(gid) {
+  const h = gHist(gid);
+  return h.length ? `<div class="dlist">${h.map(r => `<div class="drow"><span>${esc(r.assignment)}<br><small>${esc(r.clientName)}${r.shift ? ' · ' + r.shift + ' shift' : ''}${r.areaName && r.areaName !== '—' ? ' · ' + esc(r.areaName) : ''}</small></span><strong>${fmtD(r.from)} – ${r.to ? fmtD(r.to) : 'Present'}${r.to ? '' : '<br>' + pill('Current')}</strong></div>`).join('')}</div>` : '<p class="muted">No client assignment recorded yet.</p>';
+}
+function guardDetails(id) {
+  const g = db.guards.find(x => x.id === id); if (!g) return;
+  const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : v}</strong></div>`, r = curRec(id), cl = r ? db.clients.find(x => x.id === r.clientId) : null;
+  const sups = cl && cl.areaId ? supOfArea(cl.areaId).map(s => fullName(s) + (s.shift ? ' (' + s.shift + ')' : '')) : [];
+  $('#sCard').innerHTML = `<h2>${esc(g.name)}</h2><div class="dlist">` + row('Guard number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Status', pill(g.status)) +
+    row('Current assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '') + `</div>` +
+    `<h3 style="font-size:14px;margin-top:6px">All assignments</h3>` + histItems(id) + shiftHistHtml(id) + `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false;
+}
+function guardHistPanels(rows) {
+  return rows.map(g => `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Assignments: ${esc(g.name)} (${esc(g.idno)})</h2></div>${histItems(g.id)}</section>`).join('');
+}
+function guardBox(shift, c, sel) {
+  const sfx = shift === 'Day' ? 'D' : 'N', items = db.guards.filter(g => { if (g.status === 'Terminated' && !sel.has(g.id)) return false; const r = curRec(g.id); return !r || (r.shift || 'Day') === shift; })
+    .sort((a, b) => String(a.name).localeCompare(String(b.name))).map(g => {
+      const r = curRec(g.id), here = r && c && r.clientId === c.id, hint = r && !here ? ' <small class="muted">· now at ' + esc(r.assignment) + '</small>' : '';
+      return `<label class="cg-item" data-t="${esc((g.name + ' ' + g.idno).toLowerCase())}" style="display:flex;gap:8px;align-items:center;font-weight:400;padding:5px 0"><input type="checkbox" name="gid${sfx}" value="${g.id}" style="width:auto"${sel.has(g.id) ? ' checked' : ''}><span>${esc(g.name)} (${esc(g.idno)})${hint}<small class="muted cg-note"></small></span></label>`;
+    }).join('');
+  return `<label>${shift} shift guards<input type="search" id="cgq${sfx}" data-box="cgbox${sfx}" placeholder="Search ${shift.toLowerCase()} shift guards" autocomplete="off"></label>` +
+    `<div style="max-height:180px;overflow:auto;border:1px solid #cfd7e4;padding:2px 10px;background:#fff" id="cgbox${sfx}">${items || '<p class="muted">No guards available for the ' + shift.toLowerCase() + ' shift.</p>'}</div><small class="muted" id="cgcount${sfx}"></small>`;
+}
+function syncShiftBoxes() {
+  const ch = s => new Set([...document.querySelectorAll('#cgbox' + s + ' input:checked')].map(i => i.value));
+  [['D', 'N', 'night'], ['N', 'D', 'day']].forEach(([a, b, other]) => {
+    const o = ch(b);
+    document.querySelectorAll('#cgbox' + a + ' input').forEach(i => { const off = o.has(i.value), l = i.closest('label'); i.disabled = off; l.style.opacity = off ? .45 : 1; l.querySelector('.cg-note').textContent = off ? ' · chosen for ' + other + ' shift' : ''; });
+  });
+  ['D', 'N'].forEach(s => { const el = $('#cgcount' + s); if (el) el.textContent = ch(s).size + ' selected'; });
+}
+function clientForm(id) {
+  const c = id ? db.clients.find(x => x.id === id) : null;
+  if (id && !c) return;
+  if (!can(c ? 'edit' : 'add')) return;
+  state.edit = { k: 'clients', id: id || '' };
+  const names = c ? (c.names && c.names.length ? c.names : [c.name]) : [''], selD = new Set(c ? c.dayGuardIds || [] : []), selN = new Set(c ? c.nightGuardIds || [] : []);
+  const rowN = (v, first) => first ? `<label>Client name *<input name="cname" required maxlength="80" value="${esc(v)}" autocomplete="off"></label>` : `<div class="cn-row" style="display:flex;gap:6px"><input name="cname" maxlength="80" value="${esc(v)}" placeholder="Another client name" autocomplete="off" style="flex:1"><button type="button" class="btn sm" data-cact="cnrm" aria-label="Remove this client name">×</button></div>`;
+  $('#modalForm').innerHTML = `<h2>${c ? 'Edit client' : 'Add client'}</h2><div id="cnames">${names.map((n, i) => rowN(n, i === 0)).join('')}</div><div><button type="button" class="btn sm" data-cact="cnadd">+ Add another client</button></div>` +
+    `<label>Assignment *<input name="assignment" required maxlength="100" value="${esc(c ? c.assignment || '' : '')}" autocomplete="off" placeholder="e.g. Main gate and perimeter"></label>` +
+    `<label>Phone<input name="phone" type="tel" value="${esc(c ? c.phone || '' : '')}" autocomplete="off"></label>` +
+    `<label>Email<input name="email" type="email" value="${esc(c ? c.email || '' : '')}" autocomplete="off"></label>` +
+    `<label>Address<textarea name="address" rows="2">${esc(c ? c.address || '' : '')}</textarea></label>` +
+    `<label>Area where the assignment is *<span class="selbox"><select name="areaId" required><option value="">${db.areas.length ? 'Select area…' : 'No areas yet. Add them under Area first'}</option>${db.areas.map(a => `<option value="${a.id}"${c && c.areaId === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label>` +
+    guardBox('Day', c, selD) + guardBox('Night', c, selN) +
+    `<small class="muted">A guard can be on one shift of one assignment. Guards already on a day shift are listed only under Day shift, and night guards only under Night shift. To change a guard's shift, remove him from his current assignment first.</small>` +
+    `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save client</button></div>`;
+  $('#modal').hidden = false; syncShiftBoxes(); $('#modalForm input').focus();
+}
+function saveClient(form) {
+  const { id } = state.edit, fd = new FormData(form), g = n => String(fd.get(n) || '').trim(), c = id ? db.clients.find(x => x.id === id) : null;
+  if (id && !c) return closeModal();
+  const names = [...new Set(fd.getAll('cname').map(s => String(s).trim()).filter(Boolean))];
+  if (!names.length) return toast('Enter the client name');
+  const low = names.map(n => n.toLowerCase()), clash = db.clients.find(x => x.id !== id && (x.names && x.names.length ? x.names : [x.name]).some(n => low.includes(String(n).toLowerCase())));
+  if (clash) return toast('A client named ' + clash.name + ' is already registered');
+  if (!g('assignment')) return toast('Enter the assignment');
+  if (!db.areas.length) return toast('Add the areas under Area first');
+  if (!db.areas.some(a => a.id === g('areaId'))) return toast('Choose the area where the assignment is');
+  const ok = x => db.guards.some(y => y.id === x), dayIds = [...new Set(fd.getAll('gidD').map(String))].filter(ok), nightIds = [...new Set(fd.getAll('gidN').map(String))].filter(ok);
+  const both = dayIds.find(x => nightIds.includes(x)); if (both) return toast(nameOf('guards', both) + ' cannot be on both the day shift and the night shift');
+  for (const [sh, ids] of [['Day', dayIds], ['Night', nightIds]]) { const bad = ids.find(x => { const r = curRec(x); return r && (r.shift || 'Day') !== sh; }); if (bad) return toast(nameOf('guards', bad) + ' is on the ' + (sh === 'Day' ? 'night' : 'day') + ' shift. Remove him from that assignment first to change his shift.'); }
+  const gids = dayIds.concat(nightIds), snap = JSON.stringify({ clients: db.clients, gassign: db.gassign }), t = new Date().toISOString(), moved = [];
+  const rec = c || { id: uid(), created: t, by: user.name, guardIds: [] }, prev = rec.guardIds || [];
+  Object.assign(rec, { names, name: names.join(' / '), assignment: g('assignment'), phone: g('phone'), email: g('email'), address: g('address'), areaId: g('areaId'), guardIds: gids, dayGuardIds: dayIds, nightGuardIds: nightIds, updated: t });
+  if (!c) db.clients.push(rec);
+  prev.filter(x => !gids.includes(x)).forEach(gid => closeRec(gid, rec.id));
+  gids.filter(x => !prev.includes(x)).forEach(gid => {
+    const cur = curRec(gid);
+    if (cur && cur.clientId !== rec.id) { closeRec(gid, cur.clientId); const oc = db.clients.find(x => x.id === cur.clientId); if (oc) ['guardIds', 'dayGuardIds', 'nightGuardIds'].forEach(k => { oc[k] = (oc[k] || []).filter(x => x !== gid); }); moved.push(nameOf('guards', gid)); }
+    if (!db.gassign.some(r => r.guardId === gid && r.clientId === rec.id && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: rec.id, clientName: rec.name, assignment: rec.assignment, areaName: areaName(rec.areaId), shift: nightIds.includes(gid) ? 'Night' : 'Day', from: today(), to: '', by: user.name });
+  });
+  db.gassign.forEach(r => { if (r.clientId === rec.id && !r.to) { r.clientName = rec.name; r.assignment = rec.assignment; r.areaName = areaName(rec.areaId); } });
+  if (!save()) { const o = JSON.parse(snap); db.clients = o.clients; db.gassign = o.gassign; return toast('Not saved: browser storage is full.'); }
+  closeModal(); render(); toast((c ? 'Client updated' : 'Client added') + (moved.length ? '. Moved from their previous assignment: ' + moved.join(', ') : ''));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cact]'); if (!b || !user) return;
+  const a = b.dataset.cact;
+  if (a === 'cnadd') { const d = document.createElement('div'); d.innerHTML = '<div class="cn-row" style="display:flex;gap:6px"><input name="cname" maxlength="80" placeholder="Another client name" autocomplete="off" style="flex:1"><button type="button" class="btn sm" data-cact="cnrm" aria-label="Remove this client name">×</button></div>'; $('#cnames').appendChild(d.firstChild); $('#cnames').lastChild.querySelector('input').focus(); }
+  else if (a === 'cnrm') b.closest('.cn-row').remove();
+  else if (a === 'gdet') guardDetails(b.dataset.id);
+});
+document.addEventListener('input', e => {
+  if (!e.target.dataset || !e.target.dataset.box) return;
+  const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#' + e.target.dataset.box + ' .cg-item').forEach(l => { l.hidden = !!q && !l.dataset.t.includes(q); });
+});
+document.addEventListener('change', e => { if (e.target.name === 'gidD' || e.target.name === 'gidN') syncShiftBoxes(); });
+
+/* ---------- Shift dashboard (Day and Night lists, change shift, shift history) ---------- */
+const shiftOf = gid => { const r = curRec(gid); if (r) return r.shift || 'Day'; const d = permDep(gid); if (d && d.shift) return d.shift; const g = db.guards.find(x => x.id === gid); return g && g.shift ? g.shift : 'Day'; };
+const shiftLog = gid => ((db.guards.find(x => x.id === gid) || {}).shiftLog || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+const shiftSince = gid => { const l = shiftLog(gid)[0], r = curRec(gid); if (l && l.to === shiftOf(gid)) return l.date; return r ? r.from : ''; };
+const shiftGuards = () => db.guards.filter(g => g.status !== 'Terminated').sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const gMatch = (g, q) => !q || [g.name, g.idno, g.phone, curText(g.id)].join(' ').toLowerCase().includes(q);
+function shiftBand(s) {
+  return `<section class="panel sh-band ${s.toLowerCase()}" style="margin-bottom:14px"><div class="panel-head"><h2>${s.toUpperCase()} SHIFT</h2><span class="pill ${s === 'Day' ? 'warning' : 'info'}" id="shn${s}"></span></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>Guard</th><th>Guard no</th><th>Current assignment</th><th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
+}
+function shiftPage() {
+  return head('shifts', can('edit') ? '<button class="btn primary" data-shact="open">Change shift</button>' : '') +
+    `<div class="panel" style="margin-bottom:14px"><div class="toolbar" style="margin:0"><input class="search" id="shq" type="search" placeholder="Search guards by name, number or assignment" aria-label="Search guards" autocomplete="off" value="${esc(state.q.shifts || '')}"><span class="muted" id="shcount"></span></div></div>` +
+    shiftBand('Day') + shiftBand('Night');
+}
+function drawShifts() {
+  const q = (state.q.shifts || '').trim().toLowerCase(), all = shiftGuards(); let shown = 0;
+  SHIFTS.forEach(s => {
+    const gs = all.filter(g => shiftOf(g.id) === s && gMatch(g, q)); shown += gs.length;
+    $('#shn' + s).textContent = gs.length + ' guard' + (gs.length === 1 ? '' : 's');
+    $('#shb' + s).innerHTML = gs.length ? gs.map(g => `<tr><td><button type="button" class="lnk" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button></td><td>${esc(g.idno)}</td><td>${esc(curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '—'))}</td><td>${pill(g.status)}</td><td>${fmtD(shiftSince(g.id))}</td></tr>`).join('')
+      : `<tr><td class="empty" colspan="5">${q ? 'No ' + s.toLowerCase() + ' shift guards match your search.' : 'No guards on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
+  });
+  $('#shcount').textContent = q ? shown + ' of ' + all.length + ' guards' : all.length + ' guards';
+}
+function shiftLayer() {
+  if (!can('edit')) return;
+  $('#sCard').innerHTML = `<h2>Change shift</h2><p class="muted">Search the guard, then press Change shift. He moves from Day to Night (or Night to Day) and the change is saved on his details with the date.</p>` +
+    `<input class="search" id="csq" type="search" placeholder="Search guard by name, number or assignment" aria-label="Search guards" autocomplete="off" style="width:100%"><div id="cslist" class="cs-list"></div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false; drawChangeList(); $('#csq').focus();
+}
+function drawChangeList() {
+  const box = $('#cslist'); if (!box) return;
+  const q = ($('#csq').value || '').trim().toLowerCase(), gs = shiftGuards().filter(g => gMatch(g, q)), top = box.scrollTop;
+  box.innerHTML = gs.length ? gs.map(g => {
+    const s = shiftOf(g.id), o = s === 'Day' ? 'Night' : 'Day', cur = curText(g.id);
+    return `<div class="cs-row"><div class="grow"><strong>${esc(g.name)}</strong><small class="muted">${esc(g.idno)}${cur ? ' · ' + esc(cur) : ''}</small></div><span class="pill ${s === 'Day' ? 'warning' : 'info'}">${s}</span><button type="button" class="btn sm primary" data-shact="do" data-id="${g.id}" title="Move to ${o} shift">Change shift</button></div>`;
+  }).join('') : '<p class="empty">No guards match your search.</p>';
+  box.scrollTop = top;
+}
+function changeShift(gid) {
+  const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
+  const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day', d = today(), t = new Date().toISOString();
+  const snap = JSON.stringify({ guards: db.guards, gassign: db.gassign, clients: db.clients, deployment: db.deployment, depHistory: db.depHistory });
+  const r = curRec(gid);
+  if (r) {
+    if (r.from === d) r.shift = to;
+    else { r.to = d; db.gassign.push({ id: uid(), guardId: gid, clientId: r.clientId, clientName: r.clientName, assignment: r.assignment, areaName: r.areaName, shift: to, from: d, to: '', by: user.name }); }
+    const c = db.clients.find(x => x.id === r.clientId);
+    if (c) { c.dayGuardIds = (c.dayGuardIds || []).filter(x => x !== gid); c.nightGuardIds = (c.nightGuardIds || []).filter(x => x !== gid); (to === 'Day' ? c.dayGuardIds : c.nightGuardIds).push(gid); }
+  }
+  const dp = permDep(gid); if (dp) { const old = Object.assign({}, dp); dp.shift = to; dp.updated = t; logDep('Updated', dp, old); }
+  g.shift = to; g.shiftLog = (g.shiftLog || []).concat({ id: uid(), from, to, date: d, at: t, by: user.name });
+  if (!save()) { const o = JSON.parse(snap); Object.assign(db, o); return; }
+  drawChangeList(); render(); toast(g.name + ' moved from ' + from + ' to ' + to + ' shift on ' + fmtD(d));
+}
+function shiftHistHtml(gid) {
+  const l = shiftLog(gid);
+  return `<h3 style="font-size:14px;margin-top:6px">Shift changes</h3>` + (l.length ? `<div class="dlist">${l.map(x => `<div class="drow"><span>${esc(x.from)} → ${esc(x.to)} shift<br><small>by ${esc(x.by)}</small></span><strong>${fmtD(x.date)}</strong></div>`).join('')}</div>` : '<p class="muted">No shift change recorded yet.</p>');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-shact]'); if (!b || !user) return;
+  if (b.dataset.shact === 'open') shiftLayer(); else if (b.dataset.shact === 'do') changeShift(b.dataset.id);
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'shq') { state.q.shifts = e.target.value; drawShifts(); } else if (e.target.id === 'csq') drawChangeList();
+});
+
+/* ---------- Area and assignment details (clickable Areas list) ---------- */
+const clientGuards = (c, ids) => (ids || []).map(id => db.guards.find(g => g.id === id)).filter(Boolean);
+function guardLine(g, c) {
+  const r = curRec(g.id), since = r && r.clientId === c.id ? r.from : '';
+  return `<div class="drow"><span><button type="button" class="lnk inline" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button><br><small>${esc(g.idno)}${g.phone ? ' · ' + esc(g.phone) : ''}</small></span><strong>${since ? 'Since ' + fmtD(since) : ''}</strong></div>`;
+}
+function guardBlock(label, gs, c) {
+  return `<h3 style="font-size:14px;margin-top:6px">${label} (${gs.length})</h3>` + (gs.length ? `<div class="dlist">${gs.map(g => guardLine(g, c)).join('')}</div>` : '<p class="muted">No guards signed on this shift.</p>');
+}
+function assignmentDetails(cid, fromArea) {
+  const c = db.clients.find(x => x.id === cid); if (!c) return;
+  const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : v}</strong></div>`;
+  const day = clientGuards(c, c.dayGuardIds), night = clientGuards(c, c.nightGuardIds), sup = c.areaId ? supOfArea(c.areaId) : [];
+  const cons = db.contracts.filter(x => x.clientId === c.id);
+  $('#sCard').innerHTML = `<h2>${esc(c.assignment || 'Assignment')}</h2><div class="dlist">` +
+    row('Client', esc(c.name)) + row('Area', esc(c.areaId ? areaName(c.areaId) : '')) + row('Area supervisor', sup.length ? esc(sup.map(s => fullName(s) + (s.shift ? ' (' + s.shift + ')' : '')).join(', ')) : '') +
+    row('Phone', telLink(c.phone)) + row('Email', mailLink(c.email)) + row('Address', esc(c.address)) +
+    row('Contract', cons.length ? cons.map(x => esc(x.number) + ' ' + pill(cStatus(x))).join('<br>') : '') +
+    row('Guards signed on this assignment', day.length + night.length) + `</div>` +
+    guardBlock('Day shift guards', day, c) + guardBlock('Night shift guards', night, c) +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${fromArea && c.areaId ? `<button type="button" class="btn primary" data-aarea="${c.areaId}">← Back to area</button>` : ''}</div>`;
+  $('#sModal').hidden = false; $('#sCard').scrollTop = 0;
+}
+function areaDetails(id) {
+  const a = db.areas.find(x => x.id === id); if (!a) return;
+  const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : v}</strong></div>`;
+  const cl = db.clients.filter(c => c.areaId === id), sup = supOfArea(id), all = new Set();
+  cl.forEach(c => (c.guardIds || []).forEach(x => all.add(x)));
+  $('#sCard').innerHTML = `<h2>${esc(a.name)} area</h2><div class="dlist">` + row('Assignments', cl.length) + row('Guards signed in this area', all.size) +
+    row('Area supervisor', sup.length ? sup.map(s => esc(fullName(s)) + (s.shift ? ' (' + esc(s.shift) + ')' : '')).join('<br>') : '') + `</div>` +
+    `<h3 style="font-size:14px;margin-top:6px">Assignments in this area</h3>` +
+    (cl.length ? cl.map(c => {
+      const day = clientGuards(c, c.dayGuardIds), night = clientGuards(c, c.nightGuardIds), nm = l => l.length ? esc(l.map(g => g.name).join(', ')) : '<span class="muted">none</span>';
+      return `<div class="dlist" style="margin-bottom:10px"><div class="drow"><span><strong style="color:var(--text)">${esc(c.assignment || '—')}</strong><br><small>${esc(c.name)}</small></span><button type="button" class="btn sm" data-aasg="${c.id}" data-from="1">Open</button></div>` +
+        `<div class="drow"><span>Day shift (${day.length})</span><strong>${nm(day)}</strong></div><div class="drow"><span>Night shift (${night.length})</span><strong>${nm(night)}</strong></div></div>`;
+    }).join('') : '<p class="muted">No assignments in this area yet.</p>') +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false; $('#sCard').scrollTop = 0;
+}
+document.addEventListener('click', e => {
+  if (!user || state.page !== 'areas' && !e.target.closest('#sCard')) return;
+  const back = e.target.closest('[data-aarea]'); if (back) return areaDetails(back.dataset.aarea);
+  const asg = e.target.closest('[data-aasg]'); if (asg) return assignmentDetails(asg.dataset.aasg, asg.dataset.from === '1' || !!asg.closest('tr'));
+  if (e.target.closest('#sCard')) return;
+  const sp = e.target.closest('[data-asup]'); if (sp) { const s = db.staff.find(x => x.id === sp.dataset.asup); if (s) staffDetails(s); return; }
+  if (e.target.closest('[data-sact]')) return;
+  const row = e.target.closest('tr[data-aopen]'); if (row) areaDetails(row.dataset.aopen);
+});
+
+/* ---------- Digital calendar (date picker) ---------- */
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], WDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const isoD = (y, m, d) => y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+const longD = d => { if (!d) return ''; const x = new Date(d + 'T00:00:00'); return isNaN(x) ? d : x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }); };
+const CAL_ICO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+function calField(label, name, val, o) {
+  o = o || {};
+  return `<div class="fld cal-field" data-cf="${name}" data-min="${esc(o.min || '')}" data-max="${esc(o.max || '')}" data-minfrom="${o.minFrom || ''}" data-maxfrom="${o.maxFrom || ''}"><span class="flbl">${label}</span><input type="hidden" name="${name}" value="${esc(val || '')}">` +
+    `<button type="button" class="cal-open" data-cal="toggle" aria-expanded="false"${o.ro ? ' disabled' : ''} aria-label="${esc(label.replace(' *', ''))}: choose date"><span class="cal-ico">${CAL_ICO}</span><span class="cal-txt${val ? '' : ' ph'}">${val ? esc(longD(val)) : 'Select date'}</span></button><div class="cal-pop" hidden></div>${o.hint || ''}</div>`;
+}
+function calSync(inp) { const box = inp && inp.closest('.cal-field'); if (!box) return; const t = box.querySelector('.cal-txt'); t.textContent = inp.value ? longD(inp.value) : 'Select date'; t.classList.toggle('ph', !inp.value); }
+function calLimits(box) {
+  const f = box.closest('form'), rd = n => n && f.elements[n] ? f.elements[n].value : '';
+  let min = box.dataset.min, max = box.dataset.max; const a = rd(box.dataset.minfrom), b = rd(box.dataset.maxfrom);
+  if (a && (!min || a > min)) min = a; if (b && (!max || b < max)) max = b; return { min, max };
+}
+function calDraw(box, y, m) {
+  const pop = box.querySelector('.cal-pop'), val = box.querySelector('input').value, { min, max } = calLimits(box), t = today();
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate(), cy = new Date().getFullYear();
+  let cells = '<span></span>'.repeat(lead);
+  for (let d = 1; d <= days; d++) {
+    const s = isoD(y, m, d), off = (min && s < min) || (max && s > max);
+    cells += `<button type="button" class="cal-day${s === val ? ' sel' : ''}${s === t ? ' today' : ''}" data-cal="pick" data-d="${s}"${off ? ' disabled' : ''} aria-label="${esc(longD(s))}"${s === val ? ' aria-pressed="true"' : ''}>${d}</button>`;
+  }
+  let y0 = Math.min(cy - 3, y), y1 = Math.max(cy + 12, y), ys = ''; for (let i = y0; i <= y1; i++) ys += `<option${i === y ? ' selected' : ''}>${i}</option>`;
+  pop.innerHTML = `<div class="cal-head"><button type="button" class="cal-nav" data-cal="prev" aria-label="Previous month">‹</button>` +
+    `<span class="selbox"><select data-cal="mon" aria-label="Month">${MONTHS.map((n, i) => `<option value="${i}"${i === m ? ' selected' : ''}>${n}</option>`).join('')}</select></span>` +
+    `<span class="selbox"><select data-cal="yr" aria-label="Year">${ys}</select></span><button type="button" class="cal-nav" data-cal="next" aria-label="Next month">›</button></div>` +
+    `<div class="cal-wd">${WDAYS.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells}</div>` +
+    `<div class="cal-foot"><button type="button" class="btn sm" data-cal="today">Today</button><button type="button" class="btn sm" data-cal="clear">Clear</button><button type="button" class="btn sm" data-cal="close">Close</button></div>`;
+  box.dataset.y = y; box.dataset.m = m;
+}
+function calClose(box) { box.querySelector('.cal-pop').hidden = true; box.querySelector('.cal-open').setAttribute('aria-expanded', 'false'); }
+function calSet(box, v) { const inp = box.querySelector('input'); inp.value = v; calSync(inp); inp.dispatchEvent(new Event('change', { bubbles: true })); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cal]'); if (!b) return;
+  const box = b.closest('.cal-field'); if (!box) return;
+  const a = b.dataset.cal, y = +box.dataset.y, m = +box.dataset.m;
+  if (a === 'toggle') {
+    const open = !box.querySelector('.cal-pop').hidden;
+    document.querySelectorAll('.cal-field').forEach(calClose);
+    if (open) return;
+    const v = box.querySelector('input').value, { min, max } = calLimits(box); let s = v || (min && min > today() ? min : today()); if (!v && max && s > max) s = max;
+    calDraw(box, +s.slice(0, 4), +s.slice(5, 7) - 1); box.querySelector('.cal-pop').hidden = false; b.setAttribute('aria-expanded', 'true');
+  } else if (a === 'prev' || a === 'next') { const d = new Date(y, m + (a === 'next' ? 1 : -1), 1); calDraw(box, d.getFullYear(), d.getMonth()); }
+  else if (a === 'pick') { calSet(box, b.dataset.d); calClose(box); }
+  else if (a === 'today') { const t = today(), { min, max } = calLimits(box); if ((min && t < min) || (max && t > max)) return toast('Today is outside the dates allowed here'); calSet(box, t); calClose(box); }
+  else if (a === 'clear') { calSet(box, ''); calDraw(box, y, m); }
+  else if (a === 'close') { calClose(box); box.querySelector('.cal-open').focus(); }
+});
+document.addEventListener('change', e => {
+  const s = e.target.closest && e.target.closest('select[data-cal]'); if (!s) return;
+  const box = s.closest('.cal-field'); if (!box) return;
+  calDraw(box, +box.querySelector('select[data-cal="yr"]').value, +box.querySelector('select[data-cal="mon"]').value);
+});
+
+/* ---------- Training Manager portal ---------- */
+const trStats = () => {
+  const emp = db.guards.filter(g => g.status !== 'Terminated'), ids = new Set(emp.map(g => g.id));
+  const trained = new Set(db.trAttendance.filter(a => (a.status === 'Present' || a.status === 'Late') && ids.has(a.guardId)).map(a => a.guardId)).size;
+  return { total: emp.length, trained, awaiting: Math.max(0, emp.length - trained),
+    upcoming: db.trSchedule.filter(x => x.status === 'Scheduled').length, done: doneSessions().length };
+};
+function trDash() {
+  const t = trStats(), box = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+  const btn = (x, a) => `<button class="dsh-btn" ${a}>${x}</button>`;
+  const btns = (can('add') ? btn('ADD TRAINEE', 'data-act="add" data-k="trainees"') : '') + btn('ATTENDANCE', 'data-page="trRegister"');
+  const tr = db.trainees, byProg = {};
+  tr.forEach(x => { const n = x.programmeId ? nameOf('trProgrammes', x.programmeId) : 'Not yet assigned'; (byProg[n] = byProg[n] || []).push(x); });
+  const cnt = (a, st) => a.filter(x => x.status === st).length;
+  const prow = Object.keys(byProg).sort().map(n => `<tr><td>${esc(n)}</td><td>${byProg[n].length}</td><td>${cnt(byProg[n], 'In training')}</td><td>${cnt(byProg[n], 'Completed')}</td><td>${cnt(byProg[n], 'Withdrawn')}</td></tr>`).join('')
+    + (tr.length ? `<tr style="font-weight:700"><td>TOTAL</td><td>${tr.length}</td><td>${cnt(tr, 'In training')}</td><td>${cnt(tr, 'Completed')}</td><td>${cnt(tr, 'Withdrawn')}</td></tr>` : '<tr><td colspan="5">No trainees yet. Press ADD TRAINEE to register the first one.</td></tr>');
+  const days = x => x ? Math.max(0, Math.floor((Date.now() - new Date(x + 'T00:00:00')) / 864e5)) : '';
+  const rec = tr.slice().sort((a, b) => String(b.recruited || '').localeCompare(String(a.recruited || '')) || String(b.created || '').localeCompare(String(a.created || ''))).slice(0, 8).map(r =>
+    `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '')}</td><td>${esc(r.phone || '')}</td><td>${esc(r.programmeId ? nameOf('trProgrammes', r.programmeId) : '—')}</td><td>${esc(r.recruited || '')}</td><td>${days(r.recruited)}</td></tr>`).join('') || '<tr><td colspan="6">No trainees recruited yet</td></tr>';
+  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">TRAINING DASHBOARD</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
+    `<div class="dsh-cards tr5">${box('TOTAL EMPLOYEES', t.total)}${box('EMPLOYEES TRAINED', t.trained)}${box('AWAITING TRAINING', t.awaiting)}${box('UPCOMING TRAINING SESSIONS', t.upcoming)}<button type=\"button\" class=\"dsh-card dsh-card-btn\" data-page=\"trCompleted\" aria-label=\"Open completed training programmes\"><span class=\"dsh-lbl\">COMPLETED TRAINING PROGRAMMES</span><div class=\"dsh-num\">${t.done}</div><span class=\"dsh-open\">OPEN ›</span></button></div>` +
+    `<div class="dsh-btns">${btns}</div>` +
+    `<div class="dsh-sec">SEARCH TRAINEE</div><div class="dsh-search"><label for="dq">TRAINEE NAME / ID NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` +
+    `<div class="dsh-sec">TOTAL TRAINEES</div><div class="dsh-tbl"><table><thead><tr><th>PROGRAMME</th><th>TOTAL TRAINEES</th><th>IN TRAINING</th><th>COMPLETED</th><th>WITHDRAWN</th></tr></thead><tbody>${prow}</tbody></table></div>` +
+    `<div class="dsh-sec">RECENT TRAINEES RECRUITED</div><div class="dsh-tbl"><table><thead><tr><th>TRAINEE</th><th>ID NO</th><th>PHONE</th><th>PROGRAMME</th><th>RECRUITED</th><th>DAYS IN TRAINING</th></tr></thead><tbody>${rec}</tbody></table></div></div>`;
+}
+/* Trainee attendance register: every trainee recruited since the Training Manager's start date */
+const trStart = () => { const s = user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null; return s && s.startDate ? s.startDate : ''; };
+const regList = d => db.trainees.filter(t => t.status !== 'Withdrawn' && String(t.recruited || '') <= d && String(t.recruited || '') >= trStart()).sort((a, b) => String(a.recruited).localeCompare(String(b.recruited)) || a.name.localeCompare(b.name));
+function trRegisterPage() {
+  const d = state.regDate || today(), list = regList(d), mark = {}, st0 = trStart();
+  db.trRegister.filter(r => r.date === d).forEach(r => { mark[r.traineeId] = r.status; });
+  const n = v => list.filter(t => (mark[t.id] || '') === v).length;
+  const rows = list.map((t, i) => `<tr><td>${i + 1}. ${esc(t.name)}<br><small class="muted">Recruited ${esc(fmtD(t.recruited))}</small></td><td>${esc(t.idno || '')}</td><td><select data-tid="${t.id}" aria-label="Attendance for ${esc(t.name)}">${['', 'Present', 'Late', 'Absent'].map(o => `<option value="${o}"${(mark[t.id] || '') === o ? ' selected' : ''}>${o || 'Not marked'}</option>`).join('')}</select></td></tr>`).join('')
+    || `<tr><td class="empty" colspan="3">${db.trainees.length ? 'No trainees were recruited on or before this date.' : 'No trainees yet. Use Add trainee on the dashboard.'}</td></tr>`;
+  const dates = {}; db.trRegister.forEach(r => { const x = dates[r.date] = dates[r.date] || { Present: 0, Late: 0, Absent: 0 }; x[r.status]++; });
+  const prev = Object.keys(dates).sort().reverse().slice(0, 7).map(x => `<tr><td>${esc(fmtD(x))}</td><td>${dates[x].Present}</td><td>${dates[x].Late}</td><td>${dates[x].Absent}</td><td class="acts"><button class="btn sm" data-act="regdate" data-d="${x}">Open</button></td></tr>`).join('');
+  return head('trRegister', '<button class="btn" data-page="overview">Back to main dashboard</button><button class="btn" data-act="print">Print register</button>') +
+    `<div class="panel"><div class="toolbar"><label>Register date <input type="date" id="regDate" value="${d}" max="${today()}"${st0 ? ` min="${st0}"` : ''}></label><span class="muted">${st0 ? 'Trainees recruited from ' + esc(fmtD(st0)) + ' (when you started)' : 'All recruited trainees'}</span></div>` +
+    `<div class="stats"><div class="stat"><b>${list.length}</b><strong>On register</strong></div><div class="stat"><b>${n('Present')}</b><strong>Present</strong></div><div class="stat"><b>${n('Late')}</b><strong>Late</strong></div><div class="stat"><b>${n('Absent')}</b><strong>Absent</strong></div></div>` +
+    `<div class="table-wrap"><table class="reg-tbl"><thead><tr><th>Trainee</th><th>ID No</th><th>Attendance</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+    (list.length ? '<div class="form-acts"><button class="btn" data-act="regall">Mark all present</button><button class="btn primary" data-act="regsave">Save register</button></div>' : '') + '</div>' +
+    (prev ? `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Previous registers</h2></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Present</th><th>Late</th><th>Absent</th><th></th></tr></thead><tbody>${prev}</tbody></table></div></section>` : '');
+}
+function regSave() {
+  const d = state.regDate || today(), sels = [...document.querySelectorAll('select[data-tid]')];
+  if (!sels.length) return;
+  const ids = new Set(sels.map(x => x.dataset.tid));
+  db.trRegister = db.trRegister.filter(r => !(r.date === d && ids.has(r.traineeId)));
+  sels.forEach(x => { if (x.value) db.trRegister.push({ id: uid(), date: d, traineeId: x.dataset.tid, status: x.value, by: user.name, created: new Date().toISOString() }); });
+  save(); render(); toast('Register saved for ' + fmtD(d));
+}
+/* ---------- Completed training programmes: transfer a COPY of trainees to the Store Officer ---------- */
+const sessDone = x => x.status !== 'Cancelled' && (sessStatus(x) === 'Ended' || (db.trProgrammes.find(p => p.id === x.programmeId) || {}).status === 'Completed');
+const doneSessions = () => db.trSchedule.filter(sessDone).sort((a, b) => String(b.endDate || '').localeCompare(String(a.endDate || '')));
+const daysPresent = (t, s) => db.trRegister.filter(r => r.traineeId === t.id && (r.status === 'Present' || r.status === 'Late') && (!s.startDate || r.date >= s.startDate) && (!s.endDate || r.date <= s.endDate)).length;
+/* Trainees who completed this session, plus everyone marked present during its dates */
+const sessTrainees = s => db.trainees.filter(t => t.status !== 'Withdrawn').map(t => ({ t, days: daysPresent(t, s) }))
+  .filter(x => x.t.sessionId ? x.t.sessionId === s.id && (x.t.status === 'Completed' || x.days > 0) : x.days > 0)
+  .sort((a, b) => String(a.t.name).localeCompare(String(b.t.name)));
+const xferOf = (tid, sid) => db.storeTrainees.find(r => r.sourceId === tid && r.sessionId === sid);
+const sessName = s => nameOf('trProgrammes', s.programmeId) + ' · ' + fmtD(s.startDate) + ' to ' + fmtD(s.endDate);
+function trCompleted() {
+  const s = state.cSess ? db.trSchedule.find(x => x.id === state.cSess) : null;
+  const back = '<button class="btn" data-page="overview">Back to dashboard</button>';
+  if (!s) {
+    const rows = doneSessions().map(x => { const l = sessTrainees(x), n = l.filter(y => xferOf(y.t.id, x.id)).length;
+      return `<tr><td>${esc(nameOf('trProgrammes', x.programmeId))}</td><td>${esc(fmtD(x.startDate))} to ${esc(fmtD(x.endDate))}</td><td>${esc(x.venue || '')}</td><td>${esc(x.trainer || '')}</td><td>${l.length}</td><td>${n}</td><td class="acts"><button class="btn sm primary" data-tact="open" data-id="${x.id}">Open</button></td></tr>`; }).join('')
+      || '<tr><td class="empty" colspan="7">No completed training sessions yet. A session appears here after its end date.</td></tr>';
+    return head('trCompleted', back) + `<div class="panel"><div class="table-wrap"><table><thead><tr><th>Programme</th><th>Session period</th><th>Venue</th><th>Trainer</th><th>Trainees</th><th>Transferred</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+  const l = sessTrainees(s), sent = l.filter(y => xferOf(y.t.id, s.id)).length, open = l.length - sent;
+  const rows = l.map(({ t, days }) => { const x = xferOf(t.id, s.id);
+    return `<tr><td><input type="checkbox" class="xchk" data-xid="${t.id}" ${x ? 'disabled' : 'checked'} aria-label="Select ${esc(t.name)}"></td><td>${esc(t.name)}</td><td>${esc(t.idno || '')}</td><td>${days}</td><td><span class="pill ${tone(t.status)}">${esc(t.status)}</span></td><td>${x ? '<span class="pill success">Sent ' + esc(fmtD(x.transferredOn)) + '</span>' : '<span class="muted">Not yet</span>'}</td></tr>`; }).join('')
+    || '<tr><td class="empty" colspan="6">No trainee completed or was marked present in this session. Mark the register under Trainee Attendance, or set the trainee status to Completed.</td></tr>';
+  return head('trCompleted', '<button class="btn" data-tact="back">Back to completed sessions</button>' + back) +
+    `<div class="panel"><p><strong>${esc(sessName(s))}</strong>${s.venue ? ' · ' + esc(s.venue) : ''}${s.trainer ? ' · Trainer: ' + esc(s.trainer) : ''}</p>` +
+    `<div class="stats"><div class="stat"><b>${l.length}</b><strong>Completed or present</strong></div><div class="stat"><b>${sent}</b><strong>Already transferred</strong></div><div class="stat"><b>${open}</b><strong>Waiting to transfer</strong></div></div>` +
+    `<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="xAll" aria-label="Select all" ${open ? 'checked' : 'disabled'}></th><th>Trainee</th><th>ID No</th><th>Days present</th><th>Status</th><th>Store Officer</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+    `<p class="muted">Transfer sends a copy to the Store Officer. Your own trainee records, attendance and results stay exactly as they are.</p>` +
+    `<div class="form-acts"><button class="btn primary" data-tact="transfer"${open ? '' : ' disabled'}>Transfer selected to Store Officer</button></div></div>`;
+}
+function doTransfer() {
+  const s = db.trSchedule.find(x => x.id === state.cSess); if (!s) return;
+  const ids = [...document.querySelectorAll('.xchk:checked')].map(x => x.dataset.xid);
+  if (!ids.length) return toast('Tick at least one trainee to transfer');
+  if (!confirm('Transfer ' + ids.length + ' trainee' + (ids.length === 1 ? '' : 's') + ' to the Store Officer? Your own records stay unchanged.')) return;
+  let n = 0;
+  sessTrainees(s).forEach(({ t, days }) => {
+    if (!ids.includes(t.id) || xferOf(t.id, s.id)) return;
+    db.storeTrainees.push({ id: uid(), sourceId: t.id, sessionId: s.id, name: t.name, idno: t.idno || '', phone: t.phone || '', recruited: t.recruited || '', programme: nameOf('trProgrammes', s.programmeId), sessionStart: s.startDate || '', sessionEnd: s.endDate || '', daysPresent: days, status: t.status, transferredOn: today(), by: user.name, created: new Date().toISOString() }); n++;
+  });
+  save(); render(); toast(n + ' trainee' + (n === 1 ? '' : 's') + ' transferred to the Store Officer');
+}
+function storeRows() {
+  const q = (state.xq || '').toLowerCase();
+  const rows = db.storeTrainees.filter(r => !q || [r.name, r.idno, r.phone, r.programme].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+  $('#xCount').textContent = rows.length + ' of ' + db.storeTrainees.length;
+  $('#xRows').innerHTML = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.idno)}</td><td>${esc(r.phone)}</td><td>${esc(r.programme)}</td><td>${esc(fmtD(r.sessionStart))} to ${esc(fmtD(r.sessionEnd))}</td><td>${r.daysPresent}</td><td>${esc(fmtD(r.transferredOn))}<br><small class="muted">by ${esc(r.by || '')}</small></td></tr>`).join('')
+    || `<tr><td class="empty" colspan="8">${db.storeTrainees.length ? 'No matches for your search.' : 'No trainees have been transferred yet.'}</td></tr>`;
+}
+function storeTrainees() {
+  return `<div class="print-head"><img src="${esc(coLogo())}" alt=""><div><strong>${esc(co().name)}</strong><p>Transferred trainees, ${today()}</p></div></div>` +
+    head('storeTrainees', '<button class="btn" data-page="overview">Back to dashboard</button><button class="btn" data-act="print">Print list</button>') +
+    `<div class="panel"><div class="toolbar"><input class="search" id="xq" type="search" placeholder="Search name, ID, phone or programme" aria-label="Search" value="${esc(state.xq || '')}"><span class="muted" id="xCount"></span></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>#</th><th>Trainee</th><th>ID No</th><th>Phone</th><th>Programme</th><th>Session period</th><th>Days present</th><th>Transferred</th></tr></thead><tbody id="xRows"></tbody></table></div></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tact]'); if (!b) return; const a = b.dataset.tact;
+  if (a === 'open') { state.cSess = b.dataset.id; render(); window.scrollTo(0, 0); } else if (a === 'back') { state.cSess = ''; render(); } else if (a === 'transfer') doTransfer();
+});
+document.addEventListener('change', e => { if (e.target.id === 'xAll') document.querySelectorAll('.xchk:not(:disabled)').forEach(x => { x.checked = e.target.checked; }); });
+document.addEventListener('input', e => { if (e.target.id === 'xq') { state.xq = e.target.value; storeRows(); } });
+function trReports() {
+  const t = trStats(), box = (h, b) => `<section class="panel"><div class="panel-head"><h2>${h}</h2></div>${b}</section>`, as = db.trAssess;
+  const done = as.filter(a => a.result === 'Pass' || a.result === 'Fail'), rate = done.length ? Math.round(done.filter(a => a.result === 'Pass').length * 100 / done.length) + '%' : '—';
+  return `<div class="print-head"><img src="${esc(coLogo())}" alt=""><div><strong>${esc(co().name)}</strong><p>Training report, ${today()}</p></div></div>` +
+    head('trReports', '<button class="btn primary" data-act="print">Print report</button>') +
+    `<div class="stats"><div class="stat"><b>${t.total}</b><strong>Total employees</strong></div><div class="stat"><b>${t.trained}</b><strong>Employees trained</strong></div><div class="stat"><b>${t.awaiting}</b><strong>Awaiting training</strong></div><div class="stat"><b>${rate}</b><strong>Assessment pass rate</strong></div></div>` +
+    `<div class="grid2">${box('Programmes by status', tally(db.trProgrammes, x => x.status))}${box('Sessions by status', tally(db.trSchedule, x => x.status))}</div>` +
+    `<div class="grid2">${box('Training attendance', tally(db.trAttendance, x => x.status))}${box('Assessment and exam results', tally(as, x => x.result))}</div>` +
+    `<div class="grid2">${box('Competency levels', tally(db.trSkills, x => x.level))}${box('Guards trained by programme', tally(db.trAttendance.filter(a => a.status !== 'Absent'), a => nameOf('trProgrammes', a.programmeId)))}</div>`;
+}
+
+/* ---------- Render and routing ---------- */
+function render() {
+  const k = state.page; if (syncSessions()) save();
+  $('#app').appendChild($('#menuWrap'));
+  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : dash()) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
+  $('#menuWrap').style.display = k === 'management' ? 'none' : '';
+  if (k === 'clients') drawClients(); else if (M[k] && k !== 'supervisors') drawRows(k);
+  if (k === 'storeTrainees') storeRows();
+  if (k === 'leave') drawLeaves();
+  if (k === 'shifts') drawShifts();
+  if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
+  if (k === 'management' && state.mv === 'assign') drawAssign();
+}
+function route() {
+  let k = location.hash.slice(1);
+  if (!P[k] || !allowed(k)) k = 'overview';
+  state.page = k;
+  document.querySelectorAll('#nav .nav-item').forEach(b => { const on = b.dataset.page === k; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  $('#crumb').textContent = P[k].title; closeMenu(); render(); window.scrollTo(0, 0);
+}
+function closeMenu() { $('#menuDrop').hidden = true; $('#menuToggle').setAttribute('aria-expanded', 'false'); }
+
+/* ---------- Forms ---------- */
+function input(f, v) {
+  const val = v !== undefined ? v : (f.def === '@today' ? today() : f.def === '@now' ? nowT() : f.def || ''), a = `name="${f.k}"${f.req ? ' required' : ''}`;
+  if (f.type === 'sel') return `<select ${a}>${f.blank ? '<option value="">Select…</option>' : ''}${f.opts.map(o => `<option${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (f.type === 'ref') {
+    const rows = f.perm ? db[f.ref].filter(r => permDep(r.id) || r.id === val) : db[f.ref];
+    const isNew = f.newOpt && state.edit && !state.edit.id;
+    return `<select ${a}>${isNew ? '<option value="__new" selected>+ New guard (recently recruited)</option>' : '<option value="">Select…</option>'}${rows.map(r => `<option value="${r.id}"${r.id === val && !isNew ? ' selected' : ''}>${esc(r.name)}${f.perm && permDep(r.id) ? ' (' + esc(nameOf('sites', permDep(r.id).siteId)) + ')' : ''}</option>`).join('')}</select>`;
+  }
+  if (f.type === 'session') return `<select ${a}><option value="">No session (set the dates myself)</option>${db.trSchedule.filter(x => x.status !== 'Cancelled' || x.id === val).slice().sort((p, q) => String(q.startDate).localeCompare(String(p.startDate))).map(x => `<option value="${x.id}"${x.id === val ? ' selected' : ''}>${esc(sessLabel(x))}</option>`).join('')}</select>`;
+  if (f.type === 'area') return `<textarea ${a} rows="3">${esc(val)}</textarea>`;
+  return `<input ${a} type="${f.type || 'text'}"${f.type === 'number' ? ' min="0"' : ''} value="${esc(val)}">`;
+}
+function openForm(k, id) {
+  if (k === 'clients') return clientForm(id);
+  const m = M[k], r = id ? db[k].find(x => x.id === id) : null;
+  if ((!r && !can('add')) || (r && !can('edit'))) return;
+  state.edit = { k, id };
+  if (k === 'trSchedule' || k === 'trainees') { if (ensureRecurring()) save(); }
+  const fh = f => {
+    const v = r ? (r[f.k] == null ? '' : r[f.k]) : undefined;
+    if (f.type !== 'date') return `<label${f.rel ? ' data-rel="1"' : ''}>${f.l}${f.req ? ' *' : ''}${input(f, v)}${f.hint ? `<small class="hint">${f.hint}</small>` : ''}</label>`;
+    const val = f.eff && r ? trDates(r)[f.k] : v !== undefined ? v : (f.def === '@today' ? today() : '');
+    return `<div${f.rel ? ' data-rel="1"' : ''}>${calField(f.l + (f.req ? ' *' : ''), f.k, val, { minFrom: f.minFrom, ro: !!(f.eff && r && r.sessionId && db.trSchedule.some(x => x.id === r.sessionId)) })}</div>`;
+  };
+  const ng = k === 'deployment' && !r ? m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('') : '';
+  $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'guard'}</h2>` + m.fields.map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
+    `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
+  $('#modal').hidden = false;
+  if (k === 'deployment') syncDep();
+  const first = $('#modalForm input,#modalForm select,#modalForm textarea'); if (first) first.focus();
+}
+function closeModal() { $('#modal').hidden = true; state.edit = null; state.pendFile = null; }
+function del(k, id) {
+  if (k === 'clients') { const nc = db.contracts.filter(x => x.clientId === id).length, ns = db.sites.filter(x => x.clientId === id).length; if (nc || ns) return toast('This client still has ' + [nc && nc + ' contract(s)', ns && ns + ' site(s)'].filter(Boolean).join(' and ') + '. Delete or reassign them first.'); }
+  if (k === 'sites' && db.contracts.some(x => x.siteId === id)) return toast('A contract is linked to this site. Edit that contract first.');
+  if (!can('delete') || !confirm('Delete this ' + M[k].noun.toLowerCase() + '? This cannot be undone.')) return;
+  if (k === 'deployment') { const r = db.deployment.find(x => x.id === id); if (r) logDep('Removed', r); }
+  if (k === 'clients') db.gassign.forEach(r => { if (r.clientId === id && !r.to) r.to = today(); });
+  if (k === 'guards') { db.clients.forEach(c => ['guardIds', 'dayGuardIds', 'nightGuardIds'].forEach(k => { if ((c[k] || []).includes(id)) c[k] = c[k].filter(x => x !== id); })); db.gassign.forEach(r => { if (r.guardId === id && !r.to) r.to = today(); }); }
+  db[k] = db[k].filter(x => x.id !== id); save(); render(); toast(M[k].noun + ' deleted');
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
+  if (b.dataset.page) { closeMenu(); if (b.dataset.page === 'management') state.mv = 'home'; if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
+  const { act, k, id } = b.dataset;
+  if (act === 'add') openForm(k); else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
+  else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
+  else if (act === 'dclear') { state.q[isTrain() ? 'trainees' : 'guards'] = ''; const i = $('#dq'); if (i) { i.value = ''; i.focus(); } }
+  else if (act === 'trPeriod') { const f = $('#trPeriod'), a = f.elements.trFrom.value, e2 = f.elements.trTo.value; if (!a && !e2) return toast('Pick a From date and a To date'); if (a && e2 && e2 < a) return toast('The To date must be on or after the From date'); state.trFrom = a; state.trTo = e2; drawRows('trainees'); }
+  else if (act === 'trPeriodClear') { state.trFrom = ''; state.trTo = ''; render(); }
+  else if (act === 'close') closeModal(); else if (act === 'csv') csv(k); else if (act === 'print') window.print();
+  else if (act === 'backup') download(`crest-backup-${today()}.json`, JSON.stringify(db, null, 1), 'application/json');
+  else if (act === 'wipe' && confirm('Delete ALL records? Download a backup first if unsure.')) { const keep = db.staff, ka = db.areas, kd = db.departments, kc = db.company; db = {}; COLS().forEach(x => db[x] = []); if (kc) db.company = kc; db.staff = keep || []; db.areas = ka || []; db.departments = kd || []; save(); render(); toast('All records deleted'); }
+  else if (act === 'reseed' && confirm('Replace all records with sample data?')) { const keep = db.staff, ka = db.areas, kd = db.departments, kc = db.company; db = seed(); if (kc) db.company = kc; db.staff = keep || []; db.areas = ka || []; db.departments = kd || []; normalize(); save(); render(); toast('Sample data loaded'); }
+});
+function dSearch() { const i = $('#dq'), k = isTrain() ? 'trainees' : 'guards'; state.q[k] = i ? i.value.trim() : ''; location.hash = k; }
+document.addEventListener('change', e => { if (e.target.id === 'regDate' && e.target.value) { state.regDate = e.target.value; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'dq') dSearch(); });
+document.addEventListener('input', e => { if (e.target.id === 'q') { state.q[state.page] = e.target.value; drawRows(state.page); } });
+document.addEventListener('change', e => {
+  if (e.target.id !== 'restore' || !e.target.files[0]) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const o = JSON.parse(rd.result);
+      if (!o || typeof o !== 'object' || !Object.keys(M).some(k => Array.isArray(o[k]))) throw 0;
+      if (!confirm('Replace all current records with this backup?')) return;
+      db = o; normalize(); save(); render(); toast('Backup restored');
+    } catch (x) { toast('That file is not a valid Crest backup'); }
+  };
+  rd.readAsText(e.target.files[0]);
+});
+document.addEventListener('change', e => {
+  const sel = e.target; if (!sel.name || sel.name !== 'sessionId' || !sel.closest('#modalForm')) return;
+  const ss = db.trSchedule.find(x => x.id === sel.value), f = sel.form;
+  ['startDate', 'endDate'].forEach(n => { const box = f.querySelector(`[data-cf="${n}"]`); if (!box) return; const inp = box.querySelector('input'); if (ss) inp.value = ss[n] || ''; calSync(inp); box.querySelector('.cal-open').disabled = !!ss; calClose(box); });
+});
+setInterval(() => { if (user && syncSessions()) { save(); if ($('#modal').hidden) render(); } }, 60000);
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeMenu(); } });
+$('#modalForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!state.edit) return;
+  if (state.edit.k === 'contracts') return saveContract(e.target);
+  if (state.edit.k === 'clients') return saveClient(e.target);
+  const { k, id } = state.edit, o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
+  const dm = M[k].fields.find(f => f.type === 'date' && f.req && !o[f.k] && !(f.rel)); if (dm) { toast(dm.l + ' is required. Pick it from the calendar.'); return; }
+  if (k === 'trSchedule') { if (o.endDate < o.startDate) { toast('The end date must be on or after the start date'); return; } o.status = sessStatus(o); }
+  if (k === 'trainees') {
+    const ss = db.trSchedule.find(x => x.id === o.sessionId), ex = id ? db.trainees.find(x => x.id === id) : null;
+    if (ss) { o.programmeId = ss.programmeId; o.startDate = ss.startDate; o.endDate = ss.endDate; }
+    else { o.sessionId = ''; o.programmeId = ex ? ex.programmeId || '' : ''; if (o.startDate && o.endDate && o.endDate < o.startDate) { toast('The end date must be on or after the start date'); return; } }
+  }
+  let newG = null;
+  if (k === 'deployment' && !prepDep(o, id)) return;
+  if (k === 'deployment' && o.guardId === '__new') {
+    if (!o.g_name || !o.g_idno) { toast('Enter the new guard\'s name and guard number'); return; }
+    if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Guard number ' + o.g_idno + ' is already in use'); return; }
+    newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : o.siteId, status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
+    db.guards.push(newG); o.guardId = newG.id;
+  }
+  if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
+  Object.keys(o).forEach(n => { if (n.indexOf('g_') === 0) delete o[n]; });
+  let rec, old = null;
+  if (id) { rec = db[k].find(x => x.id === id); old = Object.assign({}, rec); Object.assign(rec, o, { updated: new Date().toISOString() }); }
+  else { rec = Object.assign({ id: uid() }, o, { created: new Date().toISOString(), by: user.name }); db[k].push(rec); }
+  if (k === 'deployment') logDep(id ? 'Updated' : 'Assigned', rec, old);
+  if (k === 'trSchedule') db.trainees.forEach(t => { if (t.sessionId === rec.id) { t.programmeId = rec.programmeId; t.startDate = rec.startDate; t.endDate = rec.endDate; } });
+  save(); closeModal(); render(); toast(newG ? newG.name + ' registered and deployed' : M[k].noun + (id ? ' updated' : ' added'));
+});
+$('#menuToggle').addEventListener('click', e => { e.stopPropagation(); const d = $('#menuDrop'); d.hidden = !d.hidden; $('#menuToggle').setAttribute('aria-expanded', String(!d.hidden)); });
+document.addEventListener('click', e => { if (!e.target.closest('#menuWrap')) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+window.addEventListener('hashchange', () => { if (user) route(); });
+
+/* ---------- Sign in / out ---------- */
+let dept = 'Administration', pending = null;
+function drawDepts() { $('#deptPick').innerHTML = LOGIN_DEPTS.map(d => `<button type="button" class="chip${d === dept ? ' on' : ''}" data-dept="${esc(d)}" aria-pressed="${d === dept}">${esc(d)}</button>`).join(''); }
+document.addEventListener('click', e => { const c = e.target.closest('[data-dept]'); if (!c) return; dept = c.dataset.dept; $('#loginErr').textContent = ''; drawDepts(); });
+function loginView(pw) { ['#loginForm', '#deptPick', '#demoBox'].forEach(s => $(s).hidden = pw); $('#pwForm').hidden = !pw; $('#loginSub').textContent = pw ? 'First sign-in' : 'Select your department, then sign in'; }
+function signIn(u) {
+  user = u; try { sessionStorage.setItem('csms_user', u.email); } catch (e) { }
+  $('#login').hidden = true; $('#app').hidden = false;
+  $('#uName').textContent = fullName(u); $('#uRole').textContent = u.dept || u.role; $('#avatar').textContent = u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management')).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy guard' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('');
+  route();
+}
+$('#loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = new FormData(e.target), em = String(f.get('email')).trim().toLowerCase(), pw = f.get('password'), err = m => { $('#loginErr').textContent = m; };
+  let u = USERS.find(x => x.email === em && x.pass === pw), st = null;
+  if (!u) { st = db.staff.find(s => s.email === em && s.pass === pw); if (st) u = toUser(st); }
+  if (!u) return err('Email or password is incorrect.');
+  if (st && st.status === 'Resigned') return err('This account is closed. Please contact the administrator.');
+  if (u.dept !== dept) return err('This account is in ' + u.dept + '. Choose that department above.');
+  $('#loginErr').textContent = '';
+  if (st && st.mustChange) { pending = st; $('#pwWho').textContent = fullName(st); e.target.reset(); loginView(true); $('#pwForm').querySelector('input').focus(); return; }
+  e.target.reset(); signIn(u);
+});
+$('#pwForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = new FormData(e.target), p1 = String(f.get('p1')), p2 = String(f.get('p2')), err = m => { $('#pwErr').textContent = m; };
+  if (!pending) return loginView(false);
+  if (p1.length < 8) return err('Use at least 8 characters.');
+  if (p1 !== p2) return err('The two passwords do not match.');
+  if (p1 === pending.pass) return err('Choose a password different from the temporary one.');
+  const st = db.staff.find(s => s.id === pending.id); if (!st) { pending = null; loginView(false); return; }
+  st.pass = p1; st.mustChange = false; st.pwSetAt = new Date().toISOString(); save();
+  $('#pwErr').textContent = ''; e.target.reset(); pending = null; loginView(false); signIn(toUser(st)); toast('Password created. Welcome!');
+});
+$('#pwCancel').addEventListener('click', () => { pending = null; $('#pwForm').reset(); $('#pwErr').textContent = ''; loginView(false); });
+$('#logout').addEventListener('click', () => {
+  user = null; try { sessionStorage.removeItem('csms_user'); } catch (e) { }
+  location.hash = ''; closeMenu(); $('#app').hidden = true; $('#login').hidden = false;
+});
+
+load();
+applyBrand();
+drawDepts();
+let saved = null; try { saved = sessionStorage.getItem('csms_user'); } catch (e) { }
+const su = USERS.find(u => u.email === saved) || (() => { const s = db.staff.find(x => x.email === saved && !x.mustChange && x.status !== 'Resigned'); return s ? toUser(s) : null; })();
+if (su) signIn(su);

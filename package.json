@@ -1,0 +1,15 @@
+{
+  "name": "crest-csms",
+  "version": "18.1.0",
+  "description": "Crest Security Management System",
+  "author": "Crest Security Services Ltd.",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "com.crest.csms",
+    "productName": "Crest CSMS",
+    "files": ["main.js","index.html","style.css","script.js","*.png","manifest.json"],
+    "win": { "target": "portable", "icon": "icon.png", "artifactName": "Crest-CSMS-${version}.exe" }
+  }
+}
