@@ -342,3 +342,12 @@ table.reg-tbl{min-width:0}
 .period-r .cal-field{flex:1 1 210px;max-width:280px}
 .period-b{display:flex;gap:8px}
 .period .muted{margin:8px 0 0;font-size:12.5px}
+
+/* HR Manager dashboard and guard lists */
+.dsh-tbl.tall{max-height:340px}
+.dsh-tbl.wide table{min-width:700px}
+.dsh-tbl td.l{text-align:left}
+.dsh-cards.two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:560px}
+.dsh-note{font-size:12px;color:#4a5668;margin:6px 0}
+.dsh-alert{background:#f6dcdc;border:1px solid #c98a8a;color:#8a2a2e;padding:8px 10px;font-size:12px;font-weight:700;margin-bottom:6px}
+.sub-h{font-size:14px;margin:18px 0 8px;color:#34465a}
