@@ -1605,7 +1605,7 @@ function storeExtra() {
 }
 function uniformPage() {
   const st = uStats(), stat = (l, n, a) => `<div class="stat${a ? ' alert' : ''}"><b>${n}</b><strong>${l}</strong></div>`;
-  return head('uniform', '<button class="btn" data-page="overview">Back to dashboard</button><button class="btn" data-uact="csv">Export CSV</button>') +
+  return head('uniform', '<button class="btn" data-page="overview">Back to dashboard</button><button class="btn" data-uact="csv">Export CSV</button>' + (db.storeTrainees.some(x => x.demo) || db.uniformIssues.some(x => x.demo) ? '<button class="btn danger" data-uact="undemo">Remove demo guards</button>' : '<button class="btn primary" data-uact="demo">Load demo guards</button>')) +
     `<div class="stats">${stat('Currently issued', st.held)}${stat('Returned', st.returned)}${stat('In stock', st.inStock)}${stat('Out of stock (items)', st.out, st.out > 0)}</div>` +
     `<section class="panel"><div class="panel-head"><h2>Issue uniform to a guard</h2></div><div class="toolbar"><input class="search" id="uq" type="search" autocomplete="off" placeholder="Search any guard by name, ID or phone" aria-label="Search guard" value="${esc(state.uq || '')}"></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>ID No</th><th>Phone</th><th>Training session</th><th>Uniform held</th><th></th></tr></thead><tbody id="uRes"></tbody></table></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Stock</h2></div>${uStockTable(st)}<datalist id="uniNames">${db.uniformStock.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
@@ -1616,8 +1616,7 @@ function uniformPage() {
 function drawUResults() {
   const el = $('#uRes'); if (!el) return;
   const q = uKey(state.uq);
-  if (!q) { el.innerHTML = '<tr><td class="empty" colspan="6">Type a guard name, ID or phone to find the guard.</td></tr>'; return; }
-  const rows = uPeople().filter(p => [p.name, p.idno, p.phone, p.sessionLabel].join(' ').toLowerCase().includes(q)).slice(0, 25);
+  const rows = uPeople().filter(p => !q || [p.name, p.idno, p.phone, p.sessionLabel].join(' ').toLowerCase().includes(q)).slice(0, 25);
   el.innerHTML = rows.map(p => { const pk = uPk(p), h = uHeld(pk), n = uRecs(pk).length;
     return `<tr><td>${esc(p.name)}</td><td>${esc(p.idno)}</td><td>${esc(p.phone || '—')}</td><td>${esc(p.sessionLabel || 'Existing guard')}</td><td>${h ? '<span class="pill warning">' + h + ' item' + (h === 1 ? '' : 's') + '</span>' : n ? '<span class="pill success">All returned</span>' : 'None'}</td><td class="acts"><button class="btn sm primary" data-uact="issue" data-key="${esc(p.key)}">Issue uniform</button>${h ? ` <button class="btn sm" data-uact="return" data-pk="${esc(pk)}">Clearance</button>` : ''}</td></tr>`; }).join('') || '<tr><td class="empty" colspan="6">No guard found.</td></tr>';
 }
@@ -1633,6 +1632,32 @@ function uniformBlock(idno) {
   const head3 = `<h3 style="font-size:14px;margin-top:6px">Uniform ${rs.length ? (h ? '<span class="pill warning">Holding ' + h + '</span>' : '<span class="pill success">All returned</span>') : ''}</h3>`;
   if (!rs.length) return head3 + '<p class="muted">No uniform issued.</p>';
   return head3 + `<div class="dlist">${rs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(r => `<div class="drow"><span>${uItemsText(r)}<br><small>${esc(r.sessionLabel || 'Existing guard')}</small></span><strong>${fmtD(r.date)}<br>${uStatus(r)}</strong></div>`).join('')}</div>`;
+}
+function uDemo(on) {
+  if (!uOK()) return;
+  const STD = { Trousers: 30, Boots: 30, Belts: 30 };
+  if (!on) {
+    if (!confirm('Remove all demo guards, their uniform records and the demo stock?')) return;
+    db.storeTrainees = db.storeTrainees.filter(x => !x.demo); db.uniformIssues = db.uniformIssues.filter(x => !x.demo);
+    Object.entries(db.uniformDemoStock || {}).forEach(([n, q]) => { const x = db.uniformStock.find(y => uKey(y.name) === uKey(n)); if (x) x.received = Math.max(0, (Number(x.received) || 0) - q); });
+    db.uniformDemoStock = {}; save(); render(); return toast('Demo guards removed');
+  }
+  if (db.storeTrainees.some(x => x.demo)) return toast('Demo guards are already loaded');
+  ensureUniformStock(); const d = today(), t = new Date().toISOString(), A = db.uniformStock;
+  Object.entries(STD).forEach(([n, q]) => { const x = A.find(y => uKey(y.name) === uKey(n)); if (x) x.received = (Number(x.received) || 0) + q; });
+  db.uniformDemoStock = STD;
+  const ses = [['Induction', addDays(d, -45), addDays(d, -30)], ['Fire safety', addDays(d, -20), addDays(d, -8)]];
+  const people = [['Kevin Maina', 'DEMO-01', '0722 000 001', 0], ['Beatrice Auma', 'DEMO-02', '0722 000 002', 0], ['Hassan Ali', 'DEMO-03', '0722 000 003', 0], ['Joyce Muthoni', 'DEMO-04', '0722 000 004', 1], ['Daniel Rono', 'DEMO-05', '0722 000 005', 1], ['Mercy Chebet', 'DEMO-06', '0722 000 006', 1]];
+  const label = i => ses[i][0] + ' (' + fmtD(ses[i][1]) + ' to ' + fmtD(ses[i][2]) + ')';
+  const made = people.map(x => { const r = { id: uid(), sourceId: 'demo', sessionId: 'demo-s' + x[3], name: x[0], idno: x[1], phone: x[2], recruited: addDays(d, -50), programme: ses[x[3]][0], sessionStart: ses[x[3]][1], sessionEnd: ses[x[3]][2], daysPresent: 12, status: 'Completed', transferredOn: addDays(ses[x[3]][2], 1), by: 'Demo', created: t, demo: true }; db.storeTrainees.push(r); return r; });
+  const issue = (r, items, date) => db.uniformIssues.push({ id: uid(), pk: uKey(r.idno), name: r.name, idno: r.idno, phone: r.phone, sessionId: r.sessionId, sessionLabel: label(r.sessionId === 'demo-s0' ? 0 : 1), date, items, by: 'Demo', created: t, demo: true });
+  issue(made[0], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Boots', qty: 1, ret: 0 }, { name: 'Belts', qty: 1, ret: 0 }], addDays(d, -28));
+  issue(made[1], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Boots', qty: 1, ret: 0 }], addDays(d, -28));
+  issue(made[2], [{ name: 'Trousers', qty: 2, ret: 2, retDate: addDays(d, -5) }, { name: 'Boots', qty: 1, ret: 1, retDate: addDays(d, -5) }, { name: 'Belts', qty: 1, ret: 1, retDate: addDays(d, -5) }], addDays(d, -28));
+  issue(made[3], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Belts', qty: 1, ret: 0 }], addDays(d, -6));
+  issue(made[4], [{ name: 'Trousers', qty: 1, ret: 0 }, { name: 'Boots', qty: 1, ret: 1, retDate: addDays(d, -2) }], addDays(d, -6));
+  const g = db.guards[0]; if (g) db.uniformIssues.push({ id: uid(), pk: uKey(g.idno), name: g.name, idno: g.idno, phone: g.phone || '', sessionId: '', sessionLabel: '', date: addDays(d, -3), items: [{ name: 'Belts', qty: 1, ret: 0 }], by: 'Demo', created: t, demo: true });
+  save(); render(); toast('Demo guards loaded. Try Issue uniform and Clearance.');
 }
 function uIssueForm(key) {
   const p = uPeople().find(x => x.key === key); if (!p || !uOK()) return;
@@ -1684,7 +1709,8 @@ function saveUReturn(form) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-uact]'); if (!b || !uOK()) return; const a = b.dataset.uact;
-  if (a === 'issue') uIssueForm(b.dataset.key);
+  if (a === 'demo') uDemo(true); else if (a === 'undemo') uDemo(false);
+  else if (a === 'issue') uIssueForm(b.dataset.key);
   else if (a === 'return') uReturnForm(b.dataset.pk);
   else if (a === 'retall') document.querySelectorAll('#modalForm input[data-max]').forEach(i => { i.value = i.dataset.max; });
   else if (a === 'addstock') {
