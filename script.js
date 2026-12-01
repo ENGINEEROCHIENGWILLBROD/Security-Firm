@@ -15,7 +15,10 @@ const KEY = 'csms_phase2';
 const USERS = [
   { email: 'admin@crest.demo', pass: 'admin123', name: 'Admin Demo', role: 'admin', dept: 'Administration' },
   { email: 'supervisor@crest.demo', pass: 'super123', name: 'Supervisor Demo', role: 'supervisor', dept: 'Area Supervisor' },
-  { email: 'guard@crest.demo', pass: 'guard123', name: 'Guard Demo', role: 'guard', dept: 'Senior security guard (in charge)' }
+  { email: 'guard@crest.demo', pass: 'guard123', name: 'Guard Demo', role: 'guard', dept: 'Senior security guard (in charge)' },
+  { email: 'hr@crest.demo', pass: 'hr12345', name: 'HR Demo', role: 'supervisor', dept: 'HR Manager' },
+  { email: 'store@crest.demo', pass: 'store123', name: 'Store Demo', role: 'staff', dept: 'Store officer' },
+  { email: 'field@crest.demo', pass: 'field123', name: 'Field Demo', role: 'supervisor', dept: 'Field officer' }
 ];
 /* ---------- Departments (Management portal) ---------- */
 const DEPTS = ['Senior security guard (in charge)', 'Area Supervisor', 'Field officer', 'Operation manager', 'General manager', 'Store officer', 'Accountant', 'HR Manager', 'Finance Manager', 'Administration Manager', 'Control Room Supervisor', 'Training Manager', 'Compliance Officer', 'ICT Manager'];
@@ -1331,7 +1334,7 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : dash(isHR() ? hrExtra() : isStore() ? storeExtra() : '')) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : '')) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
   if (k === 'clients') drawClients(); else if (M[k] && k !== 'supervisors') drawRows(k);
@@ -1497,7 +1500,8 @@ function hrSearchHtml() {
   return `<div class="dsh-tbl wide"><table><thead><tr><th>NAME</th><th>GUARD NO</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th></tr></thead><tbody>` +
     (rows.slice(0, 50).map(g => `<tr><td class="l">${esc(g.name)}</td><td>${hv(g.idno)}</td><td>${hv(g.phone)}</td><td>${hv(g.nssf)}</td><td>${hv(g.shif)}</td><td>${hv(g.kra)}</td></tr>`).join('') || '<tr><td colspan="6">No employee found</td></tr>') + `</tbody></table></div>`;
 }
-function hrExtra() {
+function hrExtra() { return hrJump(hrBody()); }
+function hrBody() {
   const emps = hrEmps(), tdy = today(), att = db.attendance.filter(a => a.date === tdy && emps.some(g => g.id === a.guardId));
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`, box = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
   const tbl = (cls, heads, body, cols) => `<div class="dsh-tbl ${cls || ''}"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${cols || heads.length}">Nothing to show</td></tr>`}</tbody></table></div>`;
@@ -1536,6 +1540,13 @@ function hrExtra() {
     `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'GUARD', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
     `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Guards page.</p>` : ''}` + discDashboard();
 }
+function hrJump(h) {
+  const names = []; let n = 0;
+  h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
+  const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS');
+  return `<div class="dsh-sec">HR MANAGER: JUMP TO</div><div class="dsh-btns">${names.map(([id, t]) => `<button class="dsh-btn" style="flex:none;max-width:none" data-hrgo="${id}">${esc(short(t))}</button>`).join('')}</div>` + h;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="hrsearch"],[data-act="hrclear"]'); if (!b) return;
   const i = $('#hq'); if (!i) return;
@@ -1961,6 +1972,7 @@ $('#logout').addEventListener('click', () => {
 
 load();
 applyBrand();
+(() => { const f = document.querySelector('.footer span:last-child'); if (f) f.textContent = 'CSMS Phase 2 · build 2026-12-01 (HR, Uniform, Disciplinary)'; })();
 drawDepts();
 let saved = null; try { saved = sessionStorage.getItem('csms_user'); } catch (e) { }
 const su = USERS.find(u => u.email === saved) || (() => { const s = db.staff.find(x => x.email === saved && !x.mustChange && x.status !== 'Resigned'); return s ? toUser(s) : null; })();
