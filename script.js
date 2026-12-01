@@ -26,7 +26,7 @@ let user = null;
 const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager';
-const allowed = k => k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -113,6 +113,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   management: { title: 'Management', sub: 'Department portal.', icon: '▦' },
   trReports: { title: 'Training Reports', sub: 'Training summary and results.', icon: '▥' },
   trCompleted: { title: 'Completed Training Programmes', sub: 'Open a finished session, select the trainees who completed it or were present, and transfer a copy of them to the Store Officer.', icon: '✔' },
+  disciplinary: { title: 'Disciplinary', sub: 'Cases, scanned statements and reports, and PDF.', icon: '⚖' },
   uniform: { title: 'Uniform', sub: 'Issue uniform, record returns on clearance and track stock.', icon: '▦' },
   storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
   trRegister: { title: 'Trainee Attendance', sub: 'Mark the register for every trainee recruited since the Training Manager started.', icon: '◷' },
@@ -121,11 +122,11 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   shifts: { title: 'Shift', sub: 'Day and night shift guards. Search a guard or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -282,7 +283,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   const btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW GUARDS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (allowed('guards') ? btn('VIEW GUARDS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
@@ -972,6 +973,7 @@ function clientForm(id) {
     `<label>Address<textarea name="address" rows="2">${esc(c ? c.address || '' : '')}</textarea></label>` +
     `<label>Area where the assignment is *<span class="selbox"><select name="areaId" required><option value="">${db.areas.length ? 'Select area…' : 'No areas yet. Add them under Area first'}</option>${db.areas.map(a => `<option value="${a.id}"${c && c.areaId === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label>` +
     guardBox('Day', c, selD) + guardBox('Night', c, selN) +
+    `<label>Reason for the guard changes<textarea name="reason" rows="2" maxlength="400" placeholder="Why are guards being added, removed or moved? Required when the guard list changes."></textarea></label>` +
     `<small class="muted">A guard can be on one shift of one assignment. Guards already on a day shift are listed only under Day shift, and night guards only under Night shift. To change a guard's shift, remove him from his current assignment first.</small>` +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save client</button></div>`;
   $('#modal').hidden = false; syncShiftBoxes(); $('#modalForm input').focus();
@@ -989,18 +991,21 @@ function saveClient(form) {
   const ok = x => db.guards.some(y => y.id === x), dayIds = [...new Set(fd.getAll('gidD').map(String))].filter(ok), nightIds = [...new Set(fd.getAll('gidN').map(String))].filter(ok);
   const both = dayIds.find(x => nightIds.includes(x)); if (both) return toast(nameOf('guards', both) + ' cannot be on both the day shift and the night shift');
   for (const [sh, ids] of [['Day', dayIds], ['Night', nightIds]]) { const bad = ids.find(x => { const r = curRec(x); return r && (r.shift || 'Day') !== sh; }); if (bad) return toast(nameOf('guards', bad) + ' is on the ' + (sh === 'Day' ? 'night' : 'day') + ' shift. Remove him from that assignment first to change his shift.'); }
-  const gids = dayIds.concat(nightIds), snap = JSON.stringify({ clients: db.clients, gassign: db.gassign }), t = new Date().toISOString(), moved = [];
-  const rec = c || { id: uid(), created: t, by: user.name, guardIds: [] }, prev = rec.guardIds || [];
+  const gids = dayIds.concat(nightIds), snap = JSON.stringify({ clients: db.clients, gassign: db.gassign, asgLog: db.asgLog }), t = new Date().toISOString(), moved = [];
+  const rec = c || { id: uid(), created: t, by: user.name, guardIds: [] }, prev = rec.guardIds || [], reason = g('reason');
+  const addedIds = gids.filter(x => !prev.includes(x)), removedIds = prev.filter(x => !gids.includes(x)), movedAny = addedIds.some(x => { const cu = curRec(x); return cu && cu.clientId !== rec.id; });
+  if ((removedIds.length || movedAny || (c && addedIds.length)) && !reason) return toast('Enter the reason for the guard changes (why are guards added, removed or moved?)');
   Object.assign(rec, { names, name: names.join(' / '), assignment: g('assignment'), phone: g('phone'), email: g('email'), address: g('address'), areaId: g('areaId'), guardIds: gids, dayGuardIds: dayIds, nightGuardIds: nightIds, updated: t });
   if (!c) db.clients.push(rec);
-  prev.filter(x => !gids.includes(x)).forEach(gid => closeRec(gid, rec.id));
+  prev.filter(x => !gids.includes(x)).forEach(gid => { db.asgLog.push({ id: uid(), at: t, date: today(), guardId: gid, guardName: nameOf('guards', gid), type: 'Removed', from: rec.assignment + ' (' + rec.name + ')', to: 'Unassigned', shift: '', reason, by: user.name }); closeRec(gid, rec.id); });
   gids.filter(x => !prev.includes(x)).forEach(gid => {
-    const cur = curRec(gid);
+    const cur = curRec(gid), mv = cur && cur.clientId !== rec.id;
+    db.asgLog.push({ id: uid(), at: t, date: today(), guardId: gid, guardName: nameOf('guards', gid), type: mv ? 'Moved' : 'Assigned', from: mv ? cur.assignment + ' (' + cur.clientName + ')' : 'Unassigned', to: rec.assignment + ' (' + rec.name + ')', shift: nightIds.includes(gid) ? 'Night' : 'Day', reason, by: user.name });
     if (cur && cur.clientId !== rec.id) { closeRec(gid, cur.clientId); const oc = db.clients.find(x => x.id === cur.clientId); if (oc) ['guardIds', 'dayGuardIds', 'nightGuardIds'].forEach(k => { oc[k] = (oc[k] || []).filter(x => x !== gid); }); moved.push(nameOf('guards', gid)); }
     if (!db.gassign.some(r => r.guardId === gid && r.clientId === rec.id && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: rec.id, clientName: rec.name, assignment: rec.assignment, areaName: areaName(rec.areaId), shift: nightIds.includes(gid) ? 'Night' : 'Day', from: today(), to: '', by: user.name });
   });
   db.gassign.forEach(r => { if (r.clientId === rec.id && !r.to) { r.clientName = rec.name; r.assignment = rec.assignment; r.areaName = areaName(rec.areaId); } });
-  if (!save()) { const o = JSON.parse(snap); db.clients = o.clients; db.gassign = o.gassign; return toast('Not saved: browser storage is full.'); }
+  if (!save()) { const o = JSON.parse(snap); db.clients = o.clients; db.gassign = o.gassign; db.asgLog = o.asgLog; return toast('Not saved: browser storage is full.'); }
   closeModal(); render(); toast((c ? 'Client updated' : 'Client added') + (moved.length ? '. Moved from their previous assignment: ' + moved.join(', ') : ''));
 }
 document.addEventListener('click', e => {
@@ -1057,7 +1062,7 @@ function drawChangeList() {
   }).join('') : '<p class="empty">No guards match your search.</p>';
   box.scrollTop = top;
 }
-function changeShift(gid) {
+function changeShift(gid, reason) {
   const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
   const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day', d = today(), t = new Date().toISOString();
   const snap = JSON.stringify({ guards: db.guards, gassign: db.gassign, clients: db.clients, deployment: db.deployment, depHistory: db.depHistory });
@@ -1069,17 +1074,25 @@ function changeShift(gid) {
     if (c) { c.dayGuardIds = (c.dayGuardIds || []).filter(x => x !== gid); c.nightGuardIds = (c.nightGuardIds || []).filter(x => x !== gid); (to === 'Day' ? c.dayGuardIds : c.nightGuardIds).push(gid); }
   }
   const dp = permDep(gid); if (dp) { const old = Object.assign({}, dp); dp.shift = to; dp.updated = t; logDep('Updated', dp, old); }
-  g.shift = to; g.shiftLog = (g.shiftLog || []).concat({ id: uid(), from, to, date: d, at: t, by: user.name });
+  g.shift = to; g.shiftLog = (g.shiftLog || []).concat({ id: uid(), from, to, date: d, at: t, by: user.name, reason: reason || '' });
   if (!save()) { const o = JSON.parse(snap); Object.assign(db, o); return; }
-  drawChangeList(); render(); toast(g.name + ' moved from ' + from + ' to ' + to + ' shift on ' + fmtD(d));
+  render(); shiftLayer(); toast(g.name + ' moved from ' + from + ' to ' + to + ' shift on ' + fmtD(d));
+}
+function shiftReasonForm(gid) {
+  const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
+  const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day';
+  $('#sCard').innerHTML = `<h2>Change shift: ${esc(g.name)}</h2><p class="muted">${from} shift to ${to} shift. Write the reason from the supervisor's report. The HR Manager will see it.</p><label>Reason for the change *<textarea id="shReason" rows="4" maxlength="400" placeholder="Why is this guard changing shift?" style="width:100%"></textarea></label>` +
+    `<div class="form-acts"><button type="button" class="btn" data-shact="back">Back</button><button type="button" class="btn primary" data-shact="confirm" data-id="${gid}">Confirm change</button></div>`;
+  const t = $('#shReason'); if (t) t.focus();
 }
 function shiftHistHtml(gid) {
   const l = shiftLog(gid);
-  return `<h3 style="font-size:14px;margin-top:6px">Shift changes</h3>` + (l.length ? `<div class="dlist">${l.map(x => `<div class="drow"><span>${esc(x.from)} → ${esc(x.to)} shift<br><small>by ${esc(x.by)}</small></span><strong>${fmtD(x.date)}</strong></div>`).join('')}</div>` : '<p class="muted">No shift change recorded yet.</p>');
+  return `<h3 style="font-size:14px;margin-top:6px">Shift changes</h3>` + (l.length ? `<div class="dlist">${l.map(x => `<div class="drow"><span>${esc(x.from)} → ${esc(x.to)} shift<br><small>by ${esc(x.by)}${x.reason ? ' · Reason: ' + esc(x.reason) : ''}</small></span><strong>${fmtD(x.date)}</strong></div>`).join('')}</div>` : '<p class="muted">No shift change recorded yet.</p>');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-shact]'); if (!b || !user) return;
-  if (b.dataset.shact === 'open') shiftLayer(); else if (b.dataset.shact === 'do') changeShift(b.dataset.id);
+  if (b.dataset.shact === 'open') shiftLayer(); else if (b.dataset.shact === 'do') shiftReasonForm(b.dataset.id); else if (b.dataset.shact === 'back') shiftLayer();
+  else if (b.dataset.shact === 'confirm') { const r = String(($('#shReason') || {}).value || '').trim(); if (!r) return toast('Write the reason for the shift change first'); changeShift(b.dataset.id, r); }
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'shq') { state.q.shifts = e.target.value; drawShifts(); } else if (e.target.id === 'csq') drawChangeList();
@@ -1318,12 +1331,13 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : dash(isHR() ? hrExtra() : isStore() ? storeExtra() : '')) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : dash(isHR() ? hrExtra() : isStore() ? storeExtra() : '')) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
   if (k === 'clients') drawClients(); else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
   if (k === 'uniform') { drawUResults(); drawURows(); }
+  if (k === 'disciplinary') drawDisc();
   if (k === 'leave') drawLeaves();
   if (k === 'shifts') drawShifts();
   if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
@@ -1429,6 +1443,8 @@ $('#modalForm').addEventListener('submit', e => {
   if (state.edit.k === 'guardsHR') return saveGuardHR(e.target);
   if (state.edit.k === 'uniformIssue') return saveUIssue(e.target);
   if (state.edit.k === 'uniformReturn') return saveUReturn(e.target);
+  if (state.edit.k === 'discCase') return saveDiscCase(e.target);
+  if (state.edit.k === 'discUpload') return saveDiscUpload(e.target);
   const { k, id } = state.edit, o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
   const dm = M[k].fields.find(f => f.type === 'date' && f.req && !o[f.k] && !(f.rel)); if (dm) { toast(dm.l + ' is required. Pick it from the calendar.'); return; }
   if (k === 'trSchedule') { if (o.endDate < o.startDate) { toast('The end date must be on or after the start date'); return; } o.status = sessStatus(o); }
@@ -1503,6 +1519,9 @@ function hrExtra() {
     const sh = id => (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day';
     return `<tr><td class="l">${esc(c.name)}</td><td class="l">${esc(c.assignment || '—')}</td><td class="l">${esc(nameOf('areas', c.areaId))}</td><td>${gs.length}</td><td class="l">${gs.map(g => esc(g.name) + ' <small>(' + sh(g.id) + ' shift)</small>').join(', ') || '—'}</td></tr>`;
   }).join('');
+  const shCh = []; db.guards.forEach(g => (g.shiftLog || []).forEach(x => shCh.push({ g, x })));
+  const shChRows = shCh.sort((a, b) => String(b.x.at).localeCompare(String(a.x.at))).slice(0, 25).map(({ g, x }) => `<tr><td>${fmtD(x.date)}</td><td class="l">${esc(g.name)}</td><td>${esc(x.from)} → ${esc(x.to)}</td><td class="l">${x.reason ? esc(x.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(x.by || '')}</td></tr>`).join('');
+  const asChRows = db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
   return `<div class="dsh-sec">EMPLOYEE SEARCH</div><div class="dsh-search"><label for="hq">EMPLOYEE NAME:</label><input id="hq" type="search" autocomplete="off" value="${esc(state.hq || '')}">${btn('SEARCH', 'data-act="hrsearch"')}${btn('CLEAR', 'data-act="hrclear"')}</div><div id="hqOut">${hrSearchHtml()}</div>` +
     `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}` +
@@ -1510,10 +1529,12 @@ function hrExtra() {
     `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY EMPLOYEE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}` +
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
     `<div class="dsh-sec">SHIFTS</div>${tbl('wide', ['SHIFT', 'GUARDS', 'NAMES'], shiftRows)}` + (allowed('shifts') ? `<div class="dsh-btns">${btn('OPEN SHIFTS', 'data-page="shifts"')}</div>` : '') +
+    `<div class="dsh-sec">SHIFT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'GUARD', 'CHANGE', 'REASON (SUPERVISOR REPORT)', 'CHANGED BY'], shChRows)}` +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
     `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['GUARD', 'SITE', 'NOTE'], offRows)}` +
     `<div class="dsh-sec">ASSIGNMENTS</div>${tbl('tall wide', ['CLIENT', 'ASSIGNMENT', 'AREA', 'TOTAL GUARDS', 'GUARDS AND SHIFT'], asgRows)}` +
-    `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Guards page.</p>` : ''}`;
+    `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'GUARD', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
+    `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Guards page.</p>` : ''}` + discDashboard();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="hrsearch"],[data-act="hrclear"]'); if (!b) return;
@@ -1683,6 +1704,193 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'uq') { state.uq = e.target.value; drawUResults(); } else if (e.target.id === 'urq') { state.urq = e.target.value; drawURows(); } });
 document.addEventListener('change', e => { const n = e.target.name || ''; if (n.indexOf('chk_') === 0 && e.target.closest('#modalForm')) { const q = e.target.closest('#modalForm').querySelector('[name="qty_' + n.slice(4) + '"]'); if (q) q.disabled = !e.target.checked; } });
+
+
+/* ---------- Disciplinary: cases, scanned reports (photos) and PDF ---------- */
+const D_TYPES = { statement: 'Statement scan report', supervisor: 'Supervisor scan report', field: 'Field officer scan report', other: 'Other report' };
+const dRole = () => !user ? '' : (user.role === 'admin' || user.dept === 'HR Manager') ? 'hr' : user.dept === 'Area Supervisor' ? 'supervisor' : user.dept === 'Field officer' ? 'field' : '';
+const dTypes = () => { const r = dRole(); return r === 'hr' ? Object.keys(D_TYPES) : r === 'supervisor' ? ['supervisor'] : r === 'field' ? ['field'] : []; };
+const dFiles = (c, t) => (c.files || []).filter(f => f.type === t);
+const dBadge = (c, t) => { const n = dFiles(c, t).length; return n ? `<span class="pill success">✓ ${n}</span>` : '<span class="muted">—</span>'; };
+const dStatusPill = v => `<span class="pill ${v === 'Closed' ? 'success' : v === 'Under review' ? 'warning' : 'danger'}">${esc(v || 'Open')}</span>`;
+function dNo() { const y = new Date().getFullYear(); let n = db.discCases.filter(c => String(c.caseNo).indexOf('DC-' + y) === 0).length + 1, no; do { no = 'DC-' + y + '-' + String(n++).padStart(3, '0'); } while (db.discCases.some(c => c.caseNo === no)); return no; }
+function dCompress(file) {
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type)) return rej(new Error('Choose a photo (an image file)'));
+    const rd = new FileReader();
+    rd.onerror = () => rej(new Error('Could not read the photo'));
+    rd.onload = () => {
+      const im = new Image(); im.onerror = () => rej(new Error('That image could not be opened'));
+      im.onload = () => {
+        for (const [mx, q] of [[1400, 0.65], [1100, 0.55], [900, 0.5]]) {
+          const k = Math.min(1, mx / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h);
+          const data = cv.toDataURL('image/jpeg', q); if (data.length < 380000 || mx === 900) return res({ data, w, h });
+        }
+      };
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  });
+}
+function disciplinaryPage() {
+  const r = dRole();
+  return head('disciplinary', '<button class="btn" data-page="overview">Back to dashboard</button>' + (r === 'hr' ? '<button class="btn" data-dact="pdfall">Generate PDF (all cases)</button>' : '') + '<button class="btn" data-dact="upload">Report upload</button><button class="btn primary" data-dact="newcase">+ New case</button>') +
+    `<div class="panel"><div class="toolbar"><input class="search" id="dq" type="search" placeholder="Search case, guard or offence" aria-label="Search" value="${esc(state.dq || '')}"><span class="muted" id="dcount"></span></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>Case no</th><th>Date</th><th>Guard</th><th>Offence</th><th>Statement</th><th>Supervisor</th><th>Field officer</th><th>Other</th><th>Status</th><th></th></tr></thead><tbody id="dRows"></tbody></table></div></div>`;
+}
+function drawDisc() {
+  const el = $('#dRows'); if (!el) return;
+  const q = uKey(state.dq), all = db.discCases.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created))), hr = dRole() === 'hr';
+  const rows = all.filter(c => !q || [c.caseNo, c.guardName, c.idno, c.offence, c.status].join(' ').toLowerCase().includes(q));
+  $('#dcount').textContent = rows.length + ' of ' + all.length;
+  el.innerHTML = rows.map(c => `<tr><td>${esc(c.caseNo)}</td><td>${fmtD(c.date)}</td><td>${esc(c.guardName)}<br><small class="muted">${esc(c.idno || '')}</small></td><td>${esc(c.offence)}</td><td>${dBadge(c, 'statement')}</td><td>${dBadge(c, 'supervisor')}</td><td>${dBadge(c, 'field')}</td><td>${dBadge(c, 'other')}</td><td>${dStatusPill(c.status)}</td><td class="acts"><button class="btn sm" data-dact="view" data-id="${c.id}">View</button>${hr ? ` <button class="btn sm" data-dact="pdf" data-id="${c.id}">PDF</button> <button class="btn sm danger" data-dact="delcase" data-id="${c.id}">Delete</button>` : ''}</td></tr>`).join('') || `<tr><td class="empty" colspan="10">${all.length ? 'No matches for your search.' : 'No disciplinary cases yet. Use “New case” to open the first one.'}</td></tr>`;
+}
+function discDashboard() {
+  const cs = db.discCases.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))), n = s => cs.filter(c => (c.status || 'Open') === s).length;
+  const box = (l, v) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${v}</div></div>`, btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
+  const rows = cs.slice(0, 10).map(c => `<tr><td>${esc(c.caseNo)}</td><td class="l">${esc(c.guardName)}</td><td class="l">${esc(c.offence)}</td><td>${fmtD(c.date)}</td><td>${dBadge(c, 'statement')}</td><td>${dBadge(c, 'supervisor')}</td><td>${dBadge(c, 'field')}</td><td>${dStatusPill(c.status)}</td><td><button class="dsh-btn" style="padding:4px 10px;flex:none" data-dact="view" data-id="${c.id}">VIEW</button> <button class="dsh-btn" style="padding:4px 10px;flex:none" data-dact="pdf" data-id="${c.id}">PDF</button></td></tr>`).join('');
+  const gal = t => { const fs = []; cs.forEach(c => dFiles(c, t).forEach(f => fs.push({ c, f }))); fs.sort((a, b) => String(b.f.at).localeCompare(String(a.f.at)));
+    return `<div class="dsh-sec">${D_TYPES[t].toUpperCase()}</div>` + (fs.length ? `<div class="d-gal">${fs.slice(0, 8).map(({ c, f }) => `<div class="d-thumb"><img src="${f.data}" alt="${esc(D_TYPES[t])}" data-dact="img" data-c="${c.id}" data-f="${f.id}"><small>${esc(c.guardName)}<br>${fmtD(String(f.at).slice(0, 10))}</small></div>`).join('')}</div>` : '<p class="dsh-note">No scan uploaded yet.</p>'); };
+  return `<div class="dsh-sec">DISCIPLINARY</div><div class="dsh-cards">${box('OPEN CASES', n('Open'))}${box('UNDER REVIEW', n('Under review'))}${box('CLOSED', n('Closed'))}</div>` +
+    `<div class="dsh-btns">${btn('OPEN DISCIPLINARY', 'data-page="disciplinary"')}${btn('NEW CASE', 'data-dact="newcase"')}${btn('REPORT UPLOAD', 'data-dact="upload"')}${btn('GENERATE PDF', 'data-dact="pdfall"')}</div>` +
+    `<div class="dsh-tbl tall wide" style="margin-top:12px"><table><thead><tr><th>CASE NO</th><th>GUARD</th><th>OFFENCE</th><th>DATE</th><th>STATEMENT</th><th>SUPERVISOR</th><th>FIELD OFFICER</th><th>STATUS</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="9">No disciplinary cases yet</td></tr>'}</tbody></table></div>` +
+    gal('statement') + gal('supervisor') + gal('field');
+}
+function discForm(id) {
+  const r = dRole(), c = id ? db.discCases.find(x => x.id === id) : null; if (!r || (id && (!c || r !== 'hr'))) return;
+  state.edit = { k: 'discCase', id: id || '' };
+  const gs = db.guards.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  $('#sModal').hidden = true;
+  $('#modalForm').innerHTML = `<h2>${c ? 'Edit case ' + esc(c.caseNo) : 'New disciplinary case'}</h2>` +
+    `<label>Guard *<select name="guardId" required><option value="">Select guard…</option>${gs.map(g => `<option value="${g.id}"${c && c.guardId === g.id ? ' selected' : ''}>${esc(g.name)} (${esc(g.idno)})</option>`).join('')}</select></label>` +
+    `<label>Offence / complaint *<input name="offence" required maxlength="120" autocomplete="off" value="${esc(c ? c.offence : '')}"></label>` +
+    calField('Date of incident', 'date', c ? c.date : today()) +
+    `<label>Details<textarea name="details" rows="4" maxlength="1500">${esc(c ? c.details || '' : '')}</textarea></label>` +
+    (r === 'hr' ? `<label>Status<select name="status">${['Open', 'Under review', 'Closed'].map(s => `<option${c && c.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select></label>` : '') +
+    `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save case</button></div>`;
+  $('#modal').hidden = false;
+}
+function saveDiscCase(form) {
+  const { id } = state.edit, f = new FormData(form), g = n => String(f.get(n) || '').trim(), gd = db.guards.find(x => x.id === g('guardId'));
+  if (!gd) return toast('Select the guard'); if (!g('offence')) return toast('Enter the offence or complaint');
+  const o = { guardId: gd.id, guardName: gd.name, idno: gd.idno, offence: g('offence'), date: g('date') || today(), details: g('details') };
+  if (dRole() === 'hr') o.status = g('status') || 'Open';
+  if (id) Object.assign(db.discCases.find(x => x.id === id), o, { updated: new Date().toISOString() });
+  else db.discCases.push(Object.assign({ id: uid(), caseNo: dNo(), status: 'Open', files: [], created: new Date().toISOString(), by: user.name, byDept: user.dept || user.role }, o));
+  save(); closeModal(); render(); toast(id ? 'Case updated' : 'Case opened');
+}
+function discUploadForm(caseId, type, from) {
+  const types = dTypes(); if (!types.length) return;
+  if (!db.discCases.length) return toast('Open a case first (New case), then upload the report');
+  state.edit = { k: 'discUpload', from: from || '' };
+  $('#sModal').hidden = true;
+  $('#modalForm').innerHTML = `<h2>Report upload</h2><label>Case *<select name="caseId" required><option value="">Select case…</option>${db.discCases.slice().sort((a, b) => String(b.created).localeCompare(String(a.created))).map(c => `<option value="${c.id}"${c.id === caseId ? ' selected' : ''}>${esc(c.caseNo)}: ${esc(c.guardName)} (${esc(c.offence)})</option>`).join('')}</select></label>` +
+    `<label>Type of report *<select name="type" required>${types.map(t => `<option value="${t}"${t === type ? ' selected' : ''}>${D_TYPES[t]}</option>`).join('')}</select></label>` +
+    `<label>Photo of the report *<input type="file" name="photo" accept="image/*" required></label><small class="muted">Take a photo of the signed report or choose a scan from the gallery. It is shrunk automatically to save space.</small>` +
+    `<label>Note<input name="note" maxlength="150" autocomplete="off" placeholder="Optional, e.g. page 1 of 2"></label>` +
+    `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Upload</button></div>`;
+  $('#modal').hidden = false;
+}
+function saveDiscUpload(form) {
+  const f = new FormData(form), c = db.discCases.find(x => x.id === f.get('caseId')), type = String(f.get('type')), file = f.get('photo'), back = state.edit.from;
+  if (!c) return toast('Choose the case'); if (!dTypes().includes(type)) return toast('You cannot upload this type of report');
+  if (!file || !file.size) return toast('Choose a photo to upload');
+  toast('Uploading…');
+  dCompress(file).then(img => {
+    c.files = c.files || []; const rec = { id: uid(), type, name: file.name, data: img.data, w: img.w, h: img.h, note: String(f.get('note') || '').trim(), by: user.name, dept: user.dept || user.role, at: new Date().toISOString() };
+    c.files.push(rec);
+    if (!save()) { c.files.pop(); return toast('Not saved: browser storage is full. Remove old photos first.'); }
+    closeModal(); render(); if (back) discView(c.id); toast(D_TYPES[type] + ' uploaded');
+  }).catch(err => toast(err.message || 'Upload failed'));
+}
+function discView(id) {
+  const c = db.discCases.find(x => x.id === id); if (!c || !dRole()) return;
+  const hr = dRole() === 'hr', row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? v : '—'}</strong></div>`, types = dTypes();
+  $('#sCard').innerHTML = `<h2>${esc(c.caseNo)}: ${esc(c.offence)}</h2><div class="dlist">${row('Guard', esc(c.guardName) + ' (' + esc(c.idno || '') + ')')}${row('Date of incident', fmtD(c.date))}${row('Status', dStatusPill(c.status))}${row('Opened by', esc(c.by || ''))}</div>` +
+    (c.details ? `<p style="margin:8px 0;white-space:pre-wrap">${esc(c.details)}</p>` : '') +
+    Object.keys(D_TYPES).map(t => { const fs = dFiles(c, t);
+      return `<h3 style="font-size:14px;margin-top:10px">${D_TYPES[t]} ${fs.length ? '<span class="pill success">' + fs.length + '</span>' : ''}</h3>` +
+        (hr ? (fs.length ? `<div class="d-gal">${fs.map(f => `<div class="d-thumb"><img src="${f.data}" alt="${esc(D_TYPES[t])}" data-dact="img" data-c="${c.id}" data-f="${f.id}"><small>${esc(f.by || '')}, ${fmtD(String(f.at).slice(0, 10))}${f.note ? '<br>' + esc(f.note) : ''}</small><button class="btn sm danger" data-dact="delfile" data-c="${c.id}" data-f="${f.id}">Remove</button></div>`).join('')}</div>` : '<p class="muted">Nothing uploaded yet.</p>') : `<p class="muted">${fs.length ? fs.length + ' uploaded' : 'Nothing uploaded yet.'}</p>`) +
+        (types.includes(t) ? `<button type="button" class="btn sm" data-dact="upload" data-id="${c.id}" data-type="${t}" data-from="view">Upload ${D_TYPES[t].toLowerCase()}</button>` : ''); }).join('') +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${hr ? `<button type="button" class="btn" data-dact="editcase" data-id="${c.id}">Edit case</button><button type="button" class="btn primary" data-dact="pdf" data-id="${c.id}">Generate PDF</button>` : ''}</div>`;
+  $('#sModal').hidden = false;
+}
+function discImg(cid, fid) {
+  const c = db.discCases.find(x => x.id === cid), f = c && (c.files || []).find(x => x.id === fid); if (!f || dRole() !== 'hr') return;
+  $('#sCard').innerHTML = `<h2>${esc(D_TYPES[f.type])}</h2><p class="muted">${esc(c.caseNo)}, ${esc(c.guardName)}. Uploaded by ${esc(f.by || '')} on ${fmtD(String(f.at).slice(0, 10))}${f.note ? '. ' + esc(f.note) : ''}</p><img src="${f.data}" alt="${esc(D_TYPES[f.type])}" style="width:100%;height:auto;border:1px solid #ccc">` +
+    `<div class="form-acts"><button type="button" class="btn" data-dact="view" data-id="${c.id}">Back to case</button><button type="button" class="btn primary" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false;
+}
+/* Minimal PDF writer: standard fonts and JPEG images, no external library, works offline */
+function PdfDoc() {
+  const W = 595.28, H = 841.89, M = 42, pages = [], imgs = []; let cur, y;
+  const cx = document.createElement('canvas').getContext('2d');
+  const wid = (t, size, bold) => { cx.font = (bold ? 'bold ' : '') + size + 'px Helvetica, Arial, sans-serif'; return cx.measureText(t).width; };
+  const clean = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[•·]/g, '*').replace(/×/g, 'x').replace(/→/g, '->').replace(/✓/g, 'v');
+  const hex = s => { let h = ''; for (const ch of clean(s)) { const c = ch.charCodeAt(0); h += (c > 255 ? 63 : c).toString(16).padStart(2, '0'); } return h; };
+  const np = () => { cur = { ops: [], imgs: [] }; pages.push(cur); y = H - M; }; np();
+  const need = h => { if (y - h < M + 14) np(); };
+  const wrap = (t, size, bold, maxW) => { const out = []; clean(t).split('\n').forEach(par => { let line = ''; par.split(' ').forEach(w => { const test = line ? line + ' ' + w : w; if (!line || wid(test, size, bold) <= maxW * 0.96) line = test; else { out.push(line); line = w; } }); out.push(line); }); return out; };
+  const d = {
+    text(t, o) { o = o || {}; const size = o.size || 10, lead = size * 1.4, bold = !!o.bold; wrap(t, size, bold, W - 2 * M).forEach(l => { need(lead); y -= lead; cur.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${M} ${y.toFixed(2)} Td <${hex(l)}> Tj ET`); }); y -= o.gap == null ? 3 : o.gap; },
+    rule() { need(10); y -= 4; cur.ops.push(`0.6 w ${M} ${y.toFixed(2)} m ${(W - M).toFixed(2)} ${y.toFixed(2)} l S`); y -= 8; },
+    image(url, iw, ih, caption) {
+      const maxW = W - 2 * M, maxH = 500; let w = Math.min(maxW, iw), h = w * ih / iw; if (h > maxH) { h = maxH; w = h * iw / ih; }
+      need(h + (caption ? 24 : 8));
+      if (caption) d.text(caption, { size: 8, gap: 2 }); const id = imgs.length; imgs.push({ url, iw, ih }); y -= h; cur.imgs.push(id);
+      cur.ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${M} ${y.toFixed(2)} cm /Im${id} Do Q`); y -= 10;
+    },
+    ensure(h) { need(h); },
+    imgHeight(iw, ih) { const maxW = W - 2 * M; let w = Math.min(maxW, iw), h = w * ih / iw; return h > 500 ? 500 : h; },
+    pageBreak() { np(); },
+    build() {
+      const enc = new TextEncoder(), parts = [], offs = []; let off = 0;
+      const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); off += b.length; };
+      const obj = (n, head, stream) => { offs[n] = off; put(n + ' 0 obj\n' + head + (stream ? '\nstream\n' : '\n')); if (stream) { put(stream); put('\nendstream\n'); } put('endobj\n'); };
+      const base = 5 + imgs.length; put('%PDF-1.4\n');
+      obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, '<</Type/Pages/Kids[' + pages.map((p, i) => (base + 2 * i + 1) + ' 0 R').join(' ') + ']/Count ' + pages.length + '>>');
+      obj(3, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'); obj(4, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>');
+      imgs.forEach((im, i) => { const bin = atob(im.url.split(',')[1]), b = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) b[k] = bin.charCodeAt(k); obj(5 + i, `<</Type/XObject/Subtype/Image/Width ${im.iw}/Height ${im.ih}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${b.length}>>`, b); });
+      pages.forEach((p, i) => {
+        const foot = `BT /F1 8 Tf ${M} 24 Td <${hex('Page ' + (i + 1) + ' of ' + pages.length)}> Tj ET`, content = p.ops.concat(foot).join('\n'), cb = enc.encode(content);
+        obj(base + 2 * i, `<</Length ${cb.length}>>`, cb);
+        obj(base + 2 * i + 1, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>/XObject<<${p.imgs.map(k => `/Im${k} ${5 + k} 0 R`).join('')}>>>>/Contents ${base + 2 * i} 0 R>>`);
+      });
+      const n = base + 2 * pages.length, xo = off; put('xref\n0 ' + n + '\n0000000000 65535 f \n'); for (let k = 1; k < n; k++) put(String(offs[k]).padStart(10, '0') + ' 00000 n \n');
+      put('trailer\n<</Size ' + n + '/Root 1 0 R>>\nstartxref\n' + xo + '\n%%EOF');
+      return new Blob(parts, { type: 'application/pdf' });
+    }
+  };
+  return d;
+}
+function discPdfCase(doc, c) {
+  doc.text(co().name, { size: 16, bold: true, gap: 1 }); doc.text('Disciplinary case report', { size: 12, bold: true }); doc.rule();
+  [['Case no', c.caseNo], ['Guard', c.guardName + ' (' + (c.idno || '') + ')'], ['Date of incident', fmtD(c.date)], ['Offence', c.offence], ['Status', c.status || 'Open'], ['Opened by', c.by || '']].forEach(([l, v]) => doc.text(l + ': ' + v, { size: 10, gap: 1 }));
+  if (c.details) { doc.text('Details:', { bold: true, gap: 1 }); doc.text(c.details); }
+  Object.keys(D_TYPES).forEach(t => {
+    const fs = dFiles(c, t); doc.ensure((fs.length ? doc.imgHeight(fs[0].w, fs[0].h) + 24 : 20) + 40); doc.rule(); doc.text(D_TYPES[t], { size: 12, bold: true });
+    if (!fs.length) return doc.text('No scan uploaded.', { size: 9 });
+    fs.forEach((f, i) => doc.image(f.data, f.w, f.h, (fs.length > 1 ? 'Page ' + (i + 1) + ' of ' + fs.length + '. ' : '') + 'Uploaded by ' + (f.by || '') + ' on ' + fmtD(String(f.at).slice(0, 10)) + (f.note ? '. ' + f.note : '')));
+  });
+}
+function discPdf(id) {
+  if (dRole() !== 'hr') return;
+  const cs = id ? db.discCases.filter(c => c.id === id) : db.discCases.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  if (!cs.length) return toast('There are no cases to put in a PDF');
+  try {
+    const doc = PdfDoc(); cs.forEach((c, i) => { if (i) doc.pageBreak(); discPdfCase(doc, c); });
+    download(id ? 'crest-disciplinary-' + cs[0].caseNo + '.pdf' : 'crest-disciplinary-all-' + today() + '.pdf', doc.build(), 'application/pdf'); toast('PDF generated');
+  } catch (err) { toast('Could not generate the PDF: ' + err.message); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-dact]'); if (!b || !user || !dRole()) return; const a = b.dataset.dact, id = b.dataset.id;
+  if (a === 'newcase') discForm(); else if (a === 'editcase') discForm(id); else if (a === 'upload') discUploadForm(id || '', b.dataset.type || '', b.dataset.from || '');
+  else if (a === 'view') discView(id); else if (a === 'img') discImg(b.dataset.c, b.dataset.f); else if (a === 'pdf') discPdf(id); else if (a === 'pdfall') discPdf('');
+  else if (dRole() === 'hr' && a === 'delfile') { const c = db.discCases.find(x => x.id === b.dataset.c); if (c && confirm('Remove this uploaded report?')) { c.files = (c.files || []).filter(f => f.id !== b.dataset.f); save(); render(); discView(c.id); } }
+  else if (dRole() === 'hr' && a === 'delcase') { const c = db.discCases.find(x => x.id === id); if (c && confirm('Delete case ' + c.caseNo + ' and all its uploaded reports? This cannot be undone.')) { db.discCases = db.discCases.filter(x => x.id !== id); save(); render(); toast('Case deleted'); } }
+});
+document.addEventListener('input', e => { if (e.target.id === 'dq') { state.dq = e.target.value; drawDisc(); } });
 
 /* ---------- Sign in / out ---------- */
 let dept = 'Administration', pending = null;
