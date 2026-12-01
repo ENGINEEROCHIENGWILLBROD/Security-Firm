@@ -365,3 +365,5 @@ table.reg-tbl{min-width:0}
 .d-thumb img{width:130px;height:96px;object-fit:cover;border:1px solid #aab1aa;cursor:zoom-in;background:#fff;display:block}
 .d-thumb small{display:block;color:#4a5668;margin-top:2px}
 .d-thumb .btn{margin-top:4px}
+
+.dsh-sec{scroll-margin-top:72px}
