@@ -351,3 +351,10 @@ table.reg-tbl{min-width:0}
 .dsh-note{font-size:12px;color:#4a5668;margin:6px 0}
 .dsh-alert{background:#f6dcdc;border:1px solid #c98a8a;color:#8a2a2e;padding:8px 10px;font-size:12px;font-weight:700;margin-bottom:6px}
 .sub-h{font-size:14px;margin:18px 0 8px;color:#34465a}
+
+/* Uniform */
+.uni-row{display:flex;gap:10px;align-items:center}
+.uni-row label{flex:1;display:flex;align-items:center;gap:8px}
+.uni-row input[type=number]{width:84px}
+.uni-row input[name^=oname_]{flex:1;min-width:0}
+.uni-row input[type=checkbox]{width:auto}

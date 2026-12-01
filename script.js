@@ -26,7 +26,7 @@ let user = null;
 const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager';
-const allowed = k => k === 'storeTrainees' ? (isStore() || user.role === 'admin') : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -113,6 +113,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   management: { title: 'Management', sub: 'Department portal.', icon: '▦' },
   trReports: { title: 'Training Reports', sub: 'Training summary and results.', icon: '▥' },
   trCompleted: { title: 'Completed Training Programmes', sub: 'Open a finished session, select the trainees who completed it or were present, and transfer a copy of them to the Store Officer.', icon: '✔' },
+  uniform: { title: 'Uniform', sub: 'Issue uniform, record returns on clearance and track stock.', icon: '▦' },
   storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
   trRegister: { title: 'Trainee Attendance', sub: 'Mark the register for every trainee recruited since the Training Manager started.', icon: '◷' },
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
@@ -120,11 +121,11 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   shifts: { title: 'Shift', sub: 'Day and night shift guards. Search a guard or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
-const ORDER = ['overview', 'storeTrainees', 'areas', 'guards', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -143,7 +144,7 @@ function inPeriod(t) {
   const d = trDates(t); if (!d.startDate && !d.endDate) return false;
   const a = d.startDate || d.endDate, b = d.endDate || d.startDate; return (!e || a <= e) && (!f || b >= f);
 }
-function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); ensureRecurring(); syncSessions();
+function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); ensureRecurring(); ensureUniformStock(); syncSessions();
   db.clients.forEach(c => { if (Array.isArray(c.guardIds)) return; const ss = db.sites.filter(x => x.clientId === c.id); c.names = c.names || [c.name]; c.assignment = c.assignment || (ss[0] ? ss[0].name : ''); c.areaId = c.areaId || '';
     c.guardIds = db.guards.filter(g => g.status !== 'Terminated' && ss.some(x => x.id === g.siteId)).map(g => g.id);
     c.guardIds.forEach(gid => { if (!db.gassign.some(r => r.guardId === gid && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', from: String((db.guards.find(g => g.id === gid) || {}).created || '').slice(0, 10) || today(), to: '', by: 'System' }); }); }); db.deployment.forEach(d => { if (!d.assignType) d.assignType = 'Permanent'; });
@@ -187,7 +188,8 @@ function seed() {
     mk({ date: d, time: '08:15', siteId: sites[0].id, guardId: guards[4].id, type: 'Routine patrol', details: 'Perimeter patrol complete. Nothing to report.' })];
   const patrols = [mk({ date: d, siteId: sites[0].id, guardId: guards[4].id, start: '08:00', end: '08:40', checks: 8, notes: 'All checkpoints clear.' })];
   const trainees = [['Kevin Maina', 'TR-001', -9], ['Beatrice Auma', 'TR-002', -6], ['Hassan Ali', 'TR-003', -4], ['Joyce Muthoni', 'TR-004', -2], ['Daniel Rono', 'TR-005', 0]].map(x => mk({ name: x[0], idno: x[1], phone: '', recruited: addDays(d, x[2]), programmeId: '', status: 'In training' }));
-  return { clients, contracts, gassign, sites, guards, attendance, deployment, supervisors, incidents, occurrence, patrols, depHistory, trainees };
+  const uniformStock = [['Trousers', 60], ['Boots', 50], ['Belts', 50], ['Reflective jacket', 15]].map(x => mk({ name: x[0], received: x[1] }));
+  return { clients, contracts, gassign, sites, guards, attendance, deployment, supervisors, incidents, occurrence, patrols, depHistory, trainees, uniformStock };
 }
 
 /* ---------- Helpers ---------- */
@@ -280,7 +282,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   const btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW GUARDS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (allowed('guards') ? btn('VIEW GUARDS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
@@ -933,7 +935,7 @@ function guardDetails(id) {
   const sups = cl && cl.areaId ? supOfArea(cl.areaId).map(s => fullName(s) + (s.shift ? ' (' + s.shift + ')' : '')) : [];
   $('#sCard').innerHTML = `<h2>${esc(g.name)}</h2><div class="dlist">` + row('Guard number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Status', pill(g.status)) +
     row('Current assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '') + `</div>` +
-    `<h3 style="font-size:14px;margin-top:6px">All assignments</h3>` + histItems(id) + shiftHistHtml(id) + `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
+    uniformBlock(g.idno) + `<h3 style="font-size:14px;margin-top:6px">All assignments</h3>` + histItems(id) + shiftHistHtml(id) + `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false;
 }
 function guardHistPanels(rows) {
@@ -1316,11 +1318,12 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : dash(isHR() ? hrExtra() : '')) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : dash(isHR() ? hrExtra() : isStore() ? storeExtra() : '')) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
   if (k === 'clients') drawClients(); else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
+  if (k === 'uniform') { drawUResults(); drawURows(); }
   if (k === 'leave') drawLeaves();
   if (k === 'shifts') drawShifts();
   if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
@@ -1424,6 +1427,8 @@ $('#modalForm').addEventListener('submit', e => {
   if (state.edit.k === 'contracts') return saveContract(e.target);
   if (state.edit.k === 'clients') return saveClient(e.target);
   if (state.edit.k === 'guardsHR') return saveGuardHR(e.target);
+  if (state.edit.k === 'uniformIssue') return saveUIssue(e.target);
+  if (state.edit.k === 'uniformReturn') return saveUReturn(e.target);
   const { k, id } = state.edit, o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
   const dm = M[k].fields.find(f => f.type === 'date' && f.req && !o[f.k] && !(f.rel)); if (dm) { toast(dm.l + ' is required. Pick it from the calendar.'); return; }
   if (k === 'trSchedule') { if (o.endDate < o.startDate) { toast('The end date must be on or after the start date'); return; } o.status = sessStatus(o); }
@@ -1534,6 +1539,150 @@ function saveGuardHR(form) {
   save(); closeModal(); render(); toast('HR details saved');
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-cact="ghr"]'); if (b && user) guardHRForm(b.dataset.id); });
+
+
+/* ---------- Store Officer: uniform ---------- */
+const STD_UNI = ['Trousers', 'Boots', 'Belts'], NO_SESSION = 'Older guards (no training session)';
+const uKey = v => String(v || '').trim().toLowerCase(), uOK = () => user && (isStore() || user.role === 'admin');
+function ensureUniformStock() { let ch = false; STD_UNI.forEach(n => { if (!db.uniformStock.some(x => uKey(x.name) === uKey(n))) { db.uniformStock.push({ id: uid(), name: n, received: 0, created: new Date().toISOString(), by: 'System' }); ch = true; } }); return ch; }
+function uStats() {
+  if (ensureUniformStock()) save();
+  const rows = db.uniformStock.map(s => { let iss = 0, ret = 0; db.uniformIssues.forEach(r => r.items.forEach(it => { if (uKey(it.name) === uKey(s.name)) { iss += it.qty; ret += it.ret || 0; } })); return { s, iss, ret, on: (Number(s.received) || 0) - iss + ret }; });
+  let held = 0, returned = 0; db.uniformIssues.forEach(r => r.items.forEach(it => { held += it.qty - (it.ret || 0); returned += it.ret || 0; }));
+  return { rows, held, returned, inStock: rows.reduce((n, r) => n + Math.max(0, r.on), 0), out: rows.filter(r => r.on <= 0).length };
+}
+const uPill = on => on <= 0 ? '<span class="pill danger">Out of stock</span>' : on <= 5 ? '<span class="pill warning">Low stock</span>' : '<span class="pill success">In stock</span>';
+function uPeople() {
+  const t = db.storeTrainees.map(r => ({ key: 't:' + r.id, name: r.name, idno: r.idno || '', phone: r.phone || '', sessionId: r.sessionId || '', sessionLabel: (r.programme || 'Training') + ' (' + fmtD(r.sessionStart) + ' to ' + fmtD(r.sessionEnd) + ')' }));
+  const ids = new Set(t.map(x => uKey(x.idno)).filter(Boolean));
+  return t.concat(db.guards.filter(x => !ids.has(uKey(x.idno))).map(x => ({ key: 'g:' + x.id, name: x.name, idno: x.idno || '', phone: x.phone || '', sessionId: '', sessionLabel: '' })));
+}
+const uPk = p => uKey(p.idno) || p.key, uRecs = pk => db.uniformIssues.filter(r => r.pk === pk);
+const uHeld = pk => uRecs(pk).reduce((n, r) => n + r.items.reduce((m, it) => m + it.qty - (it.ret || 0), 0), 0);
+const uItemsText = r => r.items.map(it => esc(it.name) + ' ×' + it.qty + ((it.ret || 0) ? ' <small>(returned ' + it.ret + ')</small>' : '')).join(', ');
+const uStatus = r => { const h = r.items.reduce((n, it) => n + it.qty - (it.ret || 0), 0), q = r.items.reduce((n, it) => n + it.qty, 0); return h === 0 ? '<span class="pill success">Returned</span>' : h < q ? '<span class="pill warning">Partly returned</span>' : '<span class="pill info">Issued</span>'; };
+function uSessionTable(dsh) {
+  const g = {};
+  db.uniformIssues.forEach(r => {
+    const k = r.sessionLabel || NO_SESSION, x = g[k] || (g[k] = { k, people: new Set(), std: {}, other: {}, last: '' });
+    x.people.add(r.name); if ((r.date || '') > x.last) x.last = r.date || '';
+    r.items.forEach(it => { const n = STD_UNI.find(y => uKey(y) === uKey(it.name)); if (n) x.std[n] = (x.std[n] || 0) + it.qty; else x.other[it.name] = (x.other[it.name] || 0) + it.qty; });
+  });
+  const rows = Object.values(g).sort((a, b) => b.last.localeCompare(a.last)).map(x => `<tr><td class="l">${esc(x.k)}</td><td>${x.people.size}</td><td class="l">${Array.from(x.people).map(esc).join(', ')}</td>${STD_UNI.map(n => `<td>${x.std[n] || 0}</td>`).join('')}<td class="l">${Object.entries(x.other).map(([n, q]) => esc(n) + ' ×' + q).join(', ') || '—'}</td></tr>`).join('');
+  const t = `<table><thead><tr><th>TRAINING SESSION</th><th>GUARDS</th><th>NAMES</th>${STD_UNI.map(n => `<th>${n.toUpperCase()}</th>`).join('')}<th>OTHER ITEMS</th></tr></thead><tbody>${rows || '<tr><td colspan="7">No uniform issued yet</td></tr>'}</tbody></table>`;
+  return dsh ? `<div class="dsh-tbl tall wide">${t}</div>` : `<div class="table-wrap">${t}</div>`;
+}
+function uStockTable(st, dsh) {
+  const t = `<table><thead><tr><th>ITEM</th><th>RECEIVED</th><th>ISSUED</th><th>RETURNED</th><th>IN STOCK</th><th>STATUS</th></tr></thead><tbody>${st.rows.map(r => `<tr><td class="l">${esc(r.s.name)}</td><td>${Number(r.s.received) || 0}</td><td>${r.iss}</td><td>${r.ret}</td><td><strong>${Math.max(0, r.on)}</strong></td><td>${uPill(r.on)}</td></tr>`).join('')}</tbody></table>`;
+  return dsh ? `<div class="dsh-tbl wide">${t}</div>` : `<div class="table-wrap">${t}</div>`;
+}
+function storeExtra() {
+  const st = uStats(), box = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+  return `<div class="dsh-sec">UNIFORM</div><div class="dsh-cards">${box('CURRENTLY ISSUED', st.held)}${box('RETURNED', st.returned)}${box('IN STOCK', st.inStock)}${box('OUT OF STOCK (ITEMS)', st.out)}</div>` +
+    `<div class="dsh-btns"><button class="dsh-btn" data-page="uniform">OPEN UNIFORM</button></div>` +
+    `<div class="dsh-sec">STOCK BY ITEM</div>${uStockTable(st, 1)}<div class="dsh-sec">UNIFORM ISSUED PER TRAINING SESSION</div>${uSessionTable(1)}`;
+}
+function uniformPage() {
+  const st = uStats(), stat = (l, n, a) => `<div class="stat${a ? ' alert' : ''}"><b>${n}</b><strong>${l}</strong></div>`;
+  return head('uniform', '<button class="btn" data-page="overview">Back to dashboard</button><button class="btn" data-uact="csv">Export CSV</button>') +
+    `<div class="stats">${stat('Currently issued', st.held)}${stat('Returned', st.returned)}${stat('In stock', st.inStock)}${stat('Out of stock (items)', st.out, st.out > 0)}</div>` +
+    `<section class="panel"><div class="panel-head"><h2>Issue uniform to a guard</h2></div><div class="toolbar"><input class="search" id="uq" type="search" autocomplete="off" placeholder="Search any guard by name, ID or phone" aria-label="Search guard" value="${esc(state.uq || '')}"></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>ID No</th><th>Phone</th><th>Training session</th><th>Uniform held</th><th></th></tr></thead><tbody id="uRes"></tbody></table></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Stock</h2></div>${uStockTable(st)}<datalist id="uniNames">${db.uniformStock.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
+    `<div class="toolbar" style="margin-top:12px;flex-wrap:wrap;gap:10px"><input class="search" id="usName" list="uniNames" autocomplete="off" placeholder="Item name (pick or type a new item)" style="max-width:280px"><input class="search" id="usQty" type="number" min="1" placeholder="Quantity received" style="max-width:170px"><button class="btn primary" data-uact="addstock">Add stock</button></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Uniform issued per training session</h2></div>${uSessionTable(0)}</section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Issue records</h2></div><div class="toolbar"><input class="search" id="urq" type="search" placeholder="Search issue records" aria-label="Search" value="${esc(state.urq || '')}"><span class="muted" id="urCount"></span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Name</th><th>ID No</th><th>Training session</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody id="uRows"></tbody></table></div></section>`;
+}
+function drawUResults() {
+  const el = $('#uRes'); if (!el) return;
+  const q = uKey(state.uq);
+  if (!q) { el.innerHTML = '<tr><td class="empty" colspan="6">Type a guard name, ID or phone to find the guard.</td></tr>'; return; }
+  const rows = uPeople().filter(p => [p.name, p.idno, p.phone, p.sessionLabel].join(' ').toLowerCase().includes(q)).slice(0, 25);
+  el.innerHTML = rows.map(p => { const pk = uPk(p), h = uHeld(pk), n = uRecs(pk).length;
+    return `<tr><td>${esc(p.name)}</td><td>${esc(p.idno)}</td><td>${esc(p.phone || '—')}</td><td>${esc(p.sessionLabel || 'Existing guard')}</td><td>${h ? '<span class="pill warning">' + h + ' item' + (h === 1 ? '' : 's') + '</span>' : n ? '<span class="pill success">All returned</span>' : 'None'}</td><td class="acts"><button class="btn sm primary" data-uact="issue" data-key="${esc(p.key)}">Issue uniform</button>${h ? ` <button class="btn sm" data-uact="return" data-pk="${esc(pk)}">Clearance</button>` : ''}</td></tr>`; }).join('') || '<tr><td class="empty" colspan="6">No guard found.</td></tr>';
+}
+function drawURows() {
+  const el = $('#uRows'); if (!el) return;
+  const q = uKey(state.urq), all = db.uniformIssues.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
+  const rows = all.filter(r => !q || [r.name, r.idno, r.sessionLabel, r.items.map(i => i.name).join(' ')].join(' ').toLowerCase().includes(q));
+  $('#urCount').textContent = rows.length + ' of ' + all.length;
+  el.innerHTML = rows.map(r => `<tr><td>${fmtD(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.idno)}</td><td>${esc(r.sessionLabel || NO_SESSION)}</td><td>${uItemsText(r)}</td><td>${uStatus(r)}</td><td class="acts">${r.items.some(i => i.qty > (i.ret || 0)) ? `<button class="btn sm" data-uact="return" data-pk="${esc(r.pk)}">Clearance</button> ` : ''}<button class="btn sm danger" data-uact="del" data-id="${r.id}">Delete</button></td></tr>`).join('') || `<tr><td class="empty" colspan="7">${all.length ? 'No matches for your search.' : 'No uniform issued yet.'}</td></tr>`;
+}
+function uniformBlock(idno) {
+  const pk = uKey(idno), rs = pk ? uRecs(pk) : [], h = rs.reduce((n, r) => n + r.items.reduce((m, it) => m + it.qty - (it.ret || 0), 0), 0);
+  const head3 = `<h3 style="font-size:14px;margin-top:6px">Uniform ${rs.length ? (h ? '<span class="pill warning">Holding ' + h + '</span>' : '<span class="pill success">All returned</span>') : ''}</h3>`;
+  if (!rs.length) return head3 + '<p class="muted">No uniform issued.</p>';
+  return head3 + `<div class="dlist">${rs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(r => `<div class="drow"><span>${uItemsText(r)}<br><small>${esc(r.sessionLabel || 'Existing guard')}</small></span><strong>${fmtD(r.date)}<br>${uStatus(r)}</strong></div>`).join('')}</div>`;
+}
+function uIssueForm(key) {
+  const p = uPeople().find(x => x.key === key); if (!p || !uOK()) return;
+  const st = uStats(), on = n => { const r = st.rows.find(x => uKey(x.s.name) === uKey(n)); return r ? Math.max(0, r.on) : 0; };
+  state.edit = { k: 'uniformIssue', key };
+  $('#modalForm').innerHTML = `<h2>Issue uniform</h2><p class="muted"><strong>${esc(p.name)}</strong> (${esc(p.idno || 'no ID')})<br>${esc(p.sessionLabel || 'Existing guard, no training session')}</p>` +
+    STD_UNI.map(n => `<div class="uni-row"><label><input type="checkbox" name="chk_${n}"> ${n} <small class="muted">(in stock: ${on(n)})</small></label><input type="number" name="qty_${n}" min="1" value="1" disabled aria-label="${n} quantity"></div>`).join('') +
+    `<p class="muted" style="margin-top:6px">Other items (write the name and how many):</p><datalist id="uniNames2">${db.uniformStock.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
+    [0, 1, 2].map(i => `<div class="uni-row"><input name="oname_${i}" list="uniNames2" placeholder="Other item" autocomplete="off"><input type="number" name="oqty_${i}" min="1" value="1" aria-label="Quantity"></div>`).join('') +
+    calField('Date issued', 'date', today()) +
+    `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Issue uniform</button></div>`;
+  $('#modal').hidden = false;
+}
+function saveUIssue(form) {
+  const p = uPeople().find(x => x.key === state.edit.key); if (!p) return closeModal();
+  const f = new FormData(form), items = [], add = (name, q) => { name = String(name || '').trim().replace(/\s+/g, ' '); q = parseInt(q, 10); if (!name || !(q > 0)) return; const x = items.find(i => uKey(i.name) === uKey(name)); if (x) x.qty += q; else items.push({ name, qty: q, ret: 0 }); };
+  STD_UNI.forEach(n => { if (f.get('chk_' + n)) add(n, f.get('qty_' + n)); });
+  [0, 1, 2].forEach(i => add(f.get('oname_' + i), f.get('oqty_' + i)));
+  if (!items.length) return toast('Tick or write at least one uniform item');
+  const st = uStats();
+  for (const it of items) {
+    const r = st.rows.find(x => uKey(x.s.name) === uKey(it.name));
+    if (!r) return toast(it.name + ' is not in stock. Add stock for it first.');
+    if (it.qty > r.on) return toast('Only ' + Math.max(0, r.on) + ' ' + r.s.name + ' in stock');
+    it.name = r.s.name;
+  }
+  db.uniformIssues.push({ id: uid(), pk: uPk(p), name: p.name, idno: p.idno, phone: p.phone, sessionId: p.sessionId, sessionLabel: p.sessionLabel, date: String(f.get('date') || today()), items, by: user.name, created: new Date().toISOString() });
+  save(); closeModal(); render(); toast('Uniform issued to ' + p.name);
+}
+function uReturnForm(pk) {
+  if (!uOK()) return;
+  const rs = uRecs(pk).filter(r => r.items.some(i => i.qty > (i.ret || 0))); if (!rs.length) return toast('Nothing is outstanding for this guard');
+  state.edit = { k: 'uniformReturn', pk };
+  $('#modalForm').innerHTML = `<h2>Clearance: returned uniform</h2><p class="muted"><strong>${esc(rs[0].name)}</strong> (${esc(rs[0].idno || '')}). Enter how many of each item were handed back.</p>` +
+    rs.map(r => r.items.map((it, i) => { const o = it.qty - (it.ret || 0); return o > 0 ? `<div class="uni-row"><label>${esc(it.name)} <small class="muted">issued ${fmtD(r.date)}, outstanding ${o}</small></label><input type="number" name="ret_${r.id}_${i}" min="0" max="${o}" value="0" data-max="${o}" aria-label="${esc(it.name)} returned"></div>` : ''; }).join('')).join('') +
+    calField('Date returned', 'retDate', today()) +
+    `<div class="form-acts"><button type="button" class="btn" data-uact="retall">Return everything</button><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save returns</button></div>`;
+  $('#modal').hidden = false;
+}
+function saveUReturn(form) {
+  const f = new FormData(form), date = String(f.get('retDate') || today()); let n = 0;
+  db.uniformIssues.filter(r => r.pk === state.edit.pk).forEach(r => r.items.forEach((it, i) => {
+    const v = parseInt(f.get('ret_' + r.id + '_' + i), 10), o = it.qty - (it.ret || 0); if (!(v > 0) || o <= 0) return;
+    const q = Math.min(v, o); it.ret = (it.ret || 0) + q; it.retDate = date; n += q; r.updated = new Date().toISOString();
+    if (r.items.every(x => x.qty <= (x.ret || 0))) r.clearedOn = date;
+  }));
+  if (!n) return toast('Enter how many items were returned');
+  save(); closeModal(); render(); toast(n + ' item' + (n === 1 ? '' : 's') + ' returned to stock');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-uact]'); if (!b || !uOK()) return; const a = b.dataset.uact;
+  if (a === 'issue') uIssueForm(b.dataset.key);
+  else if (a === 'return') uReturnForm(b.dataset.pk);
+  else if (a === 'retall') document.querySelectorAll('#modalForm input[data-max]').forEach(i => { i.value = i.dataset.max; });
+  else if (a === 'addstock') {
+    const name = String(($('#usName') || {}).value || '').trim().replace(/\s+/g, ' '), q = parseInt(($('#usQty') || {}).value, 10);
+    if (!name) return toast('Enter the item name'); if (!(q > 0)) return toast('Enter the quantity received');
+    const x = db.uniformStock.find(s => uKey(s.name) === uKey(name));
+    if (x) x.received = (Number(x.received) || 0) + q; else db.uniformStock.push({ id: uid(), name, received: q, created: new Date().toISOString(), by: user.name });
+    save(); render(); toast(q + ' ' + name + ' added to stock');
+  } else if (a === 'del') {
+    const r = db.uniformIssues.find(x => x.id === b.dataset.id); if (!r || !confirm('Delete this issue record for ' + r.name + '? The items go back into stock.')) return;
+    db.uniformIssues = db.uniformIssues.filter(x => x.id !== r.id); save(); render(); toast('Issue record deleted');
+  } else if (a === 'csv') {
+    const rows = [['Date', 'Name', 'ID No', 'Training session', 'Item', 'Issued', 'Returned', 'Date returned']];
+    db.uniformIssues.forEach(r => r.items.forEach(it => rows.push([r.date, r.name, r.idno, r.sessionLabel || NO_SESSION, it.name, it.qty, it.ret || 0, it.retDate || ''])));
+    download('crest-uniform-' + today() + '.csv', rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'uq') { state.uq = e.target.value; drawUResults(); } else if (e.target.id === 'urq') { state.urq = e.target.value; drawURows(); } });
+document.addEventListener('change', e => { const n = e.target.name || ''; if (n.indexOf('chk_') === 0 && e.target.closest('#modalForm')) { const q = e.target.closest('#modalForm').querySelector('[name="qty_' + n.slice(4) + '"]'); if (q) q.disabled = !e.target.checked; } });
 
 /* ---------- Sign in / out ---------- */
 let dept = 'Administration', pending = null;
