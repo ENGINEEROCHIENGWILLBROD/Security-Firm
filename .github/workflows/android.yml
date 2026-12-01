@@ -1,0 +1,43 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Prepare Capacitor project
+        run: |
+          mkdir mobile && cd mobile
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir www
+          cp ../index.html ../style.css ../script.js ../logo.png ../shield.png ../manifest.json ../sw.js ../icon-192.png ../icon-512.png www/
+          echo '{"appId":"com.crest.csms","appName":"Crest CSMS","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+      - name: Set app icon and name
+        run: |
+          cd mobile/android/app/src/main/res
+          rm -rf mipmap-anydpi-v26
+          for d in mipmap-*; do
+            cp ../../../../../../icon-512.png $d/ic_launcher.png
+            cp ../../../../../../icon-512.png $d/ic_launcher_round.png
+            rm -f $d/ic_launcher_foreground.png
+          done
+      - name: Build APK
+        run: |
+          cd mobile/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crest-CSMS-Android
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
