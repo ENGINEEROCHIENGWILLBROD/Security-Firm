@@ -367,3 +367,10 @@ table.reg-tbl{min-width:0}
 .d-thumb .btn{margin-top:4px}
 
 .dsh-sec{scroll-margin-top:72px}
+
+/* Horizontal (multi-column) layout for popup forms */
+#modalForm.modal-card{max-width:940px;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:16px;row-gap:12px;align-items:start}
+#modalForm.modal-card>h2,#modalForm.modal-card>h3,#modalForm.modal-card>p,#modalForm.modal-card>small,#modalForm.modal-card>.form-acts,#modalForm.modal-card>.selbox,#modalForm.modal-card>.cn-row,#modalForm.modal-card>.dlist,#modalForm.modal-card>label:has(textarea){grid-column:1/-1}
+@media(max-width:860px){#modalForm.modal-card{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#modalForm.modal-card{grid-template-columns:1fr}}
+.gbwrap{display:grid;gap:6px;align-content:start}

@@ -29,7 +29,7 @@ let user = null;
 const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager';
-const allowed = k => k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -38,6 +38,7 @@ const M = {
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Guard type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
+    { k: 'designation', l: 'Designation', nl: 1, hr: 1 },
     { k: 'nssf', l: 'NSSF no', nl: 1, hr: 1 }, { k: 'shif', l: 'SHIF no', nl: 1, hr: 1 }, { k: 'kra', l: 'KRA PIN', nl: 1, hr: 1 },
     { k: 'enlisted', l: 'Date of enlistment', type: 'date', nl: 1, hr: 1 },
     { k: 'cStart', l: 'Contract start date', type: 'date', nl: 1, hr: 1 }, { k: 'cEnd', l: 'Contract end date', type: 'date', minFrom: 'cStart', nl: 1, hr: 1 },
@@ -116,6 +117,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   management: { title: 'Management', sub: 'Department portal.', icon: '▦' },
   trReports: { title: 'Training Reports', sub: 'Training summary and results.', icon: '▥' },
   trCompleted: { title: 'Completed Training Programmes', sub: 'Open a finished session, select the trainees who completed it or were present, and transfer a copy of them to the Store Officer.', icon: '✔' },
+  employees: { title: 'Employee Search', sub: 'Name, employee number, mobile, NSSF, SHIF, KRA PIN and designation.', icon: '⌕' },
   disciplinary: { title: 'Disciplinary', sub: 'Cases, scanned statements and reports, and PDF.', icon: '⚖' },
   uniform: { title: 'Uniform', sub: 'Issue uniform, record returns on clearance and track stock.', icon: '▦' },
   storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
@@ -125,11 +127,11 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   shifts: { title: 'Shift', sub: 'Day and night shift guards. Search a guard or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -169,7 +171,7 @@ function seed() {
     .map((s, i) => mk({ name: s[0], clientId: clients[i].id, location: s[1], need: s[2], status: 'Active' }));
   const names = ['Peter Otieno', 'Mary Wanjiku', 'James Kiptoo', 'Grace Achieng', 'Samuel Mutua', 'Faith Njeri', 'David Kamau', 'Esther Atieno', 'Joseph Mwangi', 'Lucy Chebet', 'Brian Omondi', 'Agnes Wairimu'];
   const guards = names.map((n, i) => mk({ name: n, idno: 'CS-' + String(i + 1).padStart(3, '0'), phone: '0700 100 0' + String(10 + i), siteId: i === 11 ? '' : sites[i % 4].id, status: 'Active',
-    gtype: i === 11 ? 'Reliever' : 'Regular', nssf: String(2010000 + i * 137), shif: 'SHIF-' + (5000 + i), kra: 'A' + String(123456000 + i * 1111) + 'K',
+    gtype: i === 11 ? 'Reliever' : 'Regular', designation: i === 11 ? 'Reliever guard' : i === 0 ? 'Senior security guard' : 'Security guard', nssf: String(2010000 + i * 137), shif: 'SHIF-' + (5000 + i), kra: 'A' + String(123456000 + i * 1111) + 'K',
     enlisted: addDays(d, -(60 + i * 190)), cEnd: addDays(d, [200, 12, 120, 300, 25, 220, 90, -5, 340, 60, 150, 45][i]), cStart: addDays(d, [200, 12, 120, 300, 25, 220, 90, -5, 340, 60, 150, 45][i] - 365), conduct: i === 5 || i === 9 ? 'Inactive' : 'Active' }));
   const gassign = [];
   clients.forEach((c, i) => { c.assignment = sites[i].name + ' guarding'; c.guardIds = guards.filter(g => g.siteId === sites[i].id).map(g => g.id); const nt = gid => { const x = guards.findIndex(g => g.id === gid); return x < 11 && x % 3 === 2; }; c.nightGuardIds = c.guardIds.filter(nt); c.dayGuardIds = c.guardIds.filter(x => !nt(x)); c.guardIds.forEach(gid => gassign.push(mk({ guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', shift: nt(gid) ? 'Night' : 'Day', from: addDays(d, -30), to: '' }))); });
@@ -951,8 +953,8 @@ function guardBox(shift, c, sel) {
       const r = curRec(g.id), here = r && c && r.clientId === c.id, hint = r && !here ? ' <small class="muted">· now at ' + esc(r.assignment) + '</small>' : '';
       return `<label class="cg-item" data-t="${esc((g.name + ' ' + g.idno).toLowerCase())}" style="display:flex;gap:8px;align-items:center;font-weight:400;padding:5px 0"><input type="checkbox" name="gid${sfx}" value="${g.id}" style="width:auto"${sel.has(g.id) ? ' checked' : ''}><span>${esc(g.name)} (${esc(g.idno)})${hint}<small class="muted cg-note"></small></span></label>`;
     }).join('');
-  return `<label>${shift} shift guards<input type="search" id="cgq${sfx}" data-box="cgbox${sfx}" placeholder="Search ${shift.toLowerCase()} shift guards" autocomplete="off"></label>` +
-    `<div style="max-height:180px;overflow:auto;border:1px solid #cfd7e4;padding:2px 10px;background:#fff" id="cgbox${sfx}">${items || '<p class="muted">No guards available for the ' + shift.toLowerCase() + ' shift.</p>'}</div><small class="muted" id="cgcount${sfx}"></small>`;
+  return `<div class="gbwrap"><label>${shift} shift guards<input type="search" id="cgq${sfx}" data-box="cgbox${sfx}" placeholder="Search ${shift.toLowerCase()} shift guards" autocomplete="off"></label>` +
+    `<div style="max-height:180px;overflow:auto;border:1px solid #cfd7e4;padding:2px 10px;background:#fff" id="cgbox${sfx}">${items || '<p class="muted">No guards available for the ' + shift.toLowerCase() + ' shift.</p>'}</div><small class="muted" id="cgcount${sfx}"></small></div>`;
 }
 function syncShiftBoxes() {
   const ch = s => new Set([...document.querySelectorAll('#cgbox' + s + ' input:checked')].map(i => i.value));
@@ -1334,13 +1336,14 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
   if (k === 'clients') drawClients(); else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
   if (k === 'uniform') { drawUResults(); drawURows(); }
   if (k === 'disciplinary') drawDisc();
+  if (k === 'employees') drawEmp();
   if (k === 'leave') drawLeaves();
   if (k === 'shifts') drawShifts();
   if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
@@ -1527,8 +1530,7 @@ function hrBody() {
   const shChRows = shCh.sort((a, b) => String(b.x.at).localeCompare(String(a.x.at))).slice(0, 25).map(({ g, x }) => `<tr><td>${fmtD(x.date)}</td><td class="l">${esc(g.name)}</td><td>${esc(x.from)} → ${esc(x.to)}</td><td class="l">${x.reason ? esc(x.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(x.by || '')}</td></tr>`).join('');
   const asChRows = db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
-  return `<div class="dsh-sec">EMPLOYEE SEARCH</div><div class="dsh-search"><label for="hq">EMPLOYEE NAME:</label><input id="hq" type="search" autocomplete="off" value="${esc(state.hq || '')}">${btn('SEARCH', 'data-act="hrsearch"')}${btn('CLEAR', 'data-act="hrclear"')}</div><div id="hqOut">${hrSearchHtml()}</div>` +
-    `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}` +
+  return `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}` +
     `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['GUARD NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}` +
     `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY EMPLOYEE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}` +
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
@@ -1545,7 +1547,7 @@ function hrJump(h) {
   const names = []; let n = 0;
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = names.map(([id, t]) => `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button><button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>' + names.map(([id, t]) => `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button><button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -1930,6 +1932,33 @@ document.addEventListener('click', e => {
   else if (dRole() === 'hr' && a === 'delcase') { const c = db.discCases.find(x => x.id === id); if (c && confirm('Delete case ' + c.caseNo + ' and all its uploaded reports? This cannot be undone.')) { db.discCases = db.discCases.filter(x => x.id !== id); save(); render(); toast('Case deleted'); } }
 });
 document.addEventListener('input', e => { if (e.target.id === 'dq') { state.dq = e.target.value; drawDisc(); } });
+
+
+/* ---------- Employee Search page ---------- */
+const empRows = () => hrEmps().map(g => ({ name: g.name, no: g.idno || '', phone: g.phone || '', nssf: g.nssf || '', shif: g.shif || '', kra: g.kra || '', des: g.designation || 'Security guard', demo: false }))
+  .concat(db.empDemo.map(x => Object.assign({ demo: true }, x))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+function employeesPage() {
+  const hasDemo = db.empDemo.length > 0;
+  return head('employees', '<button class="btn" data-page="overview">Back to dashboard</button>' + (hasDemo ? '<button class="btn danger" data-eact="undemo">Remove demo names</button>' : '<button class="btn primary" data-eact="demo">Load demo names</button>')) +
+    `<div class="panel"><div class="toolbar"><input class="search" id="eq" type="search" autocomplete="off" placeholder="Search by name, employee no, mobile, NSSF, SHIF, KRA PIN or designation" aria-label="Search employees" value="${esc(state.eq || '')}"><span class="muted" id="ecount"></span></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Employee no</th><th>Mobile</th><th>NSSF no</th><th>SHIF no</th><th>KRA PIN</th><th>Designation</th></tr></thead><tbody id="eRows"></tbody></table></div></div>`;
+}
+function drawEmp() {
+  const el = $('#eRows'); if (!el) return;
+  const q = uKey(state.eq), all = empRows(), rows = all.filter(r => !q || [r.name, r.no, r.phone, r.nssf, r.shif, r.kra, r.des].join(' ').toLowerCase().includes(q));
+  $('#ecount').textContent = rows.length + ' of ' + all.length;
+  el.innerHTML = rows.map(r => `<tr><td>${esc(r.name)}${r.demo ? ' <span class="pill info">Demo</span>' : ''}</td><td>${hv(r.no)}</td><td>${hv(r.phone)}</td><td>${hv(r.nssf)}</td><td>${hv(r.shif)}</td><td>${hv(r.kra)}</td><td>${hv(r.des)}</td></tr>`).join('') || `<tr><td class="empty" colspan="7">${all.length ? 'No employee matches your search.' : 'No employees yet.'}</td></tr>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-eact]'); if (!b || !user || !(user.role === 'admin' || isHR())) return;
+  if (b.dataset.eact === 'demo') {
+    if (db.empDemo.length) return;
+    db.empDemo = [['Moses Odhiambo', 'DEMO-001', '0712 345 601', '2011001', 'SHIF-7001', 'A112233441B', 'Senior security guard'], ['Lydia Wanjala', 'DEMO-002', '0723 456 702', '2011002', 'SHIF-7002', 'A112233442C', 'Security guard'], ['Ibrahim Hassan', 'DEMO-003', '0734 567 803', '2011003', 'SHIF-7003', 'A112233443D', 'Guard supervisor'], ['Naomi Kiprop', 'DEMO-004', '0745 678 904', '2011004', 'SHIF-7004', 'A112233444E', 'Dog handler'], ['Stephen Oloo', 'DEMO-005', '0756 789 005', '2011005', 'SHIF-7005', 'A112233445F', 'Reliever guard'], ['Faith Wambui', 'DEMO-006', '0767 890 106', '2011006', 'SHIF-7006', 'A112233446G', 'Control room operator'], ['Brian Kimani', 'DEMO-007', '0778 901 207', '2011007', 'SHIF-7007', 'A112233447H', 'Night patrol guard'], ['Agnes Nyambura', 'DEMO-008', '0789 012 308', '2011008', 'SHIF-7008', 'A112233448J', 'Field officer']]
+      .map(x => ({ id: uid(), name: x[0], no: x[1], phone: x[2], nssf: x[3], shif: x[4], kra: x[5], des: x[6] }));
+    save(); render(); toast('Demo names loaded');
+  } else if (b.dataset.eact === 'undemo') { db.empDemo = []; save(); render(); toast('Demo names removed'); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'eq') { state.eq = e.target.value; drawEmp(); } });
 
 /* ---------- Sign in / out ---------- */
 let dept = 'Administration', pending = null;
