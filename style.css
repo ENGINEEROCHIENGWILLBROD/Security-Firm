@@ -404,3 +404,17 @@ table.reg-tbl{min-width:0}
 .sh-names{margin-top:10px;font-size:12px;color:#34465a}
 @media(max-width:800px){.sh-cards{grid-template-columns:1fr}}
 .gp-card h3{font-size:12px!important;letter-spacing:.6px;text-transform:uppercase;color:#4a5668;margin:0 0 8px!important}
+
+/* leave dashboard */
+.dsh-cards.lv4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dsh-cards.lv4 .dsh-num{padding-bottom:10px}
+.lv-sub{display:block;margin-top:5px;font-size:11px;font-weight:700;color:#c0141c}
+.lv-tbl{max-height:none}
+.lv-red{color:#d4000f!important;font-weight:700;font-size:16px!important}
+.lv-soon{background:#f3d9d9}
+.lv-alert{margin:8px 0;font-size:13px;font-weight:700;color:#d4000f}
+.lv-nav{margin-top:14px}
+.dsh .panel{background:#e4e9e7;border-color:#aab1aa}
+.srow.lv-fit{min-width:0;grid-template-columns:1.2fr 1.6fr 1.2fr 1fr 1.2fr}
+@media(max-width:1000px){.dsh-cards.lv4{grid-template-columns:repeat(2,minmax(0,1fr))}.srow.lv-fit{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.srow.lv-fit{grid-template-columns:1fr}}

@@ -674,14 +674,41 @@ function findPerson(no) {
   if (s) return s.status === 'Resigned' ? { resigned: true, name: fullName(s) } : { kind: 'Management', refId: s.id, name: fullName(s), number: s.mno, idno: s.idno, phone: s.phone || '', site: '', designation: s.designation, status: staffStatus(s), email: s.email };
   return null;
 }
+const LV_SOON = 5;
+const lvIso = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const lvOn = () => db.leaves.filter(l => leaveStatus(l) === 'On leave').sort((a, b) => String(a.end).localeCompare(String(b.end)));
+const lvUp = () => db.leaves.filter(l => leaveStatus(l) === 'Upcoming').sort((a, b) => String(a.start).localeCompare(String(b.start)));
+const lvBack = () => db.leaves.filter(l => leaveStatus(l) === 'Completed').sort((a, b) => String(b.end).localeCompare(String(a.end)));
+function lvTable(heads, rows, cols) {
+  return `<div class="dsh-tbl lv-tbl"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${cols}">Nothing to show here.</td></tr>`}</tbody></table></div>`;
+}
 function leavePage() {
+  const v = state.lv || 'home', t = today(), up = lvUp(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
+  const sec = x => `<div class="dsh-sec">${x}</div>`, back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
+  const common = l => `<td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(l.type)}</td><td>${esc(l.kind)}</td>`;
+  const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">LEAVE DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
+  let body;
+  if (v === 'on') body = back + sec('ON LEAVE (' + on.length + ')') + lvTable(['NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS LEFT', 'BACK ON'], on.map(l => `<tr>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${dayDiff(t, l.end) + 1}</td><td>${fmtD(lvIso(l.end, 1))}</td></tr>`), 8);
+  else if (v === 'up') body = back + sec('UPCOMING LEAVE (' + up.length + ')') + (soon ? `<p class="lv-alert">${soon} leave${soon === 1 ? '' : 's'} starting within ${LV_SOON} days</p>` : '') +
+    lvTable(['STARTS IN (DAYS)', 'NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS'], up.map(l => { const n = dayDiff(t, l.start), hot = n <= LV_SOON; return `<tr class="${hot ? 'lv-soon' : ''}"><td class="${hot ? 'lv-red' : ''}">${n}</td>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td></tr>`; }), 8);
+  else if (v === 'back') body = back + sec('BACK FROM LEAVE (' + bk.length + ')') + lvTable(['NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS', 'BACK ON', 'DAYS SINCE BACK'], bk.map(l => `<tr>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${fmtD(lvIso(l.end, 1))}</td><td>${Math.max(0, dayDiff(lvIso(l.end, 1), t))}</td></tr>`), 9);
+  else if (v === 'setup') body = back + sec('SET UP LEAVE') + leaveSetup();
+  else {
+    const card = (k, l, n, extra) => `<button type="button" class="dsh-card dsh-card-btn" data-lv="${k}" aria-label="${l}"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}<span class="dsh-open">OPEN ›</span></button>`;
+    body = `<div class="dsh-cards lv4">${card('on', 'ON LEAVE', on.length)}${card('up', 'UPCOMING LEAVE', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('back', 'BACK FROM LEAVE', bk.length)}${card('setup', 'SET UP', '＋')}</div>` +
+      `<div class="dsh-btns"><button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div>` +
+      sec('LEAVE STARTING SOON') + lvTable(['STARTS IN (DAYS)', 'NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS'], up.filter(l => dayDiff(t, l.start) <= LV_SOON).map(l => `<tr class="lv-soon"><td class="lv-red">${dayDiff(t, l.start)}</td>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td></tr>`), 8);
+  }
+  return `<div class="dsh">${head}${body}</div>`;
+}
+function leaveSetup() {
   const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
-  return `<div class="page-head"><div><h1>LEAVE DASHBOARD</h1><p class="muted">Record leave for security guards and management staff. Enter the Guard No (or M/No for management) and the details fill in.</p></div></div>` +
-    `<div class="panel"><form id="leaveForm"><datalist id="lvNames">${names}</datalist><div class="srow-scroll"><div class="srow srow4">` +
+  return `<p class="muted">Record leave for security guards and management staff. Enter the Guard No (or M/No for management) and the details fill in.</p>` +
+    `<div class="panel"><form id="leaveForm"><datalist id="lvNames">${names}</datalist><div class="srow srow4 lv-fit">` +
     `<label>Type<span class="selbox"><select name="type" required><option value="">Select…</option>${LEAVE_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
     `<label>Full name<input id="lvName" list="lvNames" autocomplete="off" placeholder="Type a name or number"></label>` +
     `<label>Guard No / M/No<input id="lvNo" name="no" required autocomplete="off"></label>` +
-    `<label>ID No<input id="lvId" readonly tabindex="-1"></label><label>Phone<input id="lvPhone" readonly tabindex="-1"></label></div></div>` +
+    `<label>ID No<input id="lvId" readonly tabindex="-1"></label><label>Phone<input id="lvPhone" readonly tabindex="-1"></label></div>` +
     `<p class="muted lv-msg" id="lvMsg"></p><div id="lvCard"></div>` +
     `<div class="lv-setup"><button type="button" class="btn primary" data-lact="setup" id="lvSetup">Set up</button></div>` +
     `<div id="lvDates" class="lv-dates" hidden><div class="srow srow5"><label>Start date<input type="date" name="start" value="${today()}"></label><label>End date<input type="date" name="end"></label><div class="sacts"><button type="button" class="btn" data-lact="cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></div></form></div>` +
@@ -715,6 +742,8 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('click', e => {
+  const v = e.target.closest('[data-lv]');
+  if (v) { state.lv = v.dataset.lv; lvPerson = null; render(); window.scrollTo(0, 0); return; }
   const b = e.target.closest('[data-lact]'); if (!b) return;
   if (b.dataset.lact === 'setup') {
     const f = $('#leaveForm');
@@ -732,7 +761,7 @@ document.addEventListener('submit', e => {
   if (end < start) return toast('End date cannot be before the start date');
   if (db.leaves.some(l => l.kind === lvPerson.kind && l.refId === lvPerson.refId && !(end < l.start || start > l.end))) return toast(lvPerson.name + ' already has leave in that period');
   db.leaves.push({ id: uid(), type, kind: lvPerson.kind, refId: lvPerson.refId, name: lvPerson.name, number: lvPerson.number, idno: lvPerson.idno, phone: lvPerson.phone, site: lvPerson.site, designation: lvPerson.designation, email: lvPerson.email || '', start, end, created: new Date().toISOString(), by: user.name });
-  save(); lvPerson = null; render(); toast('Leave saved');
+  save(); lvPerson = null; state.lv = 'home'; render(); toast('Leave saved');
 });
 
 /* ---------- Clients: contracts, agreements, renewals, contacts ---------- */
@@ -1340,7 +1369,7 @@ function render() {
   if (k === 'uniform') { drawUResults(); drawURows(); }
   if (k === 'disciplinary') drawDisc();
   if (k === 'employees') drawEmp();
-  if (k === 'leave') drawLeaves();
+  if (k === 'leave' && state.lv === 'setup') drawLeaves();
   if (k === 'shifts') drawShifts();
   if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
   if (k === 'management' && state.mv === 'assign') drawAssign();
@@ -1400,7 +1429,7 @@ function del(k, id) {
 /* ---------- Events ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
-  if (b.dataset.page) { closeMenu(); if (b.dataset.page === 'management') state.mv = 'home'; if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
+  if (b.dataset.page) { closeMenu(); if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
   const { act, k, id } = b.dataset;
   if (act === 'add') openForm(k); else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
   else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
