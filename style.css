@@ -374,3 +374,33 @@ table.reg-tbl{min-width:0}
 @media(max-width:860px){#modalForm.modal-card{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#modalForm.modal-card{grid-template-columns:1fr}}
 .gbwrap{display:grid;gap:6px;align-content:start}
+
+/* Wide guard profile, case view, shift dashboard */
+#sCard:has(.gp-grid){max-width:1180px}
+#sCard:has(.cv-grid){max-width:1100px}
+.gp-head{display:flex;align-items:center;gap:16px;border-bottom:1px solid #d9dee6;padding-bottom:12px}
+.gp-av{width:58px;height:58px;border-radius:50%;background:#0e1a3d;color:#fff;display:grid;place-items:center;font-weight:700;font-size:20px;flex:none}
+.gp-id{flex:1}.gp-id h2{font-size:22px;margin:0}
+.gp-pills{display:flex;gap:8px;flex-wrap:wrap}
+.gp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.gp-card{border:1px solid #d9dee6;background:#f8f9fb;padding:12px 14px;min-width:0}
+.gp-card>h3{font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:#4a5668;margin:0 0 8px}
+.gp-card .dlist{display:block}
+.cv-grid{display:grid;grid-template-columns:minmax(240px,1fr) 2fr;gap:22px;align-items:start}
+@media(max-width:900px){.gp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cv-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.gp-grid{grid-template-columns:1fr}}
+.dsh-backrow{display:flex;justify-content:flex-start;margin-top:14px}
+.dsh-backrow .dsh-btn{flex:none;max-width:none}
+.dsh-btn.on{background:#e6c8cc;border-color:#a05560;color:#7a1f2b}
+.sh-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:10px}
+.sh-card{border:1px solid #aab1aa;background:#e4e8e4;padding:16px 18px}
+.sh-card.night{background:#d3d9e6}
+.sh-title{font-weight:700;letter-spacing:.6px;color:#2f3b4c;margin-bottom:10px}
+.sh-hours{display:flex;gap:16px;margin-bottom:12px}
+.sh-hours label{display:grid;gap:4px;font-size:12px}
+.sh-hours input{padding:6px 8px;border:1px solid #aab1aa;background:#fff;border-radius:0}
+.sh-num{font-size:44px;font-weight:700;color:#8a2a2e;line-height:1}
+.sh-num small{display:block;font-size:12px;color:#4a5668;font-weight:400;margin-top:4px}
+.sh-names{margin-top:10px;font-size:12px;color:#34465a}
+@media(max-width:800px){.sh-cards{grid-template-columns:1fr}}
+.gp-card h3{font-size:12px!important;letter-spacing:.6px;text-transform:uppercase;color:#4a5668;margin:0 0 8px!important}

@@ -131,7 +131,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -939,9 +939,15 @@ function guardDetails(id) {
   const g = db.guards.find(x => x.id === id); if (!g) return;
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : v}</strong></div>`, r = curRec(id), cl = r ? db.clients.find(x => x.id === r.clientId) : null;
   const sups = cl && cl.areaId ? supOfArea(cl.areaId).map(s => fullName(s) + (s.shift ? ' (' + s.shift + ')' : '')) : [];
-  $('#sCard').innerHTML = `<h2>${esc(g.name)}</h2><div class="dlist">` + row('Guard number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Status', pill(g.status)) +
-    row('Current assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '') + `</div>` +
-    uniformBlock(g.idno) + `<h3 style="font-size:14px;margin-top:6px">All assignments</h3>` + histItems(id) + shiftHistHtml(id) + `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
+  const card = (t, body) => `<section class="gp-card"><h3>${t}</h3><div class="dlist">${body}</div></section>`, cs = gcState(g);
+  const ini = String(g.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${esc(ini)}</div><div class="gp-id"><h2>${esc(g.name)}</h2><div class="muted">${esc(g.idno)} · ${esc(g.designation || 'Security guard')} · ${esc(guardKind(g))}</div></div><div class="gp-pills">${pill(g.status)}${g.conduct ? ` <span class="pill ${g.conduct === 'Active' ? 'success' : 'danger'}">Conduct: ${esc(g.conduct)}</span>` : ''}</div></div>` +
+    `<div class="gp-grid">` +
+    card('Personal and statutory', row('Guard number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security guard')) + row('Guard type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
+    card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
+    card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
+    `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${can('edit') ? `<button type="button" class="btn primary" data-cact="ghr" data-id="${g.id}">Edit HR details</button>` : ''}</div>`;
   $('#sModal').hidden = false;
 }
 function guardHistPanels(rows) {
@@ -1036,21 +1042,7 @@ function shiftBand(s) {
   return `<section class="panel sh-band ${s.toLowerCase()}" style="margin-bottom:14px"><div class="panel-head"><h2>${s.toUpperCase()} SHIFT</h2><span class="pill ${s === 'Day' ? 'warning' : 'info'}" id="shn${s}"></span></div>` +
     `<div class="table-wrap"><table><thead><tr><th>Guard</th><th>Guard no</th><th>Current assignment</th><th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
 }
-function shiftPage() {
-  return head('shifts', can('edit') ? '<button class="btn primary" data-shact="open">Change shift</button>' : '') +
-    `<div class="panel" style="margin-bottom:14px"><div class="toolbar" style="margin:0"><input class="search" id="shq" type="search" placeholder="Search guards by name, number or assignment" aria-label="Search guards" autocomplete="off" value="${esc(state.q.shifts || '')}"><span class="muted" id="shcount"></span></div></div>` +
-    shiftBand('Day') + shiftBand('Night');
-}
-function drawShifts() {
-  const q = (state.q.shifts || '').trim().toLowerCase(), all = shiftGuards(); let shown = 0;
-  SHIFTS.forEach(s => {
-    const gs = all.filter(g => shiftOf(g.id) === s && gMatch(g, q)); shown += gs.length;
-    $('#shn' + s).textContent = gs.length + ' guard' + (gs.length === 1 ? '' : 's');
-    $('#shb' + s).innerHTML = gs.length ? gs.map(g => `<tr><td><button type="button" class="lnk" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button></td><td>${esc(g.idno)}</td><td>${esc(curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '—'))}</td><td>${pill(g.status)}</td><td>${fmtD(shiftSince(g.id))}</td></tr>`).join('')
-      : `<tr><td class="empty" colspan="5">${q ? 'No ' + s.toLowerCase() + ' shift guards match your search.' : 'No guards on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
-  });
-  $('#shcount').textContent = q ? shown + ' of ' + all.length + ' guards' : all.length + ' guards';
-}
+function shiftPage() { return shiftDash(); }
 function shiftLayer() {
   if (!can('edit')) return;
   $('#sCard').innerHTML = `<h2>Change shift</h2><p class="muted">Search the guard, then press Change shift. He moves from Day to Night (or Night to Day) and the change is saved on his details with the date.</p>` +
@@ -1337,6 +1329,10 @@ function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
   $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  if (k !== 'overview' && !$('#page [data-page="overview"]')) {
+    const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
+    if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
+  }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
   if (k === 'clients') drawClients(); else if (M[k] && k !== 'supervisors') drawRows(k);
@@ -1534,7 +1530,6 @@ function hrBody() {
     `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['GUARD NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}` +
     `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY EMPLOYEE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}` +
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
-    `<div class="dsh-sec">SHIFTS</div>${tbl('wide', ['SHIFT', 'GUARDS', 'NAMES'], shiftRows)}` + (allowed('shifts') ? `<div class="dsh-btns">${btn('OPEN SHIFTS', 'data-page="shifts"')}</div>` : '') +
     `<div class="dsh-sec">SHIFT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'GUARD', 'CHANGE', 'REASON (SUPERVISOR REPORT)', 'CHANGED BY'], shChRows)}` +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
     `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['GUARD', 'SITE', 'NOTE'], offRows)}` +
@@ -1560,6 +1555,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'hq') { state.hq = e.target.value.trim(); $('#hqOut').innerHTML = hrSearchHtml(); } });
 function guardHRForm(id) {
   const g = db.guards.find(x => x.id === id); if (!g || !can('edit')) return;
+  $('#sModal').hidden = true;
   state.edit = { k: 'guardsHR', id };
   const fh = f => f.type === 'date' ? `<div>${calField(f.l, f.k, g[f.k] || '', { minFrom: f.minFrom })}</div>` : `<label>${f.l}${input(f, f.k === 'gtype' ? guardKind(g) : (g[f.k] || ''))}</label>`;
   $('#modalForm').innerHTML = `<h2>HR details: ${esc(g.name)}</h2>` + M.guards.fields.filter(f => f.hr).map(fh).join('') +
@@ -1848,13 +1844,13 @@ function saveDiscUpload(form) {
 function discView(id) {
   const c = db.discCases.find(x => x.id === id); if (!c || !dRole()) return;
   const hr = dRole() === 'hr', row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? v : '—'}</strong></div>`, types = dTypes();
-  $('#sCard').innerHTML = `<h2>${esc(c.caseNo)}: ${esc(c.offence)}</h2><div class="dlist">${row('Guard', esc(c.guardName) + ' (' + esc(c.idno || '') + ')')}${row('Date of incident', fmtD(c.date))}${row('Status', dStatusPill(c.status))}${row('Opened by', esc(c.by || ''))}</div>` +
+  $('#sCard').innerHTML = `<h2>${esc(c.caseNo)}: ${esc(c.offence)}</h2><div class="cv-grid"><div><div class="dlist">${row('Guard', esc(c.guardName) + ' (' + esc(c.idno || '') + ')')}${row('Date of incident', fmtD(c.date))}${row('Status', dStatusPill(c.status))}${row('Opened by', esc(c.by || ''))}</div>` +
     (c.details ? `<p style="margin:8px 0;white-space:pre-wrap">${esc(c.details)}</p>` : '') +
-    Object.keys(D_TYPES).map(t => { const fs = dFiles(c, t);
+    '</div><div>' + Object.keys(D_TYPES).map(t => { const fs = dFiles(c, t);
       return `<h3 style="font-size:14px;margin-top:10px">${D_TYPES[t]} ${fs.length ? '<span class="pill success">' + fs.length + '</span>' : ''}</h3>` +
         (hr ? (fs.length ? `<div class="d-gal">${fs.map(f => `<div class="d-thumb"><img src="${f.data}" alt="${esc(D_TYPES[t])}" data-dact="img" data-c="${c.id}" data-f="${f.id}"><small>${esc(f.by || '')}, ${fmtD(String(f.at).slice(0, 10))}${f.note ? '<br>' + esc(f.note) : ''}</small><button class="btn sm danger" data-dact="delfile" data-c="${c.id}" data-f="${f.id}">Remove</button></div>`).join('')}</div>` : '<p class="muted">Nothing uploaded yet.</p>') : `<p class="muted">${fs.length ? fs.length + ' uploaded' : 'Nothing uploaded yet.'}</p>`) +
         (types.includes(t) ? `<button type="button" class="btn sm" data-dact="upload" data-id="${c.id}" data-type="${t}" data-from="view">Upload ${D_TYPES[t].toLowerCase()}</button>` : ''); }).join('') +
-    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${hr ? `<button type="button" class="btn" data-dact="editcase" data-id="${c.id}">Edit case</button><button type="button" class="btn primary" data-dact="pdf" data-id="${c.id}">Generate PDF</button>` : ''}</div>`;
+    `</div></div><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${hr ? `<button type="button" class="btn" data-dact="editcase" data-id="${c.id}">Edit case</button><button type="button" class="btn primary" data-dact="pdf" data-id="${c.id}">Generate PDF</button>` : ''}</div>`;
   $('#sModal').hidden = false;
 }
 function discImg(cid, fid) {
@@ -1959,6 +1955,59 @@ document.addEventListener('click', e => {
   } else if (b.dataset.eact === 'undemo') { db.empDemo = []; save(); render(); toast('Demo names removed'); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'eq') { state.eq = e.target.value; drawEmp(); } });
+
+
+/* ---------- Shift dashboard: TYPE OF SHIFTS and SHIFT LIST ---------- */
+const shTypes = () => { if (!Array.isArray(db.shiftTypes) || db.shiftTypes.length !== 2) db.shiftTypes = [{ name: 'Day', from: '06:00', to: '18:00' }, { name: 'Night', from: '18:00', to: '06:00' }]; return db.shiftTypes; };
+const dshIco = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
+function dshTop(title) {
+  const strip = ['<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>', '<rect x="4" y="12" width="26" height="14" rx="3"/><circle cx="14" cy="19" r="4"/><path d="M30 16 L42 10 V28 L30 22M12 26 V38 H26"/>', '<rect x="10" y="22" width="28" height="20" rx="3"/><path d="M15 22 V15 a9 9 0 0 1 18 0 V22"/><circle cx="24" cy="31" r="3"/>', '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>', '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(dshIco).join('');
+  return `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(title)}</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
+}
+function shiftDash() {
+  const v = state.shv || 'list', bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`, ed = can('edit');
+  let body;
+  if (v === 'types') {
+    const gs = shiftGuards();
+    body = `<div class="dsh-sec">TYPE OF SHIFTS</div><div class="sh-cards">` + SHIFTS.map(s => {
+      const t = shTypes().find(x => x.name === s), list = gs.filter(g => shiftOf(g.id) === s);
+      return `<div class="sh-card ${s.toLowerCase()}"><div class="sh-title">${s.toUpperCase()} SHIFT</div><div class="sh-hours"><label>From<input type="time" data-sty="${s}" data-f="from" value="${t.from}"${ed ? '' : ' disabled'}></label><label>To<input type="time" data-sty="${s}" data-f="to" value="${t.to}"${ed ? '' : ' disabled'}></label></div><div class="sh-num">${list.length}<small>guard${list.length === 1 ? '' : 's'} on this shift</small></div><div class="sh-names">${list.map(g => esc(g.name)).join(', ') || '—'}</div></div>`;
+    }).join('') + `</div><p class="dsh-note">Set the hours of each shift to match your roster. To move a guard between Day and Night, open Shift list and press Change shift.</p>`;
+  } else {
+    const demo = db.shiftDemo.length > 0;
+    body = `<div class="dsh-sec">SHIFT LIST</div><div class="dsh-search"><label for="shq">SEARCH GUARD:</label><input id="shq" type="search" autocomplete="off" placeholder="Name, number or assignment" value="${esc(state.q.shifts || '')}"><span class="muted" id="shcount"></span>` +
+      (ed ? bt('CHANGE SHIFT', 'data-shact="open"') : '') + (demo ? bt('REMOVE DEMO LIST', 'data-shdemo="off"') : bt('LOAD DEMO LIST', 'data-shdemo="on"')) + `</div>` +
+      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>GUARD</th><th>GUARD NO</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
+  }
+  return `<div class="dsh">${dshTop('SHIFT DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns">${bt('TYPE OF SHIFTS', 'data-shv="types"', v === 'types')}${bt('SHIFT LIST', 'data-shv="list"', v === 'list')}</div>${body}</div>`;
+}
+function drawShifts() {
+  if (!$('#shnDay')) return;
+  const q = (state.q.shifts || '').trim().toLowerCase(), all = shiftGuards(); let shown = 0, total = all.length + db.shiftDemo.length;
+  SHIFTS.forEach(s => {
+    const gs = all.filter(g => shiftOf(g.id) === s && gMatch(g, q)), dm = db.shiftDemo.filter(x => x.shift === s && (!q || [x.name, x.no, x.assign].join(' ').toLowerCase().includes(q))); shown += gs.length + dm.length;
+    $('#shn' + s).textContent = '(' + (gs.length + dm.length) + ' guard' + (gs.length + dm.length === 1 ? '' : 's') + ')';
+    $('#shb' + s).innerHTML = (gs.length + dm.length) ? gs.map(g => `<tr><td class="l"><button type="button" class="lnk" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button></td><td>${esc(g.idno)}</td><td class="l">${esc(curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '—'))}</td><td>${pill(g.status)}</td><td>${fmtD(shiftSince(g.id))}</td></tr>`).join('') +
+      dm.map(x => `<tr><td class="l">${esc(x.name)} <span class="pill info">Demo</span></td><td>${esc(x.no)}</td><td class="l">${esc(x.assign)}</td><td>${pill('Active')}</td><td>${fmtD(x.since)}</td></tr>`).join('')
+      : `<tr><td class="empty" colspan="5">${q ? 'No ' + s.toLowerCase() + ' shift guards match your search.' : 'No guards on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
+  });
+  $('#shcount').textContent = q ? shown + ' of ' + total + ' guards' : total + ' guards';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-shv],[data-shdemo]'); if (!b || !user) return;
+  if (b.dataset.shv) { state.shv = b.dataset.shv; render(); return; }
+  if (b.dataset.shdemo === 'on') {
+    if (db.shiftDemo.length) return; const d = today();
+    db.shiftDemo = [['Collins Otieno', 'DEMO-D21', 'Office Complex guarding', 'Day', -40], ['Susan Akinyi', 'DEMO-D22', 'Warehouse guarding', 'Day', -33], ['Paul Njoroge', 'DEMO-D23', 'Residential Estate guarding', 'Day', -21], ['Mercy Wairimu', 'DEMO-D24', 'Retail Centre guarding', 'Day', -14], ['Samson Kiplagat', 'DEMO-N31', 'Office Complex guarding', 'Night', -28], ['Dorcas Achieng', 'DEMO-N32', 'Warehouse guarding', 'Night', -17], ['Victor Mutua', 'DEMO-N33', 'Residential Estate guarding', 'Night', -9]]
+      .map(x => ({ id: uid(), name: x[0], no: x[1], assign: x[2], shift: x[3], since: addDays(d, x[4]) }));
+    save(); render(); toast('Demo shift list loaded');
+  } else { db.shiftDemo = []; save(); render(); toast('Demo shift list removed'); }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.sty || !can('edit')) return;
+  const x = shTypes().find(y => y.name === t.dataset.sty); if (!x || !t.value) return;
+  x[t.dataset.f] = t.value; save(); toast(x.name + ' shift hours saved');
+});
 
 /* ---------- Sign in / out ---------- */
 let dept = 'Administration', pending = null;
