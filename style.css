@@ -425,3 +425,5 @@ table.reg-tbl{min-width:0}
 .op-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .op-tabs .dsh-btn{flex:1 1 180px}
 .dsh-tbl td.l{text-align:left;white-space:normal;min-width:180px}
+.op-form.op-h{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end}
+.op-form.op-h label{font-size:12px}

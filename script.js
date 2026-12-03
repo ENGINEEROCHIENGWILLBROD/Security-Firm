@@ -2050,9 +2050,16 @@ document.addEventListener('change', e => {
 /* ---------- Operations manager ---------- */
 const OPS_PRI = ['Low', 'Medium', 'High', 'Critical'], OPS_ST = ['Open', 'In progress', 'Closed'];
 const OPS = {
-  visit: { btn: 'VISIT &amp; SITE DETAILS', title: 'VISIT & SITE DETAILS', noun: 'visit', f: [
-    { k: 'date', l: 'Visit date', t: 'date', req: 1 }, { k: 'client', l: 'Client', t: 'text', dl: 'opClients', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 },
-    { k: 'officer', l: 'Visited by', t: 'text', def: 'user' }, { k: 'purpose', l: 'Purpose of visit', t: 'text' }, { k: 'notes', l: 'Site details and observations', t: 'area', req: 1 }] },
+  visit: { btn: 'VISIT &amp; SITE DETAILS', title: 'VISIT & SITE DETAILS', noun: 'visit', add: '+ ADD', done: 'Done', h: 1, f: [
+    { k: 'client', l: 'Client name', t: 'text', dl: 'opClients', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 },
+    { k: 'timein', l: 'Time in', t: 'time', req: 1 }, { k: 'timeout', l: 'Time out', t: 'time' },
+    { k: 'mgrName', l: 'Visiting manager (name)', t: 'text', def: 'user', req: 1 }, { k: 'mgrTitle', l: 'Visiting manager (title)', t: 'text' },
+    { k: 'date', l: 'Date of visit', t: 'date', req: 1 }, { k: 'location', l: 'Site location', t: 'text' },
+    { k: 'supervisor', l: 'Security supervisor on duty', t: 'text' },
+    { k: 'repName', l: 'Client rep. contacted (name)', t: 'text' }, { k: 'repTitle', l: 'Client rep. contacted (title)', t: 'text' },
+    { k: 'guards', l: 'Guard force count', t: 'number' }],
+    cols: [['CLIENT NAME', r => r.client], ['SITE', r => r.site], ['TIME IN', r => r.timein], ['TIME OUT', r => r.timeout], ['VISITING MANAGER (NAME & TITLE)', r => [r.mgrName, r.mgrTitle].filter(Boolean).join(' — ')],
+      ['DATE OF VISIT', r => fmtD(r.date)], ['SITE LOCATION', r => r.location], ['SECURITY SUPERVISOR ON DUTY', r => r.supervisor], ['CLIENT REP. CONTACTED (NAME & TITLE)', r => [r.repName, r.repTitle].filter(Boolean).join(' — ')], ['GUARD FORCE COUNT', r => r.guards]] },
   risk: { btn: 'ON SITE SECURITY RISK', title: 'ON SITE SECURITY RISK', noun: 'risk', st: 1, f: [
     { k: 'date', l: 'Date noted', t: 'date', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 }, { k: 'level', l: 'Risk level', t: 'sel', o: OPS_PRI, req: 1 },
     { k: 'risk', l: 'Security risk', t: 'area', req: 1 }, { k: 'action', l: 'Recommended action', t: 'area' }] },
@@ -2072,33 +2079,33 @@ function opsPage() {
   const v = OPS[state.opv] ? state.opv : 'visit', c = OPS[v], bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const fld = f => {
     const val = f.t === 'date' ? today() : f.def === 'user' ? esc(fullName(user)) : '', req = f.req ? ' required' : '', ls = f.dl ? ` list="${f.dl}" autocomplete="off"` : '';
-    const inp = f.t === 'area' ? `<textarea name="${f.k}" rows="3"${req}></textarea>` : f.t === 'sel' ? `<span class="selbox"><select name="${f.k}"${req}><option value="">Select…</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select></span>` : `<input type="${f.t}" name="${f.k}" value="${val}"${req}${ls}>`;
+    const inp = f.t === 'area' ? `<textarea name="${f.k}" rows="3"${req}></textarea>` : f.t === 'sel' ? `<span class="selbox"><select name="${f.k}"${req}><option value="">Select…</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select></span>` : `<input type="${f.t}" name="${f.k}" value="${val}"${req}${ls}${f.t === 'number' ? ' min="0"' : ''}>`;
     return `<label class="${f.t === 'area' ? 'op-wide' : ''}">${f.l}${inp}</label>`;
   };
   const dls = `<datalist id="opClients">${db.clients.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opSites">${db.sites.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opGuards">${db.guards.map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>`;
-  const form = state.opAdd ? `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form">${c.f.map(fld).join('')}</div><div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">Save ${c.noun}</button></div></form></div>` : '';
-  const heads = c.f.map(f => f.l.toUpperCase()).concat(c.st ? ['STATUS'] : [], can('delete') ? [''] : []);
+  const form = state.opAdd ? `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form${c.h ? ' op-h' : ''}">${c.f.map(fld).join('')}</div><div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">${c.done || 'Save ' + c.noun}</button></div></form></div>` : '';
+  const heads = (c.cols ? c.cols.map(x => x[0]) : c.f.map(f => f.l.toUpperCase())).concat(c.st ? ['STATUS'] : [], can('delete') ? [''] : []);
   return `<div class="dsh">${dshTop('OPERATIONS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
     `<div class="dsh-btns op-tabs">${OPS_KEYS.map(k => bt(OPS[k].btn, `data-opsv="${k}"`, k === v)).join('')}</div>` +
-    `<div class="dsh-sec">${esc(c.title)}</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search ${c.noun} records" value="${esc(state.q.ops || '')}"><span class="muted" id="opcount"></span>${bt(state.opAdd ? 'CLOSE FORM' : '+ ADD ' + c.noun.toUpperCase(), 'data-opact="' + (state.opAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
+    `<div class="dsh-sec">${esc(c.title)}</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search ${c.noun} records" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><span class="muted" id="opcount"></span>${bt(state.opAdd ? 'CLOSE FORM' : c.add || '+ ADD ' + c.noun.toUpperCase(), 'data-opact="' + (state.opAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
     `<div class="dsh-tbl tall wide"><table><thead><tr><th>${heads.join('</th><th>')}</th></tr></thead><tbody id="opb"></tbody></table></div></div>`;
 }
 function drawOps() {
   if (!$('#opb')) return;
   const v = OPS[state.opv] ? state.opv : 'visit', c = OPS[v], q = (state.q.ops || '').trim().toLowerCase(), all = opsRows(v), t = today();
-  const rows = all.filter(r => !q || c.f.map(f => r[f.k]).concat(r.status).join(' ').toLowerCase().includes(q)), cols = c.f.length + (c.st ? 1 : 0) + (can('delete') ? 1 : 0);
+  const rows = all.filter(r => !q || c.f.map(f => r[f.k]).concat(r.status).join(' ').toLowerCase().includes(q)), cols = (c.cols ? c.cols.length : c.f.length) + (c.st ? 1 : 0) + (can('delete') ? 1 : 0);
   $('#opcount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' record' + (all.length === 1 ? '' : 's');
-  $('#opb').innerHTML = rows.length ? rows.map(r => '<tr>' + c.f.map(f => {
+  $('#opb').innerHTML = rows.length ? rows.map(r => '<tr>' + (c.cols ? c.cols.map(x => `<td>${esc(x[1](r) || '') || '—'}</td>`) : c.f.map(f => {
     const x = r[f.k] || ''; let cell = f.t === 'date' ? fmtD(x) : esc(x);
     if (v === 'action' && f.k === 'due' && r.status !== 'Closed' && x && x < t) return `<td class="lv-red">${cell}</td>`;
     if (f.k === 'level' || f.k === 'priority') return `<td>${pill(x)}</td>`;
     return `<td class="${f.t === 'area' ? 'l' : ''}">${cell || '—'}</td>`;
-  }).join('') + (c.st ? `<td><span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td>` : '') + (can('delete') ? `<td><button type="button" class="btn" data-opdel="${r.id}">Delete</button></td>` : '') + '</tr>').join('') : `<tr><td class="empty" colspan="${cols}">${q ? 'No records match your search.' : 'No records yet. Press + ADD ' + c.noun.toUpperCase() + ' to start.'}</td></tr>`;
+  })).join('') + (c.st ? `<td><span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td>` : '') + (can('delete') ? `<td><button type="button" class="btn" data-opdel="${r.id}">Delete</button></td>` : '') + '</tr>').join('') : `<tr><td class="empty" colspan="${cols}">${q ? 'No records match your search.' : 'No records yet. Press + ADD ' + c.noun.toUpperCase() + ' to start.'}</td></tr>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-opsv],[data-opact],[data-opdel]'); if (!b || !user) return;
   if (b.dataset.opsv) { state.opv = b.dataset.opsv; state.opAdd = false; state.q.ops = ''; if (state.page === 'ops') render(); else if (location.hash.slice(1) === 'ops') route(); else location.hash = 'ops'; return; }
-  if (b.dataset.opact === 'add') { state.opAdd = true; render(); } else if (b.dataset.opact === 'cancel') { state.opAdd = false; render(); }
+  if (b.dataset.opact === 'search') drawOps(); else if (b.dataset.opact === 'add') { state.opAdd = true; render(); } else if (b.dataset.opact === 'cancel') { state.opAdd = false; render(); }
   else if (b.dataset.opdel && can('delete') && confirm('Delete this record?')) { db.opsRec = db.opsRec.filter(r => r.id !== b.dataset.opdel); save(); drawOps(); toast('Record deleted'); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'opq') { state.q.ops = e.target.value; drawOps(); } });
@@ -2111,7 +2118,7 @@ document.addEventListener('submit', e => {
   const c = OPS[state.opv], f = new FormData(e.target), rec = { id: uid(), type: state.opv, created: new Date().toISOString(), by: user.name };
   c.f.forEach(x => { rec[x.k] = String(f.get(x.k) || '').trim(); });
   if (c.st) rec.status = 'Open';
-  db.opsRec.push(rec); save(); state.opAdd = false; render(); toast('Saved');
+  db.opsRec.push(rec); save(); state.opAdd = false; render(); toast(c.done ? 'Done, saved to the list' : 'Saved');
 });
 
 /* ---------- Sign in / out ---------- */
