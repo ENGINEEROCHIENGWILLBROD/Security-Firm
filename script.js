@@ -30,7 +30,7 @@ let user = null;
 const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager', isOps = () => user && user.dept === 'Operation manager';
-const allowed = k => k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -124,16 +124,18 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
   trRegister: { title: 'Trainee Attendance', sub: 'Mark the register for every trainee recruited since the Training Manager started.', icon: '◷' },
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
+  assignments: { title: 'Assignments', sub: 'Every client assignment with the Security Officers and shifts on it.', icon: '☷' },
+  cases: { title: 'Cases', sub: 'Active cases by forum, as plaintiff or defendant.', icon: '⚖' },
   ops: { title: 'Operations', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
   areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
   shifts: { title: 'Shift', sub: 'Day and night shift Security Officers. Search a Security Officer or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cases');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -1360,7 +1362,7 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview' && !$('#page [data-page="overview"]')) {
     const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
     if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
@@ -1374,6 +1376,7 @@ function render() {
   if (k === 'employees') drawEmp();
   if (k === 'leave' && state.lv === 'setup') drawLeaves();
   if (k === 'ops') drawOps();
+  if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
   if (k === 'management' && state.mv === 'assign') drawAssign();
@@ -1433,7 +1436,7 @@ function del(k, id) {
 /* ---------- Events ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
-  if (b.dataset.page) { closeMenu(); if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
+  if (b.dataset.page) { closeMenu(); if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
   const { act, k, id } = b.dataset;
   if (act === 'add') openForm(k); else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
   else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
@@ -1550,11 +1553,6 @@ function hrBody() {
     .concat(db.deployment.filter(d => d.assignType === 'Reliever' && d.reliefReason === 'Off day' && d.startDate <= tdy && (d.endDate || '9999-12-31') >= tdy)
       .map(d => ({ n: d.replacesId ? nameOf('guards', d.replacesId) : '—', s: nameOf('sites', d.siteId), note: 'Off day, covered by ' + nameOf('guards', d.guardId) })));
   const offRows = off.map(o => `<tr><td class="l">${esc(o.n)}</td><td>${esc(o.s)}</td><td class="l">${esc(o.note)}</td></tr>`).join('');
-  const asgRows = db.clients.map(c => {
-    const ids = Array.from(new Set([].concat(c.dayGuardIds || [], c.nightGuardIds || []))), gs = ids.map(id => db.guards.find(g => g.id === id)).filter(g => g && g.status !== 'Terminated');
-    const sh = id => (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day';
-    return `<tr><td class="l">${esc(c.name)}</td><td class="l">${esc(c.assignment || '—')}</td><td class="l">${esc(nameOf('areas', c.areaId))}</td><td>${gs.length}</td><td class="l">${gs.map(g => esc(g.name) + ' <small>(' + sh(g.id) + ' shift)</small>').join(', ') || '—'}</td></tr>`;
-  }).join('');
   const asChRows = db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
   return `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}` +
@@ -1563,7 +1561,7 @@ function hrBody() {
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
     `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['SECURITY OFFICER', 'SITE', 'NOTE'], offRows)}` +
-    `<div class="dsh-sec">ASSIGNMENTS</div>${tbl('tall wide', ['CLIENT', 'ASSIGNMENT', 'AREA', 'TOTAL SECURITY OFFICERS', 'SECURITY OFFICERS AND SHIFT'], asgRows)}` +
+    `<div class="dsh-sec">CASES</div><div class="dsh-cards two">${box('ACTIVE CASES', db.cases.filter(c => c.status !== 'Closed').length)}${box('HEARINGS IN THE NEXT 7 DAYS', db.cases.filter(c => c.status !== 'Closed' && c.next && dayDiff(today(), c.next) >= 0 && dayDiff(today(), c.next) <= 7).length)}</div><div class="dsh-btns">${btn('OPEN CASES', 'data-page="cases"')}</div>` +
     `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'SECURITY OFFICER', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
     `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Security Officers page.</p>` : ''}` + discDashboard();
 }
@@ -1572,7 +1570,7 @@ function hrJump(h) {
   const names = []; let n = 0;
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>' + names.map(([id, t]) => `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button><button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>' + names.map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button><button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -2119,6 +2117,62 @@ document.addEventListener('submit', e => {
   c.f.forEach(x => { rec[x.k] = String(f.get(x.k) || '').trim(); });
   if (c.st) rec.status = 'Open';
   db.opsRec.push(rec); save(); state.opAdd = false; render(); toast(c.done ? 'Done, saved to the list' : 'Saved');
+});
+
+function assignmentsPage() {
+  const rows = db.clients.map(c => {
+    const ids = Array.from(new Set([].concat(c.dayGuardIds || [], c.nightGuardIds || []))), gs = ids.map(id => db.guards.find(g => g.id === id)).filter(g => g && g.status !== 'Terminated');
+    const sh = id => (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day';
+    return { c, gs, html: `<tr><td class="l">${esc(c.name)}</td><td class="l">${esc(c.assignment || '—')}</td><td class="l">${esc(nameOf('areas', c.areaId))}</td><td>${gs.length}</td><td class="l">${gs.map(g => esc(g.name) + ' <small>(' + sh(g.id) + ' shift)</small>').join(', ') || '—'}</td></tr>` };
+  });
+  const card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-cards two">${card('ASSIGNMENTS', rows.length)}${card('SECURITY OFFICERS ASSIGNED', rows.reduce((n, r) => n + r.gs.length, 0))}</div>` +
+    `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>CLIENT</th><th>ASSIGNMENT</th><th>AREA</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS AND SHIFT</th></tr></thead><tbody>${rows.map(r => r.html).join('') || '<tr><td class="empty" colspan="5">No assignments yet.</td></tr>'}</tbody></table></div></div>`;
+}
+/* ---------- Cases (HR) ---------- */
+const CASE_FORUMS = ['KPSWU', 'County Labour Office', 'High Court', 'Employment & Labour Relations Court'], CASE_SIDES = ['Plaintiff', 'Defendant'], CASE_ST = ['Open', 'In progress', 'Closed'];
+const caseN = (f, s) => db.cases.filter(c => (!f || c.forum === f) && (!s || c.side === s) && c.status !== 'Closed').length;
+function casesPage() {
+  const v = state.cv || 'home', f = state.cf, sd = state.cs, fi = CASE_FORUMS.indexOf(f), bt = (t, a, cls) => `<button type="button" class="dsh-btn ${cls || ''}" ${a}>${t}</button>`;
+  const crumb = ['CASES'].concat(v !== 'home' ? ['ACTIVE CASES'] : [], v === 'forum' || v === 'list' ? [f.toUpperCase()] : [], v === 'list' ? [sd.toUpperCase()] : []).map(esc).join(' › ');
+  let nav, body = '';
+  if (v === 'home') nav = bt('← BACK TO DASHBOARD', 'data-page="overview"');
+  else if (v === 'active') nav = bt('‹ BACK TO CASES', 'data-csv="home"');
+  else if (v === 'forum') nav = bt('‹ BACK TO ACTIVE CASES', 'data-csv="active"');
+  else nav = bt('‹ BACK TO ' + f.toUpperCase(), `data-csv="forum" data-csf="${fi}"`);
+  if (v === 'home') body = `<div class="dsh-btns">${bt('ACTIVE CASES (' + caseN() + ')', 'data-csv="active"')}</div>`;
+  else if (v === 'active') body = `<div class="dsh-btns cs-forums">${CASE_FORUMS.map((x, i) => bt(esc(x.toUpperCase()) + ' (' + caseN(x) + ')', `data-csv="forum" data-csf="${i}"`, 'cs-small')).join('')}</div>`;
+  else if (v === 'forum') body = `<div class="dsh-btns">${CASE_SIDES.map(x => bt(x.toUpperCase() + ' (' + caseN(f, x) + ')', `data-csv="list" data-csf="${fi}" data-css="${x}"`)).join('')}</div>`;
+  else {
+    const fld = (k, l, t, req, val) => `<label>${l}${t === 'area' ? `<textarea name="${k}" rows="3"></textarea>` : t === 'sel' ? `<span class="selbox"><select name="${k}">${CASE_ST.map(o => `<option>${o}</option>`).join('')}</select></span>` : `<input type="${t}" name="${k}" value="${val || ''}"${req ? ' required' : ''}>`}</label>`;
+    const form = state.cAdd ? `<div class="panel"><form id="csForm" autocomplete="off"><div class="op-form op-h">${fld('caseNo', 'Case no.', 'text', 1)}${fld('plaintiff', 'Plaintiff', 'text', 1)}${fld('defendant', 'Defendant', 'text', 1)}${fld('filed', 'Date filed', 'date', 0, today())}${fld('next', 'Next hearing / mention', 'date')}${fld('rep', 'Representative / advocate', 'text')}${fld('status', 'Status', 'sel')}<label class="op-wide">Notes<textarea name="notes" rows="3"></textarea></label></div><div class="op-acts"><button type="button" class="btn" data-csact="cancel">Cancel</button><button class="btn primary" type="submit">Done</button></div></form></div>` : '';
+    body = `<div class="dsh-search"><label for="csq">SEARCH:</label><input id="csq" type="search" autocomplete="off" placeholder="Search ${esc(sd.toLowerCase())} cases" value="${esc(state.q.cases || '')}"><button type="button" class="dsh-btn" data-csact="search">SEARCH</button><span class="muted" id="cscount"></span>${bt(state.cAdd ? 'CLOSE FORM' : '+ ADD', 'data-csact="' + (state.cAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
+      `<div class="dsh-tbl tall wide"><table><thead><tr><th>CASE NO.</th><th>PLAINTIFF</th><th>DEFENDANT</th><th>DATE FILED</th><th>NEXT HEARING</th><th>REPRESENTATIVE</th><th>NOTES</th><th>STATUS</th>${can('delete') ? '<th></th>' : ''}</tr></thead><tbody id="csb"></tbody></table></div>`;
+  }
+  return `<div class="dsh">${dshTop('CASES DASHBOARD')}<div class="dsh-backrow">${nav}</div><div class="dsh-sec">${crumb}</div>${body}</div>`;
+}
+function drawCases() {
+  if (!$('#csb')) return;
+  const q = (state.q.cases || '').trim().toLowerCase(), all = db.cases.filter(c => c.forum === state.cf && c.side === state.cs).sort((a, b) => (a.next || '9').localeCompare(b.next || '9') || String(b.filed).localeCompare(String(a.filed)));
+  const rows = all.filter(c => !q || [c.caseNo, c.plaintiff, c.defendant, c.rep, c.notes, c.status].join(' ').toLowerCase().includes(q));
+  $('#cscount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' case' + (all.length === 1 ? '' : 's');
+  $('#csb').innerHTML = rows.length ? rows.map(c => `<tr><td>${esc(c.caseNo)}</td><td class="l">${esc(c.plaintiff)}</td><td class="l">${esc(c.defendant)}</td><td>${fmtD(c.filed)}</td><td>${fmtD(c.next)}</td><td class="l">${esc(c.rep || '—')}</td><td class="l">${esc(c.notes || '—')}</td><td><span class="selbox"><select data-csst="${c.id}" ${can('edit') ? '' : 'disabled'}>${CASE_ST.map(o => `<option${(c.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td>${can('delete') ? `<td><button type="button" class="btn" data-csdel="${c.id}">Delete</button></td>` : ''}</tr>`).join('')
+    : `<tr><td class="empty" colspan="${can('delete') ? 9 : 8}">${q ? 'No cases match your search.' : 'No cases yet. Press + ADD to record one.'}</td></tr>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-csv],[data-csact],[data-csdel]'); if (!b || !user) return;
+  if (b.dataset.csv) { const d = b.dataset; state.cv = d.csv; if (d.csf !== undefined) state.cf = CASE_FORUMS[+d.csf]; if (d.css) state.cs = d.css; state.cAdd = false; state.q.cases = ''; render(); window.scrollTo(0, 0); return; }
+  if (b.dataset.csact === 'search') drawCases(); else if (b.dataset.csact === 'add') { state.cAdd = true; render(); } else if (b.dataset.csact === 'cancel') { state.cAdd = false; render(); }
+  else if (b.dataset.csdel && can('delete') && confirm('Delete this case?')) { db.cases = db.cases.filter(c => c.id !== b.dataset.csdel); save(); drawCases(); toast('Case deleted'); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'csq') { state.q.cases = e.target.value; drawCases(); } });
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.csst || !can('edit')) return; const c = db.cases.find(x => x.id === t.dataset.csst); if (c) { c.status = t.value; save(); drawCases(); toast('Status updated'); } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'csForm') return; e.preventDefault();
+  const f = new FormData(e.target), c = { id: uid(), forum: state.cf, side: state.cs, created: new Date().toISOString(), by: user.name };
+  ['caseNo', 'plaintiff', 'defendant', 'filed', 'next', 'rep', 'status', 'notes'].forEach(k => { c[k] = String(f.get(k) || '').trim(); });
+  db.cases.push(c); save(); state.cAdd = false; render(); toast('Done, case saved');
 });
 
 /* ---------- Sign in / out ---------- */

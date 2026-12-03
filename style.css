@@ -427,3 +427,4 @@ table.reg-tbl{min-width:0}
 .dsh-tbl td.l{text-align:left;white-space:normal;min-width:180px}
 .op-form.op-h{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end}
 .op-form.op-h label{font-size:12px}
+.cs-forums{gap:8px}.dsh-btn.cs-small{flex:0 1 auto;padding:8px 14px;font-size:12px}
