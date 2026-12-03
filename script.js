@@ -135,7 +135,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cases', 'thirdParty');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -1561,7 +1561,7 @@ function hrBody() {
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
     `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['SECURITY OFFICER', 'SITE', 'NOTE'], offRows)}` +
-    `<div class="dsh-sec">CASES</div><div class="dsh-cards two">${box('ACTIVE CASES', db.cases.filter(c => c.status !== 'Closed').length)}${box('HEARINGS IN THE NEXT 7 DAYS', db.cases.filter(c => c.status !== 'Closed' && c.next && dayDiff(today(), c.next) >= 0 && dayDiff(today(), c.next) <= 7).length)}</div><div class="dsh-btns">${btn('OPEN CASES', 'data-page="cases"')}</div>` +
+    `<div class="dsh-sec">CASES</div><div class="dsh-cards two">${box('ACTIVE CASES', caseN())}${box('CLOSED CASES', db.caseFiles.filter(c => c.status === 'Closed').length)}</div><div class="dsh-btns">${btn('OPEN CASES', 'data-page="cases"')}</div>` +
     `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'SECURITY OFFICER', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
     `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Security Officers page.</p>` : ''}` + discDashboard();
 }
@@ -2133,7 +2133,19 @@ function assignmentsPage() {
 /* ---------- Cases (HR) ---------- */
 const CASE_FORUMS = ['KPSWU', 'County Labour Office', 'High Court', 'Employment & Labour Relations Court'], CASE_SIDES = ['Plaintiff', 'Defendant'], CASE_ST = ['Open', 'In progress', 'Closed'];
 const SIDE_LBL = { Plaintiff: 'Plaintiff (complainant)', Defendant: 'Defendant (accused)' };
-const caseN = (f, s) => db.cases.filter(c => (!f || c.forum === f) && (!s || c.side === s) && c.status !== 'Closed').length;
+const CASE_DEMO = [['Moses Odhiambo', 'DEMO-001', '0712 345 601', '2011001', 'SHIF-7001', 'A112233441B', 'Senior Security Officer', 'Current employee'], ['Lydia Wanjala', 'DEMO-002', '0723 456 702', '2011002', 'SHIF-7002', 'A112233442C', 'Security Officer', 'Current employee'],
+  ['Ibrahim Hassan', 'DEMO-003', '0734 567 803', '2011003', 'SHIF-7003', 'A112233443D', 'Security Officer supervisor', 'Current employee'], ['Naomi Kiprop', 'DEMO-004', '0745 678 904', '2011004', 'SHIF-7004', 'A112233445F', 'Reliever Security Officer', 'Former employee'],
+  ['Faith Wambui', 'DEMO-005', '0756 789 005', '2011005', 'SHIF-7005', 'A112233446G', 'Night patrol Security Officer', 'Former employee'], ['Agnes Nyambura', 'DEMO-006', '0767 890 106', '2011006', 'SHIF-7006', 'A112233447H', 'Control room operator', 'Resigned employee'],
+  ['Peter Kamau', 'DEMO-007', '0778 901 207', '2011007', 'SHIF-7007', 'A112233448J', 'Accounts clerk', 'Resigned employee']];
+const caseN = (f, s) => db.caseFiles.filter(c => (!f || c.forum === f) && (!s || c.side === s) && c.status !== 'Closed').length;
+const caseEmps = () => {
+  const r = [], ci = { 'Current employee': 'success', 'Former employee': 'warning', 'Resigned employee': 'danger' };
+  db.guards.forEach(g => r.push({ name: g.name, no: g.idno, phone: g.phone, nssf: g.nssf, shif: g.shif, kra: g.kra, des: g.designation || 'Security Officer', idt: g.status === 'Terminated' ? 'Former employee' : 'Current employee' }));
+  db.staff.forEach(s => r.push({ name: fullName(s), no: s.mno || s.idno, phone: s.phone, nssf: s.nssf, shif: s.shif, kra: s.kra, des: s.designation, idt: s.status === 'Resigned' ? 'Resigned employee' : 'Current employee', on: s.status === 'Resigned' ? s.resignDate : '' }));
+  if (!db.caseDemoOff.length) CASE_DEMO.forEach(x => r.push({ name: x[0], no: x[1], phone: x[2], nssf: x[3], shif: x[4], kra: x[5], des: x[6], idt: x[7], demo: true }));
+  return r.map(x => Object.assign(x, { tone: ci[x.idt] })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+};
+const idPill = x => `<span class="pill ${({ 'Current employee': 'success', 'Former employee': 'warning', 'Resigned employee': 'danger' })[x.idt] || 'info'}">${esc(x.idt)}</span>`;
 function casesPage() {
   const v = state.cv || 'home', f = state.cf, sd = state.cs, fi = CASE_FORUMS.indexOf(f), bt = (t, a, cls) => `<button type="button" class="dsh-btn ${cls || ''}" ${a}>${t}</button>`;
   const crumb = ['CASES'].concat(v !== 'home' ? ['ACTIVE CASES'] : [], v === 'forum' || v === 'list' ? [f.toUpperCase()] : [], v === 'list' ? [SIDE_LBL[sd].toUpperCase()] : []).map(esc).join(' › ');
@@ -2141,66 +2153,77 @@ function casesPage() {
   if (v === 'home') nav = bt('← BACK TO DASHBOARD', 'data-page="overview"');
   else if (v === 'active') nav = bt('‹ BACK TO CASES', 'data-csv="home"');
   else if (v === 'forum') nav = bt('‹ BACK TO ACTIVE CASES', 'data-csv="active"');
+  else if (state.cfo) nav = bt('‹ BACK TO ' + SIDE_LBL[sd].toUpperCase(), 'data-cfcancel="1"');
   else nav = bt('‹ BACK TO ' + f.toUpperCase(), `data-csv="forum" data-csf="${fi}"`);
   if (v === 'home') body = `<div class="dsh-btns">${bt('ACTIVE CASES (' + caseN() + ')', 'data-csv="active"')}</div>`;
   else if (v === 'active') body = `<div class="dsh-btns cs-forums">${CASE_FORUMS.map((x, i) => bt(esc(x.toUpperCase()) + ' (' + caseN(x) + ')', `data-csv="forum" data-csf="${i}"`, 'cs-small')).join('')}</div>`;
   else if (v === 'forum') body = `<div class="dsh-btns">${CASE_SIDES.map(x => bt(SIDE_LBL[x].toUpperCase() + ' (' + caseN(f, x) + ')', `data-csv="list" data-csf="${fi}" data-css="${x}"`)).join('')}</div>`;
+  else if (state.cfo) body = caseForm();
   else {
-    const fld = (k, l, t, req, val) => `<label>${l}${t === 'area' ? `<textarea name="${k}" rows="3"></textarea>` : t === 'sel' ? `<span class="selbox"><select name="${k}">${CASE_ST.map(o => `<option>${o}</option>`).join('')}</select></span>` : `<input type="${t}" name="${k}" value="${val || ''}"${req ? ' required' : ''}>`}</label>`;
-    const form = state.cAdd ? `<div class="panel"><form id="csForm" autocomplete="off"><div class="op-form op-h">${fld('caseNo', 'Case no.', 'text', 1)}${fld('plaintiff', 'Plaintiff', 'text', 1)}${fld('defendant', 'Defendant', 'text', 1)}${fld('filed', 'Date filed', 'date', 0, today())}${fld('next', 'Next hearing / mention', 'date')}${fld('rep', 'Representative / advocate', 'text')}${fld('status', 'Status', 'sel')}<label class="op-wide">Notes<textarea name="notes" rows="3"></textarea></label></div><div class="op-acts"><button type="button" class="btn" data-csact="cancel">Cancel</button><button class="btn primary" type="submit">Done</button></div></form></div>` : '';
-    const lbl = SIDE_LBL[sd].toUpperCase();
+    const lbl = SIDE_LBL[sd].toUpperCase(), demoOn = !db.caseDemoOff.length;
     const tfld = (k, l, req) => `<label>${l}<input name="${k}"${req ? ' required' : ''}></label>`;
     const tform = state.tpAdd ? `<div class="panel"><form id="tpForm" autocomplete="off"><div class="op-form op-h">${tfld('name', 'Name', 1)}${tfld('idno', 'ID no.', 1)}${tfld('phone', 'Mobile')}${tfld('company', 'Company name (if any)')}</div><div class="op-acts"><button type="button" class="btn" data-csact="tpcancel">Cancel</button><button class="btn primary" type="submit">Done</button></div></form></div>` : '';
-    const empSec = `<div class="dsh-sec">${lbl}: EMPLOYEES</div><div class="dsh-search"><label for="cseq">SEARCH:</label><input id="cseq" type="search" autocomplete="off" placeholder="Name, employee no, mobile, NSSF, SHIF, KRA PIN, designation or identity" value="${esc(state.q.cse || '')}"><span class="muted" id="csecount"></span></div>` +
-      `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>EMPLOYEE NO</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th><th>DESIGNATION</th><th>IDENTITY</th></tr></thead><tbody id="cseb"></tbody></table></div>`;
-    const tpSec = `<div class="dsh-sec">${lbl}: THIRD PARTIES</div><div class="dsh-search"><label for="cstq">SEARCH:</label><input id="cstq" type="search" autocomplete="off" placeholder="Name, ID no, mobile or company" value="${esc(state.q.cst || '')}"><span class="muted" id="cstcount"></span>${bt(state.tpAdd ? 'CLOSE FORM' : '+ ADD', 'data-csact="' + (state.tpAdd ? 'tpcancel' : 'tpadd') + '"')}</div>${tform}` +
-      `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>ID NO.</th><th>MOBILE</th><th>COMPANY NAME</th>${can('delete') ? '<th></th>' : ''}</tr></thead><tbody id="cstb"></tbody></table></div>`;
-    body = empSec + tpSec + `<div class="dsh-sec">${lbl}: CASE RECORDS</div><div class="dsh-search"><label for="csq">SEARCH:</label><input id="csq" type="search" autocomplete="off" placeholder="Search ${esc(sd.toLowerCase())} cases" value="${esc(state.q.cases || '')}"><button type="button" class="dsh-btn" data-csact="search">SEARCH</button><span class="muted" id="cscount"></span>${bt(state.cAdd ? 'CLOSE FORM' : '+ ADD', 'data-csact="' + (state.cAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
-      `<div class="dsh-tbl tall wide"><table><thead><tr><th>CASE NO.</th><th>PLAINTIFF</th><th>DEFENDANT</th><th>DATE FILED</th><th>NEXT HEARING</th><th>REPRESENTATIVE</th><th>NOTES</th><th>STATUS</th>${can('delete') ? '<th></th>' : ''}</tr></thead><tbody id="csb"></tbody></table></div>`;
+    body = `<p class="dsh-note">Search a name below and click it to open the case file.</p><div class="dsh-sec">${lbl}: EMPLOYEES</div><div class="dsh-search"><label for="cseq">SEARCH:</label><input id="cseq" type="search" autocomplete="off" placeholder="Name, employee no, mobile, NSSF, SHIF, KRA PIN, designation or identity" value="${esc(state.q.cse || '')}"><span class="muted" id="csecount"></span>${bt(demoOn ? 'REMOVE DEMO NAMES' : 'LOAD DEMO NAMES', 'data-csact="demo"')}</div>` +
+      `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>EMPLOYEE NO</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th><th>DESIGNATION</th><th>IDENTITY</th></tr></thead><tbody id="cseb"></tbody></table></div>` +
+      `<div class="dsh-sec">${lbl}: THIRD PARTIES</div><div class="dsh-search"><label for="cstq">SEARCH:</label><input id="cstq" type="search" autocomplete="off" placeholder="Name, ID no, mobile or company" value="${esc(state.q.cst || '')}"><span class="muted" id="cstcount"></span>${bt(state.tpAdd ? 'CLOSE FORM' : '+ ADD', 'data-csact="' + (state.tpAdd ? 'tpcancel' : 'tpadd') + '"')}</div>${tform}` +
+      `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>ID NO.</th><th>MOBILE</th><th>COMPANY NAME</th>${can('delete') ? '<th></th>' : ''}</tr></thead><tbody id="cstb"></tbody></table></div>` +
+      `<div class="dsh-sec">${lbl}: CASE FILES</div><div class="dsh-search"><label for="csq">SEARCH:</label><input id="csq" type="search" autocomplete="off" placeholder="Search case files" value="${esc(state.q.cases || '')}"><span class="muted" id="cscount"></span></div>` +
+      `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>IDENTITY</th><th>NATURE OF CASE / DEMAND</th><th>NEXT HEARING / JUDGEMENT</th><th>HR HANDLING</th><th>DATE</th><th>STATUS</th><th></th></tr></thead><tbody id="csb"></tbody></table></div>`;
   }
   return `<div class="dsh">${dshTop('CASES DASHBOARD')}<div class="dsh-backrow">${nav}</div><div class="dsh-sec">${crumb}</div>${body}</div>`;
 }
-const caseEmps = () => {
-  const r = [], ci = { 'Current employee': 'success', 'Former employee': 'warning', 'Resigned employee': 'danger' };
-  db.guards.forEach(g => r.push({ name: g.name, no: g.idno, phone: g.phone, nssf: g.nssf, shif: g.shif, kra: g.kra, des: g.designation || 'Security Officer', idt: g.status === 'Terminated' ? 'Former employee' : 'Current employee' }));
-  db.staff.forEach(s => r.push({ name: fullName(s), no: s.mno || s.idno, phone: s.phone, nssf: s.nssf, shif: s.shif, kra: s.kra, des: s.designation, idt: s.status === 'Resigned' ? 'Resigned employee' : 'Current employee', on: s.status === 'Resigned' ? s.resignDate : '' }));
-  db.empDemo.forEach(x => r.push({ name: x.name, no: x.no, phone: x.phone, nssf: x.nssf, shif: x.shif, kra: x.kra, des: x.des, idt: 'Current employee' }));
-  return r.map(x => Object.assign(x, { tone: ci[x.idt] })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-};
+function caseForm() {
+  const o = state.cfo, ex = o.id ? db.caseFiles.find(c => c.id === o.id) : null, p = ex ? ex.party : o.party, g = (k, d) => esc(ex && ex[k] != null ? ex[k] : d || '');
+  const col = (k, t, dn, dorg) => `<div class="cf-col"><h4>${t}</h4><label>Name<input name="${k}_name" value="${g(k + '_name', dn)}"></label><label>Organization<input name="${k}_org" value="${g(k + '_org', dorg)}"></label><label>Signature<input name="${k}_sig" value="${g(k + '_sig')}" placeholder="Type the full name to sign"></label></div>`;
+  return `<div class="dsh-sec">CASE FILE: ${esc(SIDE_LBL[state.cs]).toUpperCase()}</div><div class="cf-party"><div><span>NAME</span><b>${esc(p.name)}</b></div><div><span>${p.kind === 'Third party' ? 'ID NO.' : 'EMPLOYEE NO'}</span><b>${esc(p.no || '—')}</b></div><div><span>MOBILE</span><b>${esc(p.phone || '—')}</b></div><div><span>${p.kind === 'Third party' ? 'COMPANY' : 'DESIGNATION'}</span><b>${esc(p.des || '—')}</b></div><div><span>IDENTITY</span><b>${idPill(p)}</b></div></div>` +
+    `<div class="panel"><form id="cfForm" autocomplete="off"><label class="cf-row">1. NATURE OF CASE / DEMAND<textarea name="nature" rows="6" placeholder="Write the statement here">${g('nature')}</textarea></label>` +
+    `<label class="cf-row">2. REMEDIES SOUGHT<textarea name="remedies" rows="5" placeholder="Write the remedies sought here">${g('remedies')}</textarea></label>` +
+    `<div class="dsh-sec">3. CASE HANDLING</div><div class="cf-hand">${col('hr', '(a) HR', ex ? '' : fullName(user), ex ? '' : co().name)}${col('lawyer', '(b) LAWYER')}${col('others', '(c) OTHERS')}</div>` +
+    `<label class="cf-row">4. NEXT HEARING / JUDGEMENT<textarea name="next" rows="5" placeholder="Write the next hearing date, or the judgement, here">${g('next')}</textarea></label>` +
+    `<div class="op-acts"><button type="button" class="btn" data-cfcancel="1">Cancel</button><button class="btn primary" type="submit">Done</button></div></form></div>`;
+}
 function drawCases() {
   if (!$('#csb')) return;
   if ($('#cseb')) {
     const q = (state.q.cse || '').trim().toLowerCase(), all = caseEmps(), rows = all.filter(x => !q || [x.name, x.no, x.phone, x.nssf, x.shif, x.kra, x.des, x.idt].join(' ').toLowerCase().includes(q));
-    $('#csecount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' employee' + (all.length === 1 ? '' : 's');
-    $('#cseb').innerHTML = rows.length ? rows.map(x => `<tr><td class="l">${esc(x.name)}</td><td>${esc(x.no || '—')}</td><td>${esc(x.phone || '—')}</td><td>${esc(x.nssf || '—')}</td><td>${esc(x.shif || '—')}</td><td>${esc(x.kra || '—')}</td><td class="l">${esc(x.des || '—')}</td><td><span class="pill ${x.tone}">${esc(x.idt)}</span>${x.on ? ' <small class="muted">' + fmtD(x.on) + '</small>' : ''}</td></tr>`).join('') : `<tr><td class="empty" colspan="8">${q ? 'No employee matches your search.' : 'No employees yet.'}</td></tr>`;
+    $('#csecount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' name' + (all.length === 1 ? '' : 's');
+    $('#cseb').innerHTML = rows.length ? rows.map(x => `<tr><td class="l"><button type="button" class="lnk" data-cfp="e|${encodeURIComponent(x.name)}|${encodeURIComponent(x.no || '')}">${esc(x.name)}</button>${x.demo ? ' <span class="pill info">Demo</span>' : ''}</td><td>${esc(x.no || '—')}</td><td>${esc(x.phone || '—')}</td><td>${esc(x.nssf || '—')}</td><td>${esc(x.shif || '—')}</td><td>${esc(x.kra || '—')}</td><td class="l">${esc(x.des || '—')}</td><td>${idPill(x)}${x.on ? ' <small class="muted">' + fmtD(x.on) + '</small>' : ''}</td></tr>`).join('') : `<tr><td class="empty" colspan="8">${q ? 'No employee matches your search.' : 'No names yet.'}</td></tr>`;
   }
   if ($('#cstb')) {
     const q = (state.q.cst || '').trim().toLowerCase(), all = db.thirdParty.filter(t => t.forum === state.cf && t.side === state.cs), rows = all.filter(t => !q || [t.name, t.idno, t.phone, t.company].join(' ').toLowerCase().includes(q));
     $('#cstcount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' ' + (all.length === 1 ? 'person' : 'people');
-    $('#cstb').innerHTML = rows.length ? rows.map(t => `<tr><td class="l">${esc(t.name)}</td><td>${esc(t.idno)}</td><td>${esc(t.phone || '—')}</td><td class="l">${esc(t.company || '—')}</td>${can('delete') ? `<td><button type="button" class="btn" data-tpdel="${t.id}">Delete</button></td>` : ''}</tr>`).join('') : `<tr><td class="empty" colspan="${can('delete') ? 5 : 4}">${q ? 'No third party matches your search.' : 'No third parties yet. Press + ADD to record one.'}</td></tr>`;
+    $('#cstb').innerHTML = rows.length ? rows.map(t => `<tr><td class="l"><button type="button" class="lnk" data-cfp="t|${t.id}">${esc(t.name)}</button></td><td>${esc(t.idno)}</td><td>${esc(t.phone || '—')}</td><td class="l">${esc(t.company || '—')}</td>${can('delete') ? `<td><button type="button" class="btn" data-tpdel="${t.id}">Delete</button></td>` : ''}</tr>`).join('') : `<tr><td class="empty" colspan="${can('delete') ? 5 : 4}">${q ? 'No third party matches your search.' : 'No third parties yet. Press + ADD to record one.'}</td></tr>`;
   }
-  const q = (state.q.cases || '').trim().toLowerCase(), all = db.cases.filter(c => c.forum === state.cf && c.side === state.cs).sort((a, b) => (a.next || '9').localeCompare(b.next || '9') || String(b.filed).localeCompare(String(a.filed)));
-  const rows = all.filter(c => !q || [c.caseNo, c.plaintiff, c.defendant, c.rep, c.notes, c.status].join(' ').toLowerCase().includes(q));
-  $('#cscount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' case' + (all.length === 1 ? '' : 's');
-  $('#csb').innerHTML = rows.length ? rows.map(c => `<tr><td>${esc(c.caseNo)}</td><td class="l">${esc(c.plaintiff)}</td><td class="l">${esc(c.defendant)}</td><td>${fmtD(c.filed)}</td><td>${fmtD(c.next)}</td><td class="l">${esc(c.rep || '—')}</td><td class="l">${esc(c.notes || '—')}</td><td><span class="selbox"><select data-csst="${c.id}" ${can('edit') ? '' : 'disabled'}>${CASE_ST.map(o => `<option${(c.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td>${can('delete') ? `<td><button type="button" class="btn" data-csdel="${c.id}">Delete</button></td>` : ''}</tr>`).join('')
-    : `<tr><td class="empty" colspan="${can('delete') ? 9 : 8}">${q ? 'No cases match your search.' : 'No cases yet. Press + ADD to record one.'}</td></tr>`;
+  const q = (state.q.cases || '').trim().toLowerCase(), all = db.caseFiles.filter(c => c.forum === state.cf && c.side === state.cs).sort((a, b) => String(b.updated || b.created).localeCompare(String(a.updated || a.created)));
+  const rows = all.filter(c => !q || [c.party.name, c.party.no, c.party.idt, c.nature, c.remedies, c.next, c.hr_name, c.lawyer_name, c.others_name, c.status].join(' ').toLowerCase().includes(q)), cut = t => { t = String(t || ''); return t.length > 90 ? t.slice(0, 90) + '…' : t || '—'; };
+  $('#cscount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' case file' + (all.length === 1 ? '' : 's');
+  $('#csb').innerHTML = rows.length ? rows.map(c => `<tr><td class="l">${esc(c.party.name)}</td><td>${idPill(c.party)}</td><td class="l">${esc(cut(c.nature))}</td><td class="l">${esc(cut(c.next))}</td><td class="l">${esc(c.hr_name || '—')}</td><td>${fmtD(String(c.created).slice(0, 10))}</td><td><span class="selbox"><select data-csst="${c.id}" ${can('edit') ? '' : 'disabled'}>${CASE_ST.map(o => `<option${(c.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td><td><button type="button" class="btn" data-cfopen="${c.id}">Open</button>${can('delete') ? ` <button type="button" class="btn" data-csdel="${c.id}">Delete</button>` : ''}</td></tr>`).join('') : `<tr><td class="empty" colspan="8">${q ? 'No case files match your search.' : 'No case files yet. Click a name above to open one.'}</td></tr>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-csv],[data-csact],[data-csdel],[data-tpdel]'); if (!b || !user) return;
-  if (b.dataset.csv) { const d = b.dataset; state.cv = d.csv; if (d.csf !== undefined) state.cf = CASE_FORUMS[+d.csf]; if (d.css) state.cs = d.css; state.cAdd = false; state.tpAdd = false; state.q.cases = ''; state.q.cse = ''; state.q.cst = ''; render(); window.scrollTo(0, 0); return; }
-  if (b.dataset.csact === 'search') drawCases(); else if (b.dataset.csact === 'add') { state.cAdd = true; render(); } else if (b.dataset.csact === 'cancel') { state.cAdd = false; render(); }
-  else if (b.dataset.csact === 'tpadd') { state.tpAdd = true; render(); } else if (b.dataset.csact === 'tpcancel') { state.tpAdd = false; render(); }
-  else if (b.dataset.tpdel && can('delete') && confirm('Delete this third party?')) { db.thirdParty = db.thirdParty.filter(t => t.id !== b.dataset.tpdel); save(); drawCases(); toast('Third party deleted'); }
-  else if (b.dataset.csdel && can('delete') && confirm('Delete this case?')) { db.cases = db.cases.filter(c => c.id !== b.dataset.csdel); save(); drawCases(); toast('Case deleted'); }
+  const b = e.target.closest('[data-csv],[data-csact],[data-csdel],[data-tpdel],[data-cfp],[data-cfopen],[data-cfcancel]'); if (!b || !user) return; const d = b.dataset;
+  if (d.csv) { state.cv = d.csv; if (d.csf !== undefined) state.cf = CASE_FORUMS[+d.csf]; if (d.css) state.cs = d.css; state.cfo = null; state.tpAdd = false; state.q.cases = ''; state.q.cse = ''; state.q.cst = ''; render(); window.scrollTo(0, 0); return; }
+  if (d.cfcancel) { state.cfo = null; render(); window.scrollTo(0, 0); return; }
+  if (d.cfopen) { state.cfo = { id: d.cfopen }; render(); window.scrollTo(0, 0); return; }
+  if (d.cfp) {
+    const [k, a, n] = d.cfp.split('|'); let p = null;
+    if (k === 'e') { const x = caseEmps().find(r => r.name === decodeURIComponent(a) && String(r.no || '') === decodeURIComponent(n)); if (x) p = { kind: 'Employee', name: x.name, no: x.no || '', phone: x.phone || '', des: x.des || '', idt: x.idt }; }
+    else { const t = db.thirdParty.find(r => r.id === a); if (t) p = { kind: 'Third party', name: t.name, no: t.idno, phone: t.phone || '', des: t.company || '', idt: 'Third party' }; }
+    if (p) { state.cfo = { party: p }; render(); window.scrollTo(0, 0); } return;
+  }
+  if (d.csact === 'demo') { db.caseDemoOff = db.caseDemoOff.length ? [] : [1]; save(); render(); }
+  else if (d.csact === 'tpadd') { state.tpAdd = true; render(); } else if (d.csact === 'tpcancel') { state.tpAdd = false; render(); }
+  else if (d.tpdel && can('delete') && confirm('Delete this third party?')) { db.thirdParty = db.thirdParty.filter(t => t.id !== d.tpdel); save(); drawCases(); toast('Third party deleted'); }
+  else if (d.csdel && can('delete') && confirm('Delete this case file?')) { db.caseFiles = db.caseFiles.filter(c => c.id !== d.csdel); save(); drawCases(); toast('Case file deleted'); }
 });
 document.addEventListener('input', e => { const i = e.target.id; if (i === 'csq' || i === 'cseq' || i === 'cstq') { state.q[i === 'csq' ? 'cases' : i === 'cseq' ? 'cse' : 'cst'] = e.target.value; drawCases(); } });
-document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.csst || !can('edit')) return; const c = db.cases.find(x => x.id === t.dataset.csst); if (c) { c.status = t.value; save(); drawCases(); toast('Status updated'); } });
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.csst || !can('edit')) return; const c = db.caseFiles.find(x => x.id === t.dataset.csst); if (c) { c.status = t.value; save(); drawCases(); toast('Status updated'); } });
 document.addEventListener('submit', e => {
-  if (e.target.id === 'tpForm') { e.preventDefault(); const f = new FormData(e.target), t = { id: uid(), forum: state.cf, side: state.cs, created: new Date().toISOString(), by: user.name }; ['name', 'idno', 'phone', 'company'].forEach(k => { t[k] = String(f.get(k) || '').trim(); }); db.thirdParty.push(t); save(); state.tpAdd = false; render(); toast('Done, third party saved'); return; }
-  if (e.target.id !== 'csForm') return; e.preventDefault();
-  const f = new FormData(e.target), c = { id: uid(), forum: state.cf, side: state.cs, created: new Date().toISOString(), by: user.name };
-  ['caseNo', 'plaintiff', 'defendant', 'filed', 'next', 'rep', 'status', 'notes'].forEach(k => { c[k] = String(f.get(k) || '').trim(); });
-  db.cases.push(c); save(); state.cAdd = false; render(); toast('Done, case saved');
+  const id = e.target.id;
+  if (id === 'tpForm') { e.preventDefault(); const f = new FormData(e.target), t = { id: uid(), forum: state.cf, side: state.cs, created: new Date().toISOString(), by: user.name }; ['name', 'idno', 'phone', 'company'].forEach(k => { t[k] = String(f.get(k) || '').trim(); }); db.thirdParty.push(t); save(); state.tpAdd = false; render(); toast('Done, third party saved'); return; }
+  if (id !== 'cfForm') return; e.preventDefault();
+  const f = new FormData(e.target), o = state.cfo, now = new Date().toISOString(), ex = o.id ? db.caseFiles.find(c => c.id === o.id) : null, c = ex || { id: uid(), forum: state.cf, side: state.cs, party: o.party, status: 'Open', created: now, by: user.name };
+  ['nature', 'remedies', 'next', 'hr_name', 'hr_org', 'hr_sig', 'lawyer_name', 'lawyer_org', 'lawyer_sig', 'others_name', 'others_org', 'others_sig'].forEach(k => { c[k] = String(f.get(k) || '').trim(); });
+  c.updated = now; if (!ex) db.caseFiles.push(c); save(); state.cfo = null; render(); window.scrollTo(0, 0); toast('Done, case file saved');
 });
 
 /* ---------- Sign in / out ---------- */
