@@ -1888,8 +1888,8 @@ function discImg(cid, fid) {
   $('#sModal').hidden = false;
 }
 /* Minimal PDF writer: standard fonts and JPEG images, no external library, works offline */
-function PdfDoc() {
-  const W = 595.28, H = 841.89, M = 42, pages = [], imgs = []; let cur, y;
+function PdfDoc(land) {
+  const W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, M = 42, pages = [], imgs = []; let cur, y;
   const cx = document.createElement('canvas').getContext('2d');
   const wid = (t, size, bold) => { cx.font = (bold ? 'bold ' : '') + size + 'px Helvetica, Arial, sans-serif'; return cx.measureText(t).width; };
   const clean = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[•·]/g, '*').replace(/×/g, 'x').replace(/→/g, '->').replace(/✓/g, 'v');
@@ -1905,6 +1905,24 @@ function PdfDoc() {
       need(h + (caption ? 24 : 8));
       if (caption) d.text(caption, { size: 8, gap: 2 }); const id = imgs.length; imgs.push({ url, iw, ih }); y -= h; cur.imgs.push(id);
       cur.ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${M} ${y.toFixed(2)} cm /Im${id} Do Q`); y -= 10;
+    },
+    table(head, rows, widths) {
+      const size = 8, lead = 11;
+      const draw = (cells, bold, isHead) => {
+        const cols = cells.map((t, i) => wrap(t, size, bold, widths[i] - 8)), n = Math.max(...cols.map(c => c.length));
+        let k = 0;
+        while (k < n) {
+          if (y - lead - 8 < M + 14) { np(); if (!isHead) draw(head, true, true); }
+          const take = Math.min(n - k, Math.max(1, Math.floor((y - M - 22) / lead))), h = take * lead + 6; let x = M;
+          cols.forEach((c, i) => {
+            cur.ops.push(`0.4 w ${x.toFixed(2)} ${(y - h).toFixed(2)} ${widths[i]} ${h} re S`);
+            c.slice(k, k + take).forEach((l, j) => cur.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${(x + 4).toFixed(2)} ${(y - (j + 1) * lead).toFixed(2)} Td <${hex(l)}> Tj ET`));
+            x += widths[i];
+          });
+          y -= h; k += take;
+        }
+      };
+      draw(head, true, true); rows.forEach(r => draw(r, false));
     },
     ensure(h) { need(h); },
     imgHeight(iw, ih) { const maxW = W - 2 * M; let w = Math.min(maxW, iw), h = w * ih / iw; return h > 500 ? 500 : h; },
@@ -2135,17 +2153,18 @@ const CASE_FORUMS = ['KPSWU', 'County Labour Office', 'High Court', 'Employment 
 const SIDE_LBL = { Plaintiff: 'Plaintiff (complainant)', Defendant: 'Defendant (accused)' };
 const CASE_DEMO = [['Moses Odhiambo', 'DEMO-001', '0712 345 601', '2011001', 'SHIF-7001', 'A112233441B', 'Senior Security Officer', 'Current employee'], ['Lydia Wanjala', 'DEMO-002', '0723 456 702', '2011002', 'SHIF-7002', 'A112233442C', 'Security Officer', 'Current employee'],
   ['Ibrahim Hassan', 'DEMO-003', '0734 567 803', '2011003', 'SHIF-7003', 'A112233443D', 'Security Officer supervisor', 'Current employee'], ['Naomi Kiprop', 'DEMO-004', '0745 678 904', '2011004', 'SHIF-7004', 'A112233445F', 'Reliever Security Officer', 'Former employee'],
-  ['Faith Wambui', 'DEMO-005', '0756 789 005', '2011005', 'SHIF-7005', 'A112233446G', 'Night patrol Security Officer', 'Former employee'], ['Agnes Nyambura', 'DEMO-006', '0767 890 106', '2011006', 'SHIF-7006', 'A112233447H', 'Control room operator', 'Resigned employee'],
-  ['Peter Kamau', 'DEMO-007', '0778 901 207', '2011007', 'SHIF-7007', 'A112233448J', 'Accounts clerk', 'Resigned employee']];
+  ['Faith Wambui', 'DEMO-005', '0756 789 005', '2011005', 'SHIF-7005', 'A112233446G', 'Night patrol Security Officer', 'Former employee'], ['Agnes Nyambura', 'DEMO-006', '0767 890 106', '2011006', 'SHIF-7006', 'A112233447H', 'Control room operator', 'Former employee'],
+  ['Peter Kamau', 'DEMO-007', '0778 901 207', '2011007', 'SHIF-7007', 'A112233448J', 'Accounts clerk', 'Former employee']];
 const caseN = (f, s) => db.caseFiles.filter(c => (!f || c.forum === f) && (!s || c.side === s) && c.status !== 'Closed').length;
 const caseEmps = () => {
-  const r = [], ci = { 'Current employee': 'success', 'Former employee': 'warning', 'Resigned employee': 'danger' };
+  const r = [], ci = { 'Current employee': 'success', 'Former employee': 'warning' };
   db.guards.forEach(g => r.push({ name: g.name, no: g.idno, phone: g.phone, nssf: g.nssf, shif: g.shif, kra: g.kra, des: g.designation || 'Security Officer', idt: g.status === 'Terminated' ? 'Former employee' : 'Current employee' }));
-  db.staff.forEach(s => r.push({ name: fullName(s), no: s.mno || s.idno, phone: s.phone, nssf: s.nssf, shif: s.shif, kra: s.kra, des: s.designation, idt: s.status === 'Resigned' ? 'Resigned employee' : 'Current employee', on: s.status === 'Resigned' ? s.resignDate : '' }));
+  db.staff.forEach(s => r.push({ name: fullName(s), no: s.mno || s.idno, phone: s.phone, nssf: s.nssf, shif: s.shif, kra: s.kra, des: s.designation, idt: s.status === 'Resigned' ? 'Former employee' : 'Current employee', on: s.status === 'Resigned' ? s.resignDate : '' }));
   if (!db.caseDemoOff.length) CASE_DEMO.forEach(x => r.push({ name: x[0], no: x[1], phone: x[2], nssf: x[3], shif: x[4], kra: x[5], des: x[6], idt: x[7], demo: true }));
   return r.map(x => Object.assign(x, { tone: ci[x.idt] })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 };
-const idPill = x => `<span class="pill ${({ 'Current employee': 'success', 'Former employee': 'warning', 'Resigned employee': 'danger' })[x.idt] || 'info'}">${esc(x.idt)}</span>`;
+const idName = v => v === 'Resigned ' + 'employee' ? 'Former employee' : v;
+const idPill = x => `<span class="pill ${({ 'Current employee': 'success', 'Former employee': 'warning' })[idName(x.idt)] || 'info'}">${esc(idName(x.idt))}</span>`;
 function casesPage() {
   const v = state.cv || 'home', f = state.cf, sd = state.cs, fi = CASE_FORUMS.indexOf(f), bt = (t, a, cls) => `<button type="button" class="dsh-btn ${cls || ''}" ${a}>${t}</button>`;
   const crumb = ['CASES'].concat(v !== 'home' ? ['ACTIVE CASES'] : [], v === 'forum' || v === 'list' ? [f.toUpperCase()] : [], v === 'list' ? [SIDE_LBL[sd].toUpperCase()] : []).map(esc).join(' › ');
@@ -2163,7 +2182,7 @@ function casesPage() {
     const lbl = SIDE_LBL[sd].toUpperCase(), demoOn = !db.caseDemoOff.length;
     const tfld = (k, l, req) => `<label>${l}<input name="${k}"${req ? ' required' : ''}></label>`;
     const tform = state.tpAdd ? `<div class="panel"><form id="tpForm" autocomplete="off"><div class="op-form op-h">${tfld('name', 'Name', 1)}${tfld('idno', 'ID no.', 1)}${tfld('phone', 'Mobile')}${tfld('company', 'Company name (if any)')}</div><div class="op-acts"><button type="button" class="btn" data-csact="tpcancel">Cancel</button><button class="btn primary" type="submit">Done</button></div></form></div>` : '';
-    body = `<p class="dsh-note">Search a name below and click it to open the case file.</p><div class="dsh-sec">${lbl}: EMPLOYEES</div><div class="dsh-search"><label for="cseq">SEARCH:</label><input id="cseq" type="search" autocomplete="off" placeholder="Name, employee no, mobile, NSSF, SHIF, KRA PIN, designation or identity" value="${esc(state.q.cse || '')}"><span class="muted" id="csecount"></span>${bt(demoOn ? 'REMOVE DEMO NAMES' : 'LOAD DEMO NAMES', 'data-csact="demo"')}</div>` +
+    body = repPanel(lbl) + `<p class="dsh-note">Search a name below and click it to open the case file.</p><div class="dsh-sec">${lbl}: EMPLOYEES</div><div class="dsh-search"><label for="cseq">SEARCH:</label><input id="cseq" type="search" autocomplete="off" placeholder="Name, employee no, mobile, NSSF, SHIF, KRA PIN, designation or identity" value="${esc(state.q.cse || '')}"><span class="muted" id="csecount"></span>${bt(demoOn ? 'REMOVE DEMO NAMES' : 'LOAD DEMO NAMES', 'data-csact="demo"')}</div>` +
       `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>EMPLOYEE NO</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th><th>DESIGNATION</th><th>IDENTITY</th></tr></thead><tbody id="cseb"></tbody></table></div>` +
       `<div class="dsh-sec">${lbl}: THIRD PARTIES</div><div class="dsh-search"><label for="cstq">SEARCH:</label><input id="cstq" type="search" autocomplete="off" placeholder="Name, ID no, mobile or company" value="${esc(state.q.cst || '')}"><span class="muted" id="cstcount"></span>${bt(state.tpAdd ? 'CLOSE FORM' : '+ ADD', 'data-csact="' + (state.tpAdd ? 'tpcancel' : 'tpadd') + '"')}</div>${tform}` +
       `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>ID NO.</th><th>MOBILE</th><th>COMPANY NAME</th>${can('delete') ? '<th></th>' : ''}</tr></thead><tbody id="cstb"></tbody></table></div>` +
@@ -2175,14 +2194,62 @@ function casesPage() {
 function caseForm() {
   const o = state.cfo, ex = o.id ? db.caseFiles.find(c => c.id === o.id) : null, p = ex ? ex.party : o.party, g = (k, d) => esc(ex && ex[k] != null ? ex[k] : d || '');
   const col = (k, t, dn, dorg, ol) => `<div class="cf-col"><h4>${t}</h4><label>Name<input name="${k}_name" value="${g(k + '_name', dn)}"></label><label>${ol || 'Organization'}<input name="${k}_org" value="${g(k + '_org', dorg)}"></label><label>Signature<input name="${k}_sig" value="${g(k + '_sig')}" placeholder="Type the full name to sign"></label></div>`;
-  return `<div class="dsh-sec">CASE FILE: ${esc(SIDE_LBL[state.cs]).toUpperCase()}</div><div class="cf-party"><div><span>NAME</span><b>${esc(p.name)}</b></div><div><span>${p.kind === 'Third party' ? 'ID NO.' : 'EMPLOYEE NO'}</span><b>${esc(p.no || '—')}</b></div><div><span>MOBILE</span><b>${esc(p.phone || '—')}</b></div><div><span>${p.kind === 'Third party' ? 'COMPANY' : 'DESIGNATION'}</span><b>${esc(p.des || '—')}</b></div><div><span>IDENTITY</span><b>${idPill(p)}</b></div></div>` +
-    `<div class="panel"><form id="cfForm" autocomplete="off"><label class="cf-row">1. NATURE OF CASE / DEMAND<textarea name="nature" rows="6" placeholder="Write the statement here">${g('nature')}</textarea></label>` +
-    `<label class="cf-row">2. REMEDIES SOUGHT<textarea name="remedies" rows="5" placeholder="Write the remedies sought here">${g('remedies')}</textarea></label>` +
-    `<div class="dsh-sec">3. CASE HANDLING</div><div class="cf-hand">${col('hr', '(a) HR', ex ? '' : fullName(user), ex ? '' : co().name)}${col('lawyer', '(b) LAWYER', '', '', 'Law firm')}${col('others', '(c) OTHERS')}</div>` +
-    `<label class="cf-row">4. NEXT HEARING / JUDGEMENT<textarea name="next" rows="5" placeholder="Write the next hearing date, or the judgement, here">${g('next')}</textarea></label>` +
+  return `<div class="dsh-sec">CASE FILE</div><div class="dsh-sec">1. ${esc(SIDE_LBL[state.cs]).toUpperCase()}</div><div class="cf-party"><div><span>NAME</span><b>${esc(p.name)}</b></div><div><span>${p.kind === 'Third party' ? 'ID NO.' : 'EMPLOYEE NO'}</span><b>${esc(p.no || '—')}</b></div><div><span>MOBILE</span><b>${esc(p.phone || '—')}</b></div><div><span>${p.kind === 'Third party' ? 'COMPANY' : 'DESIGNATION'}</span><b>${esc(p.des || '—')}</b></div><div><span>IDENTITY</span><b>${idPill(p)}</b></div></div>` +
+    `<div class="panel"><form id="cfForm" autocomplete="off"><label class="cf-row">2. NATURE OF CASE / DEMAND<textarea name="nature" rows="6" placeholder="Write the statement here">${g('nature')}</textarea></label>` +
+    `<label class="cf-row">3. REMEDIES SOUGHT<textarea name="remedies" rows="5" placeholder="Write the remedies sought here">${g('remedies')}</textarea></label>` +
+    `<div class="dsh-sec">4. CASE HANDLING</div><div class="cf-hand">${col('hr', '(a) HR', ex ? '' : fullName(user), ex ? '' : co().name)}${col('lawyer', '(b) LAWYER', '', '', 'Law firm')}${col('others', '(c) OTHERS')}</div>` +
+    `<label class="cf-row">5. NEXT HEARING / JUDGEMENT<textarea name="next" rows="5" placeholder="Write the next hearing date, or the judgement, here">${g('next')}</textarea></label>` +
     `<div class="op-acts"><button type="button" class="btn" data-cfcancel="1">Cancel</button>${ex ? '<button type="button" class="btn" data-cfnew="1">+ New case for this person</button><button type="button" class="btn" data-cfpdf="make">PDF</button>' : ''}<button class="btn primary" type="submit">Save</button></div><div class="op-acts" id="cfPdfActs" hidden><button type="button" class="btn" data-cfpdf="print">Open / Print</button><button type="button" class="btn" data-cfpdf="share">Share to WhatsApp</button><button type="button" class="btn" data-cfpdf="save">Download</button></div></form></div>`;
 }
+const localDay = v => new Date(v).toLocaleDateString('en-CA');
+const rp = () => state.rp || (state.rp = { q: '', from: '', to: '', all: false });
+function repRows() {
+  const r = rp(), q = r.q.trim().toLowerCase();
+  return db.caseFiles.filter(c => { const d = localDay(c.created); return c.side === state.cs && (r.all || c.forum === state.cf) && (!r.from || d >= r.from) && (!r.to || d <= r.to) && (!q || [c.party.name, c.party.no, c.forum, c.status || 'Open', c.nature, c.remedies, c.next, c.hr_name, c.lawyer_name, c.lawyer_org, c.others_name, c.others_org].join(' ').toLowerCase().includes(q)); }).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+}
+const repCells = c => [c.party.name + (c.party.no ? '\n' + c.party.no : ''), c.forum + '\n' + (c.status || 'Open') + '\n' + fmtD(localDay(c.created)), c.nature || '-', c.remedies || '-',
+  [['HR', 'hr'], ['Lawyer', 'lawyer'], ['Others', 'others']].filter(([, k]) => c[k + '_name'] || c[k + '_org']).map(([t, k]) => t + ': ' + [c[k + '_name'], c[k + '_org']].filter(Boolean).join(', ')).join('\n') || '-', c.next || '-'];
+const REP_HEAD = ['NAME', 'CASE FILE', 'NATURE OF CASE', 'REMEDIES', 'CASE HANDLING', 'NEXT HEARING'];
+function repPanel(lbl) {
+  const r = rp(), btn = (a, t) => `<button type="button" class="dsh-btn cs-small" data-rp="${a}" style="width:auto">${t}</button>`;
+  return `<div class="dsh-sec">${lbl}: REPORT</div><div class="dsh-search"><label for="rpq">SEARCH:</label><input id="rpq" data-rpf="q" type="search" autocomplete="off" placeholder="Search reported cases" value="${esc(r.q)}"></div>` +
+    `<div class="op-acts" style="justify-content:flex-start;flex-wrap:wrap;align-items:center"><label>From <input type="date" data-rpf="from" value="${r.from}"></label><label>To <input type="date" data-rpf="to" value="${r.to}"></label><button type="button" class="btn" data-rp="today">Today</button><button type="button" class="btn" data-rp="clear">All dates</button><label><input type="checkbox" data-rpf="all"${r.all ? ' checked' : ''}> All forums</label><span class="muted" id="rpcount"></span></div>` +
+    `<div class="dsh-tbl tall wide"><table><thead><tr>${REP_HEAD.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody id="rpb"></tbody></table></div>` +
+    `<div class="op-acts"><button type="button" class="btn primary" data-rp="make">PDF</button></div><div class="op-acts" id="rpActs" hidden><button type="button" class="btn" data-rp="print">Open / Print</button><button type="button" class="btn" data-rp="share">Share to WhatsApp</button><button type="button" class="btn" data-rp="save">Download</button></div>`;
+}
+let repOut = null;
+function drawRep() {
+  if (!$('#rpb')) return; repOut = null; $('#rpActs').hidden = true;
+  const rows = repRows(); $('#rpcount').textContent = rows.length + ' case' + (rows.length === 1 ? '' : 's');
+  $('#rpb').innerHTML = rows.length ? rows.map(c => `<tr>${repCells(c).map(t => `<td class="l" style="white-space:pre-line;vertical-align:top">${esc(t)}</td>`).join('')}</tr>`).join('') : '<tr><td class="empty" colspan="6">No cases for this search and dates</td></tr>';
+}
+async function repPdf() {
+  const r = rp(), rows = repRows(), doc = PdfDoc(true);
+  await pdfHead(doc);
+  doc.rule(); doc.text(SIDE_LBL[state.cs].toUpperCase() + ' REPORT - ' + (r.all ? 'All forums' : state.cf), { size: 13, bold: true });
+  doc.text('Period: ' + (r.from || r.to ? (r.from ? fmtD(r.from) : 'start') + ' to ' + (r.to ? fmtD(r.to) : 'date') : 'All dates') + (r.q.trim() ? '   Search: ' + r.q.trim() : '') + '   Total: ' + rows.length, { gap: 8 });
+  doc.table(REP_HEAD, rows.map(repCells), [100, 85, 160, 140, 140, 132]);
+  return { name: state.cs + '-report-' + today() + '.pdf', blob: doc.build() };
+}
+async function pdfAct(a, out) {
+  const { name, blob } = out, keep = () => download(name, blob, 'application/pdf');
+  if (a === 'save') return keep();
+  if (a === 'print') { const u = URL.createObjectURL(blob), w = window.open(u, '_blank'); if (!w) keep(); setTimeout(() => URL.revokeObjectURL(u), 60000); return; }
+  const file = new File([blob], name, { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
+  else { keep(); toast('PDF downloaded. Attach it in WhatsApp.'); }
+}
+document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rpf; if (!k) return; rp()[k] = k === 'all' ? e.target.checked : e.target.value; drawRep(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-rp]'); if (!b || !user || !allowed('cases')) return; const a = b.dataset.rp, r = rp();
+  try {
+    if (a === 'today' || a === 'clear') { r.from = r.to = a === 'today' ? localDay(Date.now()) : ''; render(); return; }
+    if (a === 'make') { if (!repRows().length) return toast('There are no cases to put in a PDF'); repOut = await repPdf(); $('#rpActs').hidden = false; return toast('PDF ready'); }
+    if (repOut) await pdfAct(a, repOut);
+  } catch (err) { if (err.name !== 'AbortError') toast('PDF problem: ' + err.message); }
+});
 function drawCases() {
+  drawRep();
   if (!$('#csb')) return;
   if ($('#cseb')) {
     const q = (state.q.cse || '').trim().toLowerCase(), all = caseEmps(), rows = all.filter(x => !q || [x.name, x.no, x.phone, x.nssf, x.shif, x.kra, x.des, x.idt].join(' ').toLowerCase().includes(q));
@@ -2236,20 +2303,24 @@ const jpgLogo = src => new Promise(done => {
   im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0); done({ url: cv.toDataURL('image/jpeg', .92), w: im.width, h: im.height }); };
   im.src = src;
 });
-async function casePdf(c) {
-  const doc = PdfDoc(), k = db.company || {}, p = c.party, lg = await jpgLogo(coLogo()), scale = Math.min(1, 110 / lg.w, 90 / lg.h);
+async function pdfHead(doc) {
+  const k = db.company || {}, lg = await jpgLogo(coLogo()), scale = Math.min(1, 110 / lg.w, 90 / lg.h);
   doc.image(lg.url, lg.w, lg.h, '', scale);
   doc.text(co().name, { size: 17, bold: true, gap: 2 });
   [[k.box && (/^p\.?\s?o/i.test(k.box) ? k.box : 'P.O. Box ' + k.box), k.location, k.county].filter(Boolean).join(', '), [k.tel && 'Tel: ' + k.tel, k.mobile && 'Mobile: ' + k.mobile].filter(Boolean).join('  |  '), [k.website, k.email].filter(Boolean).join('  |  ')].forEach(l => { if (l) doc.text(l, { size: 9, gap: 0 }); });
-  doc.rule(); doc.text('CASE FILE: ' + SIDE_LBL[c.side].toUpperCase(), { size: 13, bold: true });
-  [['Forum', c.forum], ['Name', p.name], [p.kind === 'Third party' ? 'ID no' : 'Employee no', p.no], ['Mobile', p.phone], [p.kind === 'Third party' ? 'Company' : 'Designation', p.des], ['Identity', p.idt], ['Status', c.status || 'Open'], ['Date opened', fmtD(String(c.created).slice(0, 10))], ['Recorded by', c.by]].forEach(([l, v]) => doc.text(l + ': ' + (v || '-'), { gap: 0 }));
+}
+async function casePdf(c) {
+  const doc = PdfDoc(), p = c.party;
+  await pdfHead(doc);
+  doc.rule(); doc.text('CASE FILE', { size: 13, bold: true }); doc.text('1. ' + SIDE_LBL[c.side].toUpperCase(), { size: 11, bold: true });
+  [['Forum', c.forum], ['Name', p.name], [p.kind === 'Third party' ? 'ID no' : 'Employee no', p.no], ['Mobile', p.phone], [p.kind === 'Third party' ? 'Company' : 'Designation', p.des], ['Identity', idName(p.idt)], ['Status', c.status || 'Open'], ['Date opened', fmtD(String(c.created).slice(0, 10))], ['Recorded by', c.by]].forEach(([l, v]) => doc.text(l + ': ' + (v || '-'), { gap: 0 }));
   const sec = (t, v) => { doc.ensure(60); doc.rule(); doc.text(t, { size: 11, bold: true }); if (v !== null) doc.text(v || '-'); };
-  sec('1. NATURE OF CASE / DEMAND', c.nature); sec('2. REMEDIES SOUGHT', c.remedies); doc.ensure(130); sec('3. CASE HANDLING', null);
+  sec('2. NATURE OF CASE / DEMAND', c.nature); sec('3. REMEDIES SOUGHT', c.remedies); doc.ensure(130); sec('4. CASE HANDLING', null);
   [['hr', '(a) HR', 'Organization'], ['lawyer', '(b) Lawyer', 'Law firm'], ['others', '(c) Others', 'Organization']].forEach(([f, t, ol]) => {
     doc.ensure(100); doc.text(t, { bold: true, gap: 1 }); doc.text('Name: ' + (c[f + '_name'] || ''), { gap: 1 }); doc.text(ol + ': ' + (c[f + '_org'] || ''), { gap: 14 });
     doc.text('Signature: ' + (c[f + '_sig'] || '') + '  ______________________      Date: ______________', { gap: 8 });
   });
-  sec('4. NEXT HEARING / JUDGEMENT', c.next);
+  sec('5. NEXT HEARING / JUDGEMENT', c.next);
   const name = 'case-' + String(p.name).replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' + today() + '.pdf';
   return { name, blob: doc.build() };
 }
@@ -2261,12 +2332,7 @@ document.addEventListener('click', async e => {
   try {
     if (a === 'make') { casePdfOut = await casePdf(c); $('#cfPdfActs').hidden = false; return toast('PDF ready (uses the last saved details)'); }
     if (!casePdfOut) return;
-    const { name, blob } = casePdfOut, keep = () => download(name, blob, 'application/pdf');
-    if (a === 'save') return keep();
-    if (a === 'print') { const u = URL.createObjectURL(blob), w = window.open(u, '_blank'); if (!w) keep(); setTimeout(() => URL.revokeObjectURL(u), 60000); return; }
-    const file = new File([blob], name, { type: 'application/pdf' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
-    else { keep(); toast('PDF downloaded. Attach it in WhatsApp.'); }
+    await pdfAct(a, casePdfOut);
   } catch (err) { if (err.name !== 'AbortError') toast('PDF problem: ' + err.message); }
 });
 document.addEventListener('input', e => { if (e.target.closest('#cfForm')) { const r = $('#cfPdfActs'); if (r) r.hidden = true; casePdfOut = null; } });
