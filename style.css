@@ -418,3 +418,10 @@ table.reg-tbl{min-width:0}
 .srow.lv-fit{min-width:0;grid-template-columns:1.2fr 1.6fr 1.2fr 1fr 1.2fr}
 @media(max-width:1000px){.dsh-cards.lv4{grid-template-columns:repeat(2,minmax(0,1fr))}.srow.lv-fit{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.srow.lv-fit{grid-template-columns:1fr}}
+
+/* operations manager */
+.op-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.op-form .op-wide{grid-column:1/-1}
+.op-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.op-tabs .dsh-btn{flex:1 1 180px}
+.dsh-tbl td.l{text-align:left;white-space:normal;min-width:180px}

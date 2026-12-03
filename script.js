@@ -18,7 +18,8 @@ const USERS = [
   { email: 'guard@crest.demo', pass: 'guard123', name: 'Guard Demo', role: 'guard', dept: 'Senior security guard (in charge)' },
   { email: 'hr@crest.demo', pass: 'hr12345', name: 'HR Demo', role: 'supervisor', dept: 'HR Manager' },
   { email: 'store@crest.demo', pass: 'store123', name: 'Store Demo', role: 'staff', dept: 'Store officer' },
-  { email: 'field@crest.demo', pass: 'field123', name: 'Field Demo', role: 'supervisor', dept: 'Field officer' }
+  { email: 'field@crest.demo', pass: 'field123', name: 'Field Demo', role: 'supervisor', dept: 'Field officer' },
+  { email: 'ops@crest.demo', pass: 'ops12345', name: 'Operations Demo', role: 'supervisor', dept: 'Operation manager' }
 ];
 /* ---------- Departments (Management portal) ---------- */
 const DEPTS = ['Senior security guard (in charge)', 'Area Supervisor', 'Field officer', 'Operation manager', 'General manager', 'Store officer', 'Accountant', 'HR Manager', 'Finance Manager', 'Administration Manager', 'Control Room Supervisor', 'Training Manager', 'Compliance Officer', 'ICT Manager'];
@@ -28,8 +29,8 @@ const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 
 let user = null;
 const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
-const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager';
-const allowed = k => k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager', isOps = () => user && user.dept === 'Operation manager';
+const allowed = k => k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -123,6 +124,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
   trRegister: { title: 'Trainee Attendance', sub: 'Mark the register for every trainee recruited since the Training Manager started.', icon: '◷' },
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
+  ops: { title: 'Operations', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
   areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
   shifts: { title: 'Shift', sub: 'Day and night shift guards. Search a guard or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
@@ -131,7 +133,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -286,10 +288,11 @@ function dash(extra) {
   const dep = db.deployment.slice().sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))).slice(0, 8).map(r =>
     `<tr><td>${esc(nameOf('guards', r.guardId))}</td><td>${esc(nameOf('sites', r.siteId))}</td><td>${esc(r.assignType || '')}</td><td>${esc(r.startDate || '')}</td><td>${esc(r.endDate || 'None')}</td><td>${days(r.startDate)}</td></tr>`).join('') || '<tr><td colspan="6">No deployments yet</td></tr>';
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
-  const btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
+  let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('guards') ? btn('VIEW GUARDS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
+  if (isOps()) btns = OPS_KEYS.map(k => btn(OPS[k].btn, `data-opsv="${k}"`)).join('');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
     '<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>',
@@ -1357,7 +1360,7 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview' && !$('#page [data-page="overview"]')) {
     const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
     if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
@@ -1370,6 +1373,7 @@ function render() {
   if (k === 'disciplinary') drawDisc();
   if (k === 'employees') drawEmp();
   if (k === 'leave' && state.lv === 'setup') drawLeaves();
+  if (k === 'ops') drawOps();
   if (k === 'shifts') drawShifts();
   if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
   if (k === 'management' && state.mv === 'assign') drawAssign();
@@ -1551,15 +1555,12 @@ function hrBody() {
     const sh = id => (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day';
     return `<tr><td class="l">${esc(c.name)}</td><td class="l">${esc(c.assignment || '—')}</td><td class="l">${esc(nameOf('areas', c.areaId))}</td><td>${gs.length}</td><td class="l">${gs.map(g => esc(g.name) + ' <small>(' + sh(g.id) + ' shift)</small>').join(', ') || '—'}</td></tr>`;
   }).join('');
-  const shCh = []; db.guards.forEach(g => (g.shiftLog || []).forEach(x => shCh.push({ g, x })));
-  const shChRows = shCh.sort((a, b) => String(b.x.at).localeCompare(String(a.x.at))).slice(0, 25).map(({ g, x }) => `<tr><td>${fmtD(x.date)}</td><td class="l">${esc(g.name)}</td><td>${esc(x.from)} → ${esc(x.to)}</td><td class="l">${x.reason ? esc(x.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(x.by || '')}</td></tr>`).join('');
   const asChRows = db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
   return `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}` +
     `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['GUARD NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}` +
     `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY EMPLOYEE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}` +
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
-    `<div class="dsh-sec">SHIFT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'GUARD', 'CHANGE', 'REASON (SUPERVISOR REPORT)', 'CHANGED BY'], shChRows)}` +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
     `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['GUARD', 'SITE', 'NOTE'], offRows)}` +
     `<div class="dsh-sec">ASSIGNMENTS</div>${tbl('tall wide', ['CLIENT', 'ASSIGNMENT', 'AREA', 'TOTAL GUARDS', 'GUARDS AND SHIFT'], asgRows)}` +
@@ -1994,25 +1995,33 @@ function dshTop(title) {
   return `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(title)}</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
 }
 function shiftDash() {
-  const v = state.shv || 'list', bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`, ed = can('edit');
+  const v = state.shv === 'types' ? 'types' : 'changes', bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`, ed = can('edit'), demo = db.shiftDemo.length > 0;
+  const searchRow = `<div class="dsh-search"><label for="shq">SEARCH GUARD:</label><input id="shq" type="search" autocomplete="off" placeholder="Name, number, assignment or reason" value="${esc(state.q.shifts || '')}"><span class="muted" id="shcount"></span>` +
+    (ed ? bt('CHANGE SHIFT', 'data-shact="open"') : '') + (demo ? bt('REMOVE DEMO LIST', 'data-shdemo="off"') : bt('LOAD DEMO LIST', 'data-shdemo="on"')) + `</div>`;
   let body;
   if (v === 'types') {
     const gs = shiftGuards();
     body = `<div class="dsh-sec">TYPE OF SHIFTS</div><div class="sh-cards">` + SHIFTS.map(s => {
       const t = shTypes().find(x => x.name === s), list = gs.filter(g => shiftOf(g.id) === s);
       return `<div class="sh-card ${s.toLowerCase()}"><div class="sh-title">${s.toUpperCase()} SHIFT</div><div class="sh-hours"><label>From<input type="time" data-sty="${s}" data-f="from" value="${t.from}"${ed ? '' : ' disabled'}></label><label>To<input type="time" data-sty="${s}" data-f="to" value="${t.to}"${ed ? '' : ' disabled'}></label></div><div class="sh-num">${list.length}<small>guard${list.length === 1 ? '' : 's'} on this shift</small></div><div class="sh-names">${list.map(g => esc(g.name)).join(', ') || '—'}</div></div>`;
-    }).join('') + `</div><p class="dsh-note">Set the hours of each shift to match your roster. To move a guard between Day and Night, open Shift list and press Change shift.</p>`;
+    }).join('') + `</div><p class="dsh-note">Set the hours of each shift to match your roster. To move a guard between Day and Night, open Shift changes + reasons and press Change shift.</p>` + searchRow +
+      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT GUARDS <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>GUARD</th><th>GUARD NO</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
   } else {
-    const demo = db.shiftDemo.length > 0;
-    body = `<div class="dsh-sec">SHIFT LIST</div><div class="dsh-search"><label for="shq">SEARCH GUARD:</label><input id="shq" type="search" autocomplete="off" placeholder="Name, number or assignment" value="${esc(state.q.shifts || '')}"><span class="muted" id="shcount"></span>` +
-      (ed ? bt('CHANGE SHIFT', 'data-shact="open"') : '') + (demo ? bt('REMOVE DEMO LIST', 'data-shdemo="off"') : bt('LOAD DEMO LIST', 'data-shdemo="on"')) + `</div>` +
-      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>GUARD</th><th>GUARD NO</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
+    body = `<div class="dsh-sec">SHIFT CHANGES + REASONS</div>` + searchRow +
+      `<div class="dsh-tbl tall wide"><table><thead><tr><th>DATE</th><th>GUARD</th><th>CHANGE</th><th>REASON (SUPERVISOR REPORT)</th><th>CHANGED BY</th></tr></thead><tbody id="shcb"></tbody></table></div>`;
   }
-  return `<div class="dsh">${dshTop('SHIFT DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns">${bt('TYPE OF SHIFTS', 'data-shv="types"', v === 'types')}${bt('SHIFT LIST', 'data-shv="list"', v === 'list')}</div>${body}</div>`;
+  return `<div class="dsh">${dshTop('SHIFT DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns">${bt('TYPE OF SHIFTS', 'data-shv="types"', v === 'types')}${bt('SHIFT CHANGES + REASONS', 'data-shv="changes"', v === 'changes')}</div>${body}</div>`;
 }
 function drawShifts() {
+  const q = (state.q.shifts || '').trim().toLowerCase(), all = shiftGuards();
+  if ($('#shcb')) {
+    const rows = []; db.guards.forEach(g => (g.shiftLog || []).forEach(x => rows.push({ g, x })));
+    const sh = rows.sort((a, b) => String(b.x.at).localeCompare(String(a.x.at))).filter(({ g, x }) => !q || [g.name, g.idno, x.from, x.to, x.reason, x.by].join(' ').toLowerCase().includes(q));
+    $('#shcb').innerHTML = sh.length ? sh.map(({ g, x }) => `<tr><td>${fmtD(x.date)}</td><td class="l">${esc(g.name)}</td><td>${esc(x.from)} → ${esc(x.to)}</td><td class="l">${x.reason ? esc(x.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(x.by || '')}</td></tr>`).join('') : `<tr><td class="empty" colspan="5">${q ? 'No shift changes match your search.' : 'No shift changes recorded yet.'}</td></tr>`;
+    $('#shcount').textContent = sh.length + ' change' + (sh.length === 1 ? '' : 's');
+  }
   if (!$('#shnDay')) return;
-  const q = (state.q.shifts || '').trim().toLowerCase(), all = shiftGuards(); let shown = 0, total = all.length + db.shiftDemo.length;
+  let shown = 0, total = all.length + db.shiftDemo.length;
   SHIFTS.forEach(s => {
     const gs = all.filter(g => shiftOf(g.id) === s && gMatch(g, q)), dm = db.shiftDemo.filter(x => x.shift === s && (!q || [x.name, x.no, x.assign].join(' ').toLowerCase().includes(q))); shown += gs.length + dm.length;
     $('#shn' + s).textContent = '(' + (gs.length + dm.length) + ' guard' + (gs.length + dm.length === 1 ? '' : 's') + ')';
@@ -2036,6 +2045,73 @@ document.addEventListener('change', e => {
   const t = e.target; if (!t.dataset || !t.dataset.sty || !can('edit')) return;
   const x = shTypes().find(y => y.name === t.dataset.sty); if (!x || !t.value) return;
   x[t.dataset.f] = t.value; save(); toast(x.name + ' shift hours saved');
+});
+
+/* ---------- Operations manager ---------- */
+const OPS_PRI = ['Low', 'Medium', 'High', 'Critical'], OPS_ST = ['Open', 'In progress', 'Closed'];
+const OPS = {
+  visit: { btn: 'VISIT &amp; SITE DETAILS', title: 'VISIT & SITE DETAILS', noun: 'visit', f: [
+    { k: 'date', l: 'Visit date', t: 'date', req: 1 }, { k: 'client', l: 'Client', t: 'text', dl: 'opClients', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 },
+    { k: 'officer', l: 'Visited by', t: 'text', def: 'user' }, { k: 'purpose', l: 'Purpose of visit', t: 'text' }, { k: 'notes', l: 'Site details and observations', t: 'area', req: 1 }] },
+  risk: { btn: 'ON SITE SECURITY RISK', title: 'ON SITE SECURITY RISK', noun: 'risk', st: 1, f: [
+    { k: 'date', l: 'Date noted', t: 'date', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 }, { k: 'level', l: 'Risk level', t: 'sel', o: OPS_PRI, req: 1 },
+    { k: 'risk', l: 'Security risk', t: 'area', req: 1 }, { k: 'action', l: 'Recommended action', t: 'area' }] },
+  client: { btn: 'CLIENT FEEDBACK &amp; CONCERN', title: 'CLIENT FEEDBACK & CONCERN', noun: 'client feedback', st: 1, f: [
+    { k: 'date', l: 'Date', t: 'date', req: 1 }, { k: 'client', l: 'Client', t: 'text', dl: 'opClients', req: 1 }, { k: 'contact', l: 'Contact person', t: 'text' },
+    { k: 'kind', l: 'Type', t: 'sel', o: ['Feedback', 'Concern', 'Complaint', 'Compliment'], req: 1 }, { k: 'details', l: 'Details', t: 'area', req: 1 }, { k: 'action', l: 'Action taken', t: 'area' }] },
+  action: { btn: 'ACTION ITEMS', title: 'ACTION ITEMS', noun: 'action item', st: 1, f: [
+    { k: 'date', l: 'Date raised', t: 'date', req: 1 }, { k: 'item', l: 'Action item', t: 'area', req: 1 }, { k: 'owner', l: 'Owner', t: 'text', req: 1 },
+    { k: 'due', l: 'Due date', t: 'date', req: 1 }, { k: 'priority', l: 'Priority', t: 'sel', o: OPS_PRI.slice(0, 3) }] },
+  guard: { btn: 'SECURITY GUARD/AGENT CONCERNS &amp; FIELD FEEDBACK', title: 'SECURITY GUARD/AGENT CONCERNS & FIELD FEEDBACK', noun: 'guard concern', st: 1, f: [
+    { k: 'date', l: 'Date', t: 'date', req: 1 }, { k: 'person', l: 'Guard / agent', t: 'text', dl: 'opGuards', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites' },
+    { k: 'kind', l: 'Type', t: 'sel', o: ['Concern', 'Field feedback', 'Suggestion'], req: 1 }, { k: 'details', l: 'Details', t: 'area', req: 1 }, { k: 'action', l: 'Action taken', t: 'area' }] }
+};
+const OPS_KEYS = Object.keys(OPS);
+const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
+function opsPage() {
+  const v = OPS[state.opv] ? state.opv : 'visit', c = OPS[v], bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  const fld = f => {
+    const val = f.t === 'date' ? today() : f.def === 'user' ? esc(fullName(user)) : '', req = f.req ? ' required' : '', ls = f.dl ? ` list="${f.dl}" autocomplete="off"` : '';
+    const inp = f.t === 'area' ? `<textarea name="${f.k}" rows="3"${req}></textarea>` : f.t === 'sel' ? `<span class="selbox"><select name="${f.k}"${req}><option value="">Select…</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select></span>` : `<input type="${f.t}" name="${f.k}" value="${val}"${req}${ls}>`;
+    return `<label class="${f.t === 'area' ? 'op-wide' : ''}">${f.l}${inp}</label>`;
+  };
+  const dls = `<datalist id="opClients">${db.clients.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opSites">${db.sites.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opGuards">${db.guards.map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>`;
+  const form = state.opAdd ? `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form">${c.f.map(fld).join('')}</div><div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">Save ${c.noun}</button></div></form></div>` : '';
+  const heads = c.f.map(f => f.l.toUpperCase()).concat(c.st ? ['STATUS'] : [], can('delete') ? [''] : []);
+  return `<div class="dsh">${dshTop('OPERATIONS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-btns op-tabs">${OPS_KEYS.map(k => bt(OPS[k].btn, `data-opsv="${k}"`, k === v)).join('')}</div>` +
+    `<div class="dsh-sec">${esc(c.title)}</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search ${c.noun} records" value="${esc(state.q.ops || '')}"><span class="muted" id="opcount"></span>${bt(state.opAdd ? 'CLOSE FORM' : '+ ADD ' + c.noun.toUpperCase(), 'data-opact="' + (state.opAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
+    `<div class="dsh-tbl tall wide"><table><thead><tr><th>${heads.join('</th><th>')}</th></tr></thead><tbody id="opb"></tbody></table></div></div>`;
+}
+function drawOps() {
+  if (!$('#opb')) return;
+  const v = OPS[state.opv] ? state.opv : 'visit', c = OPS[v], q = (state.q.ops || '').trim().toLowerCase(), all = opsRows(v), t = today();
+  const rows = all.filter(r => !q || c.f.map(f => r[f.k]).concat(r.status).join(' ').toLowerCase().includes(q)), cols = c.f.length + (c.st ? 1 : 0) + (can('delete') ? 1 : 0);
+  $('#opcount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' record' + (all.length === 1 ? '' : 's');
+  $('#opb').innerHTML = rows.length ? rows.map(r => '<tr>' + c.f.map(f => {
+    const x = r[f.k] || ''; let cell = f.t === 'date' ? fmtD(x) : esc(x);
+    if (v === 'action' && f.k === 'due' && r.status !== 'Closed' && x && x < t) return `<td class="lv-red">${cell}</td>`;
+    if (f.k === 'level' || f.k === 'priority') return `<td>${pill(x)}</td>`;
+    return `<td class="${f.t === 'area' ? 'l' : ''}">${cell || '—'}</td>`;
+  }).join('') + (c.st ? `<td><span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td>` : '') + (can('delete') ? `<td><button type="button" class="btn" data-opdel="${r.id}">Delete</button></td>` : '') + '</tr>').join('') : `<tr><td class="empty" colspan="${cols}">${q ? 'No records match your search.' : 'No records yet. Press + ADD ' + c.noun.toUpperCase() + ' to start.'}</td></tr>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-opsv],[data-opact],[data-opdel]'); if (!b || !user) return;
+  if (b.dataset.opsv) { state.opv = b.dataset.opsv; state.opAdd = false; state.q.ops = ''; if (state.page === 'ops') render(); else if (location.hash.slice(1) === 'ops') route(); else location.hash = 'ops'; return; }
+  if (b.dataset.opact === 'add') { state.opAdd = true; render(); } else if (b.dataset.opact === 'cancel') { state.opAdd = false; render(); }
+  else if (b.dataset.opdel && can('delete') && confirm('Delete this record?')) { db.opsRec = db.opsRec.filter(r => r.id !== b.dataset.opdel); save(); drawOps(); toast('Record deleted'); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'opq') { state.q.ops = e.target.value; drawOps(); } });
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.opst || !can('edit')) return;
+  const r = db.opsRec.find(x => x.id === t.dataset.opst); if (r) { r.status = t.value; save(); drawOps(); toast('Status updated'); }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'opForm') return; e.preventDefault();
+  const c = OPS[state.opv], f = new FormData(e.target), rec = { id: uid(), type: state.opv, created: new Date().toISOString(), by: user.name };
+  c.f.forEach(x => { rec[x.k] = String(f.get(x.k) || '').trim(); });
+  if (c.st) rec.status = 'Open';
+  db.opsRec.push(rec); save(); state.opAdd = false; render(); toast('Saved');
 });
 
 /* ---------- Sign in / out ---------- */
