@@ -15,16 +15,16 @@ const KEY = 'csms_phase2';
 const USERS = [
   { email: 'admin@crest.demo', pass: 'admin123', name: 'Admin Demo', role: 'admin', dept: 'Administration' },
   { email: 'supervisor@crest.demo', pass: 'super123', name: 'Supervisor Demo', role: 'supervisor', dept: 'Area Supervisor' },
-  { email: 'guard@crest.demo', pass: 'guard123', name: 'Guard Demo', role: 'guard', dept: 'Senior security guard (in charge)' },
+  { email: 'guard@crest.demo', pass: 'guard123', name: 'Security Officer Demo', role: 'guard', dept: 'Senior Security Officer (in charge)' },
   { email: 'hr@crest.demo', pass: 'hr12345', name: 'HR Demo', role: 'supervisor', dept: 'HR Manager' },
   { email: 'store@crest.demo', pass: 'store123', name: 'Store Demo', role: 'staff', dept: 'Store officer' },
   { email: 'field@crest.demo', pass: 'field123', name: 'Field Demo', role: 'supervisor', dept: 'Field officer' },
   { email: 'ops@crest.demo', pass: 'ops12345', name: 'Operations Demo', role: 'supervisor', dept: 'Operation manager' }
 ];
 /* ---------- Departments (Management portal) ---------- */
-const DEPTS = ['Senior security guard (in charge)', 'Area Supervisor', 'Field officer', 'Operation manager', 'General manager', 'Store officer', 'Accountant', 'HR Manager', 'Finance Manager', 'Administration Manager', 'Control Room Supervisor', 'Training Manager', 'Compliance Officer', 'ICT Manager'];
+const DEPTS = ['Senior Security Officer (in charge)', 'Area Supervisor', 'Field officer', 'Operation manager', 'General manager', 'Store officer', 'Accountant', 'HR Manager', 'Finance Manager', 'Administration Manager', 'Control Room Supervisor', 'Training Manager', 'Compliance Officer', 'ICT Manager'];
 const LOGIN_DEPTS = ['Administration'].concat(DEPTS);
-const ROLE_OF = { 'Senior security guard (in charge)': 'guard', 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'General manager': 'supervisor', 'Store officer': 'staff', 'Accountant': 'staff', 'HR Manager': 'supervisor', 'Finance Manager': 'supervisor', 'Administration Manager': 'supervisor', 'Control Room Supervisor': 'supervisor', 'Training Manager': 'supervisor', 'Compliance Officer': 'staff', 'ICT Manager': 'supervisor' };
+const ROLE_OF = { 'Senior Security Officer (in charge)': 'guard', 'Senior security guard (in charge)': 'guard', 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'General manager': 'supervisor', 'Store officer': 'staff', 'Accountant': 'staff', 'HR Manager': 'supervisor', 'Finance Manager': 'supervisor', 'Administration Manager': 'supervisor', 'Control Room Supervisor': 'supervisor', 'Training Manager': 'supervisor', 'Compliance Officer': 'staff', 'ICT Manager': 'supervisor' };
 const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 'Rev.', 'Pastor', 'Sheikh', 'Capt.', 'Maj.', 'Col.', 'Lt.', 'Gen.', 'Amb.', 'Adv.', 'Sir', 'Madam'];
 let user = null;
 const state = { page: 'overview', q: {}, edit: null };
@@ -34,11 +34,11 @@ const allowed = k => k === 'ops' ? (isOps() || user.role === 'admin') : k === 's
 
 /* ---------- Modules ---------- */
 const M = {
-  guards: { title: 'All Guards', sub: 'Every guard on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Guard', fields: [
-    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Guard number', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
+  guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
+    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Terminated'], pill: 1 },
-    { k: 'gtype', l: 'Guard type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
+    { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
     { k: 'designation', l: 'Designation', nl: 1, hr: 1 },
     { k: 'nssf', l: 'NSSF no', nl: 1, hr: 1 }, { k: 'shif', l: 'SHIF no', nl: 1, hr: 1 }, { k: 'kra', l: 'KRA PIN', nl: 1, hr: 1 },
     { k: 'enlisted', l: 'Date of enlistment', type: 'date', nl: 1, hr: 1 },
@@ -49,11 +49,11 @@ const M = {
     { k: 'email', l: 'Email', type: 'email' }, { k: 'address', l: 'Address', nl: 1 }] },
   sites: { title: 'Site Management', sub: 'Client premises and security posts.', icon: '⌖', noun: 'Site', fields: [
     { k: 'name', l: 'Site name', req: 1 }, { k: 'clientId', l: 'Client', type: 'ref', ref: 'clients' }, { k: 'location', l: 'Location' },
-    { k: 'need', l: 'Guards required', type: 'number' }, { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'Inactive'], pill: 1 }] },
-  deployment: { title: 'Guard Deployment', sub: 'Permanent posts and reliever cover, with a history of every change.', icon: '⇄', noun: 'Deployment', addLabel: 'Deploy new guard', newGuard: [
-    { k: 'g_name', l: 'Full name', req: 1 }, { k: 'g_idno', l: 'Guard number (ID)', req: 1 }, { k: 'g_phone', l: 'Phone', type: 'tel' },
+    { k: 'need', l: 'Security Officers required', type: 'number' }, { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'Inactive'], pill: 1 }] },
+  deployment: { title: 'Security Officer Deployment', sub: 'Permanent posts and reliever cover, with a history of every change.', icon: '⇄', noun: 'Deployment', addLabel: 'Deploy new Security Officer', newGuard: [
+    { k: 'g_name', l: 'Full name', req: 1 }, { k: 'g_idno', l: 'Security Officer number (ID)', req: 1 }, { k: 'g_phone', l: 'Phone', type: 'tel' },
     { k: 'g_status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Terminated'] }], fields: [
-    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1, newOpt: 1 },
+    { k: 'guardId', l: 'Security Officer', type: 'ref', ref: 'guards', req: 1, newOpt: 1 },
     { k: 'assignType', l: 'Assignment type', type: 'sel', opts: ['Permanent', 'Reliever'], def: 'Permanent', pill: 1 },
     { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'shift', l: 'Shift', type: 'sel', opts: ['Day', 'Night'] },
     { k: 'reliefReason', l: 'Relief reason', type: 'sel', opts: ['Off day', 'Annual leave', 'Sick leave', 'Emergency', 'Replacement'], blank: 1, rel: 1, req: 1 },
@@ -62,7 +62,7 @@ const M = {
     { k: 'availability', l: 'Reliever availability', type: 'sel', opts: ['Available', 'Deployed', 'Unavailable'], def: 'Deployed', rel: 1, pill: 1 },
     { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
   attendance: { title: 'Attendance', sub: 'Daily clock-in and clock-out records.', icon: '◷', noun: 'Record', fields: [
-    { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1 },
+    { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'guardId', l: 'Security Officer', type: 'ref', ref: 'guards', req: 1 },
     { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'timeIn', l: 'Time in', type: 'time', def: '@now' }, { k: 'timeOut', l: 'Time out', type: 'time' },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Present', 'Late', 'Absent', 'Off duty'], pill: 1 }] },
   occurrence: { title: 'Occurrence Book', sub: 'Daily site log and shift handovers.', icon: '▣', noun: 'Entry', fields: [
@@ -78,7 +78,7 @@ const M = {
     { k: 'description', l: 'What happened', type: 'area', nl: 1, req: 1 }, { k: 'action', l: 'Action taken', type: 'area', nl: 1 }] },
   patrols: { title: 'Patrol Management', sub: 'Patrol rounds and checkpoint coverage.', icon: '◎', noun: 'Patrol', fields: [
     { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 },
-    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards' }, { k: 'start', l: 'Start', type: 'time' }, { k: 'end', l: 'End', type: 'time' },
+    { k: 'guardId', l: 'Security Officer', type: 'ref', ref: 'guards' }, { k: 'start', l: 'Start', type: 'time' }, { k: 'end', l: 'End', type: 'time' },
     { k: 'checks', l: 'Checkpoints checked', type: 'number' }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
   supervisors: { title: 'Supervisors', sub: 'Other supervisor records (no login account).', icon: '♟', noun: 'Supervisor', fields: [
     { k: 'name', l: 'Full name', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' }, { k: 'area', l: 'Area covered' },
@@ -87,19 +87,19 @@ const M = {
 Object.assign(M, {
   trAttendance: { title: 'Training Attendance', sub: 'Who attended each training session.', icon: '◷', noun: 'Attendance', addLabel: 'Record attendance', fields: [
     { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'programmeId', l: 'Programme', type: 'ref', ref: 'trProgrammes', req: 1 },
-    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1 }, { k: 'status', l: 'Status', type: 'sel', opts: ['Present', 'Late', 'Absent'], pill: 1 },
+    { k: 'guardId', l: 'Security Officer', type: 'ref', ref: 'guards', req: 1 }, { k: 'status', l: 'Status', type: 'sel', opts: ['Present', 'Late', 'Absent'], pill: 1 },
     { k: 'remarks', l: 'Remarks', nl: 1 }] },
-  trProgrammes: { title: 'Training Programmes', sub: 'Courses offered to guards and their progress.', icon: '▤', noun: 'Programme', fields: [
+  trProgrammes: { title: 'Training Programmes', sub: 'Courses offered to Security Officers and their progress.', icon: '▤', noun: 'Programme', fields: [
     { k: 'name', l: 'Programme name', req: 1 }, { k: 'category', l: 'Category', type: 'sel', opts: ['Induction', 'First aid', 'Fire safety', 'Patrol and surveillance', 'Customer care', 'Report writing', 'Other'] },
     { k: 'hours', l: 'Duration (hours)', type: 'number' }, { k: 'trainer', l: 'Trainer' },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Planned', 'Ongoing', 'Completed'], pill: 1 }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
-  trAssess: { title: 'Training Assessment & Exams', sub: 'Assessment and exam results for each guard.', icon: '✎', noun: 'Result', addLabel: 'Record result', fields: [
+  trAssess: { title: 'Training Assessment & Exams', sub: 'Assessment and exam results for each Security Officer.', icon: '✎', noun: 'Result', addLabel: 'Record result', fields: [
     { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'programmeId', l: 'Programme', type: 'ref', ref: 'trProgrammes', req: 1 },
-    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1 }, { k: 'type', l: 'Type', type: 'sel', opts: ['Assessment', 'Exam'] },
+    { k: 'guardId', l: 'Security Officer', type: 'ref', ref: 'guards', req: 1 }, { k: 'type', l: 'Type', type: 'sel', opts: ['Assessment', 'Exam'] },
     { k: 'score', l: 'Score (%)', type: 'number' }, { k: 'passMark', l: 'Pass mark (%)', type: 'number', def: '50' },
     { k: 'result', l: 'Result', type: 'sel', opts: ['Pass', 'Fail', 'Pending'], pill: 1 }, { k: 'remarks', l: 'Remarks', nl: 1 }] },
-  trSkills: { title: 'Guard Skills & Competency', sub: 'Skills each guard has and how competent he is.', icon: '★', noun: 'Skill', fields: [
-    { k: 'guardId', l: 'Guard', type: 'ref', ref: 'guards', req: 1 }, { k: 'skill', l: 'Skill', req: 1 },
+  trSkills: { title: 'Security Officer Skills & Competency', sub: 'Skills each Security Officer has and how competent he is.', icon: '★', noun: 'Skill', fields: [
+    { k: 'guardId', l: 'Security Officer', type: 'ref', ref: 'guards', req: 1 }, { k: 'skill', l: 'Skill', req: 1 },
     { k: 'level', l: 'Competency level', type: 'sel', opts: ['Beginner', 'Competent', 'Advanced', 'Expert'], pill: 1 },
     { k: 'certified', l: 'Certified', type: 'sel', opts: ['No', 'Yes'] }, { k: 'date', l: 'Date assessed', type: 'date', def: '@today' }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
   trSchedule: { title: 'Training Schedule', sub: 'Training sessions. Status changes by itself: Scheduled, then Ongoing from the start date, then Ended after the end date.', icon: '▦', noun: 'Session', addLabel: 'Add session', fields: [
@@ -126,7 +126,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
   ops: { title: 'Operations', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
   areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
-  shifts: { title: 'Shift', sub: 'Day and night shift guards. Search a guard or use Change shift.', icon: '◐' },
+  shifts: { title: 'Shift', sub: 'Day and night shift Security Officers. Search a Security Officer or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
 const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'clients', 'sites', 'deployment', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
@@ -173,7 +173,7 @@ function seed() {
     .map((s, i) => mk({ name: s[0], clientId: clients[i].id, location: s[1], need: s[2], status: 'Active' }));
   const names = ['Peter Otieno', 'Mary Wanjiku', 'James Kiptoo', 'Grace Achieng', 'Samuel Mutua', 'Faith Njeri', 'David Kamau', 'Esther Atieno', 'Joseph Mwangi', 'Lucy Chebet', 'Brian Omondi', 'Agnes Wairimu'];
   const guards = names.map((n, i) => mk({ name: n, idno: 'CS-' + String(i + 1).padStart(3, '0'), phone: '0700 100 0' + String(10 + i), siteId: i === 11 ? '' : sites[i % 4].id, status: 'Active',
-    gtype: i === 11 ? 'Reliever' : 'Regular', designation: i === 11 ? 'Reliever guard' : i === 0 ? 'Senior security guard' : 'Security guard', nssf: String(2010000 + i * 137), shif: 'SHIF-' + (5000 + i), kra: 'A' + String(123456000 + i * 1111) + 'K',
+    gtype: i === 11 ? 'Reliever' : 'Regular', designation: i === 11 ? 'Reliever Security Officer' : i === 0 ? 'Senior Security Officer' : 'Security Officer', nssf: String(2010000 + i * 137), shif: 'SHIF-' + (5000 + i), kra: 'A' + String(123456000 + i * 1111) + 'K',
     enlisted: addDays(d, -(60 + i * 190)), cEnd: addDays(d, [200, 12, 120, 300, 25, 220, 90, -5, 340, 60, 150, 45][i]), cStart: addDays(d, [200, 12, 120, 300, 25, 220, 90, -5, 340, 60, 150, 45][i] - 365), conduct: i === 5 || i === 9 ? 'Inactive' : 'Active' }));
   const gassign = [];
   clients.forEach((c, i) => { c.assignment = sites[i].name + ' guarding'; c.guardIds = guards.filter(g => g.siteId === sites[i].id).map(g => g.id); const nt = gid => { const x = guards.findIndex(g => g.id === gid); return x < 11 && x % 3 === 2; }; c.nightGuardIds = c.guardIds.filter(nt); c.dayGuardIds = c.guardIds.filter(x => !nt(x)); c.guardIds.forEach(gid => gassign.push(mk({ guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', shift: nt(gid) ? 'Night' : 'Day', from: addDays(d, -30), to: '' }))); });
@@ -191,7 +191,7 @@ function seed() {
     mk({ title: 'Attempted entry at loading bay', date: d, time: '05:40', siteId: sites[1].id, guardId: guards[1].id, severity: 'High', status: 'Open', description: 'Unknown person seen at the rear gate and left when challenged.', action: 'Gate secured, supervisor informed.' }),
     mk({ title: 'Broken gate lock', date: d, time: '04:10', siteId: sites[2].id, guardId: guards[2].id, severity: 'Low', status: 'Closed', description: 'Pedestrian gate lock found broken at start of shift.', action: 'Client notified, lock replaced.' })];
   const occurrence = [
-    mk({ date: d, time: '06:05', siteId: sites[0].id, guardId: guards[0].id, type: 'Handover', details: 'Night guard handed over keys and radio. All in order.' }),
+    mk({ date: d, time: '06:05', siteId: sites[0].id, guardId: guards[0].id, type: 'Handover', details: 'Night Security Officer handed over keys and radio. All in order.' }),
     mk({ date: d, time: '07:30', siteId: sites[3].id, guardId: guards[3].id, type: 'Vehicle', details: 'Delivery van KXX 000A entered through service gate and was logged.' }),
     mk({ date: d, time: '08:15', siteId: sites[0].id, guardId: guards[4].id, type: 'Routine patrol', details: 'Perimeter patrol complete. Nothing to report.' })];
   const patrols = [mk({ date: d, siteId: sites[0].id, guardId: guards[4].id, start: '08:00', end: '08:40', checks: 8, notes: 'All checkpoints clear.' })];
@@ -290,7 +290,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW GUARDS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = OPS_KEYS.map(k => btn(OPS[k].btn, `data-opsv="${k}"`)).join('');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
@@ -301,17 +301,17 @@ function dash(extra) {
     '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>',
     '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(ico).join('');
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'CREST SECURITY DASHBOARD'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
-    `<div class="dsh-cards">${box('TOTAL GUARDS', db.guards.length)}${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${allowed('leave') ? `<button type="button" class="dsh-card dsh-card-btn" data-page="leave" aria-label="Open leave dashboard"><span class="dsh-lbl">ON LEAVE</span><div class="dsh-num">${leave}</div><span class="dsh-open">OPEN ›</span></button>` : box('ON LEAVE', leave)}${box('OPEN INCIDENTS', open)}${box('ACTIVE SITES', sites.length)}</div>` +
+    `<div class="dsh-cards">${box('TOTAL SECURITY OFFICERS', db.guards.length)}${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${allowed('leave') ? `<button type="button" class="dsh-card dsh-card-btn" data-page="leave" aria-label="Open leave dashboard"><span class="dsh-lbl">ON LEAVE</span><div class="dsh-num">${leave}</div><span class="dsh-open">OPEN ›</span></button>` : box('ON LEAVE', leave)}${box('OPEN INCIDENTS', open)}${box('ACTIVE SITES', sites.length)}</div>` +
     `<div class="dsh-btns">${btns}</div>` +
-    (allowed('guards') ? `<div class="dsh-sec">SEARCH GUARD</div><div class="dsh-search"><label for="dq">GUARD NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
-    `<div class="dsh-sec">GUARDS BY SITE</div><div class="dsh-tbl"><table><thead><tr><th>SITE</th><th>REQUIRED</th><th>ASSIGNED</th><th>ON DUTY</th><th>ABSENT</th><th>SHORT</th></tr></thead><tbody>${rows}</tbody></table></div>` +
-    `<div class="dsh-sec">RECENT DEPLOYMENTS</div><div class="dsh-tbl"><table><thead><tr><th>GUARD</th><th>SITE</th><th>TYPE</th><th>START</th><th>END</th><th>DAYS ON SITE</th></tr></thead><tbody>${dep}</tbody></table></div>${extra || ''}</div>`;
+    (allowed('guards') ? `<div class="dsh-sec">SEARCH SECURITY OFFICER</div><div class="dsh-search"><label for="dq">SECURITY OFFICER NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
+    `<div class="dsh-sec">SECURITY OFFICERS BY SITE</div><div class="dsh-tbl"><table><thead><tr><th>SITE</th><th>REQUIRED</th><th>ASSIGNED</th><th>ON DUTY</th><th>ABSENT</th><th>SHORT</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+    `<div class="dsh-sec">RECENT DEPLOYMENTS</div><div class="dsh-tbl"><table><thead><tr><th>SECURITY OFFICER</th><th>SITE</th><th>TYPE</th><th>START</th><th>END</th><th>DAYS ON SITE</th></tr></thead><tbody>${dep}</tbody></table></div>${extra || ''}</div>`;
 }
 const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
 function list(k) {
   const m = M[k];
   return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '')) +
-    `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular guards (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
+    `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
     `<div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
 }
@@ -340,9 +340,9 @@ function reports() {
   const box = (t, b) => `<section class="panel"><div class="panel-head"><h2>${t}</h2></div>${b}</section>`;
   return `<div class="print-head"><img src="${esc(coLogo())}" alt=""><div><strong>${esc(co().name)}</strong><p>Operations report, ${today()}</p></div></div>` +
     head('reports', '<button class="btn primary" data-act="print">Print report</button>') +
-    `<div class="stats"><div class="stat"><b>${db.guards.length}</b><strong>Guards</strong></div><div class="stat"><b>${db.sites.length}</b><strong>Sites</strong></div><div class="stat"><b>${db.incidents.length}</b><strong>Incidents</strong></div><div class="stat"><b>${db.occurrence.length}</b><strong>Occurrence entries</strong></div></div>` +
+    `<div class="stats"><div class="stat"><b>${db.guards.length}</b><strong>Security Officers</strong></div><div class="stat"><b>${db.sites.length}</b><strong>Sites</strong></div><div class="stat"><b>${db.incidents.length}</b><strong>Incidents</strong></div><div class="stat"><b>${db.occurrence.length}</b><strong>Occurrence entries</strong></div></div>` +
     `<div class="grid2">${box('Incidents by severity', tally(db.incidents, i => i.severity))}${box('Incidents by status', tally(db.incidents, i => i.status))}</div>` +
-    `<div class="grid2">${box('Attendance today', tally(att, a => a.status))}${box('Guards by site', tally(db.guards, g => nameOf('sites', g.siteId)))}</div>` +
+    `<div class="grid2">${box('Attendance today', tally(att, a => a.status))}${box('Security Officers by site', tally(db.guards, g => nameOf('sites', g.siteId)))}</div>` +
     `<div class="grid2">${box('Contracts by status', tally(db.contracts, cStatus))}${box('Contracts by client', tally(db.contracts, c => nameOf('clients', c.clientId)))}</div>` +
     (can('edit') ? `<section class="panel"><div class="panel-head"><h2>Export data</h2></div><div class="head-actions">${['guards', 'sites', 'attendance', 'occurrence', 'incidents', 'patrols'].map(k => `<button class="btn" data-act="csv" data-k="${k}">${M[k].title}</button>`).join('')}<button class="btn" data-cact="ccsv">Contracts</button></div></section>` : '');
 }
@@ -436,13 +436,13 @@ function supervisorPortal() {
 function areasPage() {
   const rows = db.areas.map(a => {
     const cl = db.clients.filter(c => c.areaId === a.id), sup = supOfArea(a.id), none = '<span class="muted">None yet</span>';
-    const asg = cl.length ? cl.map(c => `<button type="button" class="lnk" data-aasg="${c.id}">${esc(c.assignment || '—')}<small class="muted">${esc(c.name)} · ${(c.guardIds || []).length} guard${(c.guardIds || []).length === 1 ? '' : 's'}</small></button>`).join('<hr style="border:0;border-top:1px solid #e3e8ef;margin:5px 0">') : none;
+    const asg = cl.length ? cl.map(c => `<button type="button" class="lnk" data-aasg="${c.id}">${esc(c.assignment || '—')}<small class="muted">${esc(c.name)} · ${(c.guardIds || []).length} Security Officer${(c.guardIds || []).length === 1 ? '' : 's'}</small></button>`).join('<hr style="border:0;border-top:1px solid #e3e8ef;margin:5px 0">') : none;
     const sp = sup.length ? sup.map(s => `<button type="button" class="lnk inline" data-asup="${s.id}">${esc(fullName(s))}</button>` + (s.shift ? ' <small class="muted">(' + esc(s.shift) + ')</small>' : '')).join('<br>') : none;
     return `<tr class="click-row" data-aopen="${a.id}"><td><button type="button" class="lnk">${esc(a.name)}</button></td><td>${asg}</td><td>${sp}</td><td class="acts"><button class="btn sm danger" data-sact="areadel" data-id="${a.id}">Delete</button></td></tr>`;
   }).join('');
-  return `<div class="page-head"><div><h1>AREAS</h1><p class="muted">List the areas here (for example Eastern, Western). They appear in the Area drop-down under Supervisors &gt; Indicate and when adding a client. Each area shows its assignments and its supervisor. Click an area, an assignment or a supervisor to see the details and the guards signed in.</p></div></div>` +
+  return `<div class="page-head"><div><h1>AREAS</h1><p class="muted">List the areas here (for example Eastern, Western). They appear in the Area drop-down under Supervisors &gt; Indicate and when adding a client. Each area shows its assignments and its supervisor. Click an area, an assignment or a supervisor to see the details and the Security Officers signed in.</p></div></div>` +
     `<div class="panel"><form id="areaForm" class="toolbar"><input class="search" name="area" placeholder="New area name" aria-label="Area name" required autocomplete="off"><button class="btn primary" type="submit">Add area</button></form>` +
-    `<div class="table-wrap"><table><thead><tr><th>Area</th><th>Assignment (client, guards)</th><th>Supervisor of the area</th><th></th></tr></thead><tbody>${rows || '<tr><td class="empty" colspan="4">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></div>`;
+    `<div class="table-wrap"><table><thead><tr><th>Area</th><th>Assignment (client, Security Officers)</th><th>Supervisor of the area</th><th></th></tr></thead><tbody>${rows || '<tr><td class="empty" colspan="4">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></div>`;
 }
 function drawStaff() {
   const sup = state.page === 'supervisors', q = (state.q.staff || '').toLowerCase(), all = db.staff.filter(s => sup ? isSup(s) : !isSup(s));
@@ -672,12 +672,12 @@ const leaveCount = () => { const k = new Set(db.guards.filter(g => g.status === 
 function findPerson(no) {
   const n = String(no || '').trim().toLowerCase(); if (!n) return null;
   const g = db.guards.find(x => String(x.idno || '').toLowerCase() === n);
-  if (g) return { kind: 'Guard', refId: g.id, name: g.name, number: g.idno, idno: g.idno, phone: g.phone || '', site: g.siteId ? nameOf('sites', g.siteId) : '', designation: 'Security guard', status: g.status || '' };
+  if (g) return { kind: 'Guard', refId: g.id, name: g.name, number: g.idno, idno: g.idno, phone: g.phone || '', site: g.siteId ? nameOf('sites', g.siteId) : '', designation: 'Security Officer', status: g.status || '' };
   const s = db.staff.find(x => String(x.mno || '').toLowerCase() === n);
   if (s) return s.status === 'Resigned' ? { resigned: true, name: fullName(s) } : { kind: 'Management', refId: s.id, name: fullName(s), number: s.mno, idno: s.idno, phone: s.phone || '', site: '', designation: s.designation, status: staffStatus(s), email: s.email };
   return null;
 }
-const LV_SOON = 5;
+const LV_SOON = 5, kindLbl = k => k === 'Guard' ? 'Security Officer' : k;
 const lvIso = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 const lvOn = () => db.leaves.filter(l => leaveStatus(l) === 'On leave').sort((a, b) => String(a.end).localeCompare(String(b.end)));
 const lvUp = () => db.leaves.filter(l => leaveStatus(l) === 'Upcoming').sort((a, b) => String(a.start).localeCompare(String(b.start)));
@@ -688,7 +688,7 @@ function lvTable(heads, rows, cols) {
 function leavePage() {
   const v = state.lv || 'home', t = today(), up = lvUp(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
   const sec = x => `<div class="dsh-sec">${x}</div>`, back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
-  const common = l => `<td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(l.type)}</td><td>${esc(l.kind)}</td>`;
+  const common = l => `<td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(l.type)}</td><td>${esc(kindLbl(l.kind))}</td>`;
   const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">LEAVE DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
   let body;
   if (v === 'on') body = back + sec('ON LEAVE (' + on.length + ')') + lvTable(['NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS LEFT', 'BACK ON'], on.map(l => `<tr>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${dayDiff(t, l.end) + 1}</td><td>${fmtD(lvIso(l.end, 1))}</td></tr>`), 8);
@@ -706,33 +706,33 @@ function leavePage() {
 }
 function leaveSetup() {
   const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
-  return `<p class="muted">Record leave for security guards and management staff. Enter the Guard No (or M/No for management) and the details fill in.</p>` +
+  return `<p class="muted">Record leave for Security Officers and management staff. Enter the Security Officer No (or M/No for management) and the details fill in.</p>` +
     `<div class="panel"><form id="leaveForm"><datalist id="lvNames">${names}</datalist><div class="srow srow4 lv-fit">` +
     `<label>Type<span class="selbox"><select name="type" required><option value="">Select…</option>${LEAVE_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
     `<label>Full name<input id="lvName" list="lvNames" autocomplete="off" placeholder="Type a name or number"></label>` +
-    `<label>Guard No / M/No<input id="lvNo" name="no" required autocomplete="off"></label>` +
+    `<label>Security Officer No / M/No<input id="lvNo" name="no" required autocomplete="off"></label>` +
     `<label>ID No<input id="lvId" readonly tabindex="-1"></label><label>Phone<input id="lvPhone" readonly tabindex="-1"></label></div>` +
     `<p class="muted lv-msg" id="lvMsg"></p><div id="lvCard"></div>` +
     `<div class="lv-setup"><button type="button" class="btn primary" data-lact="setup" id="lvSetup">Set up</button></div>` +
     `<div id="lvDates" class="lv-dates" hidden><div class="srow srow5"><label>Start date<input type="date" name="start" value="${today()}"></label><label>End date<input type="date" name="end"></label><div class="sacts"><button type="button" class="btn" data-lact="cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></div></form></div>` +
     `<div class="panel"><div class="toolbar"><input class="search" id="lq" type="search" placeholder="Search leave records" aria-label="Search" value="${esc(state.q.leave || '')}"><span class="muted" id="lcount"></span></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>Guard No / M/No</th><th>ID No</th><th>Phone</th><th>Category</th><th>Site / Designation</th><th>Start</th><th>End</th><th>Days</th><th>Status</th></tr></thead><tbody id="lrows"></tbody></table></div></div>`;
+    `<div class="table-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>Security Officer No / M/No</th><th>ID No</th><th>Phone</th><th>Category</th><th>Site / Designation</th><th>Start</th><th>End</th><th>Days</th><th>Status</th></tr></thead><tbody id="lrows"></tbody></table></div></div>`;
 }
 function drawLeaves() {
   const q = (state.q.leave || '').toLowerCase(), all = db.leaves;
   const rows = all.filter(l => !q || [l.type, l.name, l.number, l.idno, l.phone, l.kind, l.site, l.designation, l.start, l.end, fmtD(l.start), fmtD(l.end), leaveStatus(l)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.start).localeCompare(String(a.start)));
   $('#lcount').textContent = rows.length + ' of ' + all.length;
-  $('#lrows').innerHTML = rows.length ? rows.map(l => `<tr><td>${esc(l.type)}</td><td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(l.idno)}</td><td>${esc(l.phone)}</td><td>${esc(l.kind)}</td><td>${esc(l.site || l.designation || '')}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${pill(leaveStatus(l))}</td></tr>`).join('')
+  $('#lrows').innerHTML = rows.length ? rows.map(l => `<tr><td>${esc(l.type)}</td><td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(l.idno)}</td><td>${esc(l.phone)}</td><td>${esc(kindLbl(l.kind))}</td><td>${esc(l.site || l.designation || '')}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${pill(leaveStatus(l))}</td></tr>`).join('')
     : `<tr><td class="empty" colspan="11">${all.length ? 'No matches for your search.' : 'No leave recorded yet.'}</td></tr>`;
 }
 let lvPerson = null;
 function lvFill() {
   const no = $('#lvNo').value, p = findPerson(no); lvPerson = p && !p.resigned ? p : null;
   $('#lvName').value = lvPerson ? lvPerson.name : ''; $('#lvId').value = lvPerson ? lvPerson.idno : ''; $('#lvPhone').value = lvPerson ? lvPerson.phone : '';
-  $('#lvMsg').textContent = !no.trim() ? '' : !p ? 'No guard or management staff found with that number.' : p.resigned ? p.name + ' has resigned and cannot be given leave.' : '';
+  $('#lvMsg').textContent = !no.trim() ? '' : !p ? 'No Security Officer or management staff found with that number.' : p.resigned ? p.name + ' has resigned and cannot be given leave.' : '';
   const hist = lvPerson ? db.leaves.filter(l => l.kind === lvPerson.kind && l.refId === lvPerson.refId).sort((a, b) => String(b.start).localeCompare(String(a.start))) : [];
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? esc(v) : '—'}</strong></div>`;
-  $('#lvCard').innerHTML = lvPerson ? `<div class="lv-card"><h3>Record</h3><div class="dlist">` + row('Category', lvPerson.kind) + row('Full name', lvPerson.name) + row(lvPerson.kind === 'Guard' ? 'Guard No' : 'M/No', lvPerson.number) + row('ID No', lvPerson.idno) + row('Phone', lvPerson.phone) +
+  $('#lvCard').innerHTML = lvPerson ? `<div class="lv-card"><h3>Record</h3><div class="dlist">` + row('Category', kindLbl(lvPerson.kind)) + row('Full name', lvPerson.name) + row(lvPerson.kind === 'Guard' ? 'Security Officer No' : 'M/No', lvPerson.number) + row('ID No', lvPerson.idno) + row('Phone', lvPerson.phone) +
     (lvPerson.kind === 'Guard' ? row('Assigned site', lvPerson.site) : row('Designation', lvPerson.designation)) + row('Status', lvPerson.status) + `</div>` +
     `<h3>Leave history</h3>` + (hist.length ? `<div class="dlist">${hist.map(l => `<div class="drow"><span>${esc(l.type)}</span><strong>${fmtD(l.start)} – ${fmtD(l.end)} (${leaveStatus(l)})</strong></div>`).join('')}</div>` : '<p class="muted">No leave on record.</p>') + `</div>` : '';
 }
@@ -751,13 +751,13 @@ document.addEventListener('click', e => {
   if (b.dataset.lact === 'setup') {
     const f = $('#leaveForm');
     if (!f.type.value) return toast('Choose the type of leave first');
-    if (!lvPerson) return toast('Enter a valid Guard No or M/No first');
+    if (!lvPerson) return toast('Enter a valid Security Officer No or M/No first');
     $('#lvDates').hidden = false; f.end.focus();
   } else if (b.dataset.lact === 'cancel') $('#lvDates').hidden = true;
 });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'leaveForm') return; e.preventDefault();
-  const f = e.target; if (!user || !lvPerson) return toast('Enter a valid Guard No or M/No first');
+  const f = e.target; if (!user || !lvPerson) return toast('Enter a valid Security Officer No or M/No first');
   const type = f.type.value, start = f.start.value, end = f.end.value;
   if (!LEAVE_TYPES.includes(type)) return toast('Choose the type of leave');
   if (!start || !end) return toast('Choose a start date and an end date');
@@ -821,8 +821,8 @@ function clientsPage() {
   return head('clients', (can('edit') ? '<button class="btn" data-cact="ccsv">Export CSV</button>' : '') + (can('add') ? '<button class="btn" data-act="add" data-k="clients">+ Add client</button><button class="btn primary" data-cact="cadd">+ Register contract</button>' : '')) +
     `<div class="stats">${stat(cs.length, 'Contracts')}${stat(n(c => c.startDate <= t && c.endDate >= t), 'Active contracts')}${stat(n(c => ['Renewal due', 'Renewal overdue'].includes(cStatus(c))), 'Renewals due', 1)}${stat(n(c => c.endDate < t), 'Expired')}</div>` +
     `<section class="panel"><div class="panel-head"><h2>Renewal deadlines</h2><span class="muted">Next ${RENEW_LIST} days and overdue</span></div><div class="table-wrap"><table><thead><tr><th>Client</th><th>Contract no</th><th>Renewal deadline</th><th>Status</th><th>Expiry</th><th></th></tr></thead><tbody>${dueRows || '<tr><td class="empty" colspan="6">No renewal deadlines in the next ' + RENEW_LIST + ' days.</td></tr>'}</tbody></table></div></section>` +
-    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Client contracts</h2></div><div class="toolbar"><input class="search" id="cq" type="search" placeholder="Search contracts and clients" aria-label="Search" value="${esc(state.q.clients || '')}"><span class="muted" id="ccount"></span></div><div class="table-wrap"><table><thead><tr><th>Client</th><th>Contract no</th><th>Site</th><th>Commencement</th><th>Expiry</th><th>Renewal deadline</th><th>Guards assigned</th><th>Signed agreement</th><th>Status</th><th></th></tr></thead><tbody id="crows"></tbody></table></div></section>` +
-    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Clients, assignments and guards</h2></div><div class="table-wrap"><table><thead><tr><th>Client</th><th>Assignment</th><th>Area</th><th>Guards assigned</th><th>Phone</th><th>Email</th><th>Address</th><th>Contracts</th><th></th></tr></thead><tbody id="clrows"></tbody></table></div></section>`;
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Client contracts</h2></div><div class="toolbar"><input class="search" id="cq" type="search" placeholder="Search contracts and clients" aria-label="Search" value="${esc(state.q.clients || '')}"><span class="muted" id="ccount"></span></div><div class="table-wrap"><table><thead><tr><th>Client</th><th>Contract no</th><th>Site</th><th>Commencement</th><th>Expiry</th><th>Renewal deadline</th><th>Security Officers assigned</th><th>Signed agreement</th><th>Status</th><th></th></tr></thead><tbody id="crows"></tbody></table></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Clients, assignments and Security Officers</h2></div><div class="table-wrap"><table><thead><tr><th>Client</th><th>Assignment</th><th>Area</th><th>Security Officers assigned</th><th>Phone</th><th>Email</th><th>Address</th><th>Contracts</th><th></th></tr></thead><tbody id="clrows"></tbody></table></div></section>`;
 }
 function drawClients() {
   const q = (state.q.clients || '').toLowerCase(), has = v => String(v || '').toLowerCase().includes(q);
@@ -916,7 +916,7 @@ function contractDetails(id) {
   $('#sCard').innerHTML = `<h2>Contract ${esc(c.number)}</h2><div class="dlist">` +
     row('Client', esc(cl.name)) + row('Status', pill(s)) + row('Site covered', esc(cSiteLabel(c))) + row('Commencement date', fmtD(c.startDate)) + row('Expiry date', fmtD(c.endDate)) +
     row('Renewal deadline', fmtD(c.renewalDeadline) + (c.endDate >= today() && c.renewalDeadline ? ' <small class="muted">(' + esc(dueText(c.renewalDeadline)) + ')</small>' : '')) +
-    row('Guards assigned', gs.length + (need ? ' of ' + need + ' required' : '')) + (gs.length ? row('Guards', esc(gs.map(g => g.name).join(', '))) : '') +
+    row('Security Officers assigned', gs.length + (need ? ' of ' + need + ' required' : '')) + (gs.length ? row('Security Officers', esc(gs.map(g => g.name).join(', '))) : '') +
     row('Signed agreement', c.file ? esc(c.file.name) + '<br><button type="button" class="btn sm" data-cact="cfile" data-id="' + c.id + '">Open</button> <button type="button" class="btn sm" data-cact="cdl" data-id="' + c.id + '">Download</button>' : 'Not uploaded') +
     row('Times renewed', c.renewals || 0) + row('Notes', esc(c.notes)) + `</div>` +
     `<h3 style="font-size:14px;margin-top:6px">Client information</h3><div class="dlist">${row('Assignment', esc(cl.assignment))}${row('Area', esc(cl.areaId ? areaName(cl.areaId) : ''))}${row('Phone', telLink(cl.phone))}${row('Email', mailLink(cl.email))}${row('Address', esc(cl.address))}</div>` +
@@ -925,7 +925,7 @@ function contractDetails(id) {
   $('#sModal').hidden = false;
 }
 function ccsv() {
-  const rows = [['Client', 'Contract no', 'Site', 'Commencement date', 'Expiry date', 'Renewal deadline', 'Guards assigned', 'Guards required', 'Status', 'Signed agreement', 'Times renewed', 'Assignment', 'Area', 'Phone', 'Email', 'Notes']]
+  const rows = [['Client', 'Contract no', 'Site', 'Commencement date', 'Expiry date', 'Renewal deadline', 'Security Officers assigned', 'Security Officers required', 'Status', 'Signed agreement', 'Times renewed', 'Assignment', 'Area', 'Phone', 'Email', 'Notes']]
     .concat(db.contracts.map(c => { const cl = db.clients.find(x => x.id === c.clientId) || {}; return [cl.name, c.number, cSiteLabel(c), c.startDate, c.endDate, c.renewalDeadline, cGuards(c).length, cNeed(c), cStatus(c), c.file ? c.file.name : '', c.renewals || 0, cl.assignment, cl.areaId ? areaName(cl.areaId) : '', cl.phone, cl.email, c.notes]; }));
   download(`crest-contracts-${today()}.csv`, rows.map(r => r.map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
 }
@@ -956,7 +956,7 @@ document.addEventListener('change', e => {
   }
 });
 
-/* ---------- Client assignments, guards and assignment history ---------- */
+/* ---------- Client assignments, Security Officers and assignment history ---------- */
 const curRec = gid => db.gassign.filter(r => r.guardId === gid && !r.to).sort((a, b) => String(b.from).localeCompare(String(a.from)))[0] || null;
 const curText = gid => { const r = curRec(gid); return r ? r.assignment + ' (' + r.clientName + ')' : ''; };
 const gHist = gid => db.gassign.filter(r => r.guardId === gid).sort((a, b) => String(b.from).localeCompare(String(a.from)) || (a.to ? 0 : -1));
@@ -973,9 +973,9 @@ function guardDetails(id) {
   const sups = cl && cl.areaId ? supOfArea(cl.areaId).map(s => fullName(s) + (s.shift ? ' (' + s.shift + ')' : '')) : [];
   const card = (t, body) => `<section class="gp-card"><h3>${t}</h3><div class="dlist">${body}</div></section>`, cs = gcState(g);
   const ini = String(g.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${esc(ini)}</div><div class="gp-id"><h2>${esc(g.name)}</h2><div class="muted">${esc(g.idno)} · ${esc(g.designation || 'Security guard')} · ${esc(guardKind(g))}</div></div><div class="gp-pills">${pill(g.status)}${g.conduct ? ` <span class="pill ${g.conduct === 'Active' ? 'success' : 'danger'}">Conduct: ${esc(g.conduct)}</span>` : ''}</div></div>` +
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${esc(ini)}</div><div class="gp-id"><h2>${esc(g.name)}</h2><div class="muted">${esc(g.idno)} · ${esc(g.designation || 'Security Officer')} · ${esc(guardKind(g))}</div></div><div class="gp-pills">${pill(g.status)}${g.conduct ? ` <span class="pill ${g.conduct === 'Active' ? 'success' : 'danger'}">Conduct: ${esc(g.conduct)}</span>` : ''}</div></div>` +
     `<div class="gp-grid">` +
-    card('Personal and statutory', row('Guard number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security guard')) + row('Guard type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
+    card('Personal and statutory', row('Security Officer number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
     `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
@@ -991,8 +991,8 @@ function guardBox(shift, c, sel) {
       const r = curRec(g.id), here = r && c && r.clientId === c.id, hint = r && !here ? ' <small class="muted">· now at ' + esc(r.assignment) + '</small>' : '';
       return `<label class="cg-item" data-t="${esc((g.name + ' ' + g.idno).toLowerCase())}" style="display:flex;gap:8px;align-items:center;font-weight:400;padding:5px 0"><input type="checkbox" name="gid${sfx}" value="${g.id}" style="width:auto"${sel.has(g.id) ? ' checked' : ''}><span>${esc(g.name)} (${esc(g.idno)})${hint}<small class="muted cg-note"></small></span></label>`;
     }).join('');
-  return `<div class="gbwrap"><label>${shift} shift guards<input type="search" id="cgq${sfx}" data-box="cgbox${sfx}" placeholder="Search ${shift.toLowerCase()} shift guards" autocomplete="off"></label>` +
-    `<div style="max-height:180px;overflow:auto;border:1px solid #cfd7e4;padding:2px 10px;background:#fff" id="cgbox${sfx}">${items || '<p class="muted">No guards available for the ' + shift.toLowerCase() + ' shift.</p>'}</div><small class="muted" id="cgcount${sfx}"></small></div>`;
+  return `<div class="gbwrap"><label>${shift} shift Security Officers<input type="search" id="cgq${sfx}" data-box="cgbox${sfx}" placeholder="Search ${shift.toLowerCase()} shift Security Officers" autocomplete="off"></label>` +
+    `<div style="max-height:180px;overflow:auto;border:1px solid #cfd7e4;padding:2px 10px;background:#fff" id="cgbox${sfx}">${items || '<p class="muted">No Security Officers available for the ' + shift.toLowerCase() + ' shift.</p>'}</div><small class="muted" id="cgcount${sfx}"></small></div>`;
 }
 function syncShiftBoxes() {
   const ch = s => new Set([...document.querySelectorAll('#cgbox' + s + ' input:checked')].map(i => i.value));
@@ -1016,8 +1016,8 @@ function clientForm(id) {
     `<label>Address<textarea name="address" rows="2">${esc(c ? c.address || '' : '')}</textarea></label>` +
     `<label>Area where the assignment is *<span class="selbox"><select name="areaId" required><option value="">${db.areas.length ? 'Select area…' : 'No areas yet. Add them under Area first'}</option>${db.areas.map(a => `<option value="${a.id}"${c && c.areaId === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label>` +
     guardBox('Day', c, selD) + guardBox('Night', c, selN) +
-    `<label>Reason for the guard changes<textarea name="reason" rows="2" maxlength="400" placeholder="Why are guards being added, removed or moved? Required when the guard list changes."></textarea></label>` +
-    `<small class="muted">A guard can be on one shift of one assignment. Guards already on a day shift are listed only under Day shift, and night guards only under Night shift. To change a guard's shift, remove him from his current assignment first.</small>` +
+    `<label>Reason for the Security Officer changes<textarea name="reason" rows="2" maxlength="400" placeholder="Why are Security Officers being added, removed or moved? Required when the Security Officer list changes."></textarea></label>` +
+    `<small class="muted">A Security Officer can be on one shift of one assignment. Security Officers already on a day shift are listed only under Day shift, and night Security Officers only under Night shift. To change a Security Officer's shift, remove him from his current assignment first.</small>` +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save client</button></div>`;
   $('#modal').hidden = false; syncShiftBoxes(); $('#modalForm input').focus();
 }
@@ -1037,7 +1037,7 @@ function saveClient(form) {
   const gids = dayIds.concat(nightIds), snap = JSON.stringify({ clients: db.clients, gassign: db.gassign, asgLog: db.asgLog }), t = new Date().toISOString(), moved = [];
   const rec = c || { id: uid(), created: t, by: user.name, guardIds: [] }, prev = rec.guardIds || [], reason = g('reason');
   const addedIds = gids.filter(x => !prev.includes(x)), removedIds = prev.filter(x => !gids.includes(x)), movedAny = addedIds.some(x => { const cu = curRec(x); return cu && cu.clientId !== rec.id; });
-  if ((removedIds.length || movedAny || (c && addedIds.length)) && !reason) return toast('Enter the reason for the guard changes (why are guards added, removed or moved?)');
+  if ((removedIds.length || movedAny || (c && addedIds.length)) && !reason) return toast('Enter the reason for the Security Officer changes (why are Security Officers added, removed or moved?)');
   Object.assign(rec, { names, name: names.join(' / '), assignment: g('assignment'), phone: g('phone'), email: g('email'), address: g('address'), areaId: g('areaId'), guardIds: gids, dayGuardIds: dayIds, nightGuardIds: nightIds, updated: t });
   if (!c) db.clients.push(rec);
   prev.filter(x => !gids.includes(x)).forEach(gid => { db.asgLog.push({ id: uid(), at: t, date: today(), guardId: gid, guardName: nameOf('guards', gid), type: 'Removed', from: rec.assignment + ' (' + rec.name + ')', to: 'Unassigned', shift: '', reason, by: user.name }); closeRec(gid, rec.id); });
@@ -1072,13 +1072,13 @@ const shiftGuards = () => db.guards.filter(g => g.status !== 'Terminated').sort(
 const gMatch = (g, q) => !q || [g.name, g.idno, g.phone, curText(g.id)].join(' ').toLowerCase().includes(q);
 function shiftBand(s) {
   return `<section class="panel sh-band ${s.toLowerCase()}" style="margin-bottom:14px"><div class="panel-head"><h2>${s.toUpperCase()} SHIFT</h2><span class="pill ${s === 'Day' ? 'warning' : 'info'}" id="shn${s}"></span></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>Guard</th><th>Guard no</th><th>Current assignment</th><th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
+    `<div class="table-wrap"><table><thead><tr><th>Security Officer</th><th>Security Officer no</th><th>Current assignment</th><th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
 }
 function shiftPage() { return shiftDash(); }
 function shiftLayer() {
   if (!can('edit')) return;
-  $('#sCard').innerHTML = `<h2>Change shift</h2><p class="muted">Search the guard, then press Change shift. He moves from Day to Night (or Night to Day) and the change is saved on his details with the date.</p>` +
-    `<input class="search" id="csq" type="search" placeholder="Search guard by name, number or assignment" aria-label="Search guards" autocomplete="off" style="width:100%"><div id="cslist" class="cs-list"></div>` +
+  $('#sCard').innerHTML = `<h2>Change shift</h2><p class="muted">Search the Security Officer, then press Change shift. He moves from Day to Night (or Night to Day) and the change is saved on his details with the date.</p>` +
+    `<input class="search" id="csq" type="search" placeholder="Search Security Officer by name, number or assignment" aria-label="Search Security Officers" autocomplete="off" style="width:100%"><div id="cslist" class="cs-list"></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false; drawChangeList(); $('#csq').focus();
 }
@@ -1088,7 +1088,7 @@ function drawChangeList() {
   box.innerHTML = gs.length ? gs.map(g => {
     const s = shiftOf(g.id), o = s === 'Day' ? 'Night' : 'Day', cur = curText(g.id);
     return `<div class="cs-row"><div class="grow"><strong>${esc(g.name)}</strong><small class="muted">${esc(g.idno)}${cur ? ' · ' + esc(cur) : ''}</small></div><span class="pill ${s === 'Day' ? 'warning' : 'info'}">${s}</span><button type="button" class="btn sm primary" data-shact="do" data-id="${g.id}" title="Move to ${o} shift">Change shift</button></div>`;
-  }).join('') : '<p class="empty">No guards match your search.</p>';
+  }).join('') : '<p class="empty">No Security Officers match your search.</p>';
   box.scrollTop = top;
 }
 function changeShift(gid, reason) {
@@ -1110,7 +1110,7 @@ function changeShift(gid, reason) {
 function shiftReasonForm(gid) {
   const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
   const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day';
-  $('#sCard').innerHTML = `<h2>Change shift: ${esc(g.name)}</h2><p class="muted">${from} shift to ${to} shift. Write the reason from the supervisor's report. The HR Manager will see it.</p><label>Reason for the change *<textarea id="shReason" rows="4" maxlength="400" placeholder="Why is this guard changing shift?" style="width:100%"></textarea></label>` +
+  $('#sCard').innerHTML = `<h2>Change shift: ${esc(g.name)}</h2><p class="muted">${from} shift to ${to} shift. Write the reason from the supervisor's report. The HR Manager will see it.</p><label>Reason for the change *<textarea id="shReason" rows="4" maxlength="400" placeholder="Why is this Security Officer changing shift?" style="width:100%"></textarea></label>` +
     `<div class="form-acts"><button type="button" class="btn" data-shact="back">Back</button><button type="button" class="btn primary" data-shact="confirm" data-id="${gid}">Confirm change</button></div>`;
   const t = $('#shReason'); if (t) t.focus();
 }
@@ -1134,7 +1134,7 @@ function guardLine(g, c) {
   return `<div class="drow"><span><button type="button" class="lnk inline" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button><br><small>${esc(g.idno)}${g.phone ? ' · ' + esc(g.phone) : ''}</small></span><strong>${since ? 'Since ' + fmtD(since) : ''}</strong></div>`;
 }
 function guardBlock(label, gs, c) {
-  return `<h3 style="font-size:14px;margin-top:6px">${label} (${gs.length})</h3>` + (gs.length ? `<div class="dlist">${gs.map(g => guardLine(g, c)).join('')}</div>` : '<p class="muted">No guards signed on this shift.</p>');
+  return `<h3 style="font-size:14px;margin-top:6px">${label} (${gs.length})</h3>` + (gs.length ? `<div class="dlist">${gs.map(g => guardLine(g, c)).join('')}</div>` : '<p class="muted">No Security Officers signed on this shift.</p>');
 }
 function assignmentDetails(cid, fromArea) {
   const c = db.clients.find(x => x.id === cid); if (!c) return;
@@ -1145,8 +1145,8 @@ function assignmentDetails(cid, fromArea) {
     row('Client', esc(c.name)) + row('Area', esc(c.areaId ? areaName(c.areaId) : '')) + row('Area supervisor', sup.length ? esc(sup.map(s => fullName(s) + (s.shift ? ' (' + s.shift + ')' : '')).join(', ')) : '') +
     row('Phone', telLink(c.phone)) + row('Email', mailLink(c.email)) + row('Address', esc(c.address)) +
     row('Contract', cons.length ? cons.map(x => esc(x.number) + ' ' + pill(cStatus(x))).join('<br>') : '') +
-    row('Guards signed on this assignment', day.length + night.length) + `</div>` +
-    guardBlock('Day shift guards', day, c) + guardBlock('Night shift guards', night, c) +
+    row('Security Officers signed on this assignment', day.length + night.length) + `</div>` +
+    guardBlock('Day shift Security Officers', day, c) + guardBlock('Night shift Security Officers', night, c) +
     `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${fromArea && c.areaId ? `<button type="button" class="btn primary" data-aarea="${c.areaId}">← Back to area</button>` : ''}</div>`;
   $('#sModal').hidden = false; $('#sCard').scrollTop = 0;
 }
@@ -1155,7 +1155,7 @@ function areaDetails(id) {
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : v}</strong></div>`;
   const cl = db.clients.filter(c => c.areaId === id), sup = supOfArea(id), all = new Set();
   cl.forEach(c => (c.guardIds || []).forEach(x => all.add(x)));
-  $('#sCard').innerHTML = `<h2>${esc(a.name)} area</h2><div class="dlist">` + row('Assignments', cl.length) + row('Guards signed in this area', all.size) +
+  $('#sCard').innerHTML = `<h2>${esc(a.name)} area</h2><div class="dlist">` + row('Assignments', cl.length) + row('Security Officers signed in this area', all.size) +
     row('Area supervisor', sup.length ? sup.map(s => esc(fullName(s)) + (s.shift ? ' (' + esc(s.shift) + ')' : '')).join('<br>') : '') + `</div>` +
     `<h3 style="font-size:14px;margin-top:6px">Assignments in this area</h3>` +
     (cl.length ? cl.map(c => {
@@ -1353,7 +1353,7 @@ function trReports() {
     `<div class="stats"><div class="stat"><b>${t.total}</b><strong>Total employees</strong></div><div class="stat"><b>${t.trained}</b><strong>Employees trained</strong></div><div class="stat"><b>${t.awaiting}</b><strong>Awaiting training</strong></div><div class="stat"><b>${rate}</b><strong>Assessment pass rate</strong></div></div>` +
     `<div class="grid2">${box('Programmes by status', tally(db.trProgrammes, x => x.status))}${box('Sessions by status', tally(db.trSchedule, x => x.status))}</div>` +
     `<div class="grid2">${box('Training attendance', tally(db.trAttendance, x => x.status))}${box('Assessment and exam results', tally(as, x => x.result))}</div>` +
-    `<div class="grid2">${box('Competency levels', tally(db.trSkills, x => x.level))}${box('Guards trained by programme', tally(db.trAttendance.filter(a => a.status !== 'Absent'), a => nameOf('trProgrammes', a.programmeId)))}</div>`;
+    `<div class="grid2">${box('Competency levels', tally(db.trSkills, x => x.level))}${box('Security Officers trained by programme', tally(db.trAttendance.filter(a => a.status !== 'Absent'), a => nameOf('trProgrammes', a.programmeId)))}</div>`;
 }
 
 /* ---------- Render and routing ---------- */
@@ -1394,7 +1394,7 @@ function input(f, v) {
   if (f.type === 'ref') {
     const rows = f.perm ? db[f.ref].filter(r => permDep(r.id) || r.id === val) : db[f.ref];
     const isNew = f.newOpt && state.edit && !state.edit.id;
-    return `<select ${a}>${isNew ? '<option value="__new" selected>+ New guard (recently recruited)</option>' : '<option value="">Select…</option>'}${rows.map(r => `<option value="${r.id}"${r.id === val && !isNew ? ' selected' : ''}>${esc(r.name)}${f.perm && permDep(r.id) ? ' (' + esc(nameOf('sites', permDep(r.id).siteId)) + ')' : ''}</option>`).join('')}</select>`;
+    return `<select ${a}>${isNew ? '<option value="__new" selected>+ New Security Officer (recently recruited)</option>' : '<option value="">Select…</option>'}${rows.map(r => `<option value="${r.id}"${r.id === val && !isNew ? ' selected' : ''}>${esc(r.name)}${f.perm && permDep(r.id) ? ' (' + esc(nameOf('sites', permDep(r.id).siteId)) + ')' : ''}</option>`).join('')}</select>`;
   }
   if (f.type === 'session') return `<select ${a}><option value="">No session (set the dates myself)</option>${db.trSchedule.filter(x => x.status !== 'Cancelled' || x.id === val).slice().sort((p, q) => String(q.startDate).localeCompare(String(p.startDate))).map(x => `<option value="${x.id}"${x.id === val ? ' selected' : ''}>${esc(sessLabel(x))}</option>`).join('')}</select>`;
   if (f.type === 'area') return `<textarea ${a} rows="3">${esc(val)}</textarea>`;
@@ -1413,7 +1413,7 @@ function openForm(k, id) {
     return `<div${f.rel ? ' data-rel="1"' : ''}>${calField(f.l + (f.req ? ' *' : ''), f.k, val, { minFrom: f.minFrom, ro: !!(f.eff && r && r.sessionId && db.trSchedule.some(x => x.id === r.sessionId)) })}</div>`;
   };
   const ng = k === 'deployment' && !r ? m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('') : '';
-  $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'guard'}</h2>` + m.fields.map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
+  $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
   $('#modal').hidden = false;
   if (k === 'deployment') syncDep();
@@ -1491,8 +1491,8 @@ $('#modalForm').addEventListener('submit', e => {
   let newG = null;
   if (k === 'deployment' && !prepDep(o, id)) return;
   if (k === 'deployment' && o.guardId === '__new') {
-    if (!o.g_name || !o.g_idno) { toast('Enter the new guard\'s name and guard number'); return; }
-    if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Guard number ' + o.g_idno + ' is already in use'); return; }
+    if (!o.g_name || !o.g_idno) { toast('Enter the new Security Officer\'s name and Security Officer number'); return; }
+    if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
     newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : o.siteId, status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
     db.guards.push(newG); o.guardId = newG.id;
   }
@@ -1527,9 +1527,9 @@ const gcState = g => {
 const hv = x => x ? esc(x) : '—';
 function hrSearchHtml() {
   const q = String(state.hq || '').trim().toLowerCase();
-  if (!q) return '<p class="dsh-note">Type a name, guard number, mobile, NSSF, SHIF or KRA PIN, then press SEARCH.</p>';
+  if (!q) return '<p class="dsh-note">Type a name, Security Officer number, mobile, NSSF, SHIF or KRA PIN, then press SEARCH.</p>';
   const rows = hrEmps().filter(g => [g.name, g.idno, g.phone, g.nssf, g.shif, g.kra].join(' ').toLowerCase().includes(q));
-  return `<div class="dsh-tbl wide"><table><thead><tr><th>NAME</th><th>GUARD NO</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th></tr></thead><tbody>` +
+  return `<div class="dsh-tbl wide"><table><thead><tr><th>NAME</th><th>SECURITY OFFICER NO</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th></tr></thead><tbody>` +
     (rows.slice(0, 50).map(g => `<tr><td class="l">${esc(g.name)}</td><td>${hv(g.idno)}</td><td>${hv(g.phone)}</td><td>${hv(g.nssf)}</td><td>${hv(g.shif)}</td><td>${hv(g.kra)}</td></tr>`).join('') || '<tr><td colspan="6">No employee found</td></tr>') + `</tbody></table></div>`;
 }
 function hrExtra() { return hrJump(hrBody()); }
@@ -1557,15 +1557,15 @@ function hrBody() {
   }).join('');
   const asChRows = db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
-  return `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}` +
-    `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['GUARD NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}` +
-    `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY EMPLOYEE</div>${tbl('tall wide', ['GUARD NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}` +
+  return `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}` +
+    `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['SECURITY OFFICER NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}` +
+    `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY EMPLOYEE</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}` +
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
-    `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['GUARD', 'SITE', 'NOTE'], offRows)}` +
-    `<div class="dsh-sec">ASSIGNMENTS</div>${tbl('tall wide', ['CLIENT', 'ASSIGNMENT', 'AREA', 'TOTAL GUARDS', 'GUARDS AND SHIFT'], asgRows)}` +
-    `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'GUARD', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
-    `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Guards page.</p>` : ''}` + discDashboard();
+    `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['SECURITY OFFICER', 'SITE', 'NOTE'], offRows)}` +
+    `<div class="dsh-sec">ASSIGNMENTS</div>${tbl('tall wide', ['CLIENT', 'ASSIGNMENT', 'AREA', 'TOTAL SECURITY OFFICERS', 'SECURITY OFFICERS AND SHIFT'], asgRows)}` +
+    `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'SECURITY OFFICER', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
+    `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Security Officers page.</p>` : ''}` + discDashboard();
 }
 let hrJumpBtns = '';
 function hrJump(h) {
@@ -1604,7 +1604,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-cact
 
 
 /* ---------- Store Officer: uniform ---------- */
-const STD_UNI = ['Trousers', 'Boots', 'Belts'], NO_SESSION = 'Older guards (no training session)';
+const STD_UNI = ['Trousers', 'Boots', 'Belts'], NO_SESSION = 'Older Security Officers (no training session)';
 const uKey = v => String(v || '').trim().toLowerCase(), uOK = () => user && (isStore() || user.role === 'admin');
 function ensureUniformStock() { let ch = false; STD_UNI.forEach(n => { if (!db.uniformStock.some(x => uKey(x.name) === uKey(n))) { db.uniformStock.push({ id: uid(), name: n, received: 0, created: new Date().toISOString(), by: 'System' }); ch = true; } }); return ch; }
 function uStats() {
@@ -1631,7 +1631,7 @@ function uSessionTable(dsh) {
     r.items.forEach(it => { const n = STD_UNI.find(y => uKey(y) === uKey(it.name)); if (n) x.std[n] = (x.std[n] || 0) + it.qty; else x.other[it.name] = (x.other[it.name] || 0) + it.qty; });
   });
   const rows = Object.values(g).sort((a, b) => b.last.localeCompare(a.last)).map(x => `<tr><td class="l">${esc(x.k)}</td><td>${x.people.size}</td><td class="l">${Array.from(x.people).map(esc).join(', ')}</td>${STD_UNI.map(n => `<td>${x.std[n] || 0}</td>`).join('')}<td class="l">${Object.entries(x.other).map(([n, q]) => esc(n) + ' ×' + q).join(', ') || '—'}</td></tr>`).join('');
-  const t = `<table><thead><tr><th>TRAINING SESSION</th><th>GUARDS</th><th>NAMES</th>${STD_UNI.map(n => `<th>${n.toUpperCase()}</th>`).join('')}<th>OTHER ITEMS</th></tr></thead><tbody>${rows || '<tr><td colspan="7">No uniform issued yet</td></tr>'}</tbody></table>`;
+  const t = `<table><thead><tr><th>TRAINING SESSION</th><th>SECURITY OFFICERS</th><th>NAMES</th>${STD_UNI.map(n => `<th>${n.toUpperCase()}</th>`).join('')}<th>OTHER ITEMS</th></tr></thead><tbody>${rows || '<tr><td colspan="7">No uniform issued yet</td></tr>'}</tbody></table>`;
   return dsh ? `<div class="dsh-tbl tall wide">${t}</div>` : `<div class="table-wrap">${t}</div>`;
 }
 function uStockTable(st, dsh) {
@@ -1646,9 +1646,9 @@ function storeExtra() {
 }
 function uniformPage() {
   const st = uStats(), stat = (l, n, a) => `<div class="stat${a ? ' alert' : ''}"><b>${n}</b><strong>${l}</strong></div>`;
-  return head('uniform', '<button class="btn" data-page="overview">Back to dashboard</button><button class="btn" data-uact="csv">Export CSV</button>' + (db.storeTrainees.some(x => x.demo) || db.uniformIssues.some(x => x.demo) ? '<button class="btn danger" data-uact="undemo">Remove demo guards</button>' : '<button class="btn primary" data-uact="demo">Load demo guards</button>')) +
+  return head('uniform', '<button class="btn" data-page="overview">Back to dashboard</button><button class="btn" data-uact="csv">Export CSV</button>' + (db.storeTrainees.some(x => x.demo) || db.uniformIssues.some(x => x.demo) ? '<button class="btn danger" data-uact="undemo">Remove demo Security Officers</button>' : '<button class="btn primary" data-uact="demo">Load demo Security Officers</button>')) +
     `<div class="stats">${stat('Currently issued', st.held)}${stat('Returned', st.returned)}${stat('In stock', st.inStock)}${stat('Out of stock (items)', st.out, st.out > 0)}</div>` +
-    `<section class="panel"><div class="panel-head"><h2>Issue uniform to a guard</h2></div><div class="toolbar"><input class="search" id="uq" type="search" autocomplete="off" placeholder="Search any guard by name, ID or phone" aria-label="Search guard" value="${esc(state.uq || '')}"></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>ID No</th><th>Phone</th><th>Training session</th><th>Uniform held</th><th></th></tr></thead><tbody id="uRes"></tbody></table></div></section>` +
+    `<section class="panel"><div class="panel-head"><h2>Issue uniform to a Security Officer</h2></div><div class="toolbar"><input class="search" id="uq" type="search" autocomplete="off" placeholder="Search any Security Officer by name, ID or phone" aria-label="Search Security Officer" value="${esc(state.uq || '')}"></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>ID No</th><th>Phone</th><th>Training session</th><th>Uniform held</th><th></th></tr></thead><tbody id="uRes"></tbody></table></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Stock</h2></div>${uStockTable(st)}<datalist id="uniNames">${db.uniformStock.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
     `<div class="toolbar" style="margin-top:12px;flex-wrap:wrap;gap:10px"><input class="search" id="usName" list="uniNames" autocomplete="off" placeholder="Item name (pick or type a new item)" style="max-width:280px"><input class="search" id="usQty" type="number" min="1" placeholder="Quantity received" style="max-width:170px"><button class="btn primary" data-uact="addstock">Add stock</button></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Uniform issued per training session</h2></div>${uSessionTable(0)}</section>` +
@@ -1659,7 +1659,7 @@ function drawUResults() {
   const q = uKey(state.uq);
   const rows = uPeople().filter(p => !q || [p.name, p.idno, p.phone, p.sessionLabel].join(' ').toLowerCase().includes(q)).slice(0, 25);
   el.innerHTML = rows.map(p => { const pk = uPk(p), h = uHeld(pk), n = uRecs(pk).length;
-    return `<tr><td>${esc(p.name)}</td><td>${esc(p.idno)}</td><td>${esc(p.phone || '—')}</td><td>${esc(p.sessionLabel || 'Existing guard')}</td><td>${h ? '<span class="pill warning">' + h + ' item' + (h === 1 ? '' : 's') + '</span>' : n ? '<span class="pill success">All returned</span>' : 'None'}</td><td class="acts"><button class="btn sm primary" data-uact="issue" data-key="${esc(p.key)}">Issue uniform</button>${h ? ` <button class="btn sm" data-uact="return" data-pk="${esc(pk)}">Clearance</button>` : ''}</td></tr>`; }).join('') || '<tr><td class="empty" colspan="6">No guard found.</td></tr>';
+    return `<tr><td>${esc(p.name)}</td><td>${esc(p.idno)}</td><td>${esc(p.phone || '—')}</td><td>${esc(p.sessionLabel || 'Existing Security Officer')}</td><td>${h ? '<span class="pill warning">' + h + ' item' + (h === 1 ? '' : 's') + '</span>' : n ? '<span class="pill success">All returned</span>' : 'None'}</td><td class="acts"><button class="btn sm primary" data-uact="issue" data-key="${esc(p.key)}">Issue uniform</button>${h ? ` <button class="btn sm" data-uact="return" data-pk="${esc(pk)}">Clearance</button>` : ''}</td></tr>`; }).join('') || '<tr><td class="empty" colspan="6">No Security Officer found.</td></tr>';
 }
 function drawURows() {
   const el = $('#uRows'); if (!el) return;
@@ -1672,18 +1672,18 @@ function uniformBlock(idno) {
   const pk = uKey(idno), rs = pk ? uRecs(pk) : [], h = rs.reduce((n, r) => n + r.items.reduce((m, it) => m + it.qty - (it.ret || 0), 0), 0);
   const head3 = `<h3 style="font-size:14px;margin-top:6px">Uniform ${rs.length ? (h ? '<span class="pill warning">Holding ' + h + '</span>' : '<span class="pill success">All returned</span>') : ''}</h3>`;
   if (!rs.length) return head3 + '<p class="muted">No uniform issued.</p>';
-  return head3 + `<div class="dlist">${rs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(r => `<div class="drow"><span>${uItemsText(r)}<br><small>${esc(r.sessionLabel || 'Existing guard')}</small></span><strong>${fmtD(r.date)}<br>${uStatus(r)}</strong></div>`).join('')}</div>`;
+  return head3 + `<div class="dlist">${rs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(r => `<div class="drow"><span>${uItemsText(r)}<br><small>${esc(r.sessionLabel || 'Existing Security Officer')}</small></span><strong>${fmtD(r.date)}<br>${uStatus(r)}</strong></div>`).join('')}</div>`;
 }
 function uDemo(on) {
   if (!uOK()) return;
   const STD = { Trousers: 30, Boots: 30, Belts: 30 };
   if (!on) {
-    if (!confirm('Remove all demo guards, their uniform records and the demo stock?')) return;
+    if (!confirm('Remove all demo Security Officers, their uniform records and the demo stock?')) return;
     db.storeTrainees = db.storeTrainees.filter(x => !x.demo); db.uniformIssues = db.uniformIssues.filter(x => !x.demo);
     Object.entries(db.uniformDemoStock || {}).forEach(([n, q]) => { const x = db.uniformStock.find(y => uKey(y.name) === uKey(n)); if (x) x.received = Math.max(0, (Number(x.received) || 0) - q); });
-    db.uniformDemoStock = {}; save(); render(); return toast('Demo guards removed');
+    db.uniformDemoStock = {}; save(); render(); return toast('Demo Security Officers removed');
   }
-  if (db.storeTrainees.some(x => x.demo)) return toast('Demo guards are already loaded');
+  if (db.storeTrainees.some(x => x.demo)) return toast('Demo Security Officers are already loaded');
   ensureUniformStock(); const d = today(), t = new Date().toISOString(), A = db.uniformStock;
   Object.entries(STD).forEach(([n, q]) => { const x = A.find(y => uKey(y.name) === uKey(n)); if (x) x.received = (Number(x.received) || 0) + q; });
   db.uniformDemoStock = STD;
@@ -1698,13 +1698,13 @@ function uDemo(on) {
   issue(made[3], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Belts', qty: 1, ret: 0 }], addDays(d, -6));
   issue(made[4], [{ name: 'Trousers', qty: 1, ret: 0 }, { name: 'Boots', qty: 1, ret: 1, retDate: addDays(d, -2) }], addDays(d, -6));
   const g = db.guards[0]; if (g) db.uniformIssues.push({ id: uid(), pk: uKey(g.idno), name: g.name, idno: g.idno, phone: g.phone || '', sessionId: '', sessionLabel: '', date: addDays(d, -3), items: [{ name: 'Belts', qty: 1, ret: 0 }], by: 'Demo', created: t, demo: true });
-  save(); render(); toast('Demo guards loaded. Try Issue uniform and Clearance.');
+  save(); render(); toast('Demo Security Officers loaded. Try Issue uniform and Clearance.');
 }
 function uIssueForm(key) {
   const p = uPeople().find(x => x.key === key); if (!p || !uOK()) return;
   const st = uStats(), on = n => { const r = st.rows.find(x => uKey(x.s.name) === uKey(n)); return r ? Math.max(0, r.on) : 0; };
   state.edit = { k: 'uniformIssue', key };
-  $('#modalForm').innerHTML = `<h2>Issue uniform</h2><p class="muted"><strong>${esc(p.name)}</strong> (${esc(p.idno || 'no ID')})<br>${esc(p.sessionLabel || 'Existing guard, no training session')}</p>` +
+  $('#modalForm').innerHTML = `<h2>Issue uniform</h2><p class="muted"><strong>${esc(p.name)}</strong> (${esc(p.idno || 'no ID')})<br>${esc(p.sessionLabel || 'Existing Security Officer, no training session')}</p>` +
     STD_UNI.map(n => `<div class="uni-row"><label><input type="checkbox" name="chk_${n}"> ${n} <small class="muted">(in stock: ${on(n)})</small></label><input type="number" name="qty_${n}" min="1" value="1" disabled aria-label="${n} quantity"></div>`).join('') +
     `<p class="muted" style="margin-top:6px">Other items (write the name and how many):</p><datalist id="uniNames2">${db.uniformStock.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
     [0, 1, 2].map(i => `<div class="uni-row"><input name="oname_${i}" list="uniNames2" placeholder="Other item" autocomplete="off"><input type="number" name="oqty_${i}" min="1" value="1" aria-label="Quantity"></div>`).join('') +
@@ -1730,7 +1730,7 @@ function saveUIssue(form) {
 }
 function uReturnForm(pk) {
   if (!uOK()) return;
-  const rs = uRecs(pk).filter(r => r.items.some(i => i.qty > (i.ret || 0))); if (!rs.length) return toast('Nothing is outstanding for this guard');
+  const rs = uRecs(pk).filter(r => r.items.some(i => i.qty > (i.ret || 0))); if (!rs.length) return toast('Nothing is outstanding for this Security Officer');
   state.edit = { k: 'uniformReturn', pk };
   $('#modalForm').innerHTML = `<h2>Clearance: returned uniform</h2><p class="muted"><strong>${esc(rs[0].name)}</strong> (${esc(rs[0].idno || '')}). Enter how many of each item were handed back.</p>` +
     rs.map(r => r.items.map((it, i) => { const o = it.qty - (it.ret || 0); return o > 0 ? `<div class="uni-row"><label>${esc(it.name)} <small class="muted">issued ${fmtD(r.date)}, outstanding ${o}</small></label><input type="number" name="ret_${r.id}_${i}" min="0" max="${o}" value="0" data-max="${o}" aria-label="${esc(it.name)} returned"></div>` : ''; }).join('')).join('') +
@@ -1803,8 +1803,8 @@ function dCompress(file) {
 function disciplinaryPage() {
   const r = dRole();
   return head('disciplinary', '<button class="btn" data-page="overview">Back to dashboard</button>' + (r === 'hr' ? '<button class="btn" data-dact="pdfall">Generate PDF (all cases)</button>' : '') + '<button class="btn" data-dact="upload">Report upload</button><button class="btn primary" data-dact="newcase">+ New case</button>') +
-    `<div class="panel"><div class="toolbar"><input class="search" id="dq" type="search" placeholder="Search case, guard or offence" aria-label="Search" value="${esc(state.dq || '')}"><span class="muted" id="dcount"></span></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>Case no</th><th>Date</th><th>Guard</th><th>Offence</th><th>Statement</th><th>Supervisor</th><th>Field officer</th><th>Other</th><th>Status</th><th></th></tr></thead><tbody id="dRows"></tbody></table></div></div>`;
+    `<div class="panel"><div class="toolbar"><input class="search" id="dq" type="search" placeholder="Search case, Security Officer or offence" aria-label="Search" value="${esc(state.dq || '')}"><span class="muted" id="dcount"></span></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>Case no</th><th>Date</th><th>Security Officer</th><th>Offence</th><th>Statement</th><th>Supervisor</th><th>Field officer</th><th>Other</th><th>Status</th><th></th></tr></thead><tbody id="dRows"></tbody></table></div></div>`;
 }
 function drawDisc() {
   const el = $('#dRows'); if (!el) return;
@@ -1821,7 +1821,7 @@ function discDashboard() {
     return `<div class="dsh-sec">${D_TYPES[t].toUpperCase()}</div>` + (fs.length ? `<div class="d-gal">${fs.slice(0, 8).map(({ c, f }) => `<div class="d-thumb"><img src="${f.data}" alt="${esc(D_TYPES[t])}" data-dact="img" data-c="${c.id}" data-f="${f.id}"><small>${esc(c.guardName)}<br>${fmtD(String(f.at).slice(0, 10))}</small></div>`).join('')}</div>` : '<p class="dsh-note">No scan uploaded yet.</p>'); };
   return `<div class="dsh-sec">DISCIPLINARY</div><div class="dsh-cards">${box('OPEN CASES', n('Open'))}${box('UNDER REVIEW', n('Under review'))}${box('CLOSED', n('Closed'))}</div>` +
     `<div class="dsh-btns">${btn('OPEN DISCIPLINARY', 'data-page="disciplinary"')}${btn('NEW CASE', 'data-dact="newcase"')}${btn('REPORT UPLOAD', 'data-dact="upload"')}${btn('GENERATE PDF', 'data-dact="pdfall"')}</div>` +
-    `<div class="dsh-tbl tall wide" style="margin-top:12px"><table><thead><tr><th>CASE NO</th><th>GUARD</th><th>OFFENCE</th><th>DATE</th><th>STATEMENT</th><th>SUPERVISOR</th><th>FIELD OFFICER</th><th>STATUS</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="9">No disciplinary cases yet</td></tr>'}</tbody></table></div>` +
+    `<div class="dsh-tbl tall wide" style="margin-top:12px"><table><thead><tr><th>CASE NO</th><th>SECURITY OFFICER</th><th>OFFENCE</th><th>DATE</th><th>STATEMENT</th><th>SUPERVISOR</th><th>FIELD OFFICER</th><th>STATUS</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="9">No disciplinary cases yet</td></tr>'}</tbody></table></div>` +
     gal('statement') + gal('supervisor') + gal('field');
 }
 function discForm(id) {
@@ -1830,7 +1830,7 @@ function discForm(id) {
   const gs = db.guards.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
   $('#sModal').hidden = true;
   $('#modalForm').innerHTML = `<h2>${c ? 'Edit case ' + esc(c.caseNo) : 'New disciplinary case'}</h2>` +
-    `<label>Guard *<select name="guardId" required><option value="">Select guard…</option>${gs.map(g => `<option value="${g.id}"${c && c.guardId === g.id ? ' selected' : ''}>${esc(g.name)} (${esc(g.idno)})</option>`).join('')}</select></label>` +
+    `<label>Security Officer *<select name="guardId" required><option value="">Select Security Officer…</option>${gs.map(g => `<option value="${g.id}"${c && c.guardId === g.id ? ' selected' : ''}>${esc(g.name)} (${esc(g.idno)})</option>`).join('')}</select></label>` +
     `<label>Offence / complaint *<input name="offence" required maxlength="120" autocomplete="off" value="${esc(c ? c.offence : '')}"></label>` +
     calField('Date of incident', 'date', c ? c.date : today()) +
     `<label>Details<textarea name="details" rows="4" maxlength="1500">${esc(c ? c.details || '' : '')}</textarea></label>` +
@@ -1840,7 +1840,7 @@ function discForm(id) {
 }
 function saveDiscCase(form) {
   const { id } = state.edit, f = new FormData(form), g = n => String(f.get(n) || '').trim(), gd = db.guards.find(x => x.id === g('guardId'));
-  if (!gd) return toast('Select the guard'); if (!g('offence')) return toast('Enter the offence or complaint');
+  if (!gd) return toast('Select the Security Officer'); if (!g('offence')) return toast('Enter the offence or complaint');
   const o = { guardId: gd.id, guardName: gd.name, idno: gd.idno, offence: g('offence'), date: g('date') || today(), details: g('details') };
   if (dRole() === 'hr') o.status = g('status') || 'Open';
   if (id) Object.assign(db.discCases.find(x => x.id === id), o, { updated: new Date().toISOString() });
@@ -1874,7 +1874,7 @@ function saveDiscUpload(form) {
 function discView(id) {
   const c = db.discCases.find(x => x.id === id); if (!c || !dRole()) return;
   const hr = dRole() === 'hr', row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? v : '—'}</strong></div>`, types = dTypes();
-  $('#sCard').innerHTML = `<h2>${esc(c.caseNo)}: ${esc(c.offence)}</h2><div class="cv-grid"><div><div class="dlist">${row('Guard', esc(c.guardName) + ' (' + esc(c.idno || '') + ')')}${row('Date of incident', fmtD(c.date))}${row('Status', dStatusPill(c.status))}${row('Opened by', esc(c.by || ''))}</div>` +
+  $('#sCard').innerHTML = `<h2>${esc(c.caseNo)}: ${esc(c.offence)}</h2><div class="cv-grid"><div><div class="dlist">${row('Security Officer', esc(c.guardName) + ' (' + esc(c.idno || '') + ')')}${row('Date of incident', fmtD(c.date))}${row('Status', dStatusPill(c.status))}${row('Opened by', esc(c.by || ''))}</div>` +
     (c.details ? `<p style="margin:8px 0;white-space:pre-wrap">${esc(c.details)}</p>` : '') +
     '</div><div>' + Object.keys(D_TYPES).map(t => { const fs = dFiles(c, t);
       return `<h3 style="font-size:14px;margin-top:10px">${D_TYPES[t]} ${fs.length ? '<span class="pill success">' + fs.length + '</span>' : ''}</h3>` +
@@ -1933,7 +1933,7 @@ function PdfDoc() {
 }
 function discPdfCase(doc, c) {
   doc.text(co().name, { size: 16, bold: true, gap: 1 }); doc.text('Disciplinary case report', { size: 12, bold: true }); doc.rule();
-  [['Case no', c.caseNo], ['Guard', c.guardName + ' (' + (c.idno || '') + ')'], ['Date of incident', fmtD(c.date)], ['Offence', c.offence], ['Status', c.status || 'Open'], ['Opened by', c.by || '']].forEach(([l, v]) => doc.text(l + ': ' + v, { size: 10, gap: 1 }));
+  [['Case no', c.caseNo], ['Security Officer', c.guardName + ' (' + (c.idno || '') + ')'], ['Date of incident', fmtD(c.date)], ['Offence', c.offence], ['Status', c.status || 'Open'], ['Opened by', c.by || '']].forEach(([l, v]) => doc.text(l + ': ' + v, { size: 10, gap: 1 }));
   if (c.details) { doc.text('Details:', { bold: true, gap: 1 }); doc.text(c.details); }
   Object.keys(D_TYPES).forEach(t => {
     const fs = dFiles(c, t); doc.ensure((fs.length ? doc.imgHeight(fs[0].w, fs[0].h) + 24 : 20) + 40); doc.rule(); doc.text(D_TYPES[t], { size: 12, bold: true });
@@ -1961,7 +1961,7 @@ document.addEventListener('input', e => { if (e.target.id === 'dq') { state.dq =
 
 
 /* ---------- Employee Search page ---------- */
-const empRows = () => hrEmps().map(g => ({ name: g.name, no: g.idno || '', phone: g.phone || '', nssf: g.nssf || '', shif: g.shif || '', kra: g.kra || '', des: g.designation || 'Security guard', demo: false }))
+const empRows = () => hrEmps().map(g => ({ name: g.name, no: g.idno || '', phone: g.phone || '', nssf: g.nssf || '', shif: g.shif || '', kra: g.kra || '', des: g.designation || 'Security Officer', demo: false }))
   .concat(db.empDemo.map(x => Object.assign({ demo: true }, x))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 function employeesPage() {
   const hasDemo = db.empDemo.length > 0;
@@ -1979,7 +1979,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-eact]'); if (!b || !user || !(user.role === 'admin' || isHR())) return;
   if (b.dataset.eact === 'demo') {
     if (db.empDemo.length) return;
-    db.empDemo = [['Moses Odhiambo', 'DEMO-001', '0712 345 601', '2011001', 'SHIF-7001', 'A112233441B', 'Senior security guard'], ['Lydia Wanjala', 'DEMO-002', '0723 456 702', '2011002', 'SHIF-7002', 'A112233442C', 'Security guard'], ['Ibrahim Hassan', 'DEMO-003', '0734 567 803', '2011003', 'SHIF-7003', 'A112233443D', 'Guard supervisor'], ['Naomi Kiprop', 'DEMO-004', '0745 678 904', '2011004', 'SHIF-7004', 'A112233444E', 'Dog handler'], ['Stephen Oloo', 'DEMO-005', '0756 789 005', '2011005', 'SHIF-7005', 'A112233445F', 'Reliever guard'], ['Faith Wambui', 'DEMO-006', '0767 890 106', '2011006', 'SHIF-7006', 'A112233446G', 'Control room operator'], ['Brian Kimani', 'DEMO-007', '0778 901 207', '2011007', 'SHIF-7007', 'A112233447H', 'Night patrol guard'], ['Agnes Nyambura', 'DEMO-008', '0789 012 308', '2011008', 'SHIF-7008', 'A112233448J', 'Field officer']]
+    db.empDemo = [['Moses Odhiambo', 'DEMO-001', '0712 345 601', '2011001', 'SHIF-7001', 'A112233441B', 'Senior Security Officer'], ['Lydia Wanjala', 'DEMO-002', '0723 456 702', '2011002', 'SHIF-7002', 'A112233442C', 'Security Officer'], ['Ibrahim Hassan', 'DEMO-003', '0734 567 803', '2011003', 'SHIF-7003', 'A112233443D', 'Security Officer supervisor'], ['Naomi Kiprop', 'DEMO-004', '0745 678 904', '2011004', 'SHIF-7004', 'A112233444E', 'Dog handler'], ['Stephen Oloo', 'DEMO-005', '0756 789 005', '2011005', 'SHIF-7005', 'A112233445F', 'Reliever Security Officer'], ['Faith Wambui', 'DEMO-006', '0767 890 106', '2011006', 'SHIF-7006', 'A112233446G', 'Control room operator'], ['Brian Kimani', 'DEMO-007', '0778 901 207', '2011007', 'SHIF-7007', 'A112233447H', 'Night patrol Security Officer'], ['Agnes Nyambura', 'DEMO-008', '0789 012 308', '2011008', 'SHIF-7008', 'A112233448J', 'Field officer']]
       .map(x => ({ id: uid(), name: x[0], no: x[1], phone: x[2], nssf: x[3], shif: x[4], kra: x[5], des: x[6] }));
     save(); render(); toast('Demo names loaded');
   } else if (b.dataset.eact === 'undemo') { db.empDemo = []; save(); render(); toast('Demo names removed'); }
@@ -1996,19 +1996,19 @@ function dshTop(title) {
 }
 function shiftDash() {
   const v = state.shv === 'types' ? 'types' : 'changes', bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`, ed = can('edit'), demo = db.shiftDemo.length > 0;
-  const searchRow = `<div class="dsh-search"><label for="shq">SEARCH GUARD:</label><input id="shq" type="search" autocomplete="off" placeholder="Name, number, assignment or reason" value="${esc(state.q.shifts || '')}"><span class="muted" id="shcount"></span>` +
+  const searchRow = `<div class="dsh-search"><label for="shq">SEARCH SECURITY OFFICER:</label><input id="shq" type="search" autocomplete="off" placeholder="Name, number, assignment or reason" value="${esc(state.q.shifts || '')}"><span class="muted" id="shcount"></span>` +
     (ed ? bt('CHANGE SHIFT', 'data-shact="open"') : '') + (demo ? bt('REMOVE DEMO LIST', 'data-shdemo="off"') : bt('LOAD DEMO LIST', 'data-shdemo="on"')) + `</div>`;
   let body;
   if (v === 'types') {
     const gs = shiftGuards();
     body = `<div class="dsh-sec">TYPE OF SHIFTS</div><div class="sh-cards">` + SHIFTS.map(s => {
       const t = shTypes().find(x => x.name === s), list = gs.filter(g => shiftOf(g.id) === s);
-      return `<div class="sh-card ${s.toLowerCase()}"><div class="sh-title">${s.toUpperCase()} SHIFT</div><div class="sh-hours"><label>From<input type="time" data-sty="${s}" data-f="from" value="${t.from}"${ed ? '' : ' disabled'}></label><label>To<input type="time" data-sty="${s}" data-f="to" value="${t.to}"${ed ? '' : ' disabled'}></label></div><div class="sh-num">${list.length}<small>guard${list.length === 1 ? '' : 's'} on this shift</small></div><div class="sh-names">${list.map(g => esc(g.name)).join(', ') || '—'}</div></div>`;
-    }).join('') + `</div><p class="dsh-note">Set the hours of each shift to match your roster. To move a guard between Day and Night, open Shift changes + reasons and press Change shift.</p>` + searchRow +
-      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT GUARDS <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>GUARD</th><th>GUARD NO</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
+      return `<div class="sh-card ${s.toLowerCase()}"><div class="sh-title">${s.toUpperCase()} SHIFT</div><div class="sh-hours"><label>From<input type="time" data-sty="${s}" data-f="from" value="${t.from}"${ed ? '' : ' disabled'}></label><label>To<input type="time" data-sty="${s}" data-f="to" value="${t.to}"${ed ? '' : ' disabled'}></label></div><div class="sh-num">${list.length}<small>Security Officer${list.length === 1 ? '' : 's'} on this shift</small></div><div class="sh-names">${list.map(g => esc(g.name)).join(', ') || '—'}</div></div>`;
+    }).join('') + `</div><p class="dsh-note">Set the hours of each shift to match your roster. To move a Security Officer between Day and Night, open Shift changes + reasons and press Change shift.</p>` + searchRow +
+      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT SECURITY OFFICERS <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>SECURITY OFFICER</th><th>SECURITY OFFICER NO</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
   } else {
     body = `<div class="dsh-sec">SHIFT CHANGES + REASONS</div>` + searchRow +
-      `<div class="dsh-tbl tall wide"><table><thead><tr><th>DATE</th><th>GUARD</th><th>CHANGE</th><th>REASON (SUPERVISOR REPORT)</th><th>CHANGED BY</th></tr></thead><tbody id="shcb"></tbody></table></div>`;
+      `<div class="dsh-tbl tall wide"><table><thead><tr><th>DATE</th><th>SECURITY OFFICER</th><th>CHANGE</th><th>REASON (SUPERVISOR REPORT)</th><th>CHANGED BY</th></tr></thead><tbody id="shcb"></tbody></table></div>`;
   }
   return `<div class="dsh">${dshTop('SHIFT DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns">${bt('TYPE OF SHIFTS', 'data-shv="types"', v === 'types')}${bt('SHIFT CHANGES + REASONS', 'data-shv="changes"', v === 'changes')}</div>${body}</div>`;
 }
@@ -2024,12 +2024,12 @@ function drawShifts() {
   let shown = 0, total = all.length + db.shiftDemo.length;
   SHIFTS.forEach(s => {
     const gs = all.filter(g => shiftOf(g.id) === s && gMatch(g, q)), dm = db.shiftDemo.filter(x => x.shift === s && (!q || [x.name, x.no, x.assign].join(' ').toLowerCase().includes(q))); shown += gs.length + dm.length;
-    $('#shn' + s).textContent = '(' + (gs.length + dm.length) + ' guard' + (gs.length + dm.length === 1 ? '' : 's') + ')';
+    $('#shn' + s).textContent = '(' + (gs.length + dm.length) + ' Security Officer' + (gs.length + dm.length === 1 ? '' : 's') + ')';
     $('#shb' + s).innerHTML = (gs.length + dm.length) ? gs.map(g => `<tr><td class="l"><button type="button" class="lnk" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button></td><td>${esc(g.idno)}</td><td class="l">${esc(curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '—'))}</td><td>${pill(g.status)}</td><td>${fmtD(shiftSince(g.id))}</td></tr>`).join('') +
       dm.map(x => `<tr><td class="l">${esc(x.name)} <span class="pill info">Demo</span></td><td>${esc(x.no)}</td><td class="l">${esc(x.assign)}</td><td>${pill('Active')}</td><td>${fmtD(x.since)}</td></tr>`).join('')
-      : `<tr><td class="empty" colspan="5">${q ? 'No ' + s.toLowerCase() + ' shift guards match your search.' : 'No guards on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
+      : `<tr><td class="empty" colspan="5">${q ? 'No ' + s.toLowerCase() + ' shift Security Officers match your search.' : 'No Security Officers on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
   });
-  $('#shcount').textContent = q ? shown + ' of ' + total + ' guards' : total + ' guards';
+  $('#shcount').textContent = q ? shown + ' of ' + total + ' Security Officers' : total + ' Security Officers';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-shv],[data-shdemo]'); if (!b || !user) return;
@@ -2057,9 +2057,9 @@ const OPS = {
     { k: 'date', l: 'Date of visit', t: 'date', req: 1 }, { k: 'location', l: 'Site location', t: 'text' },
     { k: 'supervisor', l: 'Security supervisor on duty', t: 'text' },
     { k: 'repName', l: 'Client rep. contacted (name)', t: 'text' }, { k: 'repTitle', l: 'Client rep. contacted (title)', t: 'text' },
-    { k: 'guards', l: 'Guard force count', t: 'number' }],
+    { k: 'guards', l: 'Security Officer force count', t: 'number' }],
     cols: [['CLIENT NAME', r => r.client], ['SITE', r => r.site], ['TIME IN', r => r.timein], ['TIME OUT', r => r.timeout], ['VISITING MANAGER (NAME & TITLE)', r => [r.mgrName, r.mgrTitle].filter(Boolean).join(' — ')],
-      ['DATE OF VISIT', r => fmtD(r.date)], ['SITE LOCATION', r => r.location], ['SECURITY SUPERVISOR ON DUTY', r => r.supervisor], ['CLIENT REP. CONTACTED (NAME & TITLE)', r => [r.repName, r.repTitle].filter(Boolean).join(' — ')], ['GUARD FORCE COUNT', r => r.guards]] },
+      ['DATE OF VISIT', r => fmtD(r.date)], ['SITE LOCATION', r => r.location], ['SECURITY SUPERVISOR ON DUTY', r => r.supervisor], ['CLIENT REP. CONTACTED (NAME & TITLE)', r => [r.repName, r.repTitle].filter(Boolean).join(' — ')], ['SECURITY OFFICER FORCE COUNT', r => r.guards]] },
   risk: { btn: 'ON SITE SECURITY RISK', title: 'ON SITE SECURITY RISK', noun: 'risk', st: 1, f: [
     { k: 'date', l: 'Date noted', t: 'date', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 }, { k: 'level', l: 'Risk level', t: 'sel', o: OPS_PRI, req: 1 },
     { k: 'risk', l: 'Security risk', t: 'area', req: 1 }, { k: 'action', l: 'Recommended action', t: 'area' }] },
@@ -2069,8 +2069,8 @@ const OPS = {
   action: { btn: 'ACTION ITEMS', title: 'ACTION ITEMS', noun: 'action item', st: 1, f: [
     { k: 'date', l: 'Date raised', t: 'date', req: 1 }, { k: 'item', l: 'Action item', t: 'area', req: 1 }, { k: 'owner', l: 'Owner', t: 'text', req: 1 },
     { k: 'due', l: 'Due date', t: 'date', req: 1 }, { k: 'priority', l: 'Priority', t: 'sel', o: OPS_PRI.slice(0, 3) }] },
-  guard: { btn: 'SECURITY GUARD/AGENT CONCERNS &amp; FIELD FEEDBACK', title: 'SECURITY GUARD/AGENT CONCERNS & FIELD FEEDBACK', noun: 'guard concern', st: 1, f: [
-    { k: 'date', l: 'Date', t: 'date', req: 1 }, { k: 'person', l: 'Guard / agent', t: 'text', dl: 'opGuards', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites' },
+  guard: { btn: 'SECURITY OFFICER/AGENT CONCERNS &amp; FIELD FEEDBACK', title: 'SECURITY OFFICER/AGENT CONCERNS & FIELD FEEDBACK', noun: 'Security Officer concern', st: 1, f: [
+    { k: 'date', l: 'Date', t: 'date', req: 1 }, { k: 'person', l: 'Security Officer / agent', t: 'text', dl: 'opGuards', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites' },
     { k: 'kind', l: 'Type', t: 'sel', o: ['Concern', 'Field feedback', 'Suggestion'], req: 1 }, { k: 'details', l: 'Details', t: 'area', req: 1 }, { k: 'action', l: 'Action taken', t: 'area' }] }
 };
 const OPS_KEYS = Object.keys(OPS);
@@ -2130,7 +2130,7 @@ function signIn(u) {
   user = u; try { sessionStorage.setItem('csms_user', u.email); } catch (e) { }
   $('#login').hidden = true; $('#app').hidden = false;
   $('#uName').textContent = fullName(u); $('#uRole').textContent = u.dept || u.role; $('#avatar').textContent = u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-  $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management')).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy guard' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('');
+  $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management')).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('');
   route();
 }
 $('#loginForm').addEventListener('submit', e => {
