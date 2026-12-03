@@ -30,7 +30,8 @@ let user = null;
 const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager', isOps = () => user && user.dept === 'Operation manager';
-const allowed = k => k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const isField = () => user && user.dept === 'Field officer';
+const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -128,10 +129,11 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   cases: { title: 'Cases', sub: 'Active cases by forum, as plaintiff or defendant.', icon: '⚖' },
   ops: { title: 'Operations', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
   areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
+  salary: { title: 'Salary Withhold', sub: 'Salary withhold and salary cash payment requests.', icon: '▣' },
   shifts: { title: 'Shift', sub: 'Day and night shift Security Officers. Search a Security Officer or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
@@ -292,9 +294,9 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (!isField() && allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('salary') ? swBtn() : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
-  if (isOps()) btns = OPS_KEYS.map(k => btn(OPS[k].btn, `data-opsv="${k}"`)).join('');
+  if (isOps()) btns = OPS_KEYS.map(k => btn(OPS[k].btn, `data-opsv="${k}"`)).join('') + swBtn();
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
     '<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>',
@@ -1362,7 +1364,7 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview' && !$('#page [data-page="overview"]')) {
     const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
     if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
@@ -1378,6 +1380,7 @@ function render() {
   if (k === 'ops') drawOps();
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
+  if (k === 'salary') drawSalary();
   if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
   if (k === 'management' && state.mv === 'assign') drawAssign();
 }
@@ -2336,6 +2339,76 @@ document.addEventListener('click', async e => {
   } catch (err) { if (err.name !== 'AbortError') toast('PDF problem: ' + err.message); }
 });
 document.addEventListener('input', e => { if (e.target.closest('#cfForm')) { const r = $('#cfPdfActs'); if (r) r.hidden = true; casePdfOut = null; } });
+
+/* ---------- Salary withhold ---------- */
+const SW_REASONS = ['Deserter/Unauthorized absence, Alleged/confirmed sickness', 'Involved in an Incident e.g. theft, loss/damage of Company/client property etc.', 'Change of bank account', 'Final Dues including uniform Refund', 'Other reasons not mentioned Above'];
+const swList = () => db.salaryHolds || (db.salaryHolds = []);
+const swCanAdd = () => isField() || user.role === 'admin', swCanOk = () => isOps() || user.role === 'admin';
+const swSt = r => r.status || 'draft', SW_LBL = { draft: 'Not sent', pending: 'Waiting for approval', approved: 'Approved' };
+const swSee = () => swList().filter(r => swCanAdd() || (isOps() ? swSt(r) !== 'draft' : swSt(r) === 'approved'));
+function swBtn() {
+  const n = isOps() || user.role === 'admin' ? swList().filter(r => swSt(r) === 'pending').length : 0;
+  return `<button class="dsh-btn" data-page="salary">SALARY WITHHOLD${n ? ` <span aria-label="${n} waiting" style="display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#c62828;color:#fff">${n}</span>` : ''}</button>`;
+}
+function swReview(r, head) {
+  const kv = [['Name of Security Officer/Staff', r.name], ['Area', r.area], ['Officer designation', r.des], ['Requested by', r.by], ['Requester designation', r.reqDes], ['Date', fmtD(r.date)], ['Status', SW_LBL[swSt(r)]]];
+  const rows = SW_REASONS.map((t, i) => { const v = r.rows[i] || {}; return `<tr>${[v.tick ? '✔' : '', `${i + 1}. ${t}`, v.reason, v.from ? fmtD(v.from) : '', v.to ? fmtD(v.to) : '', v.days].map(x => `<td class="l" style="white-space:pre-line">${esc(x || '')}</td>`).join('')}</tr>`; }).join('');
+  const ok = swSt(r) === 'approved', foot = ok ? `<div class="dsh-sec">APPROVAL</div><p style="white-space:pre-line">Checked by: ${esc(r.checkedBy)}\nDate: ${fmtD(r.checkedDate)}\nGeneral comments: ${esc(r.comments || '-')}</p><div class="op-acts"><button type="button" class="btn" data-sw="back">Back</button></div>`
+    : swCanOk() && swSt(r) === 'pending' ? `<form id="swOk" autocomplete="off" data-id="${r.id}"><label class="cf-row">Checked by<input name="by" value="${esc(fullName(user))}" required></label><label class="cf-row">Date<input name="date" type="date" value="${today()}" required></label><label class="cf-row">General comments<textarea name="comments" rows="4"></textarea></label><div class="op-acts"><button type="button" class="btn" data-sw="back">Back</button><button type="submit" class="btn primary">Approve</button></div></form>`
+    : `<div class="op-acts"><button type="button" class="btn" data-sw="back">Back</button></div>`;
+  return `<div class="dsh">${head}<div class="panel">${kv.map(([l, v]) => `<p><b>${l}:</b> ${esc(v || '-')}</p>`).join('')}<div class="dsh-sec">REASON FOR SALARY WITHHOLD / SALARY CASH PAYMENT</div><div class="dsh-tbl tall wide"><table><thead><tr><th>TICK</th><th>REASON</th><th>SPECIFIC REASON</th><th>ON DUTY FROM</th><th>ON DUTY TO</th><th>DAYS WORKED</th></tr></thead><tbody>${rows}</tbody></table></div>${foot}</div></div>`;
+}
+function salaryPage() {
+  const head = `<div class="dsh-sec">SALARY WITHHOLD</div>`;
+  if (!state.sw) return `<div class="dsh">${head}` + (swCanAdd() ? '<div class="op-acts" style="justify-content:flex-start"><button type="button" class="btn primary" data-sw="add">+ Add Salary Withhold Request</button></div>' : '') +
+    `<div class="dsh-search"><label for="swq">SEARCH:</label><input id="swq" type="search" autocomplete="off" placeholder="Name, area, requested by, designation or date" value="${esc(state.swq || '')}"></div>` +
+    `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME OF SECURITY OFFICER/STAFF</th><th>AREA</th><th>REQUESTED BY</th><th>DESIGNATION</th><th>DATE</th><th>OFFICER DESIGNATION</th><th>REASON</th><th>STATUS</th></tr></thead><tbody id="swb"></tbody></table></div></div>`;
+  const found = swSee().find(x => x.id === state.sw);
+  if (found && (swSt(found) !== 'draft' || !swCanAdd())) return swReview(found, head);
+  if (!found && !swCanAdd()) { state.sw = null; return salaryPage(); }
+  const r = found || { by: fullName(user), reqDes: user.dept || user.role, date: today(), rows: [] };
+  const inp = (n, l, v, extra) => `<label>${l}<input name="${n}" value="${esc(v || '')}" ${extra || ''}></label>`;
+  return `<div class="dsh">${head}<div class="panel"><form id="swForm" autocomplete="off"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">` +
+    inp('name', 'Name of Security Officer/Staff', r.name, 'list="swNames" required') + inp('area', 'Area', r.area, 'list="swAreas" required') + inp('des', 'Officer designation', r.des, 'required') +
+    `</div><datalist id="swNames">${caseEmps().map(p => `<option value="${esc(p.name)}">`).join('')}</datalist><datalist id="swAreas">${db.areas.map(a => `<option value="${esc(a.name)}">`).join('')}</datalist>` +
+    `<div class="dsh-sec">REASON FOR SALARY WITHHOLD / SALARY CASH PAYMENT (Indicate by tick)</div><div style="overflow-x:auto"><table style="width:100%;min-width:760px;border-collapse:collapse"><thead><tr><th>Tick</th><th style="text-align:left">Reason</th><th>Specific Reason</th><th>On duty From</th><th>On duty To</th><th>DAYS Worked</th></tr></thead><tbody>` +
+    SW_REASONS.map((t, i) => { const v = r.rows[i] || {}, td = h => `<td style="border:1px solid #cfd7e4;padding:6px">${h}</td>`; return `<tr data-swrow="${i}">${td(`<input type="checkbox" name="t${i}" style="width:20px;height:20px"${v.tick ? ' checked' : ''}>`)}${td(`${i + 1}. ${t}`)}${td(`<textarea name="s${i}" rows="2" style="min-width:180px">${esc(v.reason || '')}</textarea>`)}${td(`<input type="date" name="f${i}" value="${esc(v.from || '')}">`)}${td(`<input type="date" name="o${i}" value="${esc(v.to || '')}">`)}${td(`<input type="number" min="0" name="d${i}" value="${esc(v.days || '')}" style="width:80px">`)}</tr>`; }).join('') +
+    `</tbody></table></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px">` + inp('by', 'Requested by', r.by, 'required') + inp('reqDes', 'Designation', r.reqDes, 'required') + inp('date', 'Date', r.date, 'type="date" required') +
+    `</div><div class="op-acts"><button type="button" class="btn" data-sw="back">Cancel</button><button type="submit" class="btn">Save</button><button type="submit" class="btn primary" value="send">Send for approval</button></div></form></div></div>`;
+}
+function drawSalary() {
+  if (!$('#swb')) return;
+  const q = (state.swq || '').trim().toLowerCase();
+  const rows = swSee().filter(r => !q || [r.name, r.area, r.by, r.reqDes, r.des, r.date, fmtD(r.date), SW_LBL[swSt(r)]].join(' ').toLowerCase().includes(q)).sort((a, b) => b.date.localeCompare(a.date));
+  $('#swb').innerHTML = rows.length ? rows.map(r => `<tr><td class="l"><button type="button" class="lnk" data-sw="${r.id}">${esc(r.name)}</button></td><td>${esc(r.area)}</td><td>${esc(r.by)}</td><td>${esc(r.reqDes || '-')}</td><td>${fmtD(r.date)}</td><td>${esc(r.des)}</td><td class="l" style="white-space:pre-line">${esc(r.rows.map((v, i) => v.tick ? (i + 1) + '. ' + (v.reason || SW_REASONS[i]) : '').filter(Boolean).join('\n'))}</td><td><button type="button" class="btn" data-sw="${r.id}">${SW_LBL[swSt(r)]}</button></td></tr>`).join('') : '<tr><td class="empty" colspan="8">No salary withhold requests found</td></tr>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sw]'); if (!b || !user || !allowed('salary')) return;
+  const a = b.dataset.sw; if (a === 'add' && !swCanAdd()) return; state.sw = a === 'back' ? null : a === 'add' ? 'new' : a; render(); window.scrollTo(0, 0);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'swq') { state.swq = t.value; return drawSalary(); }
+  const f = t.form; if (!f || f.id !== 'swForm') return;
+  if (t.name === 'name') { const p = caseEmps().find(x => x.name === t.value); if (p) f.elements.des.value = p.des || ''; }
+  if (/^[fo]\d$/.test(t.name)) { const i = t.name[1], a = f.elements['f' + i].value, z = f.elements['o' + i].value; f.elements['d' + i].value = a && z && z >= a ? Math.round((new Date(z) - new Date(a)) / 864e5) + 1 : ''; }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id === 'swOk') {
+    e.preventDefault(); if (!user || !swCanOk()) return;
+    const x = swList().find(r => r.id === e.target.dataset.id), q = e.target.elements; if (!x || swSt(x) !== 'pending') return;
+    Object.assign(x, { status: 'approved', checkedBy: q.by.value.trim(), checkedDate: q.date.value, comments: q.comments.value.trim() });
+    save(); state.sw = null; render(); return toast('Approved. HR Manager can now see it.');
+  }
+  if (e.target.id !== 'swForm') return; e.preventDefault(); if (!user || !swCanAdd()) return;
+  const send = e.submitter && e.submitter.value === 'send';
+  const f = e.target.elements, rows = SW_REASONS.map((t, i) => ({ tick: f['t' + i].checked, reason: f['s' + i].value.trim(), from: f['f' + i].value, to: f['o' + i].value, days: f['d' + i].value }));
+  if (!rows.some(r => r.tick)) return toast('Tick at least one reason');
+  if (rows.some(r => r.from && r.to && r.to < r.from)) return toast('"On duty To" cannot be before "From"');
+  let r = swList().find(x => x.id === state.sw); if (!r) swList().push(r = { id: 'sw' + Date.now() });
+  Object.assign(r, { name: e.target.querySelector('[name=name]').value.trim(), area: f.area.value.trim(), by: f.by.value.trim(), des: f.des.value.trim(), reqDes: f.reqDes.value.trim(), date: f.date.value, rows, status: send ? 'pending' : 'draft' });
+  save(); state.sw = null; render(); toast(send ? 'Sent to Operation Manager for approval' : 'Saved, not yet sent');
+});
 
 /* ---------- Sign in / out ---------- */
 let dept = 'Administration', pending = null;
