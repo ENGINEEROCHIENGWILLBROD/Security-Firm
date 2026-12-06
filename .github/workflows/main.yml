@@ -99,6 +99,11 @@ jobs:
           mkdir _site
           cp $WEB_FILES _site/
           touch _site/.nojekyll
+          # Stamp this build so open apps can tell a newer version is online
+          V="${{ github.run_number }}-${GITHUB_SHA::7}"
+          sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$V';/" _site/script.js
+          grep -q "APP_VERSION = '$V'" _site/script.js || { echo "::error::Could not stamp the version"; exit 1; }
+          echo "{\"v\":\"$V\"}" > _site/version.json
 
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -108,7 +113,7 @@ jobs:
         id: deploy
         uses: actions/deploy-pages@v4
 
-  # 3. Windows portable app
+  # 3. Windows installer (installs once, adds the desktop icon; later updates arrive by themselves)
   windows:
     name: Build Windows app
     needs: check
@@ -125,11 +130,11 @@ jobs:
 
       - run: npm install
 
-      - run: npx electron-builder --win portable --publish never
+      - run: npx electron-builder --win nsis --publish never
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Crest-CSMS-Windows
+          name: Crest-CSMS-Windows-Installer
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 30
