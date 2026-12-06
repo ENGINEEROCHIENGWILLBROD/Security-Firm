@@ -523,3 +523,12 @@ td.acts{text-align:center}
 .upd-dots i{width:16px;height:16px;border-radius:50%;background:#3F5A82;animation:updb 1.2s infinite ease-in-out both}
 .upd-dots i:nth-child(2){animation-delay:.2s}.upd-dots i:nth-child(3){animation-delay:.4s}
 @keyframes updb{0%,80%,100%{transform:scale(.4);opacity:.4}40%{transform:scale(1);opacity:1}}
+
+/* Use the whole window: no white top bar, no gaps */
+.topbar{display:none!important}
+html,body{background:var(--sg-panel)}
+.main-area{min-height:100vh}
+.content{margin:0;border:0;padding:12px 18px;min-height:calc(100vh - 28px)}
+.footer{background:var(--sg-panel);padding:5px 18px;border:0}
+.dsh-card-btn{background:transparent;border:0;padding:0;box-shadow:none;border-radius:0;color:inherit}
+@media(max-width:760px){.content{margin:0;padding:10px}}
