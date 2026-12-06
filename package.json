@@ -10,7 +10,7 @@
     "appId": "com.crest.csms",
     "productName": "Crest CSMS",
     "files": ["main.js", "package.json"],
-    "win": { "target": "nsis", "icon": "icon.png", "artifactName": "Crest-CSMS-Setup-${version}.exe" },
+    "win": { "target": "nsis", "icon": "icon.png", "artifactName": "Install-Crest-CSMS.exe" },
     "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Crest CSMS", "runAfterFinish": true, "deleteAppDataOnUninstall": false }
   }
 }
