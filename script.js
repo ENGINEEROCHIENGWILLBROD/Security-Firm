@@ -19,25 +19,25 @@ const KEY = 'csms_phase2';
 const USERS = [
   { email: 'admin@crest.demo', pass: 'admin123', name: 'Admin Demo', role: 'admin', dept: 'Administration' },
   { email: 'supervisor@crest.demo', pass: 'super123', name: 'Supervisor Demo', role: 'supervisor', dept: 'Area Supervisor' },
-  { email: 'guard@crest.demo', pass: 'guard123', name: 'Security Officer Demo', role: 'guard', dept: 'Senior Security Officer (in charge)' },
   { email: 'hr@crest.demo', pass: 'hr12345', name: 'HR Demo', role: 'supervisor', dept: 'HR Manager' },
   { email: 'store@crest.demo', pass: 'store123', name: 'Store Demo', role: 'staff', dept: 'Store officer' },
   { email: 'field@crest.demo', pass: 'field123', name: 'Field Demo', role: 'supervisor', dept: 'Field officer' },
-  { email: 'accounts@crest.demo', pass: 'acc12345', name: 'Accounts Demo', role: 'staff', dept: 'Accountant' },
-  { email: 'finance@crest.demo', pass: 'fin12345', name: 'Finance Demo', role: 'supervisor', dept: 'Finance Manager' },
+  { email: 'accounts@crest.demo', pass: 'acc12345', name: 'Accounts Demo', role: 'staff', dept: 'Accounts and Finance' },
   { email: 'ops@crest.demo', pass: 'ops12345', name: 'Operations Demo', role: 'supervisor', dept: 'Operation manager' }
 ];
 /* ---------- Departments (Management portal) ---------- */
-const DEPTS = ['Senior Security Officer (in charge)', 'Area Supervisor', 'Field officer', 'Operation manager', 'General manager', 'Store officer', 'Accountant', 'HR Manager', 'Finance Manager', 'Administration Manager', 'Control Room Supervisor', 'Training Manager', 'Compliance Officer', 'ICT Manager'];
+const DEPTS = ['Area Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager'];
+/* Old designations on saved accounts are renamed to the new ones when the app loads */
+const DESIG_RENAME = { 'Accountant': 'Accounts and Finance', 'Finance Manager': 'Accounts and Finance', 'Control Room Supervisor': 'Control Room' };
 const LOGIN_DEPTS = ['Administration'].concat(DEPTS);
-const ROLE_OF = { 'Senior Security Officer (in charge)': 'guard', 'Senior security guard (in charge)': 'guard', 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'General manager': 'supervisor', 'Store officer': 'staff', 'Accountant': 'staff', 'HR Manager': 'supervisor', 'Finance Manager': 'supervisor', 'Administration Manager': 'supervisor', 'Control Room Supervisor': 'supervisor', 'Training Manager': 'supervisor', 'Compliance Officer': 'staff', 'ICT Manager': 'supervisor' };
+const ROLE_OF = { 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor' };
 const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 'Rev.', 'Pastor', 'Sheikh', 'Capt.', 'Maj.', 'Col.', 'Lt.', 'Gen.', 'Amb.', 'Adv.', 'Sir', 'Madam'];
 let user = null;
 const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager', isOps = () => user && user.dept === 'Operation manager';
 const isField = () => user && user.dept === 'Field officer';
-const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || ['Accountant', 'Finance Manager'].includes(user.dept) || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -162,7 +162,7 @@ function inPeriod(t) {
   const d = trDates(t); if (!d.startDate && !d.endDate) return false;
   const a = d.startDate || d.endDate, b = d.endDate || d.startDate; return (!e || a <= e) && (!f || b >= f);
 }
-function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); ensureRecurring(); ensureUniformStock(); syncSessions();
+function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); db.staff.forEach(s => { if (DESIG_RENAME[s.designation]) s.designation = DESIG_RENAME[s.designation]; }); ensureRecurring(); ensureUniformStock(); syncSessions();
   db.clients.forEach(c => { if (Array.isArray(c.guardIds)) return; const ss = db.sites.filter(x => x.clientId === c.id); c.names = c.names || [c.name]; c.assignment = c.assignment || (ss[0] ? ss[0].name : ''); c.areaId = c.areaId || '';
     c.guardIds = db.guards.filter(g => g.status !== 'Terminated' && ss.some(x => x.id === g.siteId)).map(g => g.id);
     c.guardIds.forEach(gid => { if (!db.gassign.some(r => r.guardId === gid && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', from: String((db.guards.find(g => g.id === gid) || {}).created || '').slice(0, 10) || today(), to: '', by: 'System' }); }); }); db.deployment.forEach(d => { if (!d.assignType) d.assignType = 'Permanent'; });
@@ -2346,7 +2346,7 @@ document.addEventListener('input', e => { if (e.target.closest('#cfForm')) { con
 const SW_REASONS = ['Deserter/Unauthorized absence, Alleged/confirmed sickness', 'Involved in an Incident e.g. theft, loss/damage of Company/client property etc.', 'Change of bank account', 'Final Dues including uniform Refund', 'Other reasons not mentioned Above'];
 const swList = () => db.salaryHolds || (db.salaryHolds = []);
 const swCanAdd = () => isField() || user.role === 'admin', swCanOk = () => isOps() || user.role === 'admin';
-const swCanHr = () => isHR() || user.role === 'admin', swIsAcc = () => user && ['Accountant', 'Finance Manager'].includes(user.dept), swCanAct = () => swIsAcc() || user.role === 'admin';
+const swCanHr = () => isHR() || user.role === 'admin', swIsAcc = () => user && user.dept === 'Accounts and Finance', swCanAct = () => swIsAcc() || user.role === 'admin';
 const swSt = r => r.status || 'draft', SW_LBL = { draft: 'Not sent', pending: 'Waiting for Operation Manager', approved: 'Waiting for HR approval', hrApproved: 'Approved, waiting for Accounts', rejected: 'Not approved', actioned: 'Actioned' };
 const swMine = r => (swSt(r) === 'pending' && isOps()) ? 'Waiting for approval' : (swSt(r) === 'approved' && isHR()) ? 'Waiting for your approval' : (swSt(r) === 'hrApproved' && swIsAcc()) ? 'Waiting for your action' : SW_LBL[swSt(r)];
 const swSee = () => swList().filter(r => { const t = swSt(r); return swCanAdd() || (isOps() ? t !== 'draft' : isHR() ? !['draft', 'pending'].includes(t) : swIsAcc() && ['hrApproved', 'actioned'].includes(t)); });
