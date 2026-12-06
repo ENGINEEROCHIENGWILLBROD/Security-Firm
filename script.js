@@ -133,7 +133,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
   assignments: { title: 'Assignments', sub: 'Every client assignment with the Security Officers and shifts on it.', icon: '☷' },
   cases: { title: 'Cases', sub: 'Active cases by forum, as plaintiff or defendant.', icon: '⚖' },
-  ops: { title: 'Operations', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
+  ops: { title: 'Management Client & Risk Assessment Form', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
   areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
   salary: { title: 'Salary Withhold', sub: 'Salary withhold and salary cash payment requests.', icon: '▣' },
   shifts: { title: 'Shift', sub: 'Day and night shift Security Officers. Search a Security Officer or use Change shift.', icon: '◐' },
@@ -302,7 +302,7 @@ function dash(extra) {
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (!isField() && allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('salary') ? swBtn() : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
-  if (isOps()) btns = OPS_KEYS.map(k => btn(OPS[k].btn, `data-opsv="${k}"`)).join('') + swBtn();
+  if (isOps()) btns = swBtn() + btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
     '<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>',
@@ -2110,7 +2110,9 @@ const OPS = {
 const OPS_KEYS = Object.keys(OPS);
 const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
 function opsPage() {
-  const v = OPS[state.opv] ? state.opv : 'visit', c = OPS[v], bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  const TITLE = 'MANAGEMENT CLIENT & RISK ASSESSMENT FORM';
+  if (!OPS[state.opv]) return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns op-tabs">${OPS_KEYS.map(k => `<button class="dsh-btn" data-opsv="${k}">${OPS[k].btn}</button>`).join('')}</div></div>`;
+  const v = state.opv, c = OPS[v], bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const fld = f => {
     const val = f.t === 'date' ? today() : f.def === 'user' ? esc(fullName(user)) : '', req = f.req ? ' required' : '', ls = f.dl ? ` list="${f.dl}" autocomplete="off"` : '';
     const inp = f.t === 'area' ? `<textarea name="${f.k}" rows="3"${req}></textarea>` : f.t === 'sel' ? `<span class="selbox"><select name="${f.k}"${req}><option value="">Select…</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select></span>` : `<input type="${f.t}" name="${f.k}" value="${val}"${req}${ls}${f.t === 'number' ? ' min="0"' : ''}>`;
@@ -2119,14 +2121,14 @@ function opsPage() {
   const dls = `<datalist id="opClients">${db.clients.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opSites">${db.sites.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opGuards">${db.guards.map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>`;
   const form = state.opAdd ? `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form${c.h ? ' op-h' : ''}">${c.f.map(fld).join('')}</div><div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">${c.done || 'Save ' + c.noun}</button></div></form></div>` : '';
   const heads = (c.cols ? c.cols.map(x => x[0]) : c.f.map(f => f.l.toUpperCase())).concat(c.st ? ['STATUS'] : [], can('delete') ? [''] : []);
-  return `<div class="dsh">${dshTop('OPERATIONS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+  return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-opsv="home">← BACK</button></div>` +
     `<div class="dsh-btns op-tabs">${OPS_KEYS.map(k => bt(OPS[k].btn, `data-opsv="${k}"`, k === v)).join('')}</div>` +
     `<div class="dsh-sec">${esc(c.title)}</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search ${c.noun} records" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><span class="muted" id="opcount"></span>${bt(state.opAdd ? 'CLOSE FORM' : c.add || '+ ADD ' + c.noun.toUpperCase(), 'data-opact="' + (state.opAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
     `<div class="dsh-tbl tall wide"><table><thead><tr><th>${heads.join('</th><th>')}</th></tr></thead><tbody id="opb"></tbody></table></div></div>`;
 }
 function drawOps() {
-  if (!$('#opb')) return;
-  const v = OPS[state.opv] ? state.opv : 'visit', c = OPS[v], q = (state.q.ops || '').trim().toLowerCase(), all = opsRows(v), t = today();
+  if (!$('#opb') || !OPS[state.opv]) return;
+  const v = state.opv, c = OPS[v], q = (state.q.ops || '').trim().toLowerCase(), all = opsRows(v), t = today();
   const rows = all.filter(r => !q || c.f.map(f => r[f.k]).concat(r.status).join(' ').toLowerCase().includes(q)), cols = (c.cols ? c.cols.length : c.f.length) + (c.st ? 1 : 0) + (can('delete') ? 1 : 0);
   $('#opcount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' record' + (all.length === 1 ? '' : 's');
   $('#opb').innerHTML = rows.length ? rows.map(r => '<tr>' + (c.cols ? c.cols.map(x => `<td>${esc(x[1](r) || '') || '—'}</td>`) : c.f.map(f => {
@@ -2138,7 +2140,7 @@ function drawOps() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-opsv],[data-opact],[data-opdel]'); if (!b || !user) return;
-  if (b.dataset.opsv) { state.opv = b.dataset.opsv; state.opAdd = false; state.q.ops = ''; if (state.page === 'ops') render(); else if (location.hash.slice(1) === 'ops') route(); else location.hash = 'ops'; return; }
+  if (b.dataset.opsv) { state.opv = b.dataset.opsv === 'home' ? '' : b.dataset.opsv; state.opAdd = false; state.q.ops = ''; if (state.page === 'ops') render(); else if (location.hash.slice(1) === 'ops') route(); else location.hash = 'ops'; return; }
   if (b.dataset.opact === 'search') drawOps(); else if (b.dataset.opact === 'add') { state.opAdd = true; render(); } else if (b.dataset.opact === 'cancel') { state.opAdd = false; render(); }
   else if (b.dataset.opdel && can('delete') && confirm('Delete this record?')) { db.opsRec = db.opsRec.filter(r => r.id !== b.dataset.opdel); save(); drawOps(); toast('Record deleted'); }
 });
