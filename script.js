@@ -2119,7 +2119,7 @@ function auditForm(dls) {
 function auditCard(r) {
   const ck = (cur, o) => `<span class="aud-ro">${cur === o ? '&#9745;' : '&#9744;'} ${o}</span>`;
   const sel = `<span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span>`;
-  const head = `<div class="aud-head"><span><b>Date:</b> ${esc(fmtD(r.date))} &nbsp; <b>Site:</b> ${esc(r.site || '—')} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}</span><span class="aud-acts">${sel}${can('delete') ? `<button type="button" class="btn" data-opdel="${r.id}">Delete</button>` : ''}</span></div>`;
+  const head = `<div class="aud-head"><span><b>Date:</b> ${esc(fmtD(r.date))} &nbsp; <b>Site:</b> ${esc(r.site || '—')} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}</span><span class="aud-acts">${sel}${opsCanDel() ? `<button type="button" class="btn" data-opdel="${r.id}">Delete</button>` : ''}</span></div>`;
   const body = Array.isArray(r.items) ? r.items.map(x => `<tr><td class="l">${esc(x.item)}</td><td class="l">${AUD_STATUS.map(o => ck(x.status, o)).join('<br>')}</td><td class="l aud-row">${AUD_LEVEL.map(o => ck(x.level, o)).join(' ')}</td><td class="l">${esc(x.notes || '') || '—'}</td></tr>`).join('')
     : `<tr><td class="l">${esc(r.risk || '—')}</td><td class="l">—</td><td class="l">${esc(r.level || '—')}</td><td class="l">${esc(r.action || '—')}</td></tr>`;
   return `<div class="aud-card">${head}<div class="aud-wrap"><table class="aud ro">${audHead}<tbody>${body}</tbody></table></div></div>`;
@@ -2135,7 +2135,7 @@ function actionForm(dls) {
 }
 function actionCard(r) {
   const t = today(), sel = `<span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span>`;
-  const head = `<div class="aud-head"><span><b>Date filed:</b> ${esc(fmtD(r.date))} &nbsp; <b>Client / Site:</b> ${esc(r.client || '—')} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}${r.owner ? ' &nbsp; <b>Owner:</b> ' + esc(r.owner) : ''}</span><span class="aud-acts">${sel}<button type="button" class="btn" data-opspdf="make" data-opsk="${esc(opsClientOf(r).toLowerCase())}">PDF</button>${can('delete') ? `<button type="button" class="btn" data-opdel="${r.id}">Delete</button>` : ''}</span></div>`;
+  const head = `<div class="aud-head"><span><b>Date filed:</b> ${esc(fmtD(r.date))} &nbsp; <b>Client / Site:</b> ${esc(r.client || '—')} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}${r.owner ? ' &nbsp; <b>Owner:</b> ' + esc(r.owner) : ''}</span><span class="aud-acts">${sel}<button type="button" class="btn" data-opspdf="make" data-opsk="${esc(opsClientOf(r).toLowerCase())}">PDF</button>${opsCanDel() ? `<button type="button" class="btn" data-opdel="${r.id}">Delete</button>` : ''}</span></div>`;
   const acts = Array.isArray(r.actions) ? r.actions : [{ text: r.item, target: r.due }];
   const arows = acts.map((a, i) => `<tr><td>${i + 1}</td><td class="l">${esc(a.text || '') || '—'}</td><td${a.target && a.target < t && r.status !== 'Closed' ? ' class="lv-red"' : ''}>${a.target ? esc(fmtD(a.target)) : '—'}</td></tr>`).join('');
   const sign = Array.isArray(r.signs) ? `<div class="aud-title" style="margin:8px 10px 4px">Official Sign-Off</div><div class="aud-wrap"><table class="aud ro"><thead><tr><th>Sign-Off Role</th><th>Name (Print)</th><th>Signature</th><th>Date</th></tr></thead><tbody>${r.signs.map(x => `<tr><td class="l">${esc(x.role)}</td><td class="l">${esc(x.name || '') || '—'}</td><td>${x.sig ? `<img class="sig-img" src="${x.sig}" alt="Signature">` : '<span class="sigline"></span>'}</td><td>${esc(fmtD(x.date))}</td></tr>`).join('')}</tbody></table></div>` : '';
@@ -2156,6 +2156,7 @@ document.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('[data-actadd]')) { const tb = $('#actRows'); if (tb) tb.insertAdjacentHTML('beforeend', actRow(tb.rows.length + 1)); }
 });
 /* ---- Management Client & Risk Assessment Form: filled forms by client (sections 1 to 5) and PDF ---- */
+const opsCanDel = () => !!user;
 const OPS_NUM = { visit: 1, risk: 2, client: 3, guard: 4, action: 5 };
 const opsNewest = (a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created));
 const opsClientOf = r => {
@@ -2195,8 +2196,8 @@ function opsSecHtml(t, r) {
   return h;
 }
 function opsPackCard(p) {
-  const secs = OPS_KEYS.map(t => `<div class="aud-title ops-st">${OPS_NUM[t]}. ${esc(OPS[t].title)}</div><div class="ops-sec">${opsSecHtml(t, p.recs[t][0])}</div>`).join('');
-  return `<div class="aud-card ops-pack"><div class="aud-head"><span><b>Client:</b> ${esc(p.name)}${p.assignment ? ' &nbsp; <b>Assignment:</b> ' + esc(p.assignment) : ''}</span><span class="aud-acts"><button type="button" class="btn primary" data-opspdf="make" data-opsk="${esc(p.key)}">PDF</button></span></div>${secs}</div>`;
+  const secs = OPS_KEYS.map(t => `<div class="aud-title ops-st"><span>${OPS_NUM[t]}. ${esc(OPS[t].title)}</span>${p.recs[t][0] ? `<button type="button" class="btn sm danger" data-opdel="${p.recs[t][0].id}">Delete</button>` : ''}</div><div class="ops-sec">${opsSecHtml(t, p.recs[t][0])}</div>`).join('');
+  return `<div class="aud-card ops-pack"><div class="aud-head"><span><b>Client:</b> ${esc(p.name)}${p.assignment ? ' &nbsp; <b>Assignment:</b> ' + esc(p.assignment) : ''}</span><span class="aud-acts"><button type="button" class="btn primary" data-opspdf="make" data-opsk="${esc(p.key)}">PDF</button><button type="button" class="btn danger" data-opdelc="${esc(p.key)}">Delete</button></span></div>${secs}</div>`;
 }
 function drawOpsHome() {
   const el = $('#ophb'); if (!el) return;
@@ -2222,7 +2223,21 @@ function opsPackPdf(p) {
   });
   return { name: 'client-risk-assessment-' + p.key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') + '-' + today() + '.pdf', blob: doc.build() };
 }
-let opsOut = null;
+let opsOut = null, opsDelIds = null;
+const opsPwOk = pw => { const em = String(user && user.email || '').toLowerCase(); return !!em && (USERS.some(x => x.email === em && x.pass === pw) || db.staff.some(x => String(x.email).toLowerCase() === em && x.pass === pw)); };
+function opsAskDelete(ids, what) {
+  if (!ids.length) return toast('Nothing to delete');
+  opsDelIds = ids;
+  $('#sCard').innerHTML = `<h2>Delete ${esc(what)}?</h2><p class="muted">This cannot be undone. Type your login password to confirm.</p><form id="opPwForm" autocomplete="off"><label>Your login password<input type="password" name="pw" autocomplete="current-password" required></label><p class="err" id="opPwErr" role="alert"></p><div class="form-acts"><button type="button" class="btn" data-sact="close">Cancel</button><button type="submit" class="btn danger">Delete</button></div></form>`;
+  $('#sModal').hidden = false; const i = $('#opPwForm input'); if (i) i.focus();
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'opPwForm') return; e.preventDefault();
+  const pw = String(new FormData(e.target).get('pw') || '');
+  if (!opsPwOk(pw)) { $('#opPwErr').textContent = 'Wrong password. Nothing was deleted.'; return; }
+  const ids = opsDelIds || []; opsDelIds = null; db.opsRec = db.opsRec.filter(r => !ids.includes(r.id)); save();
+  $('#sModal').hidden = true; drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
+});
 function opsPdfShow(name, saved) {
   const k = String(name).trim().toLowerCase(), p = opsPacks().find(x => x.key === k); if (!p) return toast('Nothing filled for this client yet');
   try { opsOut = opsPackPdf(p); } catch (err) { return toast('Could not generate the PDF: ' + err.message); }
@@ -2240,7 +2255,7 @@ const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b
 function opsPage() {
   const TITLE = 'MANAGEMENT CLIENT & RISK ASSESSMENT FORM';
   if (!OPS[state.opv]) return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns op-tabs">${OPS_KEYS.map(k => `<button class="dsh-btn" data-opsv="${k}">${OPS[k].btn}</button>`).join('')}</div>` +
-    `<div class="dsh-sec">FILLED FORMS</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search by client name or assignment" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><span class="muted" id="opcount"></span></div><div id="ophb" class="aud-list"></div></div>`;
+    `<div class="dsh-sec">FILLED FORMS</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search by client name or assignment" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><button type="button" class="dsh-btn" data-opdelall="1">DELETE ALL</button><span class="muted" id="opcount"></span></div><div id="ophb" class="aud-list"></div></div>`;
   const v = state.opv, c = OPS[v], bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const fld = f => {
     if (f.t === 'tick') return `<div class="op-wide tickrow"><b>${f.l}:</b>${f.o.map(o => `<label class="aud-chk"><input type="checkbox" name="${f.k}" value="${o}" data-aud="1"><span>${o}</span></label>`).join('')}</div>`;
@@ -2250,7 +2265,7 @@ function opsPage() {
   };
   const dls = `<datalist id="opClients">${db.clients.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opSites">${db.sites.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opGuards">${db.guards.map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>`;
   const form = state.opAdd && v === 'risk' ? auditForm(dls) : state.opAdd && v === 'action' ? actionForm(dls) : state.opAdd ? `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form${c.h ? ' op-h' : ''}">${c.f.map(fld).join('')}</div><div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">${c.done || 'Save ' + c.noun}</button></div></form></div>` : '';
-  const heads = (c.cols ? c.cols.map(x => x[0]) : c.f.map(f => f.l.toUpperCase())).concat(c.st ? ['STATUS'] : [], can('delete') ? [''] : []);
+  const heads = (c.cols ? c.cols.map(x => x[0]) : c.f.map(f => f.l.toUpperCase())).concat(c.st ? ['STATUS'] : [], opsCanDel() ? [''] : []);
   return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-opsv="home">← BACK</button></div>` +
     `<div class="dsh-btns op-tabs">${OPS_KEYS.map(k => bt(OPS[k].btn, `data-opsv="${k}"`, k === v)).join('')}</div>` +
     `<div class="dsh-sec">${esc(c.title)}</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search ${c.noun} records" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><span class="muted" id="opcount"></span>${bt(state.opAdd ? 'CLOSE FORM' : c.add || '+ ADD ' + c.noun.toUpperCase(), 'data-opact="' + (state.opAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
@@ -2272,7 +2287,7 @@ function drawOps() {
     $('#opb').innerHTML = ar.length ? ar.map(auditCard).join('') : `<p class="empty">${q ? 'No audits match your search.' : 'No audits yet. Press + ADD AUDIT to start.'}</p>`;
     return;
   }
-  const rows = all.filter(r => !q || c.f.map(f => r[f.k]).concat(r.status).join(' ').toLowerCase().includes(q)), cols = (c.cols ? c.cols.length : c.f.length) + (c.st ? 1 : 0) + (can('delete') ? 1 : 0);
+  const rows = all.filter(r => !q || c.f.map(f => r[f.k]).concat(r.status).join(' ').toLowerCase().includes(q)), cols = (c.cols ? c.cols.length : c.f.length) + (c.st ? 1 : 0) + (opsCanDel() ? 1 : 0);
   $('#opcount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' record' + (all.length === 1 ? '' : 's');
   $('#opb').innerHTML = rows.length ? rows.map(r => '<tr>' + (c.cols ? c.cols.map(x => `<td>${esc(x[1](r) || '') || '—'}</td>`) : c.f.map(f => {
     const x = r[f.k] || ''; let cell = f.t === 'date' ? fmtD(x) : esc(x);
@@ -2280,13 +2295,15 @@ function drawOps() {
     if (f.t === 'tick') return `<td class="l">${f.o.map(o => `<span class="aud-ro">${x === o ? '&#9745;' : '&#9744;'} ${o}</span>`).join(' ')}</td>`;
     if (f.k === 'level' || f.k === 'priority') return `<td>${pill(x)}</td>`;
     return `<td class="${f.t === 'area' ? 'l' : ''}">${cell || '—'}</td>`;
-  })).join('') + (c.st ? `<td><span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td>` : '') + (can('delete') ? `<td><button type="button" class="btn" data-opdel="${r.id}">Delete</button></td>` : '') + '</tr>').join('') : `<tr><td class="empty" colspan="${cols}">${q ? 'No records match your search.' : 'No records yet. Press + ADD ' + c.noun.toUpperCase() + ' to start.'}</td></tr>`;
+  })).join('') + (c.st ? `<td><span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td>` : '') + (opsCanDel() ? `<td><button type="button" class="btn" data-opdel="${r.id}">Delete</button></td>` : '') + '</tr>').join('') : `<tr><td class="empty" colspan="${cols}">${q ? 'No records match your search.' : 'No records yet. Press + ADD ' + c.noun.toUpperCase() + ' to start.'}</td></tr>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-opsv],[data-opact],[data-opdel]'); if (!b || !user) return;
+  const b = e.target.closest('[data-opsv],[data-opact],[data-opdel],[data-opdelc],[data-opdelall]'); if (!b || !user) return;
+  if (b.dataset.opdelall) return opsAskDelete(db.opsRec.map(r => r.id), 'ALL forms under Management Client & Risk Assessment Form (' + db.opsRec.length + ' entries)');
+  if (b.dataset.opdelc) { const pk = opsPacks().find(x => x.key === b.dataset.opdelc); return pk && opsAskDelete(OPS_KEYS.reduce((a, t) => a.concat(pk.recs[t].map(r => r.id)), []), 'all forms of ' + pk.name); }
+  if (b.dataset.opdel && opsCanDel()) { const r = db.opsRec.find(x => x.id === b.dataset.opdel); return r && opsAskDelete([r.id], 'this ' + (OPS[r.type] ? OPS[r.type].noun : 'record') + (opsClientOf(r) ? ' (' + opsClientOf(r) + ')' : '')); }
   if (b.dataset.opsv) { state.opv = b.dataset.opsv === 'home' ? '' : b.dataset.opsv; state.opAdd = false; state.q.ops = ''; if (state.page === 'ops') render(); else if (location.hash.slice(1) === 'ops') route(); else location.hash = 'ops'; return; }
   if (b.dataset.opact === 'search') drawOps(); else if (b.dataset.opact === 'add') { state.opAdd = true; render(); } else if (b.dataset.opact === 'cancel') { state.opAdd = false; render(); }
-  else if (b.dataset.opdel && can('delete') && confirm('Delete this record?')) { db.opsRec = db.opsRec.filter(r => r.id !== b.dataset.opdel); save(); drawOps(); toast('Record deleted'); }
 });
 document.addEventListener('change', e => { const t = e.target; if (!t.matches || !t.matches('input[data-aud]') || !t.checked) return; t.closest('td,.tickrow').querySelectorAll('input[data-aud]').forEach(x => { if (x !== t) x.checked = false; }); });
 document.addEventListener('input', e => { if (e.target.id === 'opq') { state.q.ops = e.target.value; drawOps(); } });
