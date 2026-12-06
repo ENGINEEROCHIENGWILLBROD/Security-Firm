@@ -561,3 +561,7 @@ html,body{background:var(--sg-panel)}
 @media print{.aud-acts{display:none}.aud-wrap{overflow:visible}.aud{min-width:0}}
 
 .tickrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:13px}.tickrow .aud-chk{margin:0}
+
+canvas.sig{display:block;width:100%;max-width:320px;height:90px;border:1px dashed #8a93a0;background:#fff;touch-action:none;cursor:crosshair;margin-bottom:4px}
+.sig-img{max-width:200px;max-height:70px;background:#fff}
+.aud td input[type=date],.aud td input[type=text]{width:100%}
