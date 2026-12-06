@@ -532,3 +532,11 @@ html,body{background:var(--sg-panel)}
 .footer{background:var(--sg-panel);padding:5px 18px;border:0}
 .dsh-card-btn{background:transparent;border:0;padding:0;box-shadow:none;border-radius:0;color:inherit}
 @media(max-width:760px){.content{margin:0;padding:10px}}
+
+/* Letterhead on printed pages (PDFs get it from script.js) */
+.print-letterhead{display:none}
+@page{@bottom-right{content:counter(page) " | Page";font:11px Georgia,serif}}
+@media print{
+.print-letterhead{display:block;width:100%;height:auto;margin:0 0 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.dsh-logo,.dsh-addr,.print-head img,.rpt-head img,.print-head strong,.rpt-head strong{display:none!important}
+}
