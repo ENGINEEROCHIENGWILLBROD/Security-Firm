@@ -559,3 +559,5 @@ html,body{background:var(--sg-panel)}
 .aud-acts{display:flex;gap:8px;align-items:center}
 .aud-card .aud-wrap{border:0}
 @media print{.aud-acts{display:none}.aud-wrap{overflow:visible}.aud{min-width:0}}
+
+.tickrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:13px}.tickrow .aud-chk{margin:0}

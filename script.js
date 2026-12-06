@@ -2096,15 +2096,17 @@ const OPS = {
       ['DATE OF VISIT', r => fmtD(r.date)], ['SITE LOCATION', r => r.location], ['SECURITY SUPERVISOR ON DUTY', r => r.supervisor], ['CLIENT REP. CONTACTED (NAME & TITLE)', r => [r.repName, r.repTitle].filter(Boolean).join(' — ')], ['SECURITY OFFICER FORCE COUNT', r => r.guards]] },
   risk: { btn: 'ON SITE SECURITY RISK &amp; OPERATIONAL COMPLIANCE AUDIT', title: 'ON SITE SECURITY RISK & OPERATIONAL COMPLIANCE AUDIT', noun: 'audit', add: '+ ADD AUDIT', st: 1, audit: 1, f: [
     { k: 'date', l: 'Date noted', t: 'date', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 }] },
-  client: { btn: 'CLIENT FEEDBACK &amp; CONCERN', title: 'CLIENT FEEDBACK & CONCERN', noun: 'client feedback', st: 1, f: [
-    { k: 'date', l: 'Date', t: 'date', req: 1 }, { k: 'client', l: 'Client', t: 'text', dl: 'opClients', req: 1 }, { k: 'contact', l: 'Contact person', t: 'text' },
-    { k: 'kind', l: 'Type', t: 'sel', o: ['Feedback', 'Concern', 'Complaint', 'Compliment'], req: 1 }, { k: 'details', l: 'Details', t: 'area', req: 1 }, { k: 'action', l: 'Action taken', t: 'area' }] },
+  client: { btn: 'CLIENT FEEDBACK &amp; CONCERN', title: 'CLIENT FEEDBACK & CONCERNS', noun: 'client feedback', st: 1, f: [
+    { k: 'date', l: 'Date', t: 'date', req: 1 }, { k: 'client', l: 'Client', t: 'text', dl: 'opClients', req: 1 },
+    { k: 'satisfaction', l: 'Client Satisfaction', t: 'tick', o: ['Excellent', 'Good', 'Satisfactory', 'Unsatisfactory'] },
+    { k: 'details', l: 'Specific Concerns / Feedback Raised by Client', t: 'area', rows: 6, req: 1 }] },
   action: { btn: 'ACTION ITEMS', title: 'ACTION ITEMS', noun: 'action item', st: 1, f: [
     { k: 'date', l: 'Date raised', t: 'date', req: 1 }, { k: 'item', l: 'Action item', t: 'area', req: 1 }, { k: 'owner', l: 'Owner', t: 'text', req: 1 },
     { k: 'due', l: 'Due date', t: 'date', req: 1 }, { k: 'priority', l: 'Priority', t: 'sel', o: OPS_PRI.slice(0, 3) }] },
   guard: { btn: 'SECURITY OFFICER/AGENT CONCERNS &amp; FIELD FEEDBACK', title: 'SECURITY OFFICER/AGENT CONCERNS & FIELD FEEDBACK', noun: 'Security Officer concern', st: 1, f: [
     { k: 'date', l: 'Date', t: 'date', req: 1 }, { k: 'person', l: 'Security Officer / agent', t: 'text', dl: 'opGuards', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites' },
-    { k: 'kind', l: 'Type', t: 'sel', o: ['Concern', 'Field feedback', 'Suggestion'], req: 1 }, { k: 'details', l: 'Details', t: 'area', req: 1 }, { k: 'action', l: 'Action taken', t: 'area' }] }
+    { k: 'morale', l: 'Guard Morale & Site Conditions', t: 'tick', o: ['High', 'Normal', 'Requires Attention'] },
+    { k: 'details', l: 'Issues Raised by Security Staff (Equipment, Client Requests, Shift Hazard, Facilities)', t: 'area', rows: 6, req: 1 }] }
 };
 const OPS_KEYS = Object.keys(OPS);
 const AUDIT_ITEMS = ['Guards Turnout, Uniform & PPE Compliance', 'Access Control, Occurrence Book & Visitor Logs', 'Perimeter Security, Lighting & CCTV Coverage', 'Emergency Equipment & First Aid Readiness', 'Guard Welfare, Shift Fatigue & Communications'], AUD_STATUS = ['Satisfactory', 'Needs Improvement'], AUD_LEVEL = ['Low', 'Med', 'High'];
@@ -2130,8 +2132,9 @@ function opsPage() {
   if (!OPS[state.opv]) return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns op-tabs">${OPS_KEYS.map(k => `<button class="dsh-btn" data-opsv="${k}">${OPS[k].btn}</button>`).join('')}</div></div>`;
   const v = state.opv, c = OPS[v], bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const fld = f => {
+    if (f.t === 'tick') return `<div class="op-wide tickrow"><b>${f.l}:</b>${f.o.map(o => `<label class="aud-chk"><input type="checkbox" name="${f.k}" value="${o}" data-aud="1"><span>${o}</span></label>`).join('')}</div>`;
     const val = f.t === 'date' ? today() : f.def === 'user' ? esc(fullName(user)) : '', req = f.req ? ' required' : '', ls = f.dl ? ` list="${f.dl}" autocomplete="off"` : '';
-    const inp = f.t === 'area' ? `<textarea name="${f.k}" rows="3"${req}></textarea>` : f.t === 'sel' ? `<span class="selbox"><select name="${f.k}"${req}><option value="">Select…</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select></span>` : `<input type="${f.t}" name="${f.k}" value="${val}"${req}${ls}${f.t === 'number' ? ' min="0"' : ''}>`;
+    const inp = f.t === 'area' ? `<textarea name="${f.k}" rows="${f.rows || 3}"${req}></textarea>` : f.t === 'sel' ? `<span class="selbox"><select name="${f.k}"${req}><option value="">Select…</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select></span>` : `<input type="${f.t}" name="${f.k}" value="${val}"${req}${ls}${f.t === 'number' ? ' min="0"' : ''}>`;
     return `<label class="${f.t === 'area' ? 'op-wide' : ''}">${f.l}${inp}</label>`;
   };
   const dls = `<datalist id="opClients">${db.clients.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opSites">${db.sites.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opGuards">${db.guards.map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>`;
@@ -2156,6 +2159,7 @@ function drawOps() {
   $('#opb').innerHTML = rows.length ? rows.map(r => '<tr>' + (c.cols ? c.cols.map(x => `<td>${esc(x[1](r) || '') || '—'}</td>`) : c.f.map(f => {
     const x = r[f.k] || ''; let cell = f.t === 'date' ? fmtD(x) : esc(x);
     if (v === 'action' && f.k === 'due' && r.status !== 'Closed' && x && x < t) return `<td class="lv-red">${cell}</td>`;
+    if (f.t === 'tick') return `<td class="l">${f.o.map(o => `<span class="aud-ro">${x === o ? '&#9745;' : '&#9744;'} ${o}</span>`).join(' ')}</td>`;
     if (f.k === 'level' || f.k === 'priority') return `<td>${pill(x)}</td>`;
     return `<td class="${f.t === 'area' ? 'l' : ''}">${cell || '—'}</td>`;
   })).join('') + (c.st ? `<td><span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></td>` : '') + (can('delete') ? `<td><button type="button" class="btn" data-opdel="${r.id}">Delete</button></td>` : '') + '</tr>').join('') : `<tr><td class="empty" colspan="${cols}">${q ? 'No records match your search.' : 'No records yet. Press + ADD ' + c.noun.toUpperCase() + ' to start.'}</td></tr>`;
@@ -2166,7 +2170,7 @@ document.addEventListener('click', e => {
   if (b.dataset.opact === 'search') drawOps(); else if (b.dataset.opact === 'add') { state.opAdd = true; render(); } else if (b.dataset.opact === 'cancel') { state.opAdd = false; render(); }
   else if (b.dataset.opdel && can('delete') && confirm('Delete this record?')) { db.opsRec = db.opsRec.filter(r => r.id !== b.dataset.opdel); save(); drawOps(); toast('Record deleted'); }
 });
-document.addEventListener('change', e => { const t = e.target; if (!t.matches || !t.matches('input[data-aud]') || !t.checked) return; t.closest('td').querySelectorAll('input[data-aud]').forEach(x => { if (x !== t) x.checked = false; }); });
+document.addEventListener('change', e => { const t = e.target; if (!t.matches || !t.matches('input[data-aud]') || !t.checked) return; t.closest('td,.tickrow').querySelectorAll('input[data-aud]').forEach(x => { if (x !== t) x.checked = false; }); });
 document.addEventListener('input', e => { if (e.target.id === 'opq') { state.q.ops = e.target.value; drawOps(); } });
 document.addEventListener('change', e => {
   const t = e.target; if (!t.dataset || !t.dataset.opst || !can('edit')) return;
