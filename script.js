@@ -2518,3 +2518,40 @@ drawDepts();
 let saved = null; try { saved = sessionStorage.getItem('csms_user'); } catch (e) { }
 const su = USERS.find(u => u.email === saved) || (() => { const s = db.staff.find(x => x.email === saved && !x.mustChange && x.status !== 'Resigned'); return s ? toUser(s) : null; })();
 if (su) signIn(su);
+
+/* ---------- App updates: banner, Update button, three-dot "Updating" screen ---------- */
+const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number here */
+(function appUpdater() {
+  if (APP_VERSION === 'dev' || !/^https?:$/.test(location.protocol)) return;
+  let shown = false;
+  const bar = document.createElement('div');
+  bar.id = 'updBar'; bar.hidden = true; bar.setAttribute('role', 'status');
+  bar.innerHTML = '<span>A new version is available. The update takes about 30 seconds and you will be signed out; your data is kept.</span><button class="btn" id="updNow" type="button">Update</button><button class="btn" id="updLater" type="button">Later</button>';
+  const ov = document.createElement('div');
+  ov.id = 'updScreen'; ov.hidden = true;
+  ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><p>Please wait. Do not close the app.</p></div>';
+  document.body.append(bar, ov);
+  async function check() {
+    if (shown) return;
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      const j = await r.json();
+      if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; }
+    } catch (e) { /* offline: try again later */ }
+  }
+  async function applyUpdate() {
+    bar.hidden = true; ov.hidden = false;
+    const t0 = Date.now();
+    try { sessionStorage.removeItem('csms_user'); } catch (e) { } /* sign out only; records in localStorage are untouched */
+    try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); } catch (e) { }
+    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
+    await Promise.all(['./', 'index.html', 'style.css', 'script.js', 'sw.js', 'manifest.json'].map(f => fetch(f, { cache: 'reload' }).catch(() => { })));
+    setTimeout(() => { location.href = location.pathname; }, Math.max(0, 4000 - (Date.now() - t0)));
+  }
+  document.addEventListener('click', e => {
+    if (e.target.id === 'updNow') applyUpdate();
+    else if (e.target.id === 'updLater') { bar.hidden = true; setTimeout(() => { shown = false; }, 10 * 60 * 1000); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  setTimeout(check, 4000); setInterval(check, 60000);
+})();

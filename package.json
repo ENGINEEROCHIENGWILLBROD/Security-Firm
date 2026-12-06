@@ -1,6 +1,6 @@
 {
   "name": "crest-csms",
-  "version": "18.1.0",
+  "version": "19.0.0",
   "description": "Crest Security Management System",
   "author": "Crest Security Services Ltd.",
   "main": "main.js",
@@ -9,7 +9,8 @@
   "build": {
     "appId": "com.crest.csms",
     "productName": "Crest CSMS",
-    "files": ["main.js","index.html","style.css","script.js","*.png","manifest.json"],
-    "win": { "target": "portable", "icon": "icon.png", "artifactName": "Crest-CSMS-${version}.exe" }
+    "files": ["main.js", "package.json"],
+    "win": { "target": "nsis", "icon": "icon.png", "artifactName": "Crest-CSMS-Setup-${version}.exe" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Crest CSMS", "runAfterFinish": true, "deleteAppDataOnUninstall": false }
   }
 }
