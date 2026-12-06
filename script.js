@@ -37,7 +37,7 @@ const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager', isOps = () => user && user.dept === 'Operation manager';
 const isField = () => user && user.dept === 'Field officer';
-const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -133,6 +133,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
   assignments: { title: 'Assignments', sub: 'Every client assignment with the Security Officers and shifts on it.', icon: '☷' },
   cases: { title: 'Cases', sub: 'Active cases by forum, as plaintiff or defendant.', icon: '⚖' },
+  cof: { title: 'Client Confirmation of Order Form', sub: 'Fill the client order confirmation or print a blank form.', icon: '☰' },
   ops: { title: 'Management Client & Risk Assessment Form', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
   areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
   salary: { title: 'Salary Withhold', sub: 'Salary withhold and salary cash payment requests.', icon: '▣' },
@@ -143,7 +144,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -300,9 +301,9 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (!isField() && allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('salary') ? swBtn() : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (!isField() && allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('salary') ? swBtn() : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
-  if (isOps()) btns = swBtn() + btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"');
+  if (isOps()) btns = swBtn() + btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
     '<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>',
@@ -1370,7 +1371,7 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview' && !$('#page [data-page="overview"]')) {
     const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
     if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
@@ -1386,6 +1387,7 @@ function render() {
   if (k === 'employees') drawEmp();
   if (k === 'leave' && state.lv === 'setup') drawLeaves();
   if (k === 'ops') drawOps();
+  if (k === 'cof') drawCof();
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'salary') drawSalary();
@@ -2223,11 +2225,11 @@ function opsPackPdf(p) {
   });
   return { name: 'client-risk-assessment-' + p.key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') + '-' + today() + '.pdf', blob: doc.build() };
 }
-let opsOut = null, opsDelIds = null;
+let opsOut = null, opsDelIds = null, opsDelCol = 'opsRec';
 const opsPwOk = pw => { const em = String(user && user.email || '').toLowerCase(); return !!em && (USERS.some(x => x.email === em && x.pass === pw) || db.staff.some(x => String(x.email).toLowerCase() === em && x.pass === pw)); };
-function opsAskDelete(ids, what) {
+function opsAskDelete(ids, what, col) {
   if (!ids.length) return toast('Nothing to delete');
-  opsDelIds = ids;
+  opsDelIds = ids; opsDelCol = col || 'opsRec';
   $('#sCard').innerHTML = `<h2>Delete ${esc(what)}?</h2><p class="muted">This cannot be undone. Type your login password to confirm.</p><form id="opPwForm" autocomplete="off"><label>Your login password<input type="password" name="pw" autocomplete="current-password" required></label><p class="err" id="opPwErr" role="alert"></p><div class="form-acts"><button type="button" class="btn" data-sact="close">Cancel</button><button type="submit" class="btn danger">Delete</button></div></form>`;
   $('#sModal').hidden = false; const i = $('#opPwForm input'); if (i) i.focus();
 }
@@ -2235,8 +2237,8 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'opPwForm') return; e.preventDefault();
   const pw = String(new FormData(e.target).get('pw') || '');
   if (!opsPwOk(pw)) { $('#opPwErr').textContent = 'Wrong password. Nothing was deleted.'; return; }
-  const ids = opsDelIds || []; opsDelIds = null; db.opsRec = db.opsRec.filter(r => !ids.includes(r.id)); save();
-  $('#sModal').hidden = true; drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
+  const ids = opsDelIds || [], col = opsDelCol; opsDelIds = null; opsDelCol = 'opsRec'; db[col] = db[col].filter(r => !ids.includes(r.id)); save();
+  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
 });
 function opsPdfShow(name, saved) {
   const k = String(name).trim().toLowerCase(), p = opsPacks().find(x => x.key === k); if (!p) return toast('Nothing filled for this client yet');
@@ -2250,6 +2252,112 @@ document.addEventListener('click', async e => {
   const a = b.dataset.opspdf; if (a === 'make') return opsPdfShow(b.dataset.opsk);
   if (!opsOut) return;
   try { await pdfAct(a, opsOut); } catch (err) { if (err && err.name !== 'AbortError') toast('Could not share the PDF'); }
+});
+/* ---- Client Confirmation of Order Form: fill, search, PDF, blank form ---- */
+const F_ = (k, l, o) => Object.assign({ k, l }, o || {});
+const COF = [
+  { n: '1.', h: 'NAME OF CLIENT', rows: [[F_('name', 'Name of client', { p: '', req: 1, dl: 'cofClients', w: 60 })]] },
+  { n: '2.', ft: 'POSTAL ADDRESS', rows: [[F_('pobox', 'P.O. Box', { w: 14 }), F_('postal', 'Postal Code', { w: 14 }), F_('city', 'City', { w: 14 })]] },
+  { n: '3.', h: 'PHYSICAL ADDRESS OF CLIENT: [Give details of Street/Road and Plot No.]', rows: [[F_('address', 'Physical address (street / road and plot no.)', { p: '', t: 'area', lines: 2, w: 70 })]] },
+  { n: '4.', ft: 'TEL / FAX / EMAIL', rows: [[F_('tel', 'TEL', { w: 14 }), F_('fax', 'FAX', { w: 14 }), F_('email', 'EMAIL ADDRESS', { w: 18 })]] },
+  { n: '5.', h: 'IF A COMPANY OR FIRM - DETAILS OF COMPANY', rows: [
+    [F_('regno', 'a. Certificate of Incorporation/Registration No', { w: 22, nt: '(Attach copy)' })],
+    [F_('pin', 'b. P.I.N Number', { w: 14 }), F_('vat', 'V.A.T Number', { w: 14, nt: '(Attach copies)' })],
+    [F_('d1', 'Director / Manager 1 (name)', { p: 'c. Names of Directors/Managers', w: 22 }), F_('d1id', 'Director / Manager 1 (I.D No.)', { p: 'I.D No.', w: 14 })],
+    [F_('d2', 'Director / Manager 2 (name)', { p: '', w: 22 }), F_('d2id', 'Director / Manager 2 (I.D No.)', { p: 'I.D No.', w: 14 })],
+    [F_('d3', 'Director / Manager 3 (name)', { p: '', w: 22 }), F_('d3id', 'Director / Manager 3 (I.D No.)', { p: 'I.D No.', w: 14 })],
+    [F_('sh', 'd. Names of Major Shareholders/Partners', { t: 'area', lines: 3, w: 70 })],
+    [F_('nature', 'e. Nature of Business', { w: 22 }), F_('pubpriv', 'Private or Public', { t: 'sel', o: ['Private', 'Public'], w: 12 })],
+    [F_('cp1', 'f. Contact Persons (Managing Director / General Manager / Senior Partner)', { p: 'f. Contact Persons: (Managing Director/General Manager/Senior Partner)', w: 24 })],
+    [F_('cp2', 'Contact person (Accounts)', { p: '(Accounts)', w: 24 })]] },
+  { n: '6.', h: 'IF INDIVIDUAL', rows: [[F_('idno', 'I.D Number', { w: 16 }), F_('pin2', 'P.I.N No.', { w: 16 })]] },
+  { n: '8.', h: 'CREDIT DETAILS (IF ANY)', rows: [[F_('bank', 'Name and Address of Bankers', { w: 40 })], [F_('credit', 'Amount of Credit Requested: Kshs.', { w: 16, nt: 'per month' })]] },
+  { h: 'Name & Signature of Client or Person Authorized to sign on Behalf of Client', sign: 1, rows: [[F_('signer', 'Name (print)', { p: 'Name', w: 40 })]] },
+  { h: 'PAYMENT ENCLOSED', tail: 'and commence with the installation', rows: [
+    [F_('equip', 'EQUIPMENT: KSHS.', { w: 16 })], [F_('rent', 'MONTHLY RENTAL: KSHS.', { w: 16 })], [F_('dep', 'DEPOSIT: KSHS.', { w: 16 })], [F_('cck', 'ANNUAL CCK LICENSE FEE (VAT EXEMPT): KSHS.', { w: 16 })], [F_('oth', 'OTHERS: KSHS.', { w: 16 })],
+    [F_('paid', 'Please accept our payment of KSHS', { raw: 1, w: 14, nt: '(VAT INCL)' }), F_('chq', 'CHQ NO.', { w: 14 })]] },
+  { h: '', rows: [[F_('bal', 'Payable balance upon completion KSHS.', { w: 16, nt: '(VAT INCL.)' })]] }
+];
+const COF_FIELDS = COF.reduce((a, b) => a.concat([].concat(...b.rows)), []);
+function cofText(r) { return [r.name, r.area, fmtD(r.date), r.by].concat(COF_FIELDS.map(f => r[f.k])).join(' ').toLowerCase(); }
+function cofForm() {
+  const inp = f => f.t === 'area' ? `<textarea name="${f.k}" rows="${f.lines || 2}"></textarea>` : f.t === 'sel' ? `<span class="selbox"><select name="${f.k}"><option value="">Select…</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select></span>` : `<input type="text" name="${f.k}"${f.req ? ' required' : ''}${f.dl ? ` list="${f.dl}" autocomplete="off"` : ''}${f.k === 'name' ? ' id="cofName"' : ''}>`;
+  const area = db.areas.length ? `<span class="selbox"><select name="area" id="cofArea"><option value="">Select area…</option>${db.areas.map(a => `<option>${esc(a.name)}</option>`).join('')}</select></span>` : `<input type="text" name="area" id="cofArea" autocomplete="off">`;
+  const blocks = COF.map(b => `<div class="aud-title">${b.n ? b.n + ' ' : ''}${esc(b.h || b.ft || 'Details')}</div><div class="op-form">${[].concat(...b.rows).map(f => `<label class="${f.t === 'area' ? 'op-wide' : ''}">${esc(f.l)}${inp(f)}</label>`).join('')}</div>`).join('');
+  return `<div class="panel"><form id="cofForm" autocomplete="off"><datalist id="cofClients">${db.clients.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
+    `<div class="op-form op-h"><label>Date filed<input type="text" value="${esc(fmtD(today()))}" readonly></label><label>Area${area}</label></div>${blocks}` +
+    `<p class="muted">Signature and official stamp are done by hand on the printed copy. The date is set automatically.</p><div class="op-acts"><button type="button" class="btn" data-cofact="cancel">Cancel</button><button class="btn primary" type="submit">Save form</button></div></form></div>`;
+}
+function cofCard(r) {
+  const kv = COF.map(b => { const it = [].concat(...b.rows).filter(f => String(r[f.k] || '').trim()); return it.length ? `<div class="aud-title ops-st"><span>${b.n ? b.n + ' ' : ''}${esc(b.h || b.ft || 'Details')}</span></div><div class="ops-kv">${it.map(f => `<p><b>${esc(f.l)}</b><br>${esc(r[f.k])}</p>`).join('')}</div>` : ''; }).join('');
+  return `<div class="aud-card"><div class="aud-head"><span><b>Client:</b> ${esc(r.name)} &nbsp; <b>Area:</b> ${esc(r.area || '—')} &nbsp; <b>Date filed:</b> ${esc(fmtD(r.date))} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}</span><span class="aud-acts"><button type="button" class="btn primary" data-cofpdf="${r.id}">PDF</button><button type="button" class="btn danger" data-cofdel="${r.id}">Delete</button></span></div>${kv}</div>`;
+}
+function cofPage() {
+  const bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  return `<div class="dsh">${dshTop('CLIENT CONFIRMATION OF ORDER FORM')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-btns op-tabs">${bt('FILL FORM', 'data-cofact="fill"', state.cofAdd)}${bt('GENERATE FORM', 'data-cofact="gen"')}</div>${state.cofAdd ? cofForm() : ''}` +
+    `<div class="dsh-sec">FILLED FORMS</div><div class="dsh-search"><label for="cofq">SEARCH:</label><input id="cofq" type="search" autocomplete="off" placeholder="Search by client name or area" value="${esc(state.q.cof || '')}"><button type="button" class="dsh-btn" data-cofact="search">SEARCH</button><span class="muted" id="cofcount"></span></div><div id="cofb" class="aud-list"></div></div>`;
+}
+function drawCof() {
+  const el = $('#cofb'); if (!el) return;
+  const q = (state.q.cof || '').trim().toLowerCase(), all = db.cofRec.slice().sort((a, b) => String(b.created).localeCompare(String(a.created))), ar = all.filter(r => !q || cofText(r).includes(q));
+  $('#cofcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' form' + (all.length === 1 ? '' : 's');
+  el.innerHTML = ar.length ? ar.map(cofCard).join('') : `<p class="empty">${q ? 'No forms match your search.' : 'Nothing filled yet. Press FILL FORM to start.'}</p>`;
+}
+function cofPdf(r) {
+  const blank = !r; r = r || {}; const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  const sz = 9, G = { size: sz, gap: 3 }, line = (n, l) => '_'.repeat(n || l);
+  doc.rule(); doc.text('CLIENT CONFIRMATION OF ORDER FORM', { size: 13, bold: true, gap: 2 });
+  doc.text('Please accept our confirmation of order for Installation of an Alarm System as per your quotation', { size: sz, gap: 2 });
+  doc.text('TO BE COMPLETED BY THE CLIENT (IN BLOCK LETTERS)', { size: sz, bold: true, gap: 2 });
+  COF.forEach(b => {
+    doc.ensure(60);
+    if (b.h) doc.text((b.n ? b.n + ' ' : '') + b.h + (b.sign ? ':' : ''), { size: sz, bold: true, gap: 1 });
+    b.rows.forEach((row, ri) => {
+      const f0 = row[0];
+      if (f0.t === 'area') {
+        const lab = f0.p !== undefined ? f0.p : f0.l; if (lab) doc.text(lab + ':', { size: sz, gap: 1 });
+        const v = String(r[f0.k] || '').trim(), n = f0.lines || 2; doc.text(v || line(f0.w, 70), { size: sz, gap: 1.5 });
+        for (let i = v ? v.split('\n').length : 1; i < n; i++) doc.text(line(f0.w, 70), { size: sz, gap: 1.5 });
+        return;
+      }
+      const txt = row.map(f => { const pl = f.p !== undefined ? f.p : f.l, v = String(r[f.k] || '').trim(); return (pl ? pl + (/[.:]$/.test(pl) || f.raw ? ' ' : ': ') : '') + (v || line(f.w, row.length === 1 ? 50 : 18)) + (f.nt ? ' ' + f.nt : ''); }).join('     ');
+      doc.text((!b.h && b.n && ri === 0 ? b.n + '  ' : '') + txt, { size: sz, gap: 1.5 });
+    });
+    if (b.sign) { doc.text('Signature: ' + '_'.repeat(40), { size: sz, gap: 4 }); doc.text('Date: ' + (blank ? '_'.repeat(20) : fmtD(r.date || today())) + '          Official Stamp: ' + '_'.repeat(28), { size: sz, gap: 3 }); }
+    if (b.tail) doc.text(b.tail, { size: sz, gap: 3 });
+  });
+  const slug = blank ? 'blank' : String(r.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + r.date;
+  return { name: 'client-confirmation-of-order-' + slug + '.pdf', blob: doc.build() };
+}
+function cofShowPdf(out, title, msg) {
+  opsOut = out;
+  $('#sCard').innerHTML = `<h2>${esc(title)}</h2><p class="muted">${esc(msg)}</p><div class="form-acts"><button type="button" class="btn primary" data-opspdf="print">Open / Print PDF</button><button type="button" class="btn" data-opspdf="save">Save PDF</button><button type="button" class="btn" data-opspdf="share">Share</button><button type="button" class="btn" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cofact],[data-cofpdf],[data-cofdel]'); if (!b || !user) return;
+  const a = b.dataset.cofact;
+  try {
+    if (a === 'fill') { state.cofAdd = !state.cofAdd; render(); }
+    else if (a === 'cancel') { state.cofAdd = false; render(); }
+    else if (a === 'search') drawCof();
+    else if (a === 'gen') cofShowPdf(cofPdf(null), 'Blank form ready', 'Print it, then the client fills it in by hand. You can also save or share the PDF.');
+    else if (b.dataset.cofpdf) { const r = db.cofRec.find(x => x.id === b.dataset.cofpdf); if (r) cofShowPdf(cofPdf(r), 'PDF ready', 'The filled form for ' + r.name + ' is ready. Print it, then the client signs and stamps it by hand.'); }
+    else if (b.dataset.cofdel) { const r = db.cofRec.find(x => x.id === b.dataset.cofdel); if (r) opsAskDelete([r.id], 'the form for ' + r.name, 'cofRec'); }
+  } catch (err) { toast('Could not generate the PDF: ' + err.message); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'cofq') { state.q.cof = e.target.value; drawCof(); }
+  if (e.target.id === 'cofName') { const v = e.target.value.trim().toLowerCase(), c = db.clients.find(x => String(x.name).trim().toLowerCase() === v), ar = c && db.areas.find(x => x.id === c.areaId), el = $('#cofArea'); if (ar && el && !el.value) el.value = ar.name; }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'cofForm') return; e.preventDefault();
+  const f = new FormData(e.target), rec = { id: uid(), created: new Date().toISOString(), by: user.name, date: today(), area: String(f.get('area') || '').trim() };
+  COF_FIELDS.forEach(x => { rec[x.k] = String(f.get(x.k) || '').trim(); });
+  if (!rec.name) return toast('Enter the name of the client');
+  db.cofRec.push(rec); save(); state.cofAdd = false; render(); toast('Saved');
+  try { cofShowPdf(cofPdf(rec), 'Saved. PDF ready', 'The filled form for ' + rec.name + ' is ready. Print it, then the client signs and stamps it by hand.'); } catch (err) { toast('Could not generate the PDF: ' + err.message); }
 });
 const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
 function opsPage() {
