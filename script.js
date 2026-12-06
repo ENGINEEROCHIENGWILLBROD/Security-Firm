@@ -2106,7 +2106,7 @@ const OPS = {
     { k: 'morale', l: 'Guard Morale & Site Conditions', t: 'tick', o: ['High', 'Normal', 'Requires Attention'] },
     { k: 'details', l: 'Issues Raised by Security Staff (Equipment, Client Requests, Shift Hazard, Facilities)', t: 'area', rows: 6, req: 1 }] }
 };
-const OPS_KEYS = Object.keys(OPS);
+const OPS_KEYS = ['visit', 'risk', 'client', 'guard', 'action'];
 const AUDIT_ITEMS = ['Guards Turnout, Uniform & PPE Compliance', 'Access Control, Occurrence Book & Visitor Logs', 'Perimeter Security, Lighting & CCTV Coverage', 'Emergency Equipment & First Aid Readiness', 'Guard Welfare, Shift Fatigue & Communications'], AUD_STATUS = ['Satisfactory', 'Needs Improvement'], AUD_LEVEL = ['Low', 'Med', 'High'];
 const audHead = '<thead><tr><th>Audit / Risk Item Evaluated</th><th>Status / Rating</th><th>Risk / Defect Level</th><th>Observed Findings &amp; Corrective Action</th></tr></thead>';
 function auditForm(dls) {
@@ -2127,18 +2127,18 @@ function auditCard(r) {
 const SIGN_ROLES = ['Visiting Manager', 'Client Representative'];
 const actRow = n => `<tr><td>${n}</td><td><textarea name="act" rows="2" placeholder="Action required (corrective / preventive)"${n === 1 ? ' required' : ''}></textarea></td><td><input type="date" name="tgt" min="${today()}" data-cal="1" aria-label="Target date"></td></tr>`;
 function actionForm(dls) {
-  const sg = SIGN_ROLES.map((r, i) => `<tr><td class="l"><b>${r}</b><input type="hidden" name="srole" value="${r}"></td><td><input type="text" name="sname" placeholder="Name (print)" autocomplete="off"></td><td><canvas class="sig" width="320" height="90" aria-label="Signature of ${r}"></canvas><button type="button" class="btn sm" data-sigclear="1">Clear</button></td><td>${esc(fmtD(today()))}<br><small class="muted">set automatically</small></td></tr>`).join('');
-  return `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form op-h"><label>Date filed<input type="text" value="${esc(fmtD(today()))}" readonly></label><label>Client / Site<input type="text" name="client" list="opClients" autocomplete="off"></label></div>` +
+  const sg = SIGN_ROLES.map((r, i) => `<tr><td class="l"><b>${r}</b><input type="hidden" name="srole" value="${r}"></td><td><input type="text" name="sname" placeholder="Name (print)" autocomplete="off"></td><td><span class="sigline"></span><small class="muted">signed by hand on the printed copy</small></td><td>${esc(fmtD(today()))}<br><small class="muted">set automatically</small></td></tr>`).join('');
+  return `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form op-h"><label>Date filed<input type="text" value="${esc(fmtD(today()))}" readonly></label><label>Client / Site<input type="text" name="client" list="opClients" autocomplete="off" required></label></div>` +
     `<div class="aud-title">ACTION ITEMS &amp; OFFICIAL SIGN OFF</div><div class="aud-title" style="margin-top:6px">Key Corrective Actions</div><div class="aud-wrap"><table class="aud"><thead><tr><th>#</th><th>Action Required (Corrective / Preventive)</th><th>Target Date</th></tr></thead><tbody id="actRows">${actRow(1)}${actRow(2)}</tbody></table></div><div class="op-acts" style="justify-content:flex-start"><button type="button" class="btn" data-actadd="1">+ Add another action</button></div>` +
     `<div class="aud-title">Official Sign-Off</div><div class="aud-wrap"><table class="aud"><thead><tr><th>Sign-Off Role</th><th>Name (Print)</th><th>Signature</th><th>Date</th></tr></thead><tbody>${sg}</tbody></table></div>` +
     `<div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></form></div>`;
 }
 function actionCard(r) {
   const t = today(), sel = `<span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span>`;
-  const head = `<div class="aud-head"><span><b>Date filed:</b> ${esc(fmtD(r.date))} &nbsp; <b>Client / Site:</b> ${esc(r.client || '—')} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}${r.owner ? ' &nbsp; <b>Owner:</b> ' + esc(r.owner) : ''}</span><span class="aud-acts">${sel}${can('delete') ? `<button type="button" class="btn" data-opdel="${r.id}">Delete</button>` : ''}</span></div>`;
+  const head = `<div class="aud-head"><span><b>Date filed:</b> ${esc(fmtD(r.date))} &nbsp; <b>Client / Site:</b> ${esc(r.client || '—')} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}${r.owner ? ' &nbsp; <b>Owner:</b> ' + esc(r.owner) : ''}</span><span class="aud-acts">${sel}<button type="button" class="btn" data-opspdf="make" data-opsk="${esc(opsClientOf(r).toLowerCase())}">PDF</button>${can('delete') ? `<button type="button" class="btn" data-opdel="${r.id}">Delete</button>` : ''}</span></div>`;
   const acts = Array.isArray(r.actions) ? r.actions : [{ text: r.item, target: r.due }];
   const arows = acts.map((a, i) => `<tr><td>${i + 1}</td><td class="l">${esc(a.text || '') || '—'}</td><td${a.target && a.target < t && r.status !== 'Closed' ? ' class="lv-red"' : ''}>${a.target ? esc(fmtD(a.target)) : '—'}</td></tr>`).join('');
-  const sign = Array.isArray(r.signs) ? `<div class="aud-title" style="margin:8px 10px 4px">Official Sign-Off</div><div class="aud-wrap"><table class="aud ro"><thead><tr><th>Sign-Off Role</th><th>Name (Print)</th><th>Signature</th><th>Date</th></tr></thead><tbody>${r.signs.map(x => `<tr><td class="l">${esc(x.role)}</td><td class="l">${esc(x.name || '') || '—'}</td><td>${x.sig ? `<img class="sig-img" src="${x.sig}" alt="Signature">` : '—'}</td><td>${esc(fmtD(x.date))}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const sign = Array.isArray(r.signs) ? `<div class="aud-title" style="margin:8px 10px 4px">Official Sign-Off</div><div class="aud-wrap"><table class="aud ro"><thead><tr><th>Sign-Off Role</th><th>Name (Print)</th><th>Signature</th><th>Date</th></tr></thead><tbody>${r.signs.map(x => `<tr><td class="l">${esc(x.role)}</td><td class="l">${esc(x.name || '') || '—'}</td><td>${x.sig ? `<img class="sig-img" src="${x.sig}" alt="Signature">` : '<span class="sigline"></span>'}</td><td>${esc(fmtD(x.date))}</td></tr>`).join('')}</tbody></table></div>` : '';
   return `<div class="aud-card">${head}<div class="aud-title" style="margin:8px 10px 4px">Key Corrective Actions</div><div class="aud-wrap"><table class="aud ro"><thead><tr><th>#</th><th>Action Required (Corrective / Preventive)</th><th>Target Date</th></tr></thead><tbody>${arows}</tbody></table></div>${sign}</div>`;
 }
 let sigDraw = null;
@@ -2155,10 +2155,92 @@ document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('[data-sigclear]'); if (c) { const cv = c.parentNode.querySelector('canvas.sig'); if (cv) { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); delete cv.dataset.has; } return; }
   if (e.target.closest && e.target.closest('[data-actadd]')) { const tb = $('#actRows'); if (tb) tb.insertAdjacentHTML('beforeend', actRow(tb.rows.length + 1)); }
 });
+/* ---- Management Client & Risk Assessment Form: filled forms by client (sections 1 to 5) and PDF ---- */
+const OPS_NUM = { visit: 1, risk: 2, client: 3, guard: 4, action: 5 };
+const opsNewest = (a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created));
+const opsClientOf = r => {
+  let n = String(r.client || '').trim();
+  if (!n && r.site) { const st = String(r.site).trim().toLowerCase(), s = db.sites.find(x => String(x.name).trim().toLowerCase() === st), c = s && db.clients.find(x => x.id === s.clientId); n = c ? c.name : String(r.site).trim(); }
+  return n;
+};
+const opsPairs = (t, r) => ({
+  visit: [['Client name', r.client], ['Site', r.site], ['Time in', r.timein], ['Time out', r.timeout], ['Visiting manager (name & title)', [r.mgrName, r.mgrTitle].filter(Boolean).join(' - ')], ['Date of visit', r.date && fmtD(r.date)], ['Site location', r.location], ['Security supervisor on duty', r.supervisor], ['Client rep. contacted (name & title)', [r.repName, r.repTitle].filter(Boolean).join(' - ')], ['Security Officer force count', r.guards]],
+  risk: [['Date noted', r.date && fmtD(r.date)], ['Site', r.site]],
+  client: [['Date', r.date && fmtD(r.date)], ['Client', r.client], ['Client satisfaction', r.satisfaction], ['Specific concerns / feedback raised by client', r.details]],
+  guard: [['Date', r.date && fmtD(r.date)], ['Security Officer / agent', r.person], ['Site', r.site], ['Guard morale & site conditions', r.morale], ['Issues raised by security staff', r.details]],
+  action: [['Date filed', r.date && fmtD(r.date)], ['Client / Site', r.client]]
+}[t]).filter(x => x[1] !== undefined && x[1] !== null && String(x[1]).trim() !== '');
+const opsRiskRows = r => Array.isArray(r.items) ? r.items.map(x => [x.item, x.status || '-', x.level || '-', x.notes || '-']) : [[r.risk || '-', '-', r.level || '-', r.action || '-']];
+const opsActRows = r => (Array.isArray(r.actions) ? r.actions : [{ text: r.item, target: r.due }]).map((a, i) => [String(i + 1), a.text || '-', a.target ? fmtD(a.target) : '-']);
+const opsSigns = r => Array.isArray(r.signs) && r.signs.length ? r.signs : SIGN_ROLES.map(role => ({ role, name: '', date: r.date }));
+const opsRecText = r => { const o = Object.assign({}, r); delete o.signs; return JSON.stringify(o) + ' ' + fmtD(r.date) + ' ' + (r.signs || []).map(x => x.role + ' ' + x.name + ' ' + fmtD(x.date)).join(' ') + ' ' + (r.actions || []).map(x => x.target ? fmtD(x.target) : '').join(' '); };
+function opsPacks() {
+  const m = {};
+  db.opsRec.forEach(r => { const n = opsClientOf(r); if (!n) return; const k = n.toLowerCase(); const p = m[k] = m[k] || { key: k, name: n, recs: {} }; (p.recs[r.type] = p.recs[r.type] || []).push(r); });
+  return Object.values(m).map(p => {
+    OPS_KEYS.forEach(t => { p.recs[t] = (p.recs[t] || []).sort(opsNewest); });
+    const cl = db.clients.find(c => String(c.name).trim().toLowerCase() === p.key); p.assignment = cl ? (cl.assignment || '') : '';
+    p.last = OPS_KEYS.reduce((a, t) => p.recs[t][0] && String(p.recs[t][0].date) > a ? String(p.recs[t][0].date) : a, '');
+    p.text = [p.name, p.assignment].concat(OPS_KEYS.reduce((a, t) => a.concat(p.recs[t].map(opsRecText)), [])).join(' ').toLowerCase();
+    return p;
+  }).sort((a, b) => b.last.localeCompare(a.last) || a.name.localeCompare(b.name));
+}
+function opsSecHtml(t, r) {
+  if (!r) return '<p class="muted ops-none">Not filled yet.</p>';
+  const tbl = (head, rows) => `<div class="aud-wrap"><table class="aud ro"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(x => '<tr>' + x.map(c => `<td class="l">${esc(c)}</td>`).join('') + '</tr>').join('')}</tbody></table></div>`;
+  let h = `<div class="ops-kv">${opsPairs(t, r).map(([l, v]) => `<p><b>${esc(l)}</b><br>${esc(String(v))}</p>`).join('')}</div>`;
+  if (t === 'risk') h += tbl(['Audit / Risk Item Evaluated', 'Status / Rating', 'Risk / Defect Level', 'Observed Findings &amp; Corrective Action'], opsRiskRows(r));
+  if (t === 'action') h += tbl(['#', 'Action Required (Corrective / Preventive)', 'Target Date'], opsActRows(r)) +
+    `<div class="aud-wrap"><table class="aud ro"><thead><tr><th>Sign-Off Role</th><th>Name (Print)</th><th>Signature</th><th>Date</th></tr></thead><tbody>${opsSigns(r).map(x => `<tr><td class="l">${esc(x.role)}</td><td class="l">${esc(x.name || '') || '—'}</td><td>${x.sig ? `<img class="sig-img" src="${x.sig}" alt="Signature">` : '<span class="sigline"></span>'}</td><td>${esc(fmtD(x.date || r.date))}</td></tr>`).join('')}</tbody></table></div>`;
+  return h;
+}
+function opsPackCard(p) {
+  const secs = OPS_KEYS.map(t => `<div class="aud-title ops-st">${OPS_NUM[t]}. ${esc(OPS[t].title)}</div><div class="ops-sec">${opsSecHtml(t, p.recs[t][0])}</div>`).join('');
+  return `<div class="aud-card ops-pack"><div class="aud-head"><span><b>Client:</b> ${esc(p.name)}${p.assignment ? ' &nbsp; <b>Assignment:</b> ' + esc(p.assignment) : ''}</span><span class="aud-acts"><button type="button" class="btn primary" data-opspdf="make" data-opsk="${esc(p.key)}">PDF</button></span></div>${secs}</div>`;
+}
+function drawOpsHome() {
+  const el = $('#ophb'); if (!el) return;
+  const q = (state.q.ops || '').trim().toLowerCase(), all = opsPacks(), ar = all.filter(p => !q || p.text.includes(q));
+  $('#opcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' client' + (all.length === 1 ? '' : 's');
+  el.innerHTML = ar.length ? ar.map(opsPackCard).join('') : `<p class="empty">${q ? 'No forms match your search.' : 'Nothing filled yet. Open a button above and press + ADD to start.'}</p>`;
+}
+function opsPackPdf(p) {
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  doc.rule(); doc.text('MANAGEMENT CLIENT & RISK ASSESSMENT FORM', { size: 13, bold: true });
+  doc.text('Client: ' + p.name + (p.assignment ? '        Assignment: ' + p.assignment : ''), { size: 10, gap: 1 });
+  doc.text('Printed on: ' + fmtD(today()), { size: 9 });
+  OPS_KEYS.forEach(t => {
+    const r = p.recs[t][0]; doc.ensure(80); doc.rule(); doc.text(OPS_NUM[t] + '. ' + OPS[t].title, { size: 11, bold: true });
+    if (!r) return doc.text('No entry recorded.', { size: 9 });
+    opsPairs(t, r).forEach(([l, v]) => doc.text(l + ': ' + v, { gap: 1 }));
+    if (t === 'risk') { doc.text('', { gap: 4 }); doc.table(['Audit / Risk Item Evaluated', 'Status / Rating', 'Risk / Defect Level', 'Observed Findings & Corrective Action'], opsRiskRows(r), [150, 85, 80, 196]); }
+    if (t === 'action') {
+      doc.text('Key Corrective Actions', { bold: true, gap: 4 }); doc.table(['#', 'Action Required (Corrective / Preventive)', 'Target Date'], opsActRows(r), [28, 383, 100]);
+      doc.ensure(190); doc.text('', { gap: 6 }); doc.text('Official Sign Off', { size: 11, bold: true, gap: 6 });
+      opsSigns(r).forEach(x => { doc.ensure(80); doc.text(x.role, { bold: true, gap: 8 }); doc.text('Name (Print): ' + (x.name || '_'.repeat(44)), { gap: 20 }); doc.text('Signature: ' + '_'.repeat(36) + '     Date: ' + fmtD(x.date || r.date), { gap: 22 }); });
+    }
+  });
+  return { name: 'client-risk-assessment-' + p.key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') + '-' + today() + '.pdf', blob: doc.build() };
+}
+let opsOut = null;
+function opsPdfShow(name, saved) {
+  const k = String(name).trim().toLowerCase(), p = opsPacks().find(x => x.key === k); if (!p) return toast('Nothing filled for this client yet');
+  try { opsOut = opsPackPdf(p); } catch (err) { return toast('Could not generate the PDF: ' + err.message); }
+  $('#sCard').innerHTML = `<h2>${saved ? 'Saved. PDF ready' : 'PDF ready'}</h2><p class="muted">The filled form for ${esc(p.name)} is ready. Print it, then the Visiting Manager and the Client Representative sign by hand on the signature lines.</p>` +
+    `<div class="form-acts"><button type="button" class="btn primary" data-opspdf="print">Open / Print PDF</button><button type="button" class="btn" data-opspdf="save">Save PDF</button><button type="button" class="btn" data-opspdf="share">Share</button><button type="button" class="btn" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-opspdf]'); if (!b || !user) return;
+  const a = b.dataset.opspdf; if (a === 'make') return opsPdfShow(b.dataset.opsk);
+  if (!opsOut) return;
+  try { await pdfAct(a, opsOut); } catch (err) { if (err && err.name !== 'AbortError') toast('Could not share the PDF'); }
+});
 const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
 function opsPage() {
   const TITLE = 'MANAGEMENT CLIENT & RISK ASSESSMENT FORM';
-  if (!OPS[state.opv]) return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns op-tabs">${OPS_KEYS.map(k => `<button class="dsh-btn" data-opsv="${k}">${OPS[k].btn}</button>`).join('')}</div></div>`;
+  if (!OPS[state.opv]) return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns op-tabs">${OPS_KEYS.map(k => `<button class="dsh-btn" data-opsv="${k}">${OPS[k].btn}</button>`).join('')}</div>` +
+    `<div class="dsh-sec">FILLED FORMS</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search by client name or assignment" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><span class="muted" id="opcount"></span></div><div id="ophb" class="aud-list"></div></div>`;
   const v = state.opv, c = OPS[v], bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const fld = f => {
     if (f.t === 'tick') return `<div class="op-wide tickrow"><b>${f.l}:</b>${f.o.map(o => `<label class="aud-chk"><input type="checkbox" name="${f.k}" value="${o}" data-aud="1"><span>${o}</span></label>`).join('')}</div>`;
@@ -2175,7 +2257,8 @@ function opsPage() {
     (v === 'risk' || v === 'action' ? '<div id="opb" class="aud-list"></div>' : `<div class="dsh-tbl tall wide"><table><thead><tr><th>${heads.join('</th><th>')}</th></tr></thead><tbody id="opb"></tbody></table></div>`) + '</div>';
 }
 function drawOps() {
-  if (!$('#opb') || !OPS[state.opv]) return;
+  if (!OPS[state.opv]) return drawOpsHome();
+  if (!$('#opb')) return;
   const v = state.opv, c = OPS[v], q = (state.q.ops || '').trim().toLowerCase(), all = opsRows(v), t = today();
   if (v === 'action') {
     const ar = all.filter(r => !q || [r.date, fmtD(r.date), r.client, r.by, r.status, r.item, r.owner, r.due].concat((r.actions || []).map(x => x.text + ' ' + x.target + ' ' + (x.target ? fmtD(x.target) : '')), (r.signs || []).map(x => x.role + ' ' + x.name + ' ' + x.date + ' ' + fmtD(x.date))).join(' ').toLowerCase().includes(q));
@@ -2223,6 +2306,7 @@ document.addEventListener('submit', e => {
   if (c.audit) rec.items = AUDIT_ITEMS.map((it, i) => ({ item: it, status: String(f.get('s' + i) || ''), level: String(f.get('r' + i) || ''), notes: String(f.get('n' + i) || '').trim() }));
   if (c.st) rec.status = 'Open';
   db.opsRec.push(rec); save(); state.opAdd = false; render(); toast(c.done ? 'Done, saved to the list' : 'Saved');
+  if (c.sign) opsPdfShow(opsClientOf(rec), true);
 });
 
 function assignmentsPage() {
