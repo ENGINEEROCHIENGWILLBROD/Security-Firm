@@ -2094,9 +2094,8 @@ const OPS = {
     { k: 'guards', l: 'Security Officer force count', t: 'number' }],
     cols: [['CLIENT NAME', r => r.client], ['SITE', r => r.site], ['TIME IN', r => r.timein], ['TIME OUT', r => r.timeout], ['VISITING MANAGER (NAME & TITLE)', r => [r.mgrName, r.mgrTitle].filter(Boolean).join(' — ')],
       ['DATE OF VISIT', r => fmtD(r.date)], ['SITE LOCATION', r => r.location], ['SECURITY SUPERVISOR ON DUTY', r => r.supervisor], ['CLIENT REP. CONTACTED (NAME & TITLE)', r => [r.repName, r.repTitle].filter(Boolean).join(' — ')], ['SECURITY OFFICER FORCE COUNT', r => r.guards]] },
-  risk: { btn: 'ON SITE SECURITY RISK', title: 'ON SITE SECURITY RISK', noun: 'risk', st: 1, f: [
-    { k: 'date', l: 'Date noted', t: 'date', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 }, { k: 'level', l: 'Risk level', t: 'sel', o: OPS_PRI, req: 1 },
-    { k: 'risk', l: 'Security risk', t: 'area', req: 1 }, { k: 'action', l: 'Recommended action', t: 'area' }] },
+  risk: { btn: 'ON SITE SECURITY RISK &amp; OPERATIONAL COMPLIANCE AUDIT', title: 'ON SITE SECURITY RISK & OPERATIONAL COMPLIANCE AUDIT', noun: 'audit', add: '+ ADD AUDIT', st: 1, audit: 1, f: [
+    { k: 'date', l: 'Date noted', t: 'date', req: 1 }, { k: 'site', l: 'Site', t: 'text', dl: 'opSites', req: 1 }] },
   client: { btn: 'CLIENT FEEDBACK &amp; CONCERN', title: 'CLIENT FEEDBACK & CONCERN', noun: 'client feedback', st: 1, f: [
     { k: 'date', l: 'Date', t: 'date', req: 1 }, { k: 'client', l: 'Client', t: 'text', dl: 'opClients', req: 1 }, { k: 'contact', l: 'Contact person', t: 'text' },
     { k: 'kind', l: 'Type', t: 'sel', o: ['Feedback', 'Concern', 'Complaint', 'Compliment'], req: 1 }, { k: 'details', l: 'Details', t: 'area', req: 1 }, { k: 'action', l: 'Action taken', t: 'area' }] },
@@ -2108,6 +2107,23 @@ const OPS = {
     { k: 'kind', l: 'Type', t: 'sel', o: ['Concern', 'Field feedback', 'Suggestion'], req: 1 }, { k: 'details', l: 'Details', t: 'area', req: 1 }, { k: 'action', l: 'Action taken', t: 'area' }] }
 };
 const OPS_KEYS = Object.keys(OPS);
+const AUDIT_ITEMS = ['Guards Turnout, Uniform & PPE Compliance', 'Access Control, Occurrence Book & Visitor Logs', 'Perimeter Security, Lighting & CCTV Coverage', 'Emergency Equipment & First Aid Readiness', 'Guard Welfare, Shift Fatigue & Communications'], AUD_STATUS = ['Satisfactory', 'Needs Improvement'], AUD_LEVEL = ['Low', 'Med', 'High'];
+const audHead = '<thead><tr><th>Audit / Risk Item Evaluated</th><th>Status / Rating</th><th>Risk / Defect Level</th><th>Observed Findings &amp; Corrective Action</th></tr></thead>';
+function auditForm(dls) {
+  const box = (n, o) => `<label class="aud-chk"><input type="checkbox" name="${n}" value="${o}" data-aud="1"><span>${o}</span></label>`;
+  const rows = AUDIT_ITEMS.map((it, i) => `<tr><td class="l">${esc(it)}</td><td class="l">${AUD_STATUS.map(o => box('s' + i, o)).join('')}</td><td class="l aud-row">${AUD_LEVEL.map(o => box('r' + i, o)).join('')}</td><td><textarea name="n${i}" rows="3" placeholder="Findings and corrective action"></textarea></td></tr>`).join('');
+  return `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form op-h"><label>Date noted<input type="date" name="date" value="${today()}" required></label><label>Site<input type="text" name="site" list="opSites" autocomplete="off" required></label></div>` +
+    `<div class="aud-title">2. ON-SITE SECURITY RISK &amp; OPERATIONAL COMPLIANCE AUDIT</div><div class="aud-wrap"><table class="aud">${audHead}<tbody>${rows}</tbody></table></div>` +
+    `<div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">Save audit</button></div></form></div>`;
+}
+function auditCard(r) {
+  const ck = (cur, o) => `<span class="aud-ro">${cur === o ? '&#9745;' : '&#9744;'} ${o}</span>`;
+  const sel = `<span class="selbox"><select data-opst="${r.id}" ${can('edit') ? '' : 'disabled'}>${OPS_ST.map(o => `<option${(r.status || 'Open') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span>`;
+  const head = `<div class="aud-head"><span><b>Date:</b> ${esc(fmtD(r.date))} &nbsp; <b>Site:</b> ${esc(r.site || '—')} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}</span><span class="aud-acts">${sel}${can('delete') ? `<button type="button" class="btn" data-opdel="${r.id}">Delete</button>` : ''}</span></div>`;
+  const body = Array.isArray(r.items) ? r.items.map(x => `<tr><td class="l">${esc(x.item)}</td><td class="l">${AUD_STATUS.map(o => ck(x.status, o)).join('<br>')}</td><td class="l aud-row">${AUD_LEVEL.map(o => ck(x.level, o)).join(' ')}</td><td class="l">${esc(x.notes || '') || '—'}</td></tr>`).join('')
+    : `<tr><td class="l">${esc(r.risk || '—')}</td><td class="l">—</td><td class="l">${esc(r.level || '—')}</td><td class="l">${esc(r.action || '—')}</td></tr>`;
+  return `<div class="aud-card">${head}<div class="aud-wrap"><table class="aud ro">${audHead}<tbody>${body}</tbody></table></div></div>`;
+}
 const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
 function opsPage() {
   const TITLE = 'MANAGEMENT CLIENT & RISK ASSESSMENT FORM';
@@ -2119,16 +2135,22 @@ function opsPage() {
     return `<label class="${f.t === 'area' ? 'op-wide' : ''}">${f.l}${inp}</label>`;
   };
   const dls = `<datalist id="opClients">${db.clients.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opSites">${db.sites.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist><datalist id="opGuards">${db.guards.map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>`;
-  const form = state.opAdd ? `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form${c.h ? ' op-h' : ''}">${c.f.map(fld).join('')}</div><div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">${c.done || 'Save ' + c.noun}</button></div></form></div>` : '';
+  const form = state.opAdd && v === 'risk' ? auditForm(dls) : state.opAdd ? `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form${c.h ? ' op-h' : ''}">${c.f.map(fld).join('')}</div><div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">${c.done || 'Save ' + c.noun}</button></div></form></div>` : '';
   const heads = (c.cols ? c.cols.map(x => x[0]) : c.f.map(f => f.l.toUpperCase())).concat(c.st ? ['STATUS'] : [], can('delete') ? [''] : []);
   return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-opsv="home">← BACK</button></div>` +
     `<div class="dsh-btns op-tabs">${OPS_KEYS.map(k => bt(OPS[k].btn, `data-opsv="${k}"`, k === v)).join('')}</div>` +
     `<div class="dsh-sec">${esc(c.title)}</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search ${c.noun} records" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><span class="muted" id="opcount"></span>${bt(state.opAdd ? 'CLOSE FORM' : c.add || '+ ADD ' + c.noun.toUpperCase(), 'data-opact="' + (state.opAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
-    `<div class="dsh-tbl tall wide"><table><thead><tr><th>${heads.join('</th><th>')}</th></tr></thead><tbody id="opb"></tbody></table></div></div>`;
+    (v === 'risk' ? '<div id="opb" class="aud-list"></div>' : `<div class="dsh-tbl tall wide"><table><thead><tr><th>${heads.join('</th><th>')}</th></tr></thead><tbody id="opb"></tbody></table></div>`) + '</div>';
 }
 function drawOps() {
   if (!$('#opb') || !OPS[state.opv]) return;
   const v = state.opv, c = OPS[v], q = (state.q.ops || '').trim().toLowerCase(), all = opsRows(v), t = today();
+  if (v === 'risk') {
+    const ar = all.filter(r => !q || [r.date, r.site, r.by, r.status, r.level, r.risk, r.action].concat((r.items || []).map(x => [x.item, x.status, x.level, x.notes].join(' '))).join(' ').toLowerCase().includes(q));
+    $('#opcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' audit' + (all.length === 1 ? '' : 's');
+    $('#opb').innerHTML = ar.length ? ar.map(auditCard).join('') : `<p class="empty">${q ? 'No audits match your search.' : 'No audits yet. Press + ADD AUDIT to start.'}</p>`;
+    return;
+  }
   const rows = all.filter(r => !q || c.f.map(f => r[f.k]).concat(r.status).join(' ').toLowerCase().includes(q)), cols = (c.cols ? c.cols.length : c.f.length) + (c.st ? 1 : 0) + (can('delete') ? 1 : 0);
   $('#opcount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' record' + (all.length === 1 ? '' : 's');
   $('#opb').innerHTML = rows.length ? rows.map(r => '<tr>' + (c.cols ? c.cols.map(x => `<td>${esc(x[1](r) || '') || '—'}</td>`) : c.f.map(f => {
@@ -2144,6 +2166,7 @@ document.addEventListener('click', e => {
   if (b.dataset.opact === 'search') drawOps(); else if (b.dataset.opact === 'add') { state.opAdd = true; render(); } else if (b.dataset.opact === 'cancel') { state.opAdd = false; render(); }
   else if (b.dataset.opdel && can('delete') && confirm('Delete this record?')) { db.opsRec = db.opsRec.filter(r => r.id !== b.dataset.opdel); save(); drawOps(); toast('Record deleted'); }
 });
+document.addEventListener('change', e => { const t = e.target; if (!t.matches || !t.matches('input[data-aud]') || !t.checked) return; t.closest('td').querySelectorAll('input[data-aud]').forEach(x => { if (x !== t) x.checked = false; }); });
 document.addEventListener('input', e => { if (e.target.id === 'opq') { state.q.ops = e.target.value; drawOps(); } });
 document.addEventListener('change', e => {
   const t = e.target; if (!t.dataset || !t.dataset.opst || !can('edit')) return;
@@ -2153,6 +2176,7 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'opForm') return; e.preventDefault();
   const c = OPS[state.opv], f = new FormData(e.target), rec = { id: uid(), type: state.opv, created: new Date().toISOString(), by: user.name };
   c.f.forEach(x => { rec[x.k] = String(f.get(x.k) || '').trim(); });
+  if (c.audit) rec.items = AUDIT_ITEMS.map((it, i) => ({ item: it, status: String(f.get('s' + i) || ''), level: String(f.get('r' + i) || ''), notes: String(f.get('n' + i) || '').trim() }));
   if (c.st) rec.status = 'Open';
   db.opsRec.push(rec); save(); state.opAdd = false; render(); toast(c.done ? 'Done, saved to the list' : 'Saved');
 });

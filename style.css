@@ -540,3 +540,22 @@ html,body{background:var(--sg-panel)}
 .print-letterhead{display:block;width:100%;height:auto;margin:0 0 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .dsh-logo,.dsh-addr,.print-head img,.rpt-head img,.print-head strong,.rpt-head strong{display:none!important}
 }
+
+/* On-site security risk & operational compliance audit */
+.aud-title{margin:14px 0 6px;font-weight:700;font-size:14px;color:var(--sg-head,#2f4a76)}
+.aud-wrap{overflow-x:auto;border:1px solid var(--sg-line,#aab1aa)}
+.aud{width:100%;min-width:760px;border-collapse:collapse}
+.aud th{padding:8px;font-size:12px}
+.aud td{text-align:left;vertical-align:top;padding:8px;border:1px solid var(--sg-line,#aab1aa);font-size:13px}
+.aud td.l:first-child{font-weight:700;min-width:190px}
+.aud textarea{width:100%;min-width:200px}
+.aud-chk{display:flex;align-items:center;gap:7px;margin:3px 0;font-size:13px;cursor:pointer;text-transform:none;font-weight:400}
+.aud-chk input{width:18px;height:18px;flex:none;margin:0}
+.aud-row{white-space:nowrap}.aud-row .aud-chk{display:inline-flex;margin-right:12px}
+.aud-ro{white-space:nowrap}
+.aud-list{display:grid;gap:14px;margin-top:10px}
+.aud-card{border:1px solid var(--sg-line,#aab1aa);background:var(--sg-card,#fff)}
+.aud-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;font-size:13px;background:var(--sg-panel,#e4e9e7)}
+.aud-acts{display:flex;gap:8px;align-items:center}
+.aud-card .aud-wrap{border:0}
+@media print{.aud-acts{display:none}.aud-wrap{overflow:visible}.aud{min-width:0}}
