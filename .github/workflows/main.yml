@@ -1,0 +1,211 @@
+name: Crest CSMS - Check, Publish and Build
+
+# Push to main  -> check the code and publish the web app to GitHub Pages
+# Tag v*        -> also build the Windows app and Android APK and attach them to a Release
+# Run manually  -> choose which apps to build (Actions tab > Run workflow)
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'script.js'
+      - 'sw.js'
+      - 'main.js'
+      - 'manifest.json'
+      - 'package.json'
+      - '*.png'
+      - '.github/workflows/main.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_windows:
+        description: 'Build the Windows app'
+        type: boolean
+        default: true
+      build_android:
+        description: 'Build the Android APK'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: csms-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WEB_FILES: index.html style.css script.js sw.js manifest.json logo.png shield.png icon-192.png icon-512.png
+
+jobs:
+  # 1. Stop broken code before it is published or built
+  check:
+    name: Check code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Required files exist
+        run: |
+          for f in $WEB_FILES main.js package.json; do
+            test -f "$f" || { echo "::error::Missing file: $f"; exit 1; }
+          done
+
+      - name: JavaScript syntax
+        run: |
+          for f in script.js sw.js main.js; do
+            node --check "$f"
+          done
+
+      - name: JSON files are valid
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
+
+      - name: Service worker caches every file it lists
+        run: |
+          node -e "
+          const fs=require('fs');
+          const m=fs.readFileSync('sw.js','utf8').match(/FILES\s*=\s*\[(.*?)\]/s);
+          const missing=(m?m[1].match(/'\.\/([^']+)'/g)||[]:[]).map(x=>x.slice(3,-1)).filter(f=>f&&!fs.existsSync(f));
+          if(missing.length){console.error('::error::sw.js lists missing files: '+missing.join(', '));process.exit(1);}
+          "
+
+  # 2. Publish the web app (only from main)
+  pages:
+    name: Publish to GitHub Pages
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+
+      - name: Build site
+        run: |
+          mkdir _site
+          cp $WEB_FILES _site/
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+  # 3. Windows portable app
+  windows:
+    name: Build Windows app
+    needs: check
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.build_windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm install
+
+      - run: npx electron-builder --win portable --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crest-CSMS-Windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  # 4. Android APK
+  android:
+    name: Build Android APK
+    needs: check
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.build_android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare Capacitor project
+        run: |
+          mkdir mobile && cd mobile
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir www
+          for f in $WEB_FILES; do cp "../$f" www/; done
+          echo '{"appId":"com.crest.csms","appName":"Crest CSMS","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+
+      - name: Set app icon
+        run: |
+          cd mobile/android/app/src/main/res
+          rm -rf mipmap-anydpi-v26
+          for d in mipmap-*; do
+            cp ../../../../../../icon-512.png "$d/ic_launcher.png"
+            cp ../../../../../../icon-512.png "$d/ic_launcher_round.png"
+            rm -f "$d/ic_launcher_foreground.png"
+          done
+
+      - name: Build APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Name the APK
+        run: cp mobile/android/app/build/outputs/apk/debug/app-debug.apk Crest-CSMS.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crest-CSMS-Android
+          path: Crest-CSMS.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  # 5. Attach both apps to a GitHub Release when you push a tag such as v18.2.0
+  release:
+    name: Create Release
+    needs: [windows, android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          generate_release_notes: true
