@@ -2125,11 +2125,11 @@ function auditCard(r) {
   return `<div class="aud-card">${head}<div class="aud-wrap"><table class="aud ro">${audHead}<tbody>${body}</tbody></table></div></div>`;
 }
 const SIGN_ROLES = ['Visiting Manager', 'Client Representative'];
-const actRow = n => `<tr><td>${n}</td><td><textarea name="act" rows="2" placeholder="Action required (corrective / preventive)"${n === 1 ? ' required' : ''}></textarea></td><td><input type="date" name="tgt"></td></tr>`;
+const actRow = n => `<tr><td>${n}</td><td><textarea name="act" rows="2" placeholder="Action required (corrective / preventive)"${n === 1 ? ' required' : ''}></textarea></td><td><input type="date" name="tgt" min="${today()}" data-cal="1" aria-label="Target date"></td></tr>`;
 function actionForm(dls) {
   const sg = SIGN_ROLES.map((r, i) => `<tr><td class="l"><b>${r}</b><input type="hidden" name="srole" value="${r}"></td><td><input type="text" name="sname" placeholder="Name (print)" autocomplete="off"></td><td><canvas class="sig" width="320" height="90" aria-label="Signature of ${r}"></canvas><button type="button" class="btn sm" data-sigclear="1">Clear</button></td><td>${esc(fmtD(today()))}<br><small class="muted">set automatically</small></td></tr>`).join('');
   return `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form op-h"><label>Date filed<input type="text" value="${esc(fmtD(today()))}" readonly></label><label>Client / Site<input type="text" name="client" list="opClients" autocomplete="off"></label></div>` +
-    `<div class="aud-title">5. ACTION ITEMS &amp; OFFICIAL SIGN-OFF</div><div class="aud-title" style="margin-top:6px">Key Corrective Actions</div><div class="aud-wrap"><table class="aud"><thead><tr><th>#</th><th>Action Required (Corrective / Preventive)</th><th>Target Date</th></tr></thead><tbody id="actRows">${actRow(1)}${actRow(2)}</tbody></table></div><div class="op-acts" style="justify-content:flex-start"><button type="button" class="btn" data-actadd="1">+ Add another action</button></div>` +
+    `<div class="aud-title">ACTION ITEMS &amp; OFFICIAL SIGN OFF</div><div class="aud-title" style="margin-top:6px">Key Corrective Actions</div><div class="aud-wrap"><table class="aud"><thead><tr><th>#</th><th>Action Required (Corrective / Preventive)</th><th>Target Date</th></tr></thead><tbody id="actRows">${actRow(1)}${actRow(2)}</tbody></table></div><div class="op-acts" style="justify-content:flex-start"><button type="button" class="btn" data-actadd="1">+ Add another action</button></div>` +
     `<div class="aud-title">Official Sign-Off</div><div class="aud-wrap"><table class="aud"><thead><tr><th>Sign-Off Role</th><th>Name (Print)</th><th>Signature</th><th>Date</th></tr></thead><tbody>${sg}</tbody></table></div>` +
     `<div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></form></div>`;
 }
@@ -2151,6 +2151,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('pointermove', e => { if (!sigDraw) return; const d = sigDraw; d.x.lineTo((e.clientX - d.b.left) * d.sx, (e.clientY - d.b.top) * d.sy); d.x.stroke(); });
 ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { sigDraw = null; }));
 document.addEventListener('click', e => {
+  const dc = e.target.closest && e.target.closest('input[data-cal]'); if (dc && dc.showPicker) { try { dc.showPicker(); } catch (_) { } }
   const c = e.target.closest && e.target.closest('[data-sigclear]'); if (c) { const cv = c.parentNode.querySelector('canvas.sig'); if (cv) { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); delete cv.dataset.has; } return; }
   if (e.target.closest && e.target.closest('[data-actadd]')) { const tb = $('#actRows'); if (tb) tb.insertAdjacentHTML('beforeend', actRow(tb.rows.length + 1)); }
 });
@@ -2177,7 +2178,7 @@ function drawOps() {
   if (!$('#opb') || !OPS[state.opv]) return;
   const v = state.opv, c = OPS[v], q = (state.q.ops || '').trim().toLowerCase(), all = opsRows(v), t = today();
   if (v === 'action') {
-    const ar = all.filter(r => !q || [r.date, r.client, r.by, r.status, r.item, r.owner, r.due].concat((r.actions || []).map(x => x.text + ' ' + x.target), (r.signs || []).map(x => x.role + ' ' + x.name)).join(' ').toLowerCase().includes(q));
+    const ar = all.filter(r => !q || [r.date, fmtD(r.date), r.client, r.by, r.status, r.item, r.owner, r.due].concat((r.actions || []).map(x => x.text + ' ' + x.target + ' ' + (x.target ? fmtD(x.target) : '')), (r.signs || []).map(x => x.role + ' ' + x.name + ' ' + x.date + ' ' + fmtD(x.date))).join(' ').toLowerCase().includes(q));
     $('#opcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' record' + (all.length === 1 ? '' : 's');
     $('#opb').innerHTML = ar.length ? ar.map(actionCard).join('') : `<p class="empty">${q ? 'No records match your search.' : 'Nothing filed yet. Press + ADD to start.'}</p>`;
     return;
