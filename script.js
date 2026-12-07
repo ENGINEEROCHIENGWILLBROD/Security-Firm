@@ -255,8 +255,8 @@ function periodText(a, b) {
 }
 const depG = r => db.guards.find(x => x.id === r.guardId) || {};
 const ADM_DEP_COLS = [
-  { k: '_idno', l: 'ID NO', get: r => depG(r).idno || '—' }, { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' },
-  { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Permanent' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
+  { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_idno', l: 'ID NO', get: r => depG(r).idno || '—' },
+  { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Permanent' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
   { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
@@ -722,24 +722,55 @@ const lvBack = () => db.leaves.filter(l => leaveStatus(l) === 'Completed').sort(
 function lvTable(heads, rows, cols) {
   return `<div class="dsh-tbl lv-tbl"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${cols}">Nothing to show here.</td></tr>`}</tbody></table></div>`;
 }
+const LV_MONTH = 30;
+const lvUpSoon = () => lvUp().filter(l => dayDiff(today(), l.start) <= LV_MONTH);
+const lvExtended = () => db.leaves.filter(l => l.extDays).sort((a, b) => String(b.end).localeCompare(String(a.end)));
+function lvCols(v) {
+  const t = today(), c = [
+    { h: 'NAME', g: l => l.name }, { h: 'NO.', g: l => l.number }, { h: 'ID NO', g: l => l.idno }, { h: 'PHONE', g: l => l.phone },
+    { h: 'CATEGORY', g: l => kindLbl(l.kind) }, { h: 'SITE / DESIGNATION', g: l => l.site || l.designation }, { h: 'TYPE', g: l => l.type },
+    { h: 'START', g: l => fmtD(l.start) }, { h: 'END', g: l => fmtD(l.end) }, { h: 'DAYS', g: l => leaveDays(l) }, { h: 'EXTENDED (DAYS)', g: l => l.extDays || 0 }];
+  if (v === 'on') c.push({ h: 'DAYS LEFT', g: l => dayDiff(t, l.end) + 1 }, { h: 'BACK ON', g: l => fmtD(lvIso(l.end, 1)) });
+  else if (v === 'up') c.unshift({ h: 'STARTS IN (DAYS)', g: l => dayDiff(t, l.start), red: l => dayDiff(t, l.start) <= LV_SOON });
+  else if (v === 'back') c.push({ h: 'BACK ON', g: l => fmtD(lvIso(l.end, 1)) }, { h: 'DAYS SINCE BACK', g: l => Math.max(0, dayDiff(lvIso(l.end, 1), t)) });
+  else if (v === 'ext') c.push({ h: 'ORIGINAL END', g: l => fmtD(l.origEnd || l.end) }, { h: 'NEW END', g: l => fmtD(l.end) }, { h: 'LAST EXTENDED ON', g: l => { const x = (l.extLog || [])[(l.extLog || []).length - 1]; return x ? fmtD(String(x.at).slice(0, 10)) : ''; } }, { h: 'STATUS', g: l => leaveStatus(l) });
+  return c;
+}
+const lvRowsFor = v => v === 'on' ? lvOn() : v === 'up' ? lvUpSoon() : v === 'back' ? lvBack() : v === 'ext' ? lvExtended() : [];
+function drawLvPanel() {
+  const v = state.lv, body = $('#lvBody'); if (!body) return;
+  const cols = lvCols(v), q = String(state.q.lvp || '').toLowerCase(), all = lvRowsFor(v);
+  const rows = all.filter(l => !q || cols.some(c => String(c.g(l) == null ? '' : c.g(l)).toLowerCase().includes(q)) || [l.start, l.end].some(d => String(d || '').includes(q)));
+  const cnt = $('#lvCount'); if (cnt) cnt.textContent = rows.length + ' of ' + all.length;
+  body.innerHTML = rows.length ? rows.map(l => `<tr class="${v === 'up' && dayDiff(today(), l.start) <= LV_SOON ? 'lv-soon' : ''}">${cols.map(c => `<td${c.red && c.red(l) ? ' class="lv-red"' : ''}>${esc(c.g(l) == null || c.g(l) === '' ? '—' : c.g(l))}</td>`).join('')}</tr>`).join('')
+    : `<tr><td colspan="${cols.length}" class="empty">${all.length ? 'No matches for your search.' : 'Nothing to show here.'}</td></tr>`;
+}
+function lvExtForm() {
+  const names = lvOn().map(l => `<option value="${esc(l.name + ' (' + l.number + ')')}"></option>`).join('');
+  return `<div class="panel lv-ext"><form id="lvExtForm"><datalist id="lvExtNames">${names}</datalist><div class="srow srow3">` +
+    `<label>Security Officer / staff on leave<input id="lvExtName" list="lvExtNames" required autocomplete="off" placeholder="Select or type a name"></label>` +
+    `<label>Days extended<input type="number" name="days" min="1" max="365" required placeholder="e.g. 7"></label>` +
+    `<div class="sacts"><button class="btn primary" type="submit">Save extension</button></div></div><small class="muted" id="lvExtInfo">${lvOn().length ? 'Only people currently on leave can be extended.' : 'Nobody is on leave right now, so there is nothing to extend.'}</small></form></div>`;
+}
 function leavePage() {
-  const v = state.lv || 'home', t = today(), up = lvUp(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
-  const sec = x => `<div class="dsh-sec">${x}</div>`, back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
-  const common = l => `<td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(l.type)}</td><td>${esc(kindLbl(l.kind))}</td>`;
+  const v = !state.lv || state.lv === 'home' ? 'on' : state.lv, t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
+  state.lv = v;
+  const sec = x => `<div class="dsh-sec">${x}</div>`;
   const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">LEAVE DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
-  let body;
-  if (v === 'on') body = back + sec('ON LEAVE (' + on.length + ')') + lvTable(['NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS LEFT', 'BACK ON'], on.map(l => `<tr>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${dayDiff(t, l.end) + 1}</td><td>${fmtD(lvIso(l.end, 1))}</td></tr>`), 8);
-  else if (v === 'up') body = back + sec('UPCOMING LEAVE (' + up.length + ')') + (soon ? `<p class="lv-alert">${soon} leave${soon === 1 ? '' : 's'} starting within ${LV_SOON} days</p>` : '') +
-    lvTable(['STARTS IN (DAYS)', 'NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS'], up.map(l => { const n = dayDiff(t, l.start), hot = n <= LV_SOON; return `<tr class="${hot ? 'lv-soon' : ''}"><td class="${hot ? 'lv-red' : ''}">${n}</td>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td></tr>`; }), 8);
-  else if (v === 'back') body = back + sec('BACK FROM LEAVE (' + bk.length + ')') + lvTable(['NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS', 'BACK ON', 'DAYS SINCE BACK'], bk.map(l => `<tr>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${fmtD(lvIso(l.end, 1))}</td><td>${Math.max(0, dayDiff(lvIso(l.end, 1), t))}</td></tr>`), 9);
-  else if (v === 'setup') body = back + sec('SET UP LEAVE') + leaveSetup();
+  const card = (l, n, extra) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}</div>`;
+  const btn = (k, l) => `<button type="button" class="dsh-btn${v === k ? ' on' : ''}" data-lv="${k}">${l}</button>`;
+  const cards = `<div class="dsh-cards lv4">${card('ON LEAVE', on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>`;
+  const btns = `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('setup', 'SET UP LEAVE')}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div>`;
+  let panel;
+  if (v === 'setup') panel = sec('SET UP LEAVE') + leaveSetup();
   else {
-    const card = (k, l, n, extra) => `<button type="button" class="dsh-card dsh-card-btn" data-lv="${k}" aria-label="${l}"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}<span class="dsh-open">OPEN ›</span></button>`;
-    body = `<div class="dsh-cards lv4">${card('on', 'ON LEAVE', on.length)}${card('up', 'UPCOMING LEAVE', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('back', 'BACK FROM LEAVE', bk.length)}${card('setup', 'SET UP', '＋')}</div>` +
-      `<div class="dsh-btns"><button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div>` +
-      sec('LEAVE STARTING SOON') + lvTable(['STARTS IN (DAYS)', 'NAME', 'NO.', 'TYPE', 'CATEGORY', 'START', 'END', 'DAYS'], up.filter(l => dayDiff(t, l.start) <= LV_SOON).map(l => `<tr class="lv-soon"><td class="lv-red">${dayDiff(t, l.start)}</td>${common(l)}<td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td></tr>`), 8);
+    const title = v === 'on' ? 'ON LEAVE (' + on.length + ')' : v === 'up' ? 'UPCOMING LEAVE: STARTING WITHIN 1 MONTH (' + up.length + ')' : v === 'back' ? 'BACK FROM LEAVE (' + bk.length + ')' : 'EXTEND LEAVE';
+    const alert = v === 'up' && up.length ? `<p class="lv-alert">${up.length} leave${up.length === 1 ? '' : 's'} starting within the next month${soon ? ', ' + soon + ' within ' + LV_SOON + ' days' : ''}. Plan cover for these Security Officers.</p>` : '';
+    panel = sec(title) + alert + (v === 'ext' ? lvExtForm() + sec('EXTENDED LEAVE RECORDS') : '') +
+      `<div class="panel"><div class="toolbar"><input class="search" id="lvq" type="search" placeholder="Search by name, number, phone, type, site, date…" aria-label="Search" value="${esc(state.q.lvp || '')}"><span class="muted" id="lvCount"></span></div>` +
+      `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lvCols(v).map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody id="lvBody"></tbody></table></div></div>`;
   }
-  return `<div class="dsh">${head}${body}</div>`;
+  return `<div class="dsh">${head}${cards}${btns}<div id="lvPanel">${panel}</div></div>`;
 }
 function leaveSetup() {
   const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
@@ -775,6 +806,8 @@ function lvFill() {
 }
 document.addEventListener('input', e => {
   if (e.target.id === 'lq') { state.q.leave = e.target.value; drawLeaves(); }
+  else if (e.target.id === 'lvq') { state.q.lvp = e.target.value; drawLvPanel(); }
+  else if (e.target.id === 'lvExtName') { const l = lvExtFind(e.target.value), i = $('#lvExtInfo'); if (i) i.textContent = l ? 'On leave until ' + fmtD(l.end) + '. Enter the extra days to add.' : 'Only people currently on leave can be extended.'; }
   else if (e.target.id === 'lvNo') { lvFill(); }
   else if (e.target.id === 'lvName') {
     const v = e.target.value.trim().toLowerCase(), g = db.guards.find(x => (x.name + ' (' + x.idno + ')').toLowerCase() === v), s = db.staff.find(x => x.status !== 'Resigned' && (fullName(x) + ' (' + x.mno + ')').toLowerCase() === v);
@@ -783,7 +816,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('click', e => {
   const v = e.target.closest('[data-lv]');
-  if (v) { state.lv = v.dataset.lv; lvPerson = null; render(); window.scrollTo(0, 0); return; }
+  if (v) { state.lv = v.dataset.lv; state.q.lvp = ''; lvPerson = null; render(); const pn = $('#lvPanel'); if (pn) pn.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo(0, 0); return; }
   const b = e.target.closest('[data-lact]'); if (!b) return;
   if (b.dataset.lact === 'setup') {
     const f = $('#leaveForm');
@@ -802,6 +835,25 @@ document.addEventListener('submit', e => {
   if (db.leaves.some(l => l.kind === lvPerson.kind && l.refId === lvPerson.refId && !(end < l.start || start > l.end))) return toast(lvPerson.name + ' already has leave in that period');
   db.leaves.push({ id: uid(), type, kind: lvPerson.kind, refId: lvPerson.refId, name: lvPerson.name, number: lvPerson.number, idno: lvPerson.idno, phone: lvPerson.phone, site: lvPerson.site, designation: lvPerson.designation, email: lvPerson.email || '', start, end, created: new Date().toISOString(), by: user.name });
   save(); lvPerson = null; state.lv = 'home'; render(); toast('Leave saved');
+});
+
+function lvExtFind(txt) {
+  const v = String(txt || '').trim().toLowerCase(); if (!v) return null;
+  const on = lvOn(), exact = on.find(l => (l.name + ' (' + l.number + ')').toLowerCase() === v || String(l.number).toLowerCase() === v);
+  if (exact) return exact;
+  const byName = on.filter(l => String(l.name).toLowerCase() === v); return byName.length === 1 ? byName[0] : null;
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'lvExtForm') return; e.preventDefault();
+  if (!user) return;
+  const l = lvExtFind($('#lvExtName').value), n = parseInt(e.target.days.value, 10);
+  if (!l) return toast('Choose a person who is currently on leave');
+  if (!(n >= 1 && n <= 365)) return toast('Enter the number of days extended (1 to 365)');
+  const newEnd = lvIso(l.end, n);
+  if (db.leaves.some(x => x.id !== l.id && x.kind === l.kind && x.refId === l.refId && x.start > l.end && x.start <= newEnd)) return toast(l.name + ' has another leave starting before the extended end date');
+  const old = l.end; l.origEnd = l.origEnd || old; l.end = newEnd; l.extDays = (l.extDays || 0) + n;
+  (l.extLog = l.extLog || []).push({ at: new Date().toISOString(), by: user.name, days: n, from: old, to: newEnd });
+  save(); state.q.lvp = ''; render(); toast(l.name + ' extended by ' + n + ' day' + (n === 1 ? '' : 's') + '. Now back on ' + fmtD(lvIso(newEnd, 1)));
 });
 
 /* ---------- Clients: contracts, agreements, renewals, contacts ---------- */
@@ -1412,6 +1464,7 @@ function render() {
   if (k === 'disciplinary') drawDisc();
   if (k === 'employees') drawEmp();
   if (k === 'leave' && state.lv === 'setup') drawLeaves();
+  if (k === 'leave' && $('#lvBody')) drawLvPanel();
   if (k === 'ops') drawOps();
   if (k === 'cof') drawCof();
   if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); }
