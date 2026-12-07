@@ -255,7 +255,7 @@ function periodText(a, b) {
 }
 const depG = r => db.guards.find(x => x.id === r.guardId) || {};
 const ADM_DEP_COLS = [
-  { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
+  { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Permanent' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
   { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
@@ -346,7 +346,7 @@ function dash(extra) {
 const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
 function list(k) {
   const m = M[k];
-  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '')) +
+  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !(k === 'guards' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '')) +
     `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
     `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? ADM_DEP_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
@@ -358,7 +358,7 @@ function drawRows(k) {
   if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
     $('#periodNote').textContent = f || e ? `Sessions from ${f || 'the beginning'} to ${e || 'today onwards'}: ${ss.length ? ss.map(x => nameOf('trProgrammes', x.programmeId) + ' (' + x.startDate + ' to ' + x.endDate + ')').join('; ') : 'none'}. Only trainees on those sessions are listed.` : 'Pick a From date and a To date to list only the trainees who were on a session in that period. All trainees are shown until you search.'; }
   if (k === 'guards' && $('#ghist')) $('#ghist').innerHTML = q && rows.length && rows.length <= 5 ? guardHistPanels(rows) : '';
-  const rowHtml = r => `<tr>${cols.map(f => `<td>${cell(f, r[f.k], 0, r)}</td>`).join('')}<td class="acts">${k === 'deployment' ? `<button class="btn sm" data-act="hist" data-id="${r.id}">History</button> ` : ''}${k === 'guards' ? `<button class="btn sm" data-cact="gdet" data-id="${r.id}">Details</button> ` + (can('edit') ? `<button class="btn sm" data-cact="ghr" data-id="${r.id}">HR details</button> ` : '') : can('edit') ? `<button class="btn sm" data-act="edit" data-k="${k}" data-id="${r.id}">Edit</button> ` : ''}${can('delete') ? `<button class="btn sm danger" data-act="del" data-k="${k}" data-id="${r.id}">Delete</button>` : ''}</td></tr>`;
+  const rowHtml = r => `<tr>${cols.map(f => `<td>${cell(f, r[f.k], 0, r)}</td>`).join('')}<td class="acts">${k === 'deployment' ? `<button class="btn sm" data-act="hist" data-id="${r.id}">History</button> ` : ''}${k === 'guards' ? `<button class="btn sm" data-cact="gdet" data-id="${r.id}">Details</button> ` + (can('edit') && !isAdm() ? `<button class="btn sm" data-cact="ghr" data-id="${r.id}">HR details</button> ` : '') : can('edit') ? `<button class="btn sm" data-act="edit" data-k="${k}" data-id="${r.id}">Edit</button> ` : ''}${can('delete') ? `<button class="btn sm danger" data-act="del" data-k="${k}" data-id="${r.id}">Delete</button>` : ''}</td></tr>`;
   const emptyRow = `<tr><td class="empty" colspan="${cols.length + 1}">${db[k].length ? 'No matches for your search.' : 'No ' + m.title.toLowerCase() + ' yet.' + (can('add') ? ' Use “Add ' + m.noun.toLowerCase() + '” to create the first one.' : '')}</td></tr>`;
   const fill = (sel, arr) => { $(sel).innerHTML = arr.length ? arr.map(rowHtml).join('') : emptyRow; };
   if (k === 'guards' && $('#rowsV')) {
@@ -1454,10 +1454,8 @@ function openForm(k, id) {
     const val = f.eff && r ? trDates(r)[f.k] : v !== undefined ? v : (f.def === '@today' ? today() : '');
     return `<div${f.rel ? ' data-rel="1"' : ''}>${calField(f.l + (f.req ? ' *' : ''), f.k, val, { minFrom: f.minFrom, ro: !!(f.eff && r && r.sessionId && db.trSchedule.some(x => x.id === r.sessionId)) })}</div>`;
   };
-  const ng = k === 'deployment' && !r ? (isAdm() ? `<label data-ng="1">Name *<input name="g_name" type="text" required></label><label data-ng="1">Age<input name="g_age" type="number" min="16" max="90"></label>` +
-    `<div data-ng="1">${calField('Date employed', 'g_enlisted', '')}</div><div data-ng="1">${calField('Current contract (start date)', 'g_cStart', '')}</div><div data-ng="1">${calField('End of contract', 'g_cEnd', '', { minFrom: 'g_cStart' })}</div>` +
-    `<label data-ng="1">Period of contract<input name="g_period" type="text" readonly placeholder="Worked out from the start and end dates"></label>` +
-    `<label data-ng="1">Mobile<input name="g_phone" type="tel"></label><label data-ng="1">NSSF no<input name="g_nssf" type="text"></label><label data-ng="1">KRA PIN<input name="g_kra" type="text"></label>`
+  const gFld = f => { const g = Object.assign({}, f, { k: 'g_' + f.k }), mf = f.minFrom ? 'g_' + f.minFrom : ''; return f.type === 'date' ? `<div data-ng="1">${calField(f.l, g.k, '', { minFrom: mf })}</div>` : `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(g, f.k === 'idno' ? nextOfficerNo() : undefined)}</label>`; };
+  const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => f.k !== 'siteId').map(gFld).join('')
     : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) : '';
   $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
@@ -1540,12 +1538,12 @@ $('#modalForm').addEventListener('submit', e => {
     if (isAdm()) {
       if (!o.g_name) { toast('Enter the new Security Officer\'s name'); return; }
       if (o.g_cStart && o.g_cEnd && o.g_cEnd < o.g_cStart) { toast('The contract end date must be on or after the start date'); return; }
-      o.g_idno = nextOfficerNo(); o.g_status = 'Active';
+      if (o.g_cExt && o.g_cEnd && o.g_cExt < o.g_cEnd) { toast('The extension must run past the end of the contract'); return; }
     }
     if (!o.g_name || !o.g_idno) { toast('Enter the new Security Officer\'s name and Security Officer number'); return; }
     if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
     newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : o.siteId, status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
-    if (isAdm()) Object.assign(newG, { age: o.g_age || '', enlisted: o.g_enlisted || '', cStart: o.g_cStart || '', cEnd: o.g_cEnd || '', nssf: o.g_nssf || '', kra: o.g_kra || '' });
+    if (isAdm()) M.guards.fields.filter(f => !['name', 'idno', 'phone', 'siteId', 'status'].includes(f.k)).forEach(f => { newG[f.k] = o['g_' + f.k] || ''; });
     db.guards.push(newG); o.guardId = newG.id;
   }
   if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
