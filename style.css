@@ -597,3 +597,19 @@ canvas.sig{display:block;width:100%;max-width:320px;height:90px;border:1px dashe
 .hrx-term{border-top:3px solid var(--red)}
 .hrx-box:not(.hrx-term){border-top:3px solid var(--navy)}
 .hrx-wrap{grid-column:1/-1;min-width:0}
+
+/* Security Officer documents */
+.gp-av{overflow:hidden}.gp-av img{width:100%;height:100%;object-fit:cover;display:block}
+.gdocs-sec{grid-column:1/-1;border:1px solid #d9dee6;background:#f8f9fb;padding:10px 12px;display:grid;gap:6px}
+.gdocs-sec[hidden]{display:none}
+.gdocs-sec h3{margin:0;font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:#4a5668}
+.gdocs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+@media(max-width:560px){.gdocs-grid{grid-template-columns:1fr}}
+.gp-docs{grid-column:1/-1}
+.gdoc-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+@media(max-width:700px){.gdoc-list{grid-template-columns:1fr}}
+.gdoc-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #d9dee6;font-size:13px;flex-wrap:wrap}
+.gdoc-l{font-weight:600}
+.gdoc-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gdoc-r small{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gdoc-up{cursor:pointer}

@@ -1010,12 +1010,12 @@ function guardDetails(id) {
   const sups = cl && cl.areaId ? supOfArea(cl.areaId).map(s => fullName(s) + (s.shift ? ' (' + s.shift + ')' : '')) : [];
   const card = (t, body) => `<section class="gp-card"><h3>${t}</h3><div class="dlist">${body}</div></section>`, cs = gcState(g);
   const ini = String(g.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${esc(ini)}</div><div class="gp-id"><h2>${esc(g.name)}</h2><div class="muted">${esc(g.idno)} · ${esc(g.designation || 'Security Officer')} · ${esc(guardKind(g))}</div></div><div class="gp-pills">${pill(g.status)}${g.conduct ? ` <span class="pill ${g.conduct === 'Active' ? 'success' : 'danger'}">Conduct: ${esc(g.conduct)}</span>` : ''}</div></div>` +
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${g.photo ? `<img src="${g.photo}" alt="${esc(g.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(g.name)}</h2><div class="muted">${esc(g.idno)} · ${esc(g.designation || 'Security Officer')} · ${esc(guardKind(g))}</div></div><div class="gp-pills">${pill(g.status)}${g.conduct ? ` <span class="pill ${g.conduct === 'Active' ? 'success' : 'danger'}">Conduct: ${esc(g.conduct)}</span>` : ''}</div></div>` +
     `<div class="gp-grid">` +
     card('Personal and statutory', row('Security Officer number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
-    `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
+    gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${can('edit') ? `<button type="button" class="btn primary" data-cact="ghr" data-id="${g.id}">Edit HR details</button>` : ''}</div>`;
   $('#sModal').hidden = false;
 }
@@ -1447,7 +1447,7 @@ function openForm(k, id) {
   if (k === 'clients') return clientForm(id);
   const m = M[k], r = id ? db[k].find(x => x.id === id) : null;
   if ((!r && !can('add')) || (r && !can('edit'))) return;
-  state.edit = { k, id };
+  state.edit = { k, id }; state.pendDocs = {};
   if (k === 'trSchedule' || k === 'trainees') { if (ensureRecurring()) save(); }
   const fh = f => {
     const v = r ? (r[f.k] == null ? '' : r[f.k]) : undefined;
@@ -1457,21 +1457,109 @@ function openForm(k, id) {
   };
   const gFld = f => { const g = Object.assign({}, f, { k: 'g_' + f.k }), mf = f.minFrom ? 'g_' + f.minFrom : ''; return f.type === 'date' ? `<div data-ng="1">${calField(f.l, g.k, '', { minFrom: mf })}</div>` : `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(g, f.k === 'idno' ? nextOfficerNo() : undefined)}</label>`; };
   const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => !['siteId', 'enlisted', 'cExt', 'gtype'].includes(f.k)).map(gFld).join('')
-    : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) : '';
+    : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) + gdocsFormHtml() : '';
   $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.filter(f => !(k === 'deployment' && isAdm() && f.k === 'siteId')).map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
   $('#modal').hidden = false;
   if (k === 'deployment') syncDep();
   const first = $('#modalForm input,#modalForm select,#modalForm textarea'); if (first) first.focus();
 }
-function closeModal() { $('#modal').hidden = true; state.edit = null; state.pendFile = null; }
+/* ---------- Security Officer documents (files kept in IndexedDB, small details in the record) ---------- */
+const GDOCS = [
+  { k: 'idFront', l: 'ID (front)' }, { k: 'idBack', l: 'ID (back)' },
+  { k: 'chiefLetter', l: 'Residential chief / area letter' }, { k: 'medical', l: 'Medical report (if any)' },
+  { k: 'kcpe', l: 'KCPE / KNEC certificate' }, { k: 'kcse', l: 'KCSE certificate' },
+  { k: 'primaryLeaving', l: 'Primary school leaving certificate' }, { k: 'secondaryLeaving', l: 'Secondary school leaving certificate' },
+  { k: 'recommendation', l: 'Recommendation letter' }, { k: 'goodConduct', l: 'Valid certificate of good conduct' },
+  { k: 'cv', l: 'Updated CV' }, { k: 'application', l: 'Application letter' },
+  { k: 'photo1', l: 'Passport photo 1 (used as profile picture)', img: 1 }, { k: 'photo2', l: 'Passport photo 2', img: 1 }
+];
+let _gdb = null;
+function gdocDB() {
+  if (_gdb) return _gdb;
+  _gdb = new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no indexedDB'));
+    const q = indexedDB.open('csms-guard-docs', 1);
+    q.onupgradeneeded = () => { q.result.createObjectStore('docs'); };
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+  _gdb.catch(() => { _gdb = null; });
+  return _gdb;
+}
+const gdocTx = (mode, fn) => gdocDB().then(d => new Promise((res, rej) => { const t = d.transaction('docs', mode), r = fn(t.objectStore('docs')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }));
+const gdocPut = (gid, k, d) => gdocTx('readwrite', st => st.put(d, gid + '|' + k));
+const gdocGet = (gid, k) => gdocTx('readonly', st => st.get(gid + '|' + k));
+const gdocDelAll = gid => gdocTx('readwrite', st => st.delete(IDBKeyRange.bound(gid + '|', gid + '|\uffff'))).catch(() => { });
+function gdocThumb(data) {
+  return new Promise(res => {
+    const im = new Image(); im.onerror = () => res('');
+    im.onload = () => {
+      const S = 220, k = Math.max(S / im.width, S / im.height), w = im.width * k, h = im.height * k, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, S, S); cx.drawImage(im, (S - w) / 2, (S - h) / 2, w, h);
+      res(cv.toDataURL('image/jpeg', .8));
+    };
+    im.src = data;
+  });
+}
+/* Save a set of {key: file} for one officer. Details go in the record; the files go in IndexedDB. */
+function persistGuardDocs(g, docs) {
+  const keys = Object.keys(docs || {}); if (!keys.length) return Promise.resolve(true);
+  g.docs = g.docs || {};
+  return Promise.all(keys.map(k => gdocPut(g.id, k, docs[k]).then(() => { g.docs[k] = { name: docs[k].name, type: docs[k].type, size: docs[k].size, at: docs[k].at }; })))
+    .then(() => docs.photo1 ? gdocThumb(docs.photo1.data).then(t => { if (t) g.photo = t; }) : 0)
+    .then(() => { save(); return true; })
+    .catch(() => { toast('Some documents could not be stored on this device'); return false; });
+}
+function gdocPick(file, key, cb) {
+  const def = GDOCS.find(x => x.k === key);
+  if (def && def.img && !/^image\//.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) return toast('The passport photograph must be an image (JPG or PNG)');
+  readAgreement(file, cb);
+}
+function gdocsFormHtml() {
+  return `<div class="gdocs-sec" data-ng="1"><h3>Documents (attach files or take a photo)</h3><small class="muted">All optional. PDF, Word or image. Passport photo 1 becomes the officer's profile picture.</small><div class="gdocs-grid">` +
+    GDOCS.map(d => `<label>${d.l}<input type="file" data-gdoc="${d.k}" accept="${d.img ? 'image/*' : '.pdf,.doc,.docx,image/*'}"><small class="muted" id="gdn_${d.k}"></small></label>`).join('') + `</div></div>`;
+}
+async function openGuardDoc(gid, key, dl) {
+  try {
+    const d = await gdocGet(gid, key); if (!d) return toast('That file is not stored on this device');
+    const u = URL.createObjectURL(dataBlob(d.data));
+    if (dl) { const a = document.createElement('a'); a.href = u; a.download = d.name || key; document.body.appendChild(a); a.click(); a.remove(); }
+    else if (!window.open(u, '_blank')) toast('Your browser blocked the new tab. Use Download instead.');
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch (x) { toast('Could not open the file'); }
+}
+function gdocsCard(g) {
+  const docs = g.docs || {}, n = GDOCS.filter(d => docs[d.k]).length, ed = can('edit');
+  const rows = GDOCS.map(d => {
+    const f = docs[d.k];
+    return `<div class="gdoc-row"><span class="gdoc-l">${d.l}</span><span class="gdoc-r">` +
+      (f ? `<small class="muted" title="${esc(f.name)}">${esc(f.name)}</small><button type="button" class="btn sm" data-gdocact="view" data-id="${g.id}" data-key="${d.k}">View</button><button type="button" class="btn sm" data-gdocact="dl" data-id="${g.id}" data-key="${d.k}">Download</button>` : '<small class="muted">Not uploaded</small>') +
+      (ed ? `<label class="btn sm gdoc-up">${f ? 'Replace' : 'Upload'}<input type="file" hidden data-gdocup="${d.k}" data-id="${g.id}" accept="${d.img ? 'image/*' : '.pdf,.doc,.docx,image/*'}"></label>` : '') + `</span></div>`;
+  }).join('');
+  return `<section class="gp-card gp-docs"><h3>Documents (${n} of ${GDOCS.length} uploaded)</h3><div class="gdoc-list">${rows}</div></section>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gdocact]'); if (!b || !user) return;
+  openGuardDoc(b.dataset.id, b.dataset.key, b.dataset.gdocact === 'dl');
+});
+document.addEventListener('change', e => {
+  const t = e.target, fl = t.files && t.files[0];
+  if (t.dataset && t.dataset.gdoc) { /* in the Deploy form */
+    const key = t.dataset.gdoc, note = $('#gdn_' + key); if (!fl) { if (state.pendDocs) delete state.pendDocs[key]; if (note) note.textContent = ''; return; }
+    gdocPick(fl, key, d => { state.pendDocs = state.pendDocs || {}; state.pendDocs[key] = d; if (note) note.textContent = 'Ready to save: ' + d.name; });
+  } else if (t.dataset && t.dataset.gdocup && fl) { /* in the officer details */
+    const g = db.guards.find(x => x.id === t.dataset.id), key = t.dataset.gdocup; t.value = ''; if (!g || !can('edit')) return;
+    gdocPick(fl, key, d => { persistGuardDocs(g, { [key]: d }).then(ok => { if (ok) { toast('Document saved'); if (!$('#sModal').hidden) guardDetails(g.id); render(); } }); });
+  }
+});
+function closeModal() { $('#modal').hidden = true; state.edit = null; state.pendFile = null; state.pendDocs = null; }
 function del(k, id) {
   if (k === 'clients') { const nc = db.contracts.filter(x => x.clientId === id).length, ns = db.sites.filter(x => x.clientId === id).length; if (nc || ns) return toast('This client still has ' + [nc && nc + ' contract(s)', ns && ns + ' site(s)'].filter(Boolean).join(' and ') + '. Delete or reassign them first.'); }
   if (k === 'sites' && db.contracts.some(x => x.siteId === id)) return toast('A contract is linked to this site. Edit that contract first.');
   if (!can('delete') || !confirm('Delete this ' + M[k].noun.toLowerCase() + '? This cannot be undone.')) return;
   if (k === 'deployment') { const r = db.deployment.find(x => x.id === id); if (r) logDep('Removed', r); }
   if (k === 'clients') db.gassign.forEach(r => { if (r.clientId === id && !r.to) r.to = today(); });
-  if (k === 'guards') { db.clients.forEach(c => ['guardIds', 'dayGuardIds', 'nightGuardIds'].forEach(k => { if ((c[k] || []).includes(id)) c[k] = c[k].filter(x => x !== id); })); db.gassign.forEach(r => { if (r.guardId === id && !r.to) r.to = today(); }); }
+  if (k === 'guards') { gdocDelAll(id); db.clients.forEach(c => ['guardIds', 'dayGuardIds', 'nightGuardIds'].forEach(k => { if ((c[k] || []).includes(id)) c[k] = c[k].filter(x => x !== id); })); db.gassign.forEach(r => { if (r.guardId === id && !r.to) r.to = today(); }); }
   db[k] = db[k].filter(x => x.id !== id); save(); render(); toast(M[k].noun + ' deleted');
 }
 
@@ -1533,7 +1621,7 @@ $('#modalForm').addEventListener('submit', e => {
     if (ss) { o.programmeId = ss.programmeId; o.startDate = ss.startDate; o.endDate = ss.endDate; }
     else { o.sessionId = ''; o.programmeId = ex ? ex.programmeId || '' : ''; if (o.startDate && o.endDate && o.endDate < o.startDate) { toast('The end date must be on or after the start date'); return; } }
   }
-  let newG = null;
+  let newG = null, newDocs = null;
   if (k === 'deployment' && !prepDep(o, id)) return;
   if (k === 'deployment' && o.guardId === '__new') {
     if (isAdm()) {
@@ -1545,7 +1633,7 @@ $('#modalForm').addEventListener('submit', e => {
     if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
     newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : (o.siteId || ''), status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
     if (isAdm()) { M.guards.fields.filter(f => !['name', 'idno', 'phone', 'siteId', 'status'].includes(f.k)).forEach(f => { newG[f.k] = o['g_' + f.k] || ''; }); newG.gtype = o.assignType === 'Reliever' ? 'Reliever' : 'Regular'; }
-    db.guards.push(newG); o.guardId = newG.id;
+    db.guards.push(newG); o.guardId = newG.id; newDocs = state.pendDocs || {};
   }
   if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
   Object.keys(o).forEach(n => { if (n.indexOf('g_') === 0) delete o[n]; });
@@ -1555,6 +1643,7 @@ $('#modalForm').addEventListener('submit', e => {
   if (k === 'deployment') logDep(id ? 'Updated' : 'Assigned', rec, old);
   if (k === 'trSchedule') db.trainees.forEach(t => { if (t.sessionId === rec.id) { t.programmeId = rec.programmeId; t.startDate = rec.startDate; t.endDate = rec.endDate; } });
   save(); closeModal(); render(); toast(newG ? newG.name + ' registered and deployed' : M[k].noun + (id ? ' updated' : ' added'));
+  if (newG && newDocs && Object.keys(newDocs).length) persistGuardDocs(newG, newDocs).then(() => render());
 });
 $('#menuToggle').addEventListener('click', e => { e.stopPropagation(); const d = $('#menuDrop'); d.hidden = !d.hidden; $('#menuToggle').setAttribute('aria-expanded', String(!d.hidden)); });
 document.addEventListener('click', e => { if (!e.target.closest('#menuWrap')) closeMenu(); });
