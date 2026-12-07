@@ -39,12 +39,12 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
   guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
-    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
+    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1 }, { k: 'jobNo', l: 'Job no', nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
@@ -255,6 +255,7 @@ function periodText(a, b) {
 }
 const depG = r => db.guards.find(x => x.id === r.guardId) || {};
 const ADM_DEP_COLS = [
+  { k: '_idno', l: 'ID NO', get: r => depG(r).idno || '—' }, { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' },
   { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Permanent' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
@@ -2433,19 +2434,19 @@ function cofForm() {
 }
 function cofCard(r) {
   const kv = COF.map(b => { const it = [].concat(...b.rows).filter(f => String(r[f.k] || '').trim()); return it.length ? `<div class="aud-title ops-st"><span>${b.n ? b.n + ' ' : ''}${esc(b.h || b.ft || 'Details')}</span></div><div class="ops-kv">${it.map(f => `<p><b>${esc(f.l)}</b><br>${esc(r[f.k])}</p>`).join('')}</div>` : ''; }).join('');
-  return `<div class="aud-card"><div class="aud-head"><span><b>Client:</b> ${esc(r.name)} &nbsp; <b>Area:</b> ${esc(r.area || '—')} &nbsp; <b>Date filed:</b> ${esc(fmtD(r.date))} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}</span><span class="aud-acts"><button type="button" class="btn primary" data-cofpdf="${r.id}">PDF</button><button type="button" class="btn danger" data-cofdel="${r.id}">Delete</button></span></div>${kv}</div>`;
+  return `<div class="aud-card"><div class="aud-head"><span><b>Client:</b> ${esc(r.name)} &nbsp; <b>Area:</b> ${esc(r.area || '—')} &nbsp; <b>Date filed:</b> ${esc(fmtD(r.date))} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}</span><span class="aud-acts"><button type="button" class="btn primary" data-cofpdf="${r.id}">PDF</button>${isHR() ? '' : `<button type="button" class="btn danger" data-cofdel="${r.id}">Delete</button>`}</span></div>${kv}</div>`;
 }
 function cofPage() {
   const bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   return `<div class="dsh">${dshTop('CLIENT CONFIRMATION OF ORDER FORM')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
-    `<div class="dsh-btns op-tabs">${bt('FILL FORM', 'data-cofact="fill"', state.cofAdd)}${bt('GENERATE FORM', 'data-cofact="gen"')}</div>${state.cofAdd ? cofForm() : ''}` +
+    (isHR() ? '' : `<div class="dsh-btns op-tabs">${bt('FILL FORM', 'data-cofact="fill"', state.cofAdd)}${bt('GENERATE FORM', 'data-cofact="gen"')}</div>${state.cofAdd ? cofForm() : ''}`) +
     `<div class="dsh-sec">FILLED FORMS</div><div class="dsh-search"><label for="cofq">SEARCH:</label><input id="cofq" type="search" autocomplete="off" placeholder="Search by client name or area" value="${esc(state.q.cof || '')}"><button type="button" class="dsh-btn" data-cofact="search">SEARCH</button><span class="muted" id="cofcount"></span></div><div id="cofb" class="aud-list"></div></div>`;
 }
 function drawCof() {
   const el = $('#cofb'); if (!el) return;
   const q = (state.q.cof || '').trim().toLowerCase(), all = db.cofRec.slice().sort((a, b) => String(b.created).localeCompare(String(a.created))), ar = all.filter(r => !q || cofText(r).includes(q));
   $('#cofcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' form' + (all.length === 1 ? '' : 's');
-  el.innerHTML = ar.length ? ar.map(cofCard).join('') : `<p class="empty">${q ? 'No forms match your search.' : 'Nothing filled yet. Press FILL FORM to start.'}</p>`;
+  el.innerHTML = ar.length ? ar.map(cofCard).join('') : `<p class="empty">${q ? 'No forms match your search.' : isHR() ? 'No forms have been filled yet.' : 'Nothing filled yet. Press FILL FORM to start.'}</p>`;
 }
 function cofPdf(r) {
   const blank = !r; r = r || {}; const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
@@ -2481,6 +2482,7 @@ function cofShowPdf(out, title, msg) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-cofact],[data-cofpdf],[data-cofdel]'); if (!b || !user) return;
   const a = b.dataset.cofact;
+  if (isHR() && (a === 'fill' || a === 'gen' || b.dataset.cofdel)) return;
   try {
     if (a === 'fill') { state.cofAdd = !state.cofAdd; render(); }
     else if (a === 'cancel') { state.cofAdd = false; render(); }
@@ -2495,7 +2497,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'cofName') { const v = e.target.value.trim().toLowerCase(), c = db.clients.find(x => String(x.name).trim().toLowerCase() === v), ar = c && db.areas.find(x => x.id === c.areaId), el = $('#cofArea'); if (ar && el && !el.value) el.value = ar.name; }
 });
 document.addEventListener('submit', e => {
-  if (e.target.id !== 'cofForm') return; e.preventDefault();
+  if (e.target.id !== 'cofForm') return; e.preventDefault(); if (isHR()) return;
   const f = new FormData(e.target), rec = { id: uid(), created: new Date().toISOString(), by: user.name, date: today(), area: String(f.get('area') || '').trim() };
   COF_FIELDS.forEach(x => { rec[x.k] = String(f.get(x.k) || '').trim(); });
   if (!rec.name) return toast('Enter the name of the client');
