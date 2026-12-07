@@ -256,8 +256,8 @@ function periodText(a, b) {
 const depG = r => db.guards.find(x => x.id === r.guardId) || {};
 const ADM_DEP_COLS = [
   { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
-  { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(depG(r).cStart) },
-  { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(depG(r).cEnd) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => periodText(depG(r).cStart, depG(r).cEnd) },
+  { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
+  { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
   { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
   { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }];
 const nextOfficerNo = () => { let n = 0; db.guards.forEach(g => { const m = /^CS-(\d+)$/i.exec(String(g.idno)); if (m) n = Math.max(n, +m[1]); }); let id; do { n++; id = 'CS-' + String(n).padStart(3, '0'); } while (db.guards.some(g => String(g.idno).toLowerCase() === id.toLowerCase())); return id; };
@@ -1585,15 +1585,113 @@ function hrSearchHtml() {
     (rows.slice(0, 50).map(g => `<tr><td class="l">${esc(g.name)}</td><td>${hv(g.idno)}</td><td>${hv(g.phone)}</td><td>${hv(g.nssf)}</td><td>${hv(g.shif)}</td><td>${hv(g.kra)}</td></tr>`).join('') || '<tr><td colspan="6">No employee found</td></tr>') + `</tbody></table></div>`;
 }
 function hrExtra() { return hrJump(hrBody()); }
-/* Administration: Contracts opens its own dashboard with three buttons */
+/* Administration: Contracts opens its own dashboard (search, extended contracts, extend / terminate) */
+function gPeriods(g) {
+  const p = []; if (g.cStart || g.cEnd) p.push({ start: g.cStart || '', end: g.cEnd || '', ext: false });
+  const ex = Array.isArray(g.cExts) && g.cExts.length ? g.cExts : (g.cExt && g.cEnd && g.cExt > g.cEnd ? [{ from: addDays(g.cEnd, 1), to: g.cExt }] : []);
+  ex.slice().sort((a, b) => String(a.from).localeCompare(String(b.from))).forEach(x => p.push({ start: x.from, end: x.to, ext: true }));
+  return p;
+}
+/* the contract running today; once it elapses the next (extended) one takes its place */
+function effContract(g) {
+  const ps = gPeriods(g), t = today(); if (!ps.length) return { start: '', end: '', ext: false, idx: -1, ps };
+  let i = ps.findIndex(x => x.start <= t && (!x.end || t <= x.end)); if (i < 0) { i = ps.findIndex(x => x.start > t); if (i < 0) i = ps.length - 1; }
+  return Object.assign({ idx: i, ps }, ps[i]);
+}
+function gcStateE(g) {
+  const c = effContract(g); if (!c.end) return { t: 'No contract end date', c: 'info' };
+  const days = dayDiff(today(), c.end), term = g.cTerm && g.cTerm === c.end;
+  if (days < 0) return term ? { t: 'Terminated ' + fmtD(c.end), c: 'danger' } : { t: 'Expired ' + (-days) + (days === -1 ? ' day ago' : ' days ago'), c: 'danger' };
+  if (term) return { t: 'Terminating on ' + fmtD(c.end), c: 'warning' };
+  if (c.end <= monthAhead()) return { t: days === 0 ? 'Expires today' : 'Expires in ' + days + (days === 1 ? ' day' : ' days'), c: 'warning' };
+  return { t: c.ext ? 'Active (extended)' : 'Active', c: 'success' };
+}
+const HRC_VIEWS = [['ctr', 'CONTRACTS: START AND END FOR EVERY SECURITY OFFICER'], ['svc', 'DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE'], ['exp', 'EXPIRING (WITHIN ONE MONTH)'], ['ext', 'EXTENDED CONTRACTS']];
+const hrcView = () => HRC_VIEWS.some(x => x[0] === state.hrc) ? state.hrc : 'ctr';
+const hrTbl = (cls, heads, body) => `<div class="dsh-tbl ${cls || ''}"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${heads.length}">Nothing to show</td></tr>`}</tbody></table></div>`;
+const pillE = s => `<span class="pill ${s.c}">${esc(s.t)}</span>`;
+function hrcOut() {
+  const v = hrcView(), q = String((state.hrcq || {})[v] || '').trim().toLowerCase();
+  const all = hrEmps(), emps = all.filter(g => !q || [g.name, g.idno].join(' ').toLowerCase().includes(q));
+  const nm = g => `<td>${hv(g.idno)}</td><td class="l">${esc(g.name)}</td>`;
+  let html = '', n = emps.length, tot = all.length;
+  if (v === 'ctr') {
+    html = hrTbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'START', 'END', 'STATUS'], emps.map(g => { const c = effContract(g); return `<tr>${nm(g)}<td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${pillE(gcStateE(g))}</td></tr>`; }).join(''));
+  } else if (v === 'svc') {
+    html = hrTbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], emps.map(g => `<tr>${nm(g)}<td>${g.enlisted ? fmtD(g.enlisted) : '—'}</td><td>${esc(svcText(g.enlisted))}</td></tr>`).join(''));
+  } else if (v === 'exp') {
+    const ex = emps.filter(g => { const c = gcStateE(g).c; return c === 'warning' || c === 'danger'; }).sort((a, b) => String(effContract(a).end).localeCompare(String(effContract(b).end)));
+    n = ex.length; tot = all.filter(g => { const c = gcStateE(g).c; return c === 'warning' || c === 'danger'; }).length;
+    html = (ex.length ? `<div class="dsh-alert">⚠ ${ex.length} contract${ex.length === 1 ? '' : 's'} expire within one month or already expired</div>` : `<p class="dsh-note">${q ? 'No matching contract expires within the next month.' : 'No contract expires within the next month.'}</p>`) +
+      (ex.length ? hrTbl('', ['SECURITY OFFICER NO', 'NAME', 'CONTRACT END', 'STATUS'], ex.map(g => `<tr>${nm(g)}<td>${fmtD(effContract(g).end)}</td><td>${pillE(gcStateE(g))}</td></tr>`).join('')) : '');
+  } else {
+    const ex = emps.filter(g => gPeriods(g).some(x => x.ext)); n = ex.length; tot = all.filter(g => gPeriods(g).some(x => x.ext)).length;
+    html = hrTbl('tall wide', ['NAME', 'SECURITY OFFICER NO', 'CURRENT CONTRACT', 'END OF CONTRACT', 'PERIOD OF CONTRACT'], ex.map(g => { const c = effContract(g); return `<tr><td class="l">${esc(g.name)}</td><td>${hv(g.idno)}</td><td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${periodText(c.start, c.end)}</td></tr>`; }).join('')) +
+      (ex.length ? '' : `<p class="dsh-note">${q ? 'No extended contract matches your search.' : 'No contract has been extended yet.'}</p>`);
+  }
+  return { html, n, tot };
+}
+function hrcDraw() { const o = hrcOut(), el = $('#hrcOut'); if (!el) return; el.innerHTML = o.html; const c = $('#hrcCount'); if (c) c.textContent = o.n + ' of ' + o.tot; }
 function hrContractsPage() {
-  hrBody();
-  const v = ['ctr', 'svc', 'exp'].includes(state.hrc) ? state.hrc : 'ctr', P3 = hrContractParts || {};
+  const v = hrcView(), q = (state.hrcq || {})[v] || '', o = hrcOut();
   const b = (id, t) => `<button class="dsh-btn${v === id ? ' on' : ''}" data-hrc="${id}">${t}</button>`;
   return head('hrContracts', '<button class="btn" data-page="overview">Back to dashboard</button>') +
-    `<div class="dsh"><div class="dsh-btns">${b('ctr', 'CONTRACTS: START AND END FOR EVERY SECURITY OFFICER')}${b('svc', 'DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE')}${b('exp', 'EXPIRING (WITHIN ONE MONTH)')}</div>${P3[v] || ''}</div>`;
+    `<div class="dsh"><div class="dsh-btns">${HRC_VIEWS.map(x => b(x[0], x[1])).join('')}</div>` +
+    `<div class="dsh-search hrc-search"><label for="hrcq">SEARCH BY NAME OR SECURITY OFFICER NO:</label><input id="hrcq" type="search" autocomplete="off" value="${esc(q)}">${v === 'ext' ? '<button type="button" class="btn primary sm" data-hrx="open">EXTEND A CONTRACT</button>' : ''}<span class="muted" id="hrcCount">${o.n} of ${o.tot}</span></div>` +
+    `<div id="hrcOut">${o.html}</div></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrc]'); if (!b || !user) return; state.hrc = b.dataset.hrc; render(); });
+document.addEventListener('input', e => { if (e.target.id === 'hrcq') { state.hrcq = state.hrcq || {}; state.hrcq[hrcView()] = e.target.value; hrcDraw(); } });
+
+/* Extend / terminate a contract (modal: search the officer, see the running contract, pick a date) */
+function hrxSearch() {
+  state.edit = { k: 'hrExtend', id: '' };
+  $('#modalForm').innerHTML = `<div class="hrx-wrap"><h2>Extend a contract</h2><label>Search Security Officer<input id="hrxq" type="search" autocomplete="off" placeholder="Name or Security Officer no"></label><div id="hrxList" class="hrx-list"></div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-act="close">Close</button></div></div>`;
+  $('#modal').hidden = false; hrxList(); const i = $('#hrxq'); if (i) i.focus();
+}
+function hrxList() {
+  const el = $('#hrxList'); if (!el) return; const q = String(($('#hrxq') || {}).value || '').trim().toLowerCase();
+  const rows = hrEmps().filter(g => !q || [g.name, g.idno].join(' ').toLowerCase().includes(q)).slice(0, 30);
+  el.innerHTML = rows.length ? rows.map(g => { const c = effContract(g); return `<button type="button" class="hrx-item" data-hrx="pick" data-id="${g.id}"><strong>${esc(g.name)}</strong><span>${esc(g.idno || '—')}</span><small>${c.end ? 'Contract ends ' + fmtD(c.end) : 'No contract end date'}</small></button>`; }).join('') : '<p class="empty">No Security Officer found.</p>';
+}
+function hrxPanel(id) {
+  const g = db.guards.find(x => x.id === id); if (!g) return hrxSearch();
+  state.edit = { k: 'hrExtend', id };
+  const c = effContract(g), ps = c.ps, last = ps[ps.length - 1], st = gcStateE(g), next = ps.slice(c.idx + 1);
+  const canExt = last && last.end, canTerm = c.end && c.start;
+  $('#modalForm').innerHTML = `<div class="hrx-wrap"><h2>${esc(g.name)} <small class="muted">${esc(g.idno || '')}</small></h2>` +
+    `<div class="hrx-cur"><div class="hrx-lbl">CURRENT CONTRACT RUNNING</div><div class="hrx-grid"><div><span>Start</span><b>${c.start ? fmtD(c.start) : '—'}</b></div><div><span>End</span><b>${c.end ? fmtD(c.end) : '—'}</b></div><div><span>Period</span><b>${periodText(c.start, c.end)}</b></div><div><span>Status</span><b>${pillE(st)}</b></div></div>` +
+    (next.length ? `<p class="dsh-note">Next contract${next.length === 1 ? '' : 's'} already placed: ${next.map(x => fmtD(x.start) + ' to ' + fmtD(x.end)).join('; ')}. It takes over when the current one elapses.</p>` : '') + `</div>` +
+    `<div class="hrx-two"><section class="hrx-box"><h3>Extend contract</h3>` + (canExt ? `<p class="muted">The new contract starts ${fmtD(addDays(last.end, 1))}, the day after the last contract ends.</p>${calField('Extend contract to', 'x_to', '', { min: addDays(last.end, 2) })}<button type="button" class="btn primary" data-hrx="extend">Extend contract</button>` : '<p class="muted">Set the contract start and end dates first.</p>') + `</section>` +
+    `<section class="hrx-box hrx-term"><h3>Terminate contract</h3>` + (canTerm ? `<p class="muted">Ends the running contract on the date you choose and cancels any contract placed after it.</p>${calField('Terminate on', 't_on', '', { min: c.start, max: c.end })}<button type="button" class="btn danger" data-hrx="terminate">Terminate contract</button>` : '<p class="muted">There is no running contract to terminate.</p>') + `</section></div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-hrx="back">Back to search</button><button type="button" class="btn" data-act="close">Close</button></div></div>`;
+  $('#modal').hidden = false;
+}
+function hrxDo(kind) {
+  const f = $('#modalForm'), g = state.edit && state.edit.k === 'hrExtend' && db.guards.find(x => x.id === state.edit.id); if (!g) return;
+  const c = effContract(g), ps = c.ps, last = ps[ps.length - 1], by = user.name, at = new Date().toISOString(); g.cLog = g.cLog || [];
+  if (!Array.isArray(g.cExts) || !g.cExts.length) g.cExts = ps.filter(x => x.ext).map(x => ({ id: uid(), from: x.start, to: x.end }));
+  if (kind === 'extend') {
+    const to = f.elements.x_to && f.elements.x_to.value; if (!to) return toast('Pick the date the contract is extended to');
+    if (!last || !last.end || to <= last.end) return toast('The new end date must be after ' + fmtD(last && last.end));
+    const from = addDays(last.end, 1); g.cExts.push({ id: uid(), from, to }); g.cTerm = '';
+    g.cLog.push({ type: 'Extended', from, to, at, by }); toast('Contract extended to ' + fmtD(to));
+  } else {
+    const on = f.elements.t_on && f.elements.t_on.value; if (!on) return toast('Pick the date the contract is terminated');
+    if (on < c.start || on > c.end) return toast('Choose a date within the running contract (' + fmtD(c.start) + ' to ' + fmtD(c.end) + ')');
+    if (!confirm('Terminate the contract of ' + g.name + ' on ' + fmtD(on) + '? Any contract placed after it is cancelled.')) return;
+    if (c.ext) { const x = g.cExts.find(y => y.from === c.start); if (x) x.to = on; g.cExts = g.cExts.filter(y => y.from <= c.start); } else { g.cEnd = on; g.cExts = []; }
+    g.cTerm = on; g.cLog.push({ type: 'Terminated', from: c.start, to: on, at, by }); toast('Contract terminated on ' + fmtD(on));
+  }
+  g.cExt = g.cExts.length ? g.cExts[g.cExts.length - 1].to : ''; g.updated = at;
+  save(); render(); hrxPanel(g.id);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-hrx]'); if (!b || !user || user.role !== 'admin') return; const a = b.dataset.hrx;
+  if (a === 'open' || a === 'back') hrxSearch(); else if (a === 'pick') hrxPanel(b.dataset.id); else if (a === 'extend' || a === 'terminate') hrxDo(a);
+});
+document.addEventListener('input', e => { if (e.target.id === 'hrxq') hrxList(); });
 function hrBody() {
   const emps = hrEmps(), tdy = today(), att = db.attendance.filter(a => a.date === tdy && emps.some(g => g.id === a.guardId));
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`, box = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
@@ -1616,7 +1714,6 @@ function hrBody() {
   const svcHtml = `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}`;
   const expHtml = `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['SECURITY OFFICER NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}`;
   const ctrHtml = `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY SECURITY OFFICER</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}`;
-  hrContractParts = { svc: svcHtml, exp: expHtml, ctr: ctrHtml };
   return (isAdm() ? '' : svcHtml + expHtml + ctrHtml.replace('FOR EVERY SECURITY OFFICER', 'FOR EVERY EMPLOYEE')) +
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
@@ -1625,7 +1722,7 @@ function hrBody() {
     `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'SECURITY OFFICER', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
     `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Security Officers page.</p>` : ''}` + discDashboard();
 }
-let hrJumpBtns = '', hrContractParts = null;
+let hrJumpBtns = '';
 function hrJump(h) {
   const names = []; let n = 0;
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });

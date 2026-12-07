@@ -187,7 +187,6 @@ input,select,textarea{border-radius:2px}
 .dsh-btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .dsh-btn{background:#d8dcd8;border:1px solid #a6aca6;color:#2f3b4c;font:700 11px Arial,sans-serif;letter-spacing:.2px;padding:11px 16px;border-radius:0;flex:1 1 130px;max-width:190px}
 .dsh-btn:hover{background:#e3e6e3}
-.dsh-btn.on{background:#2f3b4c;color:#fff;border-color:#2f3b4c}
 .dsh-sec{font-size:14px;font-weight:700;color:#3f5a82;margin:22px 0 6px;padding-bottom:6px;border-bottom:1px solid #aab1aa}
 .dsh-search{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .dsh-search label{display:block;font-size:12px;font-weight:700;font-style:italic}
@@ -578,3 +577,23 @@ canvas.sig{display:block;width:100%;max-width:320px;height:90px;border:1px dashe
 .stmt-pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 10px 10px}
 .stmt-th{max-height:110px;max-width:100%;border:1px solid #bbb;border-radius:4px;background:#fff}
 .op-form label.ck{display:flex;flex-direction:row;align-items:center;gap:8px}.op-form label.ck input{width:auto;margin:0}
+
+/* Administration: Contracts dashboard */
+.dsh-btn.on{background:#2f3b4c!important;color:#fff!important;border-color:#2f3b4c!important}
+.hrc-search{align-items:center;flex-wrap:wrap}
+.hrc-search .btn.sm{min-height:34px}
+.hrx-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;margin:10px 0}
+.hrx-item{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;padding:10px 12px;border:1px solid #cfd7e4;background:#fff;cursor:pointer}
+.hrx-item:hover{border-color:var(--navy);background:#f3f6fb}
+.hrx-item small{grid-column:1/-1;color:var(--muted)}
+.hrx-cur{border:1px solid #cfd7e4;border-left:4px solid var(--navy);background:#f8fafc;padding:12px 14px;margin:8px 0 14px}
+.hrx-lbl{font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--navy);margin-bottom:8px}
+.hrx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.hrx-grid span{display:block;font-size:11px;color:var(--muted)}
+.hrx-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.hrx-box{border:1px solid #cfd7e4;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.hrx-box h3{margin:0;font-size:15px}
+.hrx-box p{margin:0;font-size:12px}
+.hrx-term{border-top:3px solid var(--red)}
+.hrx-box:not(.hrx-term){border-top:3px solid var(--navy)}
+.hrx-wrap{grid-column:1/-1;min-width:0}
