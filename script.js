@@ -37,7 +37,7 @@ const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager', isOps = () => user && user.dept === 'Operation manager';
 const isField = () => user && user.dept === 'Field officer';
-const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? user.role === 'admin' : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -133,6 +133,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
   assignments: { title: 'Assignments', sub: 'Every client assignment with the Security Officers and shifts on it.', icon: '☷' },
   cases: { title: 'Cases', sub: 'Active cases by forum, as plaintiff or defendant.', icon: '⚖' },
+  panel: { title: 'Panel Hearing', sub: 'Statement form, invitation to disciplinary hearing and hearing attendance register.', icon: '⚖' },
   cof: { title: 'Client Confirmation of Order Form', sub: 'Fill the client order confirmation or print a blank form.', icon: '☰' },
   ops: { title: 'Management Client & Risk Assessment Form', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
   areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
@@ -301,9 +302,9 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (!isField() && allowed('shifts') ? btn('SHIFT', 'data-page="shifts"') : '') + (allowed('salary') ? swBtn() : '') + (allowed('uniform') ? btn('UNIFORM', 'data-page="uniform"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
-    + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
-  if (isOps()) btns = swBtn() + btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (user.role === 'admin' ? btn('PANEL HEARING', 'data-page="panel"') + btn('BACKUP', 'data-act="backup"') : '');
+  if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
     '<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>',
@@ -1371,7 +1372,7 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview' && !$('#page [data-page="overview"]')) {
     const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
     if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
@@ -2358,6 +2359,18 @@ document.addEventListener('submit', e => {
   if (!rec.name) return toast('Enter the name of the client');
   db.cofRec.push(rec); save(); state.cofAdd = false; render(); toast('Saved');
   try { cofShowPdf(cofPdf(rec), 'Saved. PDF ready', 'The filled form for ' + rec.name + ' is ready. Print it, then the client signs and stamps it by hand.'); } catch (err) { toast('Could not generate the PDF: ' + err.message); }
+});
+/* ---- Panel Hearing (Administration) ---- */
+const PANEL_T = { stmt: 'STATEMENT FORM', inv: 'INVITATION TO DISCIPLINARY HEARING FORM', att: 'HEARING ATTENDANCE REGISTER' };
+function panelPage() {
+  const v = PANEL_T[state.phv] ? state.phv : 'home';
+  return `<div class="dsh">${dshTop('PANEL HEARING')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-btns op-tabs">${Object.keys(PANEL_T).map(k => `<button class="dsh-btn${v === k ? ' on' : ''}" data-phv="${k}">${PANEL_T[k]}</button>`).join('')}</div>` +
+    (v === 'home' ? '' : `<div class="panel"><h3>${PANEL_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search, PDF and delete.</p></div>`) + `</div>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-phv],[data-page="panel"]'); if (!t || !user) return;
+  if (t.dataset.phv) { state.phv = state.phv === t.dataset.phv ? '' : t.dataset.phv; render(); } else state.phv = '';
 });
 const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
 function opsPage() {
