@@ -451,7 +451,7 @@ const staffPill = s => `<span class="pill ${s.status === 'Resigned' ? 'danger' :
 function staffDetails(s) {
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : esc(v)}</strong></div>`, res = s.status === 'Resigned';
   const ini = String(s.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + (isSup(s) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + row('Email (login)', s.email) + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + (isSup(s) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !isSup(s) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
     (isSup(s) ? gdocsCard(s) : '') +
     ((res || user.role !== 'admin') ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
@@ -469,18 +469,17 @@ function indFormHtml(act) {
   const t = (l, n, x) => `<label>${l}<input name="${n}" autocomplete="off"${x || ''}></label>`;
   const sl = (l, n, opts, blank) => `<label>${l}<span class="selbox"><select name="${n}">${blank ? '<option value=""></option>' : ''}${opts.map(x => `<option>${x}</option>`).join('')}</select></span></label>`;
   return `<form id="indForm" class="staff-form" hidden><div class="ind-grid">` +
-    `<label>Supervisor<span class="selbox"><select name="supId"><option value="__new" selected>+ New Supervisor (recently recruited)</option>${act.map(x => `<option value="${x.id}">${esc(supLabel(x))}</option>`).join('')}</select></span></label>` +
+    `<input type="hidden" name="supId" value="__new"><h3 class="ind-title">ADD NEW SUPERVISOR</h3>` +
     `<div class="sup-new">` +
     t('Full name *', 'name') + t('ID NO *', 'idno') + t('JOB NO', 'jobNo') + t('Phone', 'phone', ' type="tel"') + sl('Status', 'empStatus', IND_STATUS) +
     `<label>Designation<input value="Area Supervisor" readonly tabindex="-1"></label>` +
     t('NSSF no', 'nssf') + t('SHIF no', 'shif') + t('KRA PIN', 'kra') +
     calField('Contract start date', 'cStart', '', {}) + calField('Contract end date', 'cEnd', '', { minFrom: 'cStart' }) +
     t('Age', 'age', ' type="number" min="0"') + sl('Good conduct status', 'conduct', ['Active', 'Inactive'], 1) +
-    t('Login email (optional)', 'email', ' type="email"') + t('Temporary password (needed with an email)', 'pass') +
     gdocsFormHtml() + `</div>` +
     `<label>Area *<span class="selbox"><select name="area" required><option value="">${db.areas.length ? 'Select…' : 'Add areas under Area first'}</option>${db.areas.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></span></label>` +
     `<label>Shift *<span class="selbox"><select name="shift" required><option value="">Select…</option>${SHIFTS.map(x => `<option>${x}</option>`).join('')}</select></span></label>` +
-    `<div class="sacts ind-acts"><button type="button" class="btn" data-sact="indcancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></form>`;
+    `<div class="sacts ind-acts"><button type="button" class="btn" data-sact="indcancel">Cancel</button><button class="btn primary" type="submit">Save supervisor</button></div></div></form>`;
 }
 function indSync() {
   const f = $('#indForm'); if (!f) return; const nw = f.supId.value === '__new';
@@ -493,8 +492,8 @@ function indReset() {
 document.addEventListener('change', e => { if (e.target.name === 'supId' && e.target.form && e.target.form.id === 'indForm') indSync(); });
 function supervisorPortal() {
   const adm = user.role === 'admin', act = db.staff.filter(s => isSup(s) && s.status !== 'Resigned');
-  return `<div class="page-head"><div><h1>SUPERVISOR PORTAL</h1><p class="muted">Area Supervisors added under Management appear here. Use Indicate to give a supervisor an area and shift.</p></div></div>` +
-    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">Indicate</button>' : ''}<span class="muted" id="scount"></span></div>` +
+  return `<div class="page-head"><div><h1>SUPERVISOR PORTAL</h1><p class="muted">Add each new Area Supervisor here with their details, documents, area and shift.</p></div></div>` +
+    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">ADD NEW SUPERVISOR</button>' : ''}<span class="muted" id="scount"></span></div>` +
     (adm ? indFormHtml(act) : '') +
     staffTbl(true) + `</div><div style="height:22px"></div>`;
 }
@@ -505,7 +504,7 @@ function areasPage() {
     const sp = sup.length ? sup.map(s => `<button type="button" class="lnk inline" data-asup="${s.id}">${esc(fullName(s))}</button>` + (s.shift ? ' <small class="muted">(' + esc(s.shift) + ')</small>' : '')).join('<br>') : none;
     return `<tr class="click-row" data-aopen="${a.id}"><td><button type="button" class="lnk">${esc(a.name)}</button></td><td>${asg}</td><td>${sp}</td><td class="acts"><button class="btn sm danger" data-sact="areadel" data-id="${a.id}">Delete</button></td></tr>`;
   }).join('');
-  return `<div class="page-head"><div><h1>AREAS</h1><p class="muted">List the areas here (for example Eastern, Western). They appear in the Area drop-down under Supervisors &gt; Indicate and when adding a client. Each area shows its assignments and its supervisor. Click an area, an assignment or a supervisor to see the details and the Security Officers signed in.</p></div></div>` +
+  return `<div class="page-head"><div><h1>AREAS</h1><p class="muted">List the areas here (for example Eastern, Western). They appear in the Area drop-down under Supervisors &gt; Add new supervisor and when adding a client. Each area shows its assignments and its supervisor. Click an area, an assignment or a supervisor to see the details and the Security Officers signed in.</p></div></div>` +
     `<div class="panel"><form id="areaForm" class="toolbar"><input class="search" name="area" placeholder="New area name" aria-label="Area name" required autocomplete="off"><button class="btn primary" type="submit">Add area</button></form>` +
     `<div class="table-wrap"><table><thead><tr><th>Area</th><th>Assignment (client, Security Officers)</th><th>Supervisor of the area</th><th></th></tr></thead><tbody>${rows || '<tr><td class="empty" colspan="4">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></div>`;
 }
@@ -514,7 +513,7 @@ function drawStaff() {
   const rows = all.filter(s => !q || [s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
   $('#scount').textContent = rows.length + ' of ' + all.length;
   $('#srows').innerHTML = rows.length ? rows.map(s => `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.email)}</small></td><td>${esc(s.idno)}</td><td>${esc(s.mno)}</td><td>${esc(s.phone)}</td>${sup ? `<td>${esc(areaName(s.areaId))}</td><td>${esc(s.shift || '—')}</td>` : `<td>${esc(s.designation)}</td><td>${esc(deptName(s.deptId))}${s.deptId && (deptById(s.deptId) || {}).headId === s.id ? ' <small><strong>(Head)</strong></small>' : ''}</td>`}<td>${fmtD(s.startDate)}</td><td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`).join('')
-    : `<tr><td class="empty" colspan="${sup ? 10 : 10}">${all.length ? 'No matches for your search.' : (sup ? 'No supervisors yet. Add an Area Supervisor under Management.' : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
+    : `<tr><td class="empty" colspan="${sup ? 10 : 10}">${all.length ? 'No matches for your search.' : (sup ? 'No supervisors yet. Use ADD NEW SUPERVISOR.' : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sact]'); if (!b || !user) return;
@@ -529,7 +528,7 @@ document.addEventListener('click', e => {
   else if (a === 'indcancel') { const f = $('#indForm'); indReset(); f.hidden = true; }
   else if (a === 'areadel') {
     const ar = db.areas.find(x => x.id === b.dataset.id); if (!ar) return;
-    if (db.staff.some(x => x.areaId === ar.id && x.status !== 'Resigned')) return toast('Area is in use. Indicate those supervisors to another area first.');
+    if (db.staff.some(x => x.areaId === ar.id && x.status !== 'Resigned')) return toast('Area is in use. Move those supervisors to another area first.');
     if (db.clients.some(x => x.areaId === ar.id)) return toast('Area is in use by a client assignment. Edit those clients first.');
     if (confirm('Delete the area “' + ar.name + '”?')) { db.areas = db.areas.filter(x => x.id !== ar.id); save(); render(); toast('Area deleted'); }
   }
@@ -551,19 +550,18 @@ document.addEventListener('submit', e => {
       if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift');
       s.areaId = ar.id; s.shift = sh; save(); render(); toast(fullName(s) + ' will cover ' + ar.name + ' (' + sh + ' shift)'); return;
     }
-    const name = g('name'), idno = g('idno'), email = g('email').toLowerCase(), pass = g('pass'), cStart = g('cStart'), cEnd = g('cEnd'), st = g('empStatus') || 'Active';
+    const name = g('name'), idno = g('idno'), email = '', pass = '', cStart = g('cStart'), cEnd = g('cEnd'), st = g('empStatus') || 'Active';
     if (!name) return toast('Enter the new supervisor\'s full name');
     if (!idno) return toast('Enter the supervisor\'s ID NO');
     if (db.staff.some(x => String(x.idno).toLowerCase() === idno.toLowerCase())) return toast('ID NO ' + idno + ' is already registered');
     if (cStart && cEnd && cEnd < cStart) return toast('The contract end date must be on or after the start date');
-    if (email) { if (pass.length < 6) return toast('Temporary password needs at least 6 characters'); if (emailTaken(email)) return toast('That email already has an account'); }
     if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift');
     const rec = { id: uid(), name, idno, mno: g('jobNo'), jobNo: g('jobNo'), phone: g('phone'), designation: 'Area Supervisor', empStatus: st, nssf: g('nssf'), shif: g('shif'), kra: g('kra'),
-      cStart, cEnd, age: g('age'), conduct: g('conduct'), email: email, pass: email ? pass : '', deptId: '', startDate: cStart || today(), areaId: ar.id, shift: sh,
-      status: st === 'Terminated' ? 'Resigned' : 'Active', mustChange: !!email, created: new Date().toISOString(), by: user.name };
+      cStart, cEnd, age: g('age'), conduct: g('conduct'), email: '', pass: '', deptId: '', startDate: cStart || today(), areaId: ar.id, shift: sh,
+      status: st === 'Terminated' ? 'Resigned' : 'Active', mustChange: false, created: new Date().toISOString(), by: user.name };
     if (st === 'Terminated') rec.resignDate = today();
     db.staff.push(rec); const pd = state.pendDocs || {}; save(); indReset(); e.target.hidden = true; render();
-    toast(name + ' indicated as a new supervisor for ' + ar.name + ' (' + sh + ' shift)');
+    toast(name + ' added as a new supervisor for ' + ar.name + ' (' + sh + ' shift)');
     if (Object.keys(pd).length) persistGuardDocs(rec, pd).then(() => render());
     return;
   }
@@ -1650,7 +1648,7 @@ const GDOCS = [
   { k: 'kcpe', l: 'KCPE / KNEC certificate' }, { k: 'kcse', l: 'KCSE certificate' },
   { k: 'primaryLeaving', l: 'Primary school leaving certificate' }, { k: 'secondaryLeaving', l: 'Secondary school leaving certificate' },
   { k: 'recommendation', l: 'Recommendation letter' }, { k: 'goodConduct', l: 'Valid certificate of good conduct' },
-  { k: 'cv', l: 'Updated CV' }, { k: 'application', l: 'Application letter' },
+  { k: 'cv', l: 'Updated CV' }, { k: 'application', l: 'Application letter' }, { k: 'referees', l: 'Referees' },
   { k: 'photo1', l: 'Passport photo 1 (used as profile picture)', img: 1 }, { k: 'photo2', l: 'Passport photo 2', img: 1 }
 ];
 let _gdb = null;
