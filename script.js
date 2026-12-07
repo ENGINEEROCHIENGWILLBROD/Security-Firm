@@ -39,14 +39,14 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
   guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
     { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1 }, { k: 'jobNo', l: 'Job no', nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
-    { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Terminated'], pill: 1 },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
     { k: 'designation', l: 'Designation', nl: 1, hr: 1 },
     { k: 'nssf', l: 'NSSF no', nl: 1, hr: 1 }, { k: 'shif', l: 'SHIF no', nl: 1, hr: 1 }, { k: 'kra', l: 'KRA PIN', nl: 1, hr: 1 },
@@ -60,11 +60,11 @@ const M = {
   sites: { title: 'Site Management', sub: 'Client premises and security posts.', icon: '⌖', noun: 'Site', fields: [
     { k: 'name', l: 'Site name', req: 1 }, { k: 'clientId', l: 'Client', type: 'ref', ref: 'clients' }, { k: 'location', l: 'Location' },
     { k: 'need', l: 'Security Officers required', type: 'number' }, { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'Inactive'], pill: 1 }] },
-  deployment: { title: 'Security Officer Deployment', sub: 'Permanent posts and reliever cover, with a history of every change.', icon: '⇄', noun: 'Deployment', addLabel: 'Deploy new Security Officer', newGuard: [
+  deployment: { title: 'Security Officer Deployment', sub: 'Regular posts and reliever cover, with a history of every change.', icon: '⇄', noun: 'Deployment', addLabel: 'Deploy new Security Officer', newGuard: [
     { k: 'g_name', l: 'Full name', req: 1 }, { k: 'g_idno', l: 'Security Officer number (ID)', req: 1 }, { k: 'g_phone', l: 'Phone', type: 'tel' },
-    { k: 'g_status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Terminated'] }], fields: [
+    { k: 'g_status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'] }], fields: [
     { k: 'guardId', l: 'Security Officer', type: 'ref', ref: 'guards', req: 1, newOpt: 1 },
-    { k: 'assignType', l: 'Assignment type', type: 'sel', opts: ['Permanent', 'Reliever'], def: 'Permanent', pill: 1 },
+    { k: 'assignType', l: 'Assignment type', type: 'sel', opts: ['Regular', 'Reliever'], def: 'Regular', pill: 1 },
     { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'shift', l: 'Shift', type: 'sel', opts: ['Day', 'Night'] },
     { k: 'reliefReason', l: 'Relief reason', type: 'sel', opts: ['Off day', 'Annual leave', 'Sick leave', 'Emergency', 'Replacement'], blank: 1, rel: 1, req: 1 },
     { k: 'replacesId', l: 'Replacement for', type: 'ref', ref: 'guards', perm: 1, rel: 1, req: 1 },
@@ -135,6 +135,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
   trRegister: { title: 'Trainee Attendance', sub: 'Mark the register for every trainee recruited since the Training Manager started.', icon: '◷' },
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
+  clearance: { title: 'Clearance', sub: 'Resigned, deserter / absentee, terminated and contract ended.', icon: '✓' },
   assignments: { title: 'Assignments', sub: 'Every client assignment with the Security Officers and shifts on it.', icon: '☷' },
   cases: { title: 'Cases', sub: 'Active cases by forum, as plaintiff or defendant.', icon: '⚖' },
   panel: { title: 'Panel Hearing', sub: 'Statement form, invitation to disciplinary hearing and hearing attendance register.', icon: '⚖' },
@@ -170,8 +171,8 @@ function inPeriod(t) {
 }
 function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); db.staff.forEach(s => { if (DESIG_RENAME[s.designation]) s.designation = DESIG_RENAME[s.designation]; }); ensureRecurring(); ensureUniformStock(); syncSessions();
   db.clients.forEach(c => { if (Array.isArray(c.guardIds)) return; const ss = db.sites.filter(x => x.clientId === c.id); c.names = c.names || [c.name]; c.assignment = c.assignment || (ss[0] ? ss[0].name : ''); c.areaId = c.areaId || '';
-    c.guardIds = db.guards.filter(g => g.status !== 'Terminated' && ss.some(x => x.id === g.siteId)).map(g => g.id);
-    c.guardIds.forEach(gid => { if (!db.gassign.some(r => r.guardId === gid && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', from: String((db.guards.find(g => g.id === gid) || {}).created || '').slice(0, 10) || today(), to: '', by: 'System' }); }); }); db.deployment.forEach(d => { if (!d.assignType) d.assignType = 'Permanent'; });
+    c.guardIds = db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status) && ss.some(x => x.id === g.siteId)).map(g => g.id);
+    c.guardIds.forEach(gid => { if (!db.gassign.some(r => r.guardId === gid && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', from: String((db.guards.find(g => g.id === gid) || {}).created || '').slice(0, 10) || today(), to: '', by: 'System' }); }); }); db.deployment.forEach(d => { if (!d.assignType || d.assignType === 'Permanent') d.assignType = 'Regular'; }); db.depHistory.forEach(h => { if (h.assignType === 'Permanent') h.assignType = 'Regular'; });
   db.clients.forEach(c => { if (Array.isArray(c.dayGuardIds)) return; const sh = gid => { const d = db.deployment.find(x => x.guardId === gid && x.assignType !== 'Reliever'); return d && d.shift === 'Night' ? 'Night' : 'Day'; };
     c.dayGuardIds = (c.guardIds || []).filter(x => sh(x) === 'Day'); c.nightGuardIds = (c.guardIds || []).filter(x => sh(x) === 'Night'); });
   db.gassign.forEach(r => { if (!r.shift) { const c = db.clients.find(x => x.id === r.clientId); r.shift = c && (c.nightGuardIds || []).includes(r.guardId) ? 'Night' : 'Day'; } }); }
@@ -195,7 +196,7 @@ function seed() {
   clients.forEach((c, i) => { c.assignment = sites[i].name + ' guarding'; c.guardIds = guards.filter(g => g.siteId === sites[i].id).map(g => g.id); const nt = gid => { const x = guards.findIndex(g => g.id === gid); return x < 11 && x % 3 === 2; }; c.nightGuardIds = c.guardIds.filter(nt); c.dayGuardIds = c.guardIds.filter(x => !nt(x)); c.guardIds.forEach(gid => gassign.push(mk({ guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', shift: nt(gid) ? 'Night' : 'Day', from: addDays(d, -30), to: '' }))); });
   gassign.push(mk({ guardId: guards[0].id, clientId: clients[1].id, clientName: clients[1].name, assignment: 'Warehouse guarding', areaName: '—', shift: 'Day', from: addDays(d, -120), to: addDays(d, -31) }));
   const attendance = guards.slice(0, 10).map((g, i) => mk({ date: d, guardId: g.id, siteId: g.siteId, timeIn: i === 9 ? '' : (i === 3 ? '06:20' : '06:00'), timeOut: '', status: i === 9 ? 'Absent' : (i === 3 ? 'Late' : 'Present') }));
-  const deployment = guards.slice(0, 11).map((g, i) => mk({ guardId: g.id, siteId: g.siteId, assignType: 'Permanent', shift: i % 3 === 2 ? 'Night' : 'Day', startDate: d }));
+  const deployment = guards.slice(0, 11).map((g, i) => mk({ guardId: g.id, siteId: g.siteId, assignType: 'Regular', shift: i % 3 === 2 ? 'Night' : 'Day', startDate: d }));
   const e = new Date(); e.setDate(e.getDate() + 2); const end = e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0');
   const rel = mk({ guardId: guards[11].id, siteId: guards[0].siteId, assignType: 'Reliever', shift: 'Day', reliefReason: 'Sick leave', replacesId: guards[0].id, startDate: d, endDate: end, availability: 'Deployed' });
   deployment.push(rel);
@@ -218,7 +219,7 @@ function seed() {
 
 /* ---------- Helpers ---------- */
 const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); return r ? r.name : '—'; };
-const tone = v => ({ Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Permanent: 'info', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
+const tone = v => ({ Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Regular: 'info', Resigned: 'danger', 'Deserter / Absentee': 'danger', 'Contract ended': 'warning', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
 const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
 function cell(f, v, plain, r) {
   if (f.get && r) { const t = f.get(r); return plain ? t : esc(t); }
@@ -254,24 +255,26 @@ function periodText(a, b) {
   return p.join(' ') || '—';
 }
 const depG = r => db.guards.find(x => x.id === r.guardId) || {};
+const depArea = r => { const c = curRec(r.guardId), cl = c ? db.clients.find(x => x.id === c.clientId) : (() => { const st = db.sites.find(x => x.id === r.siteId); return st ? db.clients.find(x => x.id === st.clientId) : null; })(); return cl && cl.areaId ? cl.areaId : ''; };
 const ADM_DEP_COLS = [
   { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_idno', l: 'ID NO', get: r => depG(r).idno || '—' },
-  { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Permanent' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
+  { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Regular' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
-  { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
+  { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_area', l: 'AREA', get: r => { const a = depArea(r); return a ? areaName(a) : '—'; } },
+  { k: '_sup', l: 'AREA SUPERVISOR', get: r => { const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
   { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }, { k: '_cond', l: 'GOOD CONDUCT STATUS', get: r => depG(r).conduct || '—' }];
 const nextOfficerNo = () => { let n = 0; db.guards.forEach(g => { const m = /^CS-(\d+)$/i.exec(String(g.idno)); if (m) n = Math.max(n, +m[1]); }); let id; do { n++; id = 'CS-' + String(n).padStart(3, '0'); } while (db.guards.some(g => String(g.idno).toLowerCase() === id.toLowerCase())); return id; };
 function logDep(action, rec, old) {
   const ch = [], val = (f, v) => v ? String(cell(f, v, 1)) : '';
   if (old) M.deployment.fields.forEach(f => { const a = val(f, old[f.k]), b = val(f, rec[f.k]); if (a !== b) ch.push(f.l + ': ' + (a || 'none') + ' → ' + (b || 'none')); });
   db.depHistory.push({ id: uid(), at: new Date().toISOString(), by: user ? user.name : 'System', action, depId: rec.id, guardId: rec.guardId, guardName: nameOf('guards', rec.guardId), siteName: nameOf('sites', rec.siteId),
-    assignType: rec.assignType || 'Permanent', shift: rec.shift || '', reason: rec.reliefReason || '', replacesName: rec.replacesId ? nameOf('guards', rec.replacesId) : '', start: rec.startDate || '', end: rec.endDate || '', availability: rec.availability || '', changes: old ? (ch.join('; ') || 'No changes') : '' });
+    assignType: rec.assignType || 'Regular', shift: rec.shift || '', reason: rec.reliefReason || '', replacesName: rec.replacesId ? nameOf('guards', rec.replacesId) : '', start: rec.startDate || '', end: rec.endDate || '', availability: rec.availability || '', changes: old ? (ch.join('; ') || 'No changes') : '' });
   if (db.depHistory.length > 1000) db.depHistory.splice(0, db.depHistory.length - 1000);
 }
 function histRow(h) {
   const rel = h.assignType === 'Reliever', inner = [h.reason, h.replacesName && 'covering ' + h.replacesName].filter(Boolean).join(', ');
-  const what = (rel ? 'Reliever' : 'Permanent') + ' at ' + h.siteName + (h.shift ? ', ' + h.shift + ' shift' : '') + (rel && inner ? ' (' + inner + ')' : '');
+  const what = (rel ? 'Reliever' : 'Regular') + ' at ' + h.siteName + (h.shift ? ', ' + h.shift + ' shift' : '') + (rel && inner ? ' (' + inner + ')' : '');
   const dates = rel ? (h.start || '?') + ' to ' + (h.end || '?') : (h.start ? 'from ' + h.start : '');
   return `<div class="row"><div class="grow"><strong>${esc(h.guardName)}</strong><p>${esc(what)}${dates ? ', ' + esc(dates) : ''}</p>${h.changes ? `<p>${esc(h.changes)}</p>` : ''}<p>${esc(h.by)}, ${esc(new Date(h.at).toLocaleString())}</p></div>${pill(h.action)}</div>`;
 }
@@ -294,7 +297,7 @@ function syncDep() {
   document.querySelectorAll('#modalForm [data-rel]').forEach(l => { l.hidden = t.value !== 'Reliever'; l.querySelectorAll('input,select,textarea').forEach(i => { i.disabled = t.value !== 'Reliever'; }); });
 }
 function prepDep(o, id) {
-  if (o.assignType !== 'Reliever') { Object.assign(o, { assignType: 'Permanent', reliefReason: '', replacesId: '', endDate: '', availability: '' }); return true; }
+  if (o.assignType !== 'Reliever') { Object.assign(o, { assignType: 'Regular', reliefReason: '', replacesId: '', endDate: '', availability: '' }); return true; }
   const bad = m => { toast(m); return false; };
   if (!o.startDate || !o.endDate) return bad('Enter both the relief start date and end date');
   if (o.endDate < o.startDate) return bad('The end date must be on or after the start date');
@@ -327,7 +330,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && ADM_HIDE.includes(q[0]))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (allowed('panel') ? btn('PANEL HEARING' + (invHR() && invWaiting() ? ' (' + invWaiting() + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
@@ -447,11 +450,13 @@ const staffStatus = s => s.status === 'Resigned' ? 'Resigned' : (s.mustChange ? 
 const staffPill = s => `<span class="pill ${s.status === 'Resigned' ? 'danger' : s.mustChange ? 'warning' : 'success'}">${staffStatus(s)}</span>`;
 function staffDetails(s) {
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : esc(v)}</strong></div>`, res = s.status === 'Resigned';
-  $('#sCard').innerHTML = `<h2>${esc(fullName(s))}</h2><div class="dlist">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + (isSup(s) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + row('Email (login)', s.email) + row('Start date', s.startDate ? fmtD(s.startDate) : '') +
+  const ini = String(s.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + (isSup(s) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + row('Email (login)', s.email) + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
+    (isSup(s) ? gdocsCard(s) : '') +
     ((res || user.role !== 'admin') ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
       `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button><button class="btn primary" type="submit">Save</button></div></form>`);
-  $('#sModal').hidden = false;
+  $('#sModal').hidden = false; if (isSup(s)) gdocEnsurePhoto(s);
 }
 const emailTaken = em => USERS.some(u => u.email === em) || db.staff.some(s => s.email === em);
 const isSup = s => s.designation === 'Area Supervisor';
@@ -459,15 +464,38 @@ const areaName = id => (db.areas.find(a => a.id === id) || {}).name || '—';
 const SHIFTS = ['Day', 'Night'];
 const staffTbl = sup => `<div class="table-wrap"><table><thead><tr><th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th>${sup ? '<th>Area</th><th>Shift</th>' : '<th>Designation</th><th>Department</th>'}<th>Start date</th><th>Resignation date</th><th>Status</th><th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
 const supLabel = s => fullName(s) + ' (' + (s.mno || s.idno) + ')';
+const IND_STATUS = ['Active', 'On leave', 'Suspended', 'Terminated'];
+function indFormHtml(act) {
+  const t = (l, n, x) => `<label>${l}<input name="${n}" autocomplete="off"${x || ''}></label>`;
+  const sl = (l, n, opts, blank) => `<label>${l}<span class="selbox"><select name="${n}">${blank ? '<option value=""></option>' : ''}${opts.map(x => `<option>${x}</option>`).join('')}</select></span></label>`;
+  return `<form id="indForm" class="staff-form" hidden><div class="ind-grid">` +
+    `<label>Supervisor<span class="selbox"><select name="supId"><option value="__new" selected>+ New Supervisor (recently recruited)</option>${act.map(x => `<option value="${x.id}">${esc(supLabel(x))}</option>`).join('')}</select></span></label>` +
+    `<div class="sup-new">` +
+    t('Full name *', 'name') + t('ID NO *', 'idno') + t('JOB NO', 'jobNo') + t('Phone', 'phone', ' type="tel"') + sl('Status', 'empStatus', IND_STATUS) +
+    `<label>Designation<input value="Area Supervisor" readonly tabindex="-1"></label>` +
+    t('NSSF no', 'nssf') + t('SHIF no', 'shif') + t('KRA PIN', 'kra') +
+    calField('Contract start date', 'cStart', '', {}) + calField('Contract end date', 'cEnd', '', { minFrom: 'cStart' }) +
+    t('Age', 'age', ' type="number" min="0"') + sl('Good conduct status', 'conduct', ['Active', 'Inactive'], 1) +
+    t('Login email (optional)', 'email', ' type="email"') + t('Temporary password (needed with an email)', 'pass') +
+    gdocsFormHtml() + `</div>` +
+    `<label>Area *<span class="selbox"><select name="area" required><option value="">${db.areas.length ? 'Select…' : 'Add areas under Area first'}</option>${db.areas.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></span></label>` +
+    `<label>Shift *<span class="selbox"><select name="shift" required><option value="">Select…</option>${SHIFTS.map(x => `<option>${x}</option>`).join('')}</select></span></label>` +
+    `<div class="sacts ind-acts"><button type="button" class="btn" data-sact="indcancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></form>`;
+}
+function indSync() {
+  const f = $('#indForm'); if (!f) return; const nw = f.supId.value === '__new';
+  f.querySelectorAll('.sup-new').forEach(d => { d.hidden = !nw; d.querySelectorAll('input,select,textarea').forEach(i => { if (!i.readOnly) i.disabled = !nw; }); });
+}
+function indReset() {
+  const f = $('#indForm'); if (!f) return; f.reset(); state.pendDocs = {};
+  f.querySelectorAll('.cal-field input').forEach(calSync); f.querySelectorAll('small[id^="gdn_"]').forEach(x => { x.textContent = ''; }); indSync();
+}
+document.addEventListener('change', e => { if (e.target.name === 'supId' && e.target.form && e.target.form.id === 'indForm') indSync(); });
 function supervisorPortal() {
   const adm = user.role === 'admin', act = db.staff.filter(s => isSup(s) && s.status !== 'Resigned');
   return `<div class="page-head"><div><h1>SUPERVISOR PORTAL</h1><p class="muted">Area Supervisors added under Management appear here. Use Indicate to give a supervisor an area and shift.</p></div></div>` +
     `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">Indicate</button>' : ''}<span class="muted" id="scount"></span></div>` +
-    (adm ? `<form id="indForm" class="staff-form" hidden><datalist id="supList">${act.map(s => `<option value="${esc(supLabel(s))}"></option>`).join('')}</datalist><div class="srow-scroll"><div class="srow srow3">` +
-      `<label>Supervisor (search)<input name="sup" list="supList" required autocomplete="off" placeholder="Type a name"></label>` +
-      `<label>Area<span class="selbox"><select name="area" required><option value="">${db.areas.length ? 'Select…' : 'Add areas under Area first'}</option>${db.areas.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></span></label>` +
-      `<label>Shift<span class="selbox"><select name="shift" required><option value="">Select…</option>${SHIFTS.map(x => `<option>${x}</option>`).join('')}</select></span></label>` +
-      `<div class="sacts"><button type="button" class="btn" data-sact="indcancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></div></form>` : '') +
+    (adm ? indFormHtml(act) : '') +
     staffTbl(true) + `</div><div style="height:22px"></div>`;
 }
 function areasPage() {
@@ -497,8 +525,8 @@ document.addEventListener('click', e => {
   if (a === 'add') { state.mv = 'register'; render(); window.scrollTo(0, 0); }
   else if (a === 'cancel') { state.mv = 'home'; render(); window.scrollTo(0, 0); }
   else if (a === 'dismiss') { state.notice = null; render(); }
-  else if (a === 'indicate') { const f = $('#indForm'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); }
-  else if (a === 'indcancel') { const f = $('#indForm'); f.reset(); f.hidden = true; }
+  else if (a === 'indicate') { const f = $('#indForm'); f.hidden = !f.hidden; if (!f.hidden) { state.pendDocs = state.pendDocs || {}; indSync(); const i = f.querySelector('input[name="name"]'); if (i) i.focus(); } }
+  else if (a === 'indcancel') { const f = $('#indForm'); indReset(); f.hidden = true; }
   else if (a === 'areadel') {
     const ar = db.areas.find(x => x.id === b.dataset.id); if (!ar) return;
     if (db.staff.some(x => x.areaId === ar.id && x.status !== 'Resigned')) return toast('Area is in use. Indicate those supervisors to another area first.');
@@ -516,12 +544,28 @@ document.addEventListener('submit', e => {
   }
   if (e.target.id === 'indForm') {
     e.preventDefault(); if (!user || user.role !== 'admin') return;
-    const f = new FormData(e.target), label = String(f.get('sup') || '').trim().toLowerCase();
-    const s = db.staff.find(x => isSup(x) && x.status !== 'Resigned' && supLabel(x).toLowerCase() === label) || (() => { const m = db.staff.filter(x => isSup(x) && x.status !== 'Resigned' && fullName(x).toLowerCase().includes(label)); return m.length === 1 ? m[0] : null; })();
-    if (!s) return toast('Pick a supervisor from the search list');
-    const ar = db.areas.find(a => a.id === f.get('area')), sh = String(f.get('shift') || '');
+    const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), supId = g('supId');
+    const ar = db.areas.find(x => x.id === f.get('area')), sh = g('shift');
+    if (supId !== '__new') {
+      const s = db.staff.find(x => x.id === supId && isSup(x) && x.status !== 'Resigned'); if (!s) return toast('Pick a supervisor from the list');
+      if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift');
+      s.areaId = ar.id; s.shift = sh; save(); render(); toast(fullName(s) + ' will cover ' + ar.name + ' (' + sh + ' shift)'); return;
+    }
+    const name = g('name'), idno = g('idno'), email = g('email').toLowerCase(), pass = g('pass'), cStart = g('cStart'), cEnd = g('cEnd'), st = g('empStatus') || 'Active';
+    if (!name) return toast('Enter the new supervisor\'s full name');
+    if (!idno) return toast('Enter the supervisor\'s ID NO');
+    if (db.staff.some(x => String(x.idno).toLowerCase() === idno.toLowerCase())) return toast('ID NO ' + idno + ' is already registered');
+    if (cStart && cEnd && cEnd < cStart) return toast('The contract end date must be on or after the start date');
+    if (email) { if (pass.length < 6) return toast('Temporary password needs at least 6 characters'); if (emailTaken(email)) return toast('That email already has an account'); }
     if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift');
-    s.areaId = ar.id; s.shift = sh; save(); render(); toast(fullName(s) + ' will cover ' + ar.name + ' (' + sh + ' shift)'); return;
+    const rec = { id: uid(), name, idno, mno: g('jobNo'), jobNo: g('jobNo'), phone: g('phone'), designation: 'Area Supervisor', empStatus: st, nssf: g('nssf'), shif: g('shif'), kra: g('kra'),
+      cStart, cEnd, age: g('age'), conduct: g('conduct'), email: email, pass: email ? pass : '', deptId: '', startDate: cStart || today(), areaId: ar.id, shift: sh,
+      status: st === 'Terminated' ? 'Resigned' : 'Active', mustChange: !!email, created: new Date().toISOString(), by: user.name };
+    if (st === 'Terminated') rec.resignDate = today();
+    db.staff.push(rec); const pd = state.pendDocs || {}; save(); indReset(); e.target.hidden = true; render();
+    toast(name + ' indicated as a new supervisor for ' + ar.name + ' (' + sh + ' shift)');
+    if (Object.keys(pd).length) persistGuardDocs(rec, pd).then(() => render());
+    return;
   }
   if (e.target.id === 'resignForm') {
     e.preventDefault(); if (!user || user.role !== 'admin') return;
@@ -700,6 +744,71 @@ document.addEventListener('submit', e => {
   db.departments.push({ id: uid(), name: n, active: true, headId: null, target: tg > 0 ? tg : '', created: new Date().toISOString(), by: user.name });
   save(); render(); toast('Department added');
 });
+
+/* ---------- Clearance: resigned, deserter / absentee, terminated, contract ended ---------- */
+const CLR_TYPES = ['Resigned', 'Deserter / Absentee', 'Terminated', 'Contract ended'], CLR_DAYS = 14;
+function clrAbsentRuns() {
+  const by = {}; db.attendance.forEach(a => { if (a.status === 'Absent' && a.guardId && a.date) (by[a.guardId] = by[a.guardId] || new Set()).add(String(a.date).slice(0, 10)); });
+  const out = [];
+  Object.keys(by).forEach(gid => {
+    const ds = Array.from(by[gid]).sort(); let from = ds[0], prev = ds[0];
+    const close = to => { const n = dayDiff(from, to) + 1; if (n >= CLR_DAYS) out.push({ gid, from, to, days: n }); };
+    for (let i = 1; i < ds.length; i++) { if (dayDiff(prev, ds[i]) === 1) prev = ds[i]; else { close(prev); from = prev = ds[i]; } }
+    close(prev);
+  });
+  return out;
+}
+function clrRows() {
+  const rows = [], gSite = g => { const r = curRec(g.id); return r ? r.assignment : (g.siteId ? nameOf('sites', g.siteId) : ''); };
+  const base = (g, type, date, detail) => ({ gid: g.id, name: g.name, idno: g.idno, job: g.jobNo || '', phone: g.phone || '', cat: 'Security Officer', site: gSite(g), type, date: date || '', detail });
+  db.guards.forEach(g => {
+    if (g.status === 'Resigned') rows.push(base(g, 'Resigned', String(g.updated || g.created || '').slice(0, 10), 'Marked as resigned'));
+    if (g.status === 'Terminated') rows.push(base(g, 'Terminated', g.cTerm || String(g.updated || g.created || '').slice(0, 10), 'Marked as terminated'));
+    if (!['Terminated', 'Resigned'].includes(g.status)) { const c = effContract(g); if (c.end && c.end < today() && !(g.cTerm && g.cTerm === c.end)) rows.push(base(g, 'Contract ended', c.end, 'Contract expired ' + (dayDiff(c.end, today())) + ' day' + (dayDiff(c.end, today()) === 1 ? '' : 's') + ' ago')); }
+  });
+  clrAbsentRuns().forEach(r => {
+    const g = db.guards.find(x => x.id === r.gid); if (!g) return;
+    const back = db.attendance.some(a => a.guardId === r.gid && a.date > r.to && (a.status === 'Present' || a.status === 'Late'));
+    rows.push(base(g, 'Deserter / Absentee', r.from, 'Marked absent for ' + r.days + ' days: ' + fmtD(r.from) + ' to ' + fmtD(r.to) + (back ? ' (later reported back)' : ' (no attendance since)')));
+  });
+  db.staff.forEach(s => { if (s.status === 'Resigned') rows.push({ gid: s.id, name: fullName(s), idno: s.idno, job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '', type: 'Resigned', date: s.resignDate || '', detail: 'Resignation date ' + fmtD(s.resignDate) }); });
+  return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+function clearancePage() {
+  const all = clrRows(), n = t => all.filter(r => r.type === t).length, card = (l, v) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${v}</div></div>`;
+  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">CLEARANCE DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
+    `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-page="overview">‹ BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-cards lv4">${CLR_TYPES.map(t => card(t.toUpperCase(), n(t))).join('')}</div>` +
+    `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
+    `<label class="clr-box" for="clType">CLEARANCE TYPE <select id="clType"></select></label></div>` +
+    `<div id="clInfo"></div><div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
+    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th><th>SITE / AREA</th><th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
+}
+function drawClearance() {
+  const body = $('#clBody'); if (!body) return;
+  const all = clrRows(), q = String(state.q.clr || '').trim().toLowerCase(), ty = state.clrType || '';
+  const hit = r => !q || [r.name, r.idno, r.job, r.phone, r.cat, r.site, r.type, r.detail, fmtD(r.date)].some(v => String(v || '').toLowerCase().includes(q));
+  const found = all.filter(hit), rows = found.filter(r => !ty || r.type === ty);
+  const sel = $('#clType'); if (sel) sel.innerHTML = `<option value="">All clearance types (${found.length})</option>` + CLR_TYPES.map(t => `<option value="${esc(t)}"${ty === t ? ' selected' : ''}>${esc(t)} (${found.filter(r => r.type === t).length})</option>`).join('');
+  $('#clCount').textContent = '(' + rows.length + ')';
+  const info = $('#clInfo');
+  if (info) {
+    if (!q) info.innerHTML = '';
+    else if (!found.length) info.innerHTML = `<p class="lv-msg">No clearance record found for “${esc(state.q.clr)}”.</p>`;
+    else { const ppl = {}; found.forEach(r => { (ppl[r.gid] = ppl[r.gid] || { r, t: [] }).t.push(r.type); });
+      info.innerHTML = Object.values(ppl).slice(0, 8).map(p => `<div class="clr-who"><strong>${esc(p.r.name)}</strong> <small class="muted">${esc(p.r.idno || '')}</small> ${Array.from(new Set(p.t)).map(t => `<span class="pill ${tone(t)}">${esc(t)}</span>`).join(' ')}</div>`).join(''); }
+  }
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td><td>${esc(r.site || '—')}</td><td><span class="pill ${tone(r.type)}">${esc(r.type)}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join('')
+    : `<tr><td colspan="9" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
+}
+document.addEventListener('input', e => { if (e.target.id === 'clq') { state.q.clr = e.target.value; drawClearance(); } });
+document.addEventListener('change', e => { if (e.target.id === 'clType') { state.clrType = e.target.value; drawClearance(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-clact]'); if (!b) return;
+  if (b.dataset.clact === 'search') { const i = $('#clq'); state.q.clr = i ? i.value.trim() : ''; drawClearance(); }
+  else if (b.dataset.clact === 'clear') { state.q.clr = ''; state.clrType = ''; const i = $('#clq'); if (i) { i.value = ''; i.focus(); } drawClearance(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'clq') { state.q.clr = e.target.value.trim(); drawClearance(); } });
 
 /* ---------- Leave ---------- */
 const LEAVE_TYPES = ['Annual leave', 'Sick leave', 'Maternity leave', 'Paternity leave', 'Compassionate leave', 'Study leave', 'Emergency leave', 'Unpaid leave'];
@@ -886,7 +995,7 @@ function cStatus(c) {
 }
 const cSites = c => c.siteId ? db.sites.filter(s => s.id === c.siteId) : db.sites.filter(s => s.clientId === c.clientId);
 const cNeed = c => cSites(c).reduce((n, s) => n + (Number(s.need) || 0), 0);
-const cGuards = c => { const cl = db.clients.find(x => x.id === c.clientId); return cl ? (cl.guardIds || []).map(id => db.guards.find(g => g.id === id)).filter(g => g && g.status !== 'Terminated') : []; };
+const cGuards = c => { const cl = db.clients.find(x => x.id === c.clientId); return cl ? (cl.guardIds || []).map(id => db.guards.find(g => g.id === id)).filter(g => g && !['Terminated', 'Resigned'].includes(g.status)) : []; };
 const cSiteLabel = c => c.siteId ? nameOf('sites', c.siteId) : 'All client sites';
 const dueText = d => { const n = dayDiff(today(), d); return n === 0 ? 'today' : n > 0 ? 'in ' + n + ' day' + (n === 1 ? '' : 's') : 'overdue by ' + (-n) + ' day' + (n === -1 ? '' : 's'); };
 const mailLink = v => v ? `<a href="mailto:${esc(v)}">${esc(v)}</a>` : '—';
@@ -1091,7 +1200,7 @@ function guardHistPanels(rows) {
   return rows.map(g => `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Assignments: ${esc(g.name)} (${esc(g.idno)})</h2></div>${histItems(g.id)}</section>`).join('');
 }
 function guardBox(shift, c, sel) {
-  const sfx = shift === 'Day' ? 'D' : 'N', items = db.guards.filter(g => { if (g.status === 'Terminated' && !sel.has(g.id)) return false; const r = curRec(g.id); return !r || (r.shift || 'Day') === shift; })
+  const sfx = shift === 'Day' ? 'D' : 'N', items = db.guards.filter(g => { if (['Terminated', 'Resigned'].includes(g.status) && !sel.has(g.id)) return false; const r = curRec(g.id); return !r || (r.shift || 'Day') === shift; })
     .sort((a, b) => String(a.name).localeCompare(String(b.name))).map(g => {
       const r = curRec(g.id), here = r && c && r.clientId === c.id, hint = r && !here ? ' <small class="muted">· now at ' + esc(r.assignment) + '</small>' : '';
       return `<label class="cg-item" data-t="${esc((g.name + ' ' + g.idno).toLowerCase())}" style="display:flex;gap:8px;align-items:center;font-weight:400;padding:5px 0"><input type="checkbox" name="gid${sfx}" value="${g.id}" style="width:auto"${sel.has(g.id) ? ' checked' : ''}><span>${esc(g.name)} (${esc(g.idno)})${hint}<small class="muted cg-note"></small></span></label>`;
@@ -1173,7 +1282,7 @@ document.addEventListener('change', e => { if (e.target.name === 'gidD' || e.tar
 const shiftOf = gid => { const r = curRec(gid); if (r) return r.shift || 'Day'; const d = permDep(gid); if (d && d.shift) return d.shift; const g = db.guards.find(x => x.id === gid); return g && g.shift ? g.shift : 'Day'; };
 const shiftLog = gid => ((db.guards.find(x => x.id === gid) || {}).shiftLog || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
 const shiftSince = gid => { const l = shiftLog(gid)[0], r = curRec(gid); if (l && l.to === shiftOf(gid)) return l.date; return r ? r.from : ''; };
-const shiftGuards = () => db.guards.filter(g => g.status !== 'Terminated').sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const shiftGuards = () => db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 const gMatch = (g, q) => !q || [g.name, g.idno, g.phone, curText(g.id)].join(' ').toLowerCase().includes(q);
 function shiftBand(s) {
   return `<section class="panel sh-band ${s.toLowerCase()}" style="margin-bottom:14px"><div class="panel-head"><h2>${s.toUpperCase()} SHIFT</h2><span class="pill ${s === 'Day' ? 'warning' : 'info'}" id="shn${s}"></span></div>` +
@@ -1339,7 +1448,7 @@ document.addEventListener('change', e => {
 
 /* ---------- Training Manager portal ---------- */
 const trStats = () => {
-  const emp = db.guards.filter(g => g.status !== 'Terminated'), ids = new Set(emp.map(g => g.id));
+  const emp = db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status)), ids = new Set(emp.map(g => g.id));
   const trained = new Set(db.trAttendance.filter(a => (a.status === 'Present' || a.status === 'Late') && ids.has(a.guardId)).map(a => a.guardId)).size;
   return { total: emp.length, trained, awaiting: Math.max(0, emp.length - trained),
     upcoming: db.trSchedule.filter(x => x.status === 'Scheduled').length, done: doneSessions().length };
@@ -1465,7 +1574,7 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview' && !$('#page [data-page="overview"]')) {
     const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
     if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
@@ -1479,6 +1588,7 @@ function render() {
   if (k === 'uniform') { drawUResults(); drawURows(); }
   if (k === 'disciplinary') drawDisc();
   if (k === 'employees') drawEmp();
+  if (k === 'clearance') drawClearance();
   if (k === 'leave' && state.lv === 'setup') drawLeaves();
   if (k === 'leave' && $('#lvBody')) drawLvPanel();
   if (k === 'ops') drawOps();
@@ -1625,8 +1735,8 @@ document.addEventListener('change', e => {
     const key = t.dataset.gdoc, note = $('#gdn_' + key); if (!fl) { if (state.pendDocs) delete state.pendDocs[key]; if (note) note.textContent = ''; return; }
     gdocPick(fl, key, d => { state.pendDocs = state.pendDocs || {}; state.pendDocs[key] = d; if (note) note.textContent = 'Ready to save: ' + d.name; });
   } else if (t.dataset && t.dataset.gdocup && fl) { /* in the officer details */
-    const g = db.guards.find(x => x.id === t.dataset.id), key = t.dataset.gdocup; t.value = ''; if (!g || !can('edit')) return;
-    gdocPick(fl, key, d => { persistGuardDocs(g, { [key]: d }).then(ok => { if (ok) { toast('Document saved'); if (!$('#sModal').hidden) guardDetails(g.id); render(); } }); });
+    const g = db.guards.find(x => x.id === t.dataset.id) || db.staff.find(x => x.id === t.dataset.id), key = t.dataset.gdocup; t.value = ''; if (!g || !can('edit')) return;
+    gdocPick(fl, key, d => { persistGuardDocs(g, { [key]: d }).then(ok => { if (ok) { toast('Document saved'); if (!$('#sModal').hidden) { if (db.guards.some(x => x.id === g.id)) guardDetails(g.id); else staffDetails(g); } render(); } }); });
   }
 });
 function closeModal() { $('#modal').hidden = true; state.edit = null; state.pendFile = null; state.pendDocs = null; }
@@ -1730,7 +1840,7 @@ window.addEventListener('hashchange', () => { if (user) route(); });
 
 /* ---------- HR Manager dashboard ---------- */
 const monthAhead = () => { const n = new Date(), day = n.getDate(); n.setDate(1); n.setMonth(n.getMonth() + 1); n.setDate(Math.min(day, new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate())); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
-const hrEmps = () => db.guards.filter(g => g.status !== 'Terminated').sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const hrEmps = () => db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 const guardKind = g => g.gtype || (db.deployment.some(d => d.guardId === g.id && d.assignType === 'Reliever') && !permDep(g.id) ? 'Reliever' : 'Regular');
 const svcMonths = d => { if (!d) return null; const a = new Date(d + 'T00:00:00'), n = new Date(); if (isNaN(a) || a > n) return null; return Math.max(0, (n.getFullYear() - a.getFullYear()) * 12 + n.getMonth() - a.getMonth() - (n.getDate() < a.getDate() ? 1 : 0)); };
 const svcText = d => { const m = svcMonths(d); if (m == null) return d ? 'Not started' : '—'; const y = Math.floor(m / 12), r = m % 12; return !m ? 'Under 1 month' : [y && y + (y === 1 ? ' year' : ' years'), r && r + (r === 1 ? ' month' : ' months')].filter(Boolean).join(' '); };
@@ -2999,7 +3109,7 @@ document.addEventListener('submit', e => {
 
 function assignmentsPage() {
   const rows = db.clients.map(c => {
-    const ids = Array.from(new Set([].concat(c.dayGuardIds || [], c.nightGuardIds || []))), gs = ids.map(id => db.guards.find(g => g.id === id)).filter(g => g && g.status !== 'Terminated');
+    const ids = Array.from(new Set([].concat(c.dayGuardIds || [], c.nightGuardIds || []))), gs = ids.map(id => db.guards.find(g => g.id === id)).filter(g => g && !['Terminated', 'Resigned'].includes(g.status));
     const sh = id => (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day';
     return { c, gs, html: `<tr><td class="l">${esc(c.name)}</td><td class="l">${esc(c.assignment || '—')}</td><td class="l">${esc(nameOf('areas', c.areaId))}</td><td>${gs.length}</td><td class="l">${gs.map(g => esc(g.name) + ' <small>(' + sh(g.id) + ' shift)</small>').join(', ') || '—'}</td></tr>` };
   });
@@ -3018,7 +3128,7 @@ const CASE_DEMO = [['Moses Odhiambo', 'DEMO-001', '0712 345 601', '2011001', 'SH
 const caseN = (f, s) => db.caseFiles.filter(c => (!f || c.forum === f) && (!s || c.side === s) && c.status !== 'Closed').length;
 const caseEmps = () => {
   const r = [], ci = { 'Current employee': 'success', 'Former employee': 'warning' };
-  db.guards.forEach(g => r.push({ name: g.name, no: g.idno, phone: g.phone, nssf: g.nssf, shif: g.shif, kra: g.kra, des: g.designation || 'Security Officer', idt: g.status === 'Terminated' ? 'Former employee' : 'Current employee' }));
+  db.guards.forEach(g => r.push({ name: g.name, no: g.idno, phone: g.phone, nssf: g.nssf, shif: g.shif, kra: g.kra, des: g.designation || 'Security Officer', idt: ['Terminated', 'Resigned'].includes(g.status) ? 'Former employee' : 'Current employee' }));
   db.staff.forEach(s => r.push({ name: fullName(s), no: s.mno || s.idno, phone: s.phone, nssf: s.nssf, shif: s.shif, kra: s.kra, des: s.designation, idt: s.status === 'Resigned' ? 'Former employee' : 'Current employee', on: s.status === 'Resigned' ? s.resignDate : '' }));
   if (!db.caseDemoOff.length) CASE_DEMO.forEach(x => r.push({ name: x[0], no: x[1], phone: x[2], nssf: x[3], shif: x[4], kra: x[5], des: x[6], idt: x[7], demo: true }));
   return r.map(x => Object.assign(x, { tone: ci[x.idt] })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
