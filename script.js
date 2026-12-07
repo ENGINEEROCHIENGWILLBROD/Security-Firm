@@ -39,7 +39,7 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -257,7 +257,9 @@ const ADM_DEP_COLS = [
   { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(depG(r).cStart) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(depG(r).cEnd) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => periodText(depG(r).cStart, depG(r).cEnd) },
-  { k: '_ext', l: 'EXTENSION OF CONTRACT', get: r => depG(r).cExt ? fmtD(depG(r).cExt) : '—' }];
+  { k: '_ext', l: 'EXTENSION OF CONTRACT', get: r => depG(r).cExt ? fmtD(depG(r).cExt) : '—' },
+  { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
+  { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_shif', l: 'SHIF NO', get: r => depG(r).shif || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }];
 const nextOfficerNo = () => { let n = 0; db.guards.forEach(g => { const m = /^CS-(\d+)$/i.exec(String(g.idno)); if (m) n = Math.max(n, +m[1]); }); let id; do { n++; id = 'CS-' + String(n).padStart(3, '0'); } while (db.guards.some(g => String(g.idno).toLowerCase() === id.toLowerCase())); return id; };
 function logDep(action, rec, old) {
   const ch = [], val = (f, v) => v ? String(cell(f, v, 1)) : '';
@@ -1454,7 +1456,8 @@ function openForm(k, id) {
   };
   const ng = k === 'deployment' && !r ? (isAdm() ? `<label data-ng="1">Name *<input name="g_name" type="text" required></label><label data-ng="1">Age<input name="g_age" type="number" min="16" max="90"></label>` +
     `<div data-ng="1">${calField('Date employed', 'g_enlisted', '')}</div><div data-ng="1">${calField('Current contract (start date)', 'g_cStart', '')}</div><div data-ng="1">${calField('End of contract', 'g_cEnd', '', { minFrom: 'g_cStart' })}</div>` +
-    `<label data-ng="1">Period of contract<input name="g_period" type="text" readonly placeholder="Worked out from the start and end dates"></label><div data-ng="1">${calField('Extension of contract (extended to)', 'g_cExt', '', { minFrom: 'g_cEnd' })}</div>`
+    `<label data-ng="1">Period of contract<input name="g_period" type="text" readonly placeholder="Worked out from the start and end dates"></label><div data-ng="1">${calField('Extension of contract (extended to)', 'g_cExt', '', { minFrom: 'g_cEnd' })}</div>` +
+    `<label data-ng="1">Mobile<input name="g_phone" type="tel"></label><label data-ng="1">NSSF no<input name="g_nssf" type="text"></label><label data-ng="1">SHIF no<input name="g_shif" type="text"></label><label data-ng="1">KRA PIN<input name="g_kra" type="text"></label>`
     : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) : '';
   $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
@@ -1543,7 +1546,7 @@ $('#modalForm').addEventListener('submit', e => {
     if (!o.g_name || !o.g_idno) { toast('Enter the new Security Officer\'s name and Security Officer number'); return; }
     if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
     newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : o.siteId, status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
-    if (isAdm()) Object.assign(newG, { age: o.g_age || '', enlisted: o.g_enlisted || '', cStart: o.g_cStart || '', cEnd: o.g_cEnd || '', cExt: o.g_cExt || '' });
+    if (isAdm()) Object.assign(newG, { age: o.g_age || '', enlisted: o.g_enlisted || '', cStart: o.g_cStart || '', cEnd: o.g_cEnd || '', cExt: o.g_cExt || '', nssf: o.g_nssf || '', shif: o.g_shif || '', kra: o.g_kra || '' });
     db.guards.push(newG); o.guardId = newG.id;
   }
   if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
@@ -1617,7 +1620,7 @@ function hrJump(h) {
   const names = []; let n = 0;
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>' + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = (isAdm() ? '' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
