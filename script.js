@@ -462,7 +462,13 @@ const emailTaken = em => USERS.some(u => u.email === em) || db.staff.some(s => s
 const isSup = s => s.designation === 'Area Supervisor';
 const areaName = id => (db.areas.find(a => a.id === id) || {}).name || '—';
 const SHIFTS = ['Day', 'Night'];
-const staffTbl = sup => `<div class="table-wrap"><table><thead><tr><th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th>${sup ? '<th>Area</th><th>Shift</th>' : '<th>Designation</th><th>Department</th>'}<th>Start date</th><th>Resignation date</th><th>Status</th><th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
+const SUP_COLS = [
+  { l: 'NAME', get: s => fullName(s) }, { l: 'ID NO', get: s => s.idno || '—' }, { l: 'JOB NO', get: s => s.jobNo || s.mno || '—' },
+  { l: 'AGE', get: s => s.age || '—' }, { l: 'DATE EMPLOYED', get: s => fmtD(s.startDate) },
+  { l: 'CURRENT CONTRACT', get: s => fmtD(s.cStart) }, { l: 'END OF CONTRACT', get: s => fmtD(s.cEnd) }, { l: 'PERIOD OF CONTRACT', get: s => periodText(s.cStart, s.cEnd) },
+  { l: 'SHIFT', get: s => s.shift || '—' }, { l: 'AREA', get: s => s.areaId ? areaName(s.areaId) : '—' }, { l: 'MOBILE', get: s => s.phone || '—' },
+  { l: 'NSSF NO', get: s => s.nssf || '—' }, { l: 'SHIF NO', get: s => s.shif || '—' }, { l: 'KRA PIN', get: s => s.kra || '—' }, { l: 'GOOD CONDUCT STATUS', get: s => s.conduct || '—' }];
+const staffTbl = sup => `<div class="table-wrap"><table><thead><tr>${sup ? SUP_COLS.map(c => `<th>${c.l}</th>`).join('') + '<th>RESIGNATION DATE</th><th>STATUS</th>' : '<th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th><th>Designation</th><th>Department</th><th>Start date</th><th>Resignation date</th><th>Status</th>'}<th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
 const supLabel = s => fullName(s) + ' (' + (s.mno || s.idno) + ')';
 const IND_STATUS = ['Active', 'On leave', 'Suspended', 'Terminated'];
 function indFormHtml(act) {
@@ -510,10 +516,12 @@ function areasPage() {
 }
 function drawStaff() {
   const sup = state.page === 'supervisors', q = (state.q.staff || '').toLowerCase(), all = db.staff.filter(s => sup ? isSup(s) : !isSup(s));
-  const rows = all.filter(s => !q || [s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+  const rows = all.filter(s => !q || [s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, s.jobNo, s.age, s.nssf, s.shif, s.kra, s.conduct, s.empStatus, s.cStart, fmtD(s.cStart), s.cEnd, fmtD(s.cEnd), deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
   $('#scount').textContent = rows.length + ' of ' + all.length;
-  $('#srows').innerHTML = rows.length ? rows.map(s => `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.email)}</small></td><td>${esc(s.idno)}</td><td>${esc(s.mno)}</td><td>${esc(s.phone)}</td>${sup ? `<td>${esc(areaName(s.areaId))}</td><td>${esc(s.shift || '—')}</td>` : `<td>${esc(s.designation)}</td><td>${esc(deptName(s.deptId))}${s.deptId && (deptById(s.deptId) || {}).headId === s.id ? ' <small><strong>(Head)</strong></small>' : ''}</td>`}<td>${fmtD(s.startDate)}</td><td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`).join('')
-    : `<tr><td class="empty" colspan="${sup ? 10 : 10}">${all.length ? 'No matches for your search.' : (sup ? 'No supervisors yet. Use ADD NEW SUPERVISOR.' : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
+  $('#srows').innerHTML = rows.length ? rows.map(s => sup
+    ? `<tr>${SUP_COLS.map((c, n) => `<td>${n === 0 ? esc(c.get(s)) + (s.email ? '<br><small class="muted">' + esc(s.email) + '</small>' : '') : esc(c.get(s))}</td>`).join('')}<td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`
+    : `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.email)}</small></td><td>${esc(s.idno)}</td><td>${esc(s.mno)}</td><td>${esc(s.phone)}</td><td>${esc(s.designation)}</td><td>${esc(deptName(s.deptId))}${s.deptId && (deptById(s.deptId) || {}).headId === s.id ? ' <small><strong>(Head)</strong></small>' : ''}</td><td>${fmtD(s.startDate)}</td><td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`).join('')
+    : `<tr><td class="empty" colspan="${sup ? SUP_COLS.length + 3 : 10}">${all.length ? 'No matches for your search.' : (sup ? 'No supervisors yet. Use ADD NEW SUPERVISOR.' : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sact]'); if (!b || !user) return;
