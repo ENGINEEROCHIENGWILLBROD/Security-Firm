@@ -187,6 +187,7 @@ input,select,textarea{border-radius:2px}
 .dsh-btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .dsh-btn{background:#d8dcd8;border:1px solid #a6aca6;color:#2f3b4c;font:700 11px Arial,sans-serif;letter-spacing:.2px;padding:11px 16px;border-radius:0;flex:1 1 130px;max-width:190px}
 .dsh-btn:hover{background:#e3e6e3}
+.dsh-btn.on{background:#2f3b4c;color:#fff;border-color:#2f3b4c}
 .dsh-sec{font-size:14px;font-weight:700;color:#3f5a82;margin:22px 0 6px;padding-bottom:6px;border-bottom:1px solid #aab1aa}
 .dsh-search{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .dsh-search label{display:block;font-size:12px;font-weight:700;font-style:italic}

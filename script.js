@@ -39,7 +39,7 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -128,6 +128,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   management: { title: 'Management', sub: 'Department portal.', icon: '▦' },
   trReports: { title: 'Training Reports', sub: 'Training summary and results.', icon: '▥' },
   trCompleted: { title: 'Completed Training Programmes', sub: 'Open a finished session, select the trainees who completed it or were present, and transfer a copy of them to the Store Officer.', icon: '✔' },
+  hrContracts: { title: 'Contracts', sub: 'Contract dates, service history and contracts about to expire.', icon: '▤' },
   employees: { title: 'Employee Search', sub: 'Name, employee number, mobile, NSSF, SHIF, KRA PIN and designation.', icon: '⌕' },
   disciplinary: { title: 'Disciplinary', sub: 'Cases, scanned statements and reports, and PDF.', icon: '⚖' },
   uniform: { title: 'Uniform', sub: 'Issue uniform, record returns on clearance and track stock.', icon: '▦' },
@@ -257,9 +258,8 @@ const ADM_DEP_COLS = [
   { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(depG(r).cStart) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(depG(r).cEnd) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => periodText(depG(r).cStart, depG(r).cEnd) },
-  { k: '_ext', l: 'EXTENSION OF CONTRACT', get: r => depG(r).cExt ? fmtD(depG(r).cExt) : '—' },
   { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
-  { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_shif', l: 'SHIF NO', get: r => depG(r).shif || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }];
+  { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }];
 const nextOfficerNo = () => { let n = 0; db.guards.forEach(g => { const m = /^CS-(\d+)$/i.exec(String(g.idno)); if (m) n = Math.max(n, +m[1]); }); let id; do { n++; id = 'CS-' + String(n).padStart(3, '0'); } while (db.guards.some(g => String(g.idno).toLowerCase() === id.toLowerCase())); return id; };
 function logDep(action, rec, old) {
   const ch = [], val = (f, v) => v ? String(cell(f, v, 1)) : '';
@@ -1396,7 +1396,7 @@ function trReports() {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview' && !$('#page [data-page="overview"]')) {
     const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
     if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
@@ -1456,8 +1456,8 @@ function openForm(k, id) {
   };
   const ng = k === 'deployment' && !r ? (isAdm() ? `<label data-ng="1">Name *<input name="g_name" type="text" required></label><label data-ng="1">Age<input name="g_age" type="number" min="16" max="90"></label>` +
     `<div data-ng="1">${calField('Date employed', 'g_enlisted', '')}</div><div data-ng="1">${calField('Current contract (start date)', 'g_cStart', '')}</div><div data-ng="1">${calField('End of contract', 'g_cEnd', '', { minFrom: 'g_cStart' })}</div>` +
-    `<label data-ng="1">Period of contract<input name="g_period" type="text" readonly placeholder="Worked out from the start and end dates"></label><div data-ng="1">${calField('Extension of contract (extended to)', 'g_cExt', '', { minFrom: 'g_cEnd' })}</div>` +
-    `<label data-ng="1">Mobile<input name="g_phone" type="tel"></label><label data-ng="1">NSSF no<input name="g_nssf" type="text"></label><label data-ng="1">SHIF no<input name="g_shif" type="text"></label><label data-ng="1">KRA PIN<input name="g_kra" type="text"></label>`
+    `<label data-ng="1">Period of contract<input name="g_period" type="text" readonly placeholder="Worked out from the start and end dates"></label>` +
+    `<label data-ng="1">Mobile<input name="g_phone" type="tel"></label><label data-ng="1">NSSF no<input name="g_nssf" type="text"></label><label data-ng="1">KRA PIN<input name="g_kra" type="text"></label>`
     : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) : '';
   $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
@@ -1540,13 +1540,12 @@ $('#modalForm').addEventListener('submit', e => {
     if (isAdm()) {
       if (!o.g_name) { toast('Enter the new Security Officer\'s name'); return; }
       if (o.g_cStart && o.g_cEnd && o.g_cEnd < o.g_cStart) { toast('The contract end date must be on or after the start date'); return; }
-      if (o.g_cExt && o.g_cEnd && o.g_cExt < o.g_cEnd) { toast('The extension must run past the end of the contract'); return; }
       o.g_idno = nextOfficerNo(); o.g_status = 'Active';
     }
     if (!o.g_name || !o.g_idno) { toast('Enter the new Security Officer\'s name and Security Officer number'); return; }
     if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
     newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : o.siteId, status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
-    if (isAdm()) Object.assign(newG, { age: o.g_age || '', enlisted: o.g_enlisted || '', cStart: o.g_cStart || '', cEnd: o.g_cEnd || '', cExt: o.g_cExt || '', nssf: o.g_nssf || '', shif: o.g_shif || '', kra: o.g_kra || '' });
+    if (isAdm()) Object.assign(newG, { age: o.g_age || '', enlisted: o.g_enlisted || '', cStart: o.g_cStart || '', cEnd: o.g_cEnd || '', nssf: o.g_nssf || '', kra: o.g_kra || '' });
     db.guards.push(newG); o.guardId = newG.id;
   }
   if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
@@ -1586,6 +1585,15 @@ function hrSearchHtml() {
     (rows.slice(0, 50).map(g => `<tr><td class="l">${esc(g.name)}</td><td>${hv(g.idno)}</td><td>${hv(g.phone)}</td><td>${hv(g.nssf)}</td><td>${hv(g.shif)}</td><td>${hv(g.kra)}</td></tr>`).join('') || '<tr><td colspan="6">No employee found</td></tr>') + `</tbody></table></div>`;
 }
 function hrExtra() { return hrJump(hrBody()); }
+/* Administration: Contracts opens its own dashboard with three buttons */
+function hrContractsPage() {
+  hrBody();
+  const v = ['ctr', 'svc', 'exp'].includes(state.hrc) ? state.hrc : 'ctr', P3 = hrContractParts || {};
+  const b = (id, t) => `<button class="dsh-btn${v === id ? ' on' : ''}" data-hrc="${id}">${t}</button>`;
+  return head('hrContracts', '<button class="btn" data-page="overview">Back to dashboard</button>') +
+    `<div class="dsh"><div class="dsh-btns">${b('ctr', 'CONTRACTS: START AND END FOR EVERY SECURITY OFFICER')}${b('svc', 'DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE')}${b('exp', 'EXPIRING (WITHIN ONE MONTH)')}</div>${P3[v] || ''}</div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-hrc]'); if (!b || !user) return; state.hrc = b.dataset.hrc; render(); });
 function hrBody() {
   const emps = hrEmps(), tdy = today(), att = db.attendance.filter(a => a.date === tdy && emps.some(g => g.id === a.guardId));
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`, box = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
@@ -1605,9 +1613,11 @@ function hrBody() {
   const offRows = off.map(o => `<tr><td class="l">${esc(o.n)}</td><td>${esc(o.s)}</td><td class="l">${esc(o.note)}</td></tr>`).join('');
   const asChRows = db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
-  return `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}` +
-    `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['SECURITY OFFICER NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}` +
-    `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY EMPLOYEE</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}` +
+  const svcHtml = `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}`;
+  const expHtml = `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['SECURITY OFFICER NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}`;
+  const ctrHtml = `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY SECURITY OFFICER</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}`;
+  hrContractParts = { svc: svcHtml, exp: expHtml, ctr: ctrHtml };
+  return (isAdm() ? '' : svcHtml + expHtml + ctrHtml.replace('FOR EVERY SECURITY OFFICER', 'FOR EVERY EMPLOYEE')) +
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
     `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['SECURITY OFFICER', 'SITE', 'NOTE'], offRows)}` +
@@ -1615,12 +1625,12 @@ function hrBody() {
     `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'SECURITY OFFICER', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
     `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Security Officers page.</p>` : ''}` + discDashboard();
 }
-let hrJumpBtns = '';
+let hrJumpBtns = '', hrContractParts = null;
 function hrJump(h) {
   const names = []; let n = 0;
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = (isAdm() ? '' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
