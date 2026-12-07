@@ -150,7 +150,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -892,7 +892,7 @@ function leavePage() {
 }
 function leaveSetup() {
   const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
-  return `<p class="muted">Record leave for Security Officers and management staff. Enter the Security Officer No (or M/No for management) and the details fill in.</p>` +
+  return lvFormPanel() + `<div class="dsh-sec">QUICK LEAVE RECORD</div><p class="muted">Record leave for Security Officers and management staff. Enter the Security Officer No (or M/No for management) and the details fill in.</p>` +
     `<div class="panel"><form id="leaveForm"><datalist id="lvNames">${names}</datalist><div class="srow srow4 lv-fit">` +
     `<label>Type<span class="selbox"><select name="type" required><option value="">Select…</option>${LEAVE_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
     `<label>Full name<input id="lvName" list="lvNames" autocomplete="off" placeholder="Type a name or number"></label>` +
@@ -985,6 +985,116 @@ document.addEventListener('submit', e => {
   const old = l.end; l.origEnd = l.origEnd || old; l.end = newEnd; l.extDays = (l.extDays || 0) + n;
   (l.extLog = l.extLog || []).push({ at: new Date().toISOString(), by: user.name, days: n, from: old, to: newEnd });
   save(); state.q.lvp = ''; render(); toast(l.name + ' extended by ' + n + ' day' + (n === 1 ? '' : 's') + '. Now back on ' + fmtD(lvIso(newEnd, 1)));
+});
+
+/* ---------- Employee Leave Application Form (Set up leave): fill, save, print as PDF ---------- */
+const LF_REASONS = ['End of Contract', 'No Assignment to be Deployed After Leave', 'Employee Persistent poor performance', 'Persistent Involvement in Disciplinary Cases'];
+let lfPerson = null;
+function lvFormPanel() {
+  const r = state.lfEdit ? (db.lvForms.find(x => x.id === state.lfEdit) || {}) : {}, e = k => esc(r[k] || '');
+  const tx = (k, l, ty, x) => `<label>${l}<input type="${ty || 'text'}" name="${k}" value="${e(k)}"${x || ''}></label>`;
+  const T = t => `<div class="aud-title">${t}</div>`, G = h => `<div class="op-form">${h}</div>`;
+  const ck = (k, l) => `<label class="ck"><input type="checkbox" name="${k}"${r[k] ? ' checked' : ''}> ${l}</label>`;
+  const types = LEAVE_TYPES.concat('Other').map(t => `<option${r.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const sel = (k, l, opts) => `<label>${l}<span class="selbox"><select name="${k}"><option value=""></option>${opts.map(o => `<option${r[k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label>`;
+  return `<div class="dsh-sec">EMPLOYEE LEAVE APPLICATION FORM</div><p class="muted">Fill the form, save it, and print or save it as a PDF in the company layout. Part 1 is completed by the applicant, Part I by the HOD or Line Manager and Part II by HR. You can save now and press Edit later to complete the next part.</p>` +
+    `<div class="panel"><form id="lvAppForm" autocomplete="off" data-id="${esc(r.id || '')}">` +
+    T('PART 1: TO BE COMPLETED BY THE APPLICANT') + G(
+      tx('no', 'Security Officer No / M/No (fills the details)', 'text', ' id="lfNo"') + tx('name', 'Name of the applicant *', 'text', ' id="lfName" required') + tx('mobile', 'Mobile No', 'text', ' id="lfMob"') +
+      tx('idno', 'ID NO', 'text', ' id="lfId"') + tx('desig', 'Designation', 'text', ' id="lfDes"') +
+      `<label>Type of leave applied for<span class="selbox"><select name="type" id="lfType"><option value=""></option>${types}</select></span></label>` +
+      tx('other', 'Other leave (if Other)') + tx('days', 'Days applied for', 'number', ' min="1" id="lfDays"') + tx('year', 'Year', 'text', ' placeholder="' + today().slice(0, 4) + '"') +
+      tx('from', 'To be taken from', 'date', ' id="lfFrom"') + tx('to', 'To', 'date', ' id="lfTo"') + tx('report', 'Date of reporting on duty', 'date') +
+      tx('aName', 'Applicant name (declaration)') + tx('aDate', 'Applicant date', 'date')) +
+    T('HANDOVER DETAILS: WHILE ON LEAVE THE FOLLOWING EMPLOYEE(S) WILL TAKE OVER MY DUTIES') + G(
+      tx('rName', 'Name of the reliever') + tx('rDesig', 'Designation') + tx('rDate', 'Date', 'date')) +
+    T('PART I: AND APPROVAL STATUS (TO BE COMPLETED BY HOD OR LINE MANAGER)') + G(
+      sel('appr', 'Decision', ['Approved', 'Not Approved']) + tx('cFrom', 'Leave commencement date', 'date') + tx('cTo', 'To', 'date') + tx('cRep', 'Reporting duty on', 'date') +
+      tx('pay', 'Leave pay (Kshs)') + tx('nReason', 'Reason for "Not approved"') + tx('hName', 'Name (HOD / Line Manager)') + tx('hDate', 'Date', 'date')) +
+    T('PART II: VERIFICATION & AUTHORIZATION (TO BE COMPLETED BY HR)') + G(
+      tx('bf', 'Leave balance brought forward from previous year') + tx('bfYear', 'Year') + tx('curBal', "Current year's balance") + tx('applied', 'Number of days applied') + tx('outst', 'Outstanding leave days') +
+      sel('auth', 'Authorization status', ['Authorized', 'Not Authorized']) + tx('aReason', 'Reason for (not authorized), if applicable') + tx('hrName', 'Name (HR)') + tx('hrDate', 'Date', 'date')) +
+    T('EMPLOYEE NON-RENEWAL OF CONTRACT (ONE MONTH): TICK AS APPROPRIATE') + `<p class="muted">Only tick when the employee is not required to report back on duty after annual leave.</p>` + G(LF_REASONS.map((t, i) => ck('nr' + (i + 1), (i + 1) + '. ' + t)).join('')) +
+    (r.id ? '' : G(`<label class="ck"><input type="checkbox" name="addLeave"> Also add this leave to the leave records (On leave / Upcoming). Needs a valid Security Officer No / M/No, a leave type and the dates.</label>`)) +
+    `<div class="op-acts"><button type="button" class="btn" data-lfact="cancel">${r.id ? 'Cancel edit' : 'Clear'}</button><button class="btn primary" type="submit">${r.id ? 'Save changes' : 'Save form'}</button></div></form></div>` +
+    `<div class="panel"><div class="toolbar"><input class="search" id="lfq" type="search" placeholder="Search saved leave forms" aria-label="Search" value="${esc(state.q.lf || '')}"><span class="muted" id="lfCount"></span></div><div id="lfList" class="aud-list"></div></div>`;
+}
+function drawLvForms() {
+  const el = $('#lfList'); if (!el) return;
+  const q = (state.q.lf || '').toLowerCase(), all = db.lvForms.slice().sort((a, b) => String(b.created).localeCompare(String(a.created)));
+  const rows = all.filter(r => !q || [r.name, r.idno, r.no, r.mobile, r.desig, r.type, r.other, r.year, r.from, r.to, fmtD(r.from), fmtD(r.to), r.appr, r.auth].some(v => String(v || '').toLowerCase().includes(q)));
+  $('#lfCount').textContent = rows.length + ' of ' + all.length;
+  el.innerHTML = rows.length ? rows.map(r => `<div class="aud-card" style="padding:10px"><div><strong>${esc(r.name)}</strong> <span class="muted">ID ${esc(r.idno || '—')} · ${esc(r.type === 'Other' ? (r.other || 'Other') : (r.type || 'Leave'))}${r.days ? ' · ' + esc(r.days) + ' day(s)' : ''}</span></div>` +
+    `<div class="muted">${r.from ? fmtD(r.from) : '—'} to ${r.to ? fmtD(r.to) : '—'} · Approval: ${esc(r.appr || 'Pending')} · HR: ${esc(r.auth || 'Pending')}</div>` +
+    `<div class="op-acts"><button type="button" class="btn sm" data-lfpdf="${r.id}">PDF</button> <button type="button" class="btn sm" data-lfedit="${r.id}">Edit</button> <button type="button" class="btn sm danger" data-lfdel="${r.id}">Delete</button></div></div>`).join('')
+    : `<p class="empty">${all.length ? 'No forms match your search.' : 'No leave forms saved yet.'}</p>`;
+}
+function lvFormPdf(r) {
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  const H = t => doc.text(t, { size: 10, bold: true, gap: 3 }), tb = (h, rows, w) => { doc.table(h, rows, w || [200, 311]); doc.text('', { gap: 4 }); }, v = x => String(x || '').trim() || '-', d = x => x ? fmtD(x) : '-';
+  const box = on => on ? '[ X ]' : '[   ]', sg = '\n\n';
+  doc.rule(); doc.text('EMPLOYEE LEAVE APPLICATION FORM', { size: 13, bold: true, gap: 4 });
+  H('PART 1 - TO BE COMPLETED BY THE APPLICANT');
+  tb(['Field', 'Details'], [['Name of the applicant', v(r.name)], ['Mobile No', v(r.mobile)], ['ID NO', v(r.idno)], ['Designation', v(r.desig)],
+    ['Leave applied for (annual / sick / maternity / paternity / compassionate / unpaid / other)', v(r.type === 'Other' ? 'Other: ' + (r.other || '') : r.type)], ['Number of days', v(r.days)], ['Year', v(r.year)],
+    ['To be taken from', d(r.from)], ['To', d(r.to)], ['Date of reporting on duty', d(r.report)],
+    ['Name', v(r.aName || r.name)], ['Sign', sg], ['Date', d(r.aDate)]]);
+  H('HANDOVER DETAILS: While on leave, the following employee(s) will take over my duties');
+  tb(['Field', 'Details'], [['Name of the Reliever', v(r.rName)], ['Designation', v(r.rDesig)], ['Date', d(r.rDate)], ['Sign', sg]]);
+  doc.ensure(200); H('PART I: AND APPROVAL STATUS (To be completed by HOD or Line Manager)');
+  tb(['Field', 'Details'], [['Approved', box(r.appr === 'Approved')], ['Leave commencement date', d(r.cFrom)], ['To', d(r.cTo)], ['Reporting duty on', d(r.cRep)], ['Leave pay', 'Kshs ' + (r.pay || '')],
+    ['Not Approved', box(r.appr === 'Not Approved')], ['Reason for "Not approved"', v(r.nReason)], ['Name', v(r.hName)], ['Sign', sg], ['Date', d(r.hDate)]]);
+  doc.ensure(240); H('PART II: VERIFICATION & AUTHORIZATION (To be completed by HR)');
+  tb(['Field', 'Details'], [['Leave balance brought forward from previous year', v(r.bf)], ['Year', v(r.bfYear)], ["Current year's balance", v(r.curBal)], ['Number of days applied', v(r.applied || r.days)], ['Outstanding leave days', v(r.outst)],
+    ['Authorization status: Authorized', box(r.auth === 'Authorized')], ['Authorization status: Not Authorized', box(r.auth === 'Not Authorized')], ['Reason for (not authorized), if applicable', v(r.aReason)], ['Name', v(r.hrName)], ['Sign', sg], ['Date', d(r.hrDate)]]);
+  doc.ensure(190); H('EMPLOYEE NON-RENEWAL OF CONTRACT (ONE MONTH)');
+  doc.text('In cases where the employee is not required to report back on duty after Annual leave, reasons should be indicated below and notice period. Please note that you are hereby given one month employment contract non-renewal notice effective the date of commencement of your leave on the basis of reasons indicated below. Please acknowledge the same by signing below.', { size: 9, gap: 4 });
+  tb(['SQ', 'Reason', 'Tick as appropriate'], LF_REASONS.map((t, i) => [String(i + 1), t, box(r['nr' + (i + 1)])]), [40, 321, 150]);
+  tb(['Employee acknowledgment', 'Sign', 'Date'], [[v(r.name) + '\n\n', sg, sg]], [220, 171, 120]);
+  return { name: 'leave-application-' + String(r.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
+}
+function lfFill() {
+  const no = $('#lfNo').value, p = findPerson(no); lfPerson = p && !p.resigned ? p : null; if (!lfPerson) return;
+  $('#lfName').value = lfPerson.name; $('#lfId').value = lfPerson.idno || ''; $('#lfMob').value = lfPerson.phone || ''; $('#lfDes').value = lfPerson.designation || '';
+}
+document.addEventListener('input', e => {
+  if (e.target.id === 'lfq') { state.q.lf = e.target.value; drawLvForms(); }
+  else if (e.target.id === 'lfNo') lfFill();
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'lfFrom' && e.target.id !== 'lfTo') return;
+  const f = $('#lvAppForm'), a = $('#lfFrom').value, b = $('#lfTo').value;
+  if (a && b && b >= a && !$('#lfDays').value) $('#lfDays').value = dayDiff(a, b) + 1;
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-lfact],[data-lfpdf],[data-lfedit],[data-lfdel]'); if (!t || !user) return;
+  if (t.dataset.lfact === 'cancel') { state.lfEdit = null; lfPerson = null; render(); }
+  else if (t.dataset.lfedit) { state.lfEdit = t.dataset.lfedit; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.lfpdf) { const r = db.lvForms.find(x => x.id === t.dataset.lfpdf); if (r) try { cofShowPdf(lvFormPdf(r), 'PDF ready', 'The leave application for ' + r.name + ' is ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
+  else if (t.dataset.lfdel) { const r = db.lvForms.find(x => x.id === t.dataset.lfdel); if (r) opsAskDelete([r.id], 'the leave form for ' + r.name, 'lvForms'); }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'lvAppForm') return; e.preventDefault(); if (!user) return;
+  const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim(), id = e.target.dataset.id;
+  if (!g('name')) return toast('Enter the name of the applicant');
+  if (g('from') && g('to') && g('to') < g('from')) return toast('The end date cannot be before the start date');
+  const o = {}; ['no', 'name', 'mobile', 'idno', 'desig', 'type', 'other', 'days', 'year', 'from', 'to', 'report', 'aName', 'aDate', 'rName', 'rDesig', 'rDate', 'appr', 'cFrom', 'cTo', 'cRep', 'pay', 'nReason', 'hName', 'hDate', 'bf', 'bfYear', 'curBal', 'applied', 'outst', 'auth', 'aReason', 'hrName', 'hrDate'].forEach(k => { o[k] = g(k); });
+  [1, 2, 3, 4].forEach(i => { o['nr' + i] = fd.get('nr' + i) === 'on'; });
+  if (id) { const r = db.lvForms.find(x => x.id === id); if (!r) return; Object.assign(r, o, { updated: new Date().toISOString(), updatedBy: user.name }); }
+  else {
+    if (fd.get('addLeave') === 'on') {
+      const p = findPerson(o.no); if (!p || p.resigned) return toast('Enter a valid Security Officer No / M/No to add this to the leave records');
+      if (!LEAVE_TYPES.includes(o.type)) return toast('Choose one of the listed leave types to add this to the leave records');
+      if (!o.from || !o.to) return toast('Enter the dates to add this to the leave records');
+      if (db.leaves.some(l => l.kind === p.kind && l.refId === p.refId && !(o.to < l.start || o.from > l.end))) return toast(p.name + ' already has leave in that period');
+      db.leaves.push({ id: uid(), type: o.type, kind: p.kind, refId: p.refId, name: p.name, number: p.number, idno: p.idno, phone: p.phone, site: p.site, designation: p.designation, email: p.email || '', start: o.from, end: o.to, created: new Date().toISOString(), by: user.name });
+    }
+    db.lvForms.push(Object.assign({ id: uid(), created: new Date().toISOString(), by: user.name }, o));
+  }
+  if (!save()) return;
+  const saved = id ? db.lvForms.find(x => x.id === id) : db.lvForms[db.lvForms.length - 1];
+  state.lfEdit = null; lfPerson = null; render(); toast('Leave form saved');
+  try { cofShowPdf(lvFormPdf(saved), 'Leave form saved', 'The leave application for ' + saved.name + ' is ready to print, save or share as a PDF.'); } catch (err) { toast('Form saved, but the PDF failed: ' + err.message); }
 });
 
 /* ---------- Clients: contracts, agreements, renewals, contacts ---------- */
@@ -1595,7 +1705,7 @@ function render() {
   if (k === 'disciplinary') drawDisc();
   if (k === 'employees') drawEmp();
   if (k === 'clearance') drawClearance();
-  if (k === 'leave' && state.lv === 'setup') drawLeaves();
+  if (k === 'leave' && state.lv === 'setup') { drawLeaves(); drawLvForms(); }
   if (k === 'leave' && $('#lvBody')) drawLvPanel();
   if (k === 'ops') drawOps();
   if (k === 'cof') drawCof();
@@ -2664,7 +2774,7 @@ document.addEventListener('submit', e => {
   const pw = String(new FormData(e.target).get('pw') || '');
   if (!opsPwOk(pw)) { $('#opPwErr').textContent = 'Wrong password. Nothing was deleted.'; return; }
   const ids = opsDelIds || [], col = opsDelCol; opsDelIds = null; opsDelCol = 'opsRec'; db[col] = db[col].filter(r => !ids.includes(r.id)); save();
-  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else if (col === 'stmtRec') drawStmt(); else if (col === 'invRec') drawInv(); else if (col === 'attRec') drawAtt(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
+  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else if (col === 'stmtRec') drawStmt(); else if (col === 'invRec') drawInv(); else if (col === 'attRec') drawAtt(); else if (col === 'lvForms') drawLvForms(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
 });
 function opsPdfShow(name, saved) {
   const k = String(name).trim().toLowerCase(), p = opsPacks().find(x => x.key === k); if (!p) return toast('Nothing filled for this client yet');
