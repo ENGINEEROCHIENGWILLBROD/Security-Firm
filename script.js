@@ -52,6 +52,7 @@ const M = {
     { k: 'nssf', l: 'NSSF no', nl: 1, hr: 1 }, { k: 'shif', l: 'SHIF no', nl: 1, hr: 1 }, { k: 'kra', l: 'KRA PIN', nl: 1, hr: 1 },
     { k: 'enlisted', l: 'Date of enlistment', type: 'date', nl: 1, hr: 1 },
     { k: 'cStart', l: 'Contract start date', type: 'date', nl: 1, hr: 1 }, { k: 'cEnd', l: 'Contract end date', type: 'date', minFrom: 'cStart', nl: 1, hr: 1 },
+    { k: 'age', l: 'Age', type: 'number', nl: 1, hr: 1 }, { k: 'cExt', l: 'Extension of contract (extended to)', type: 'date', minFrom: 'cEnd', nl: 1, hr: 1 },
     { k: 'conduct', l: 'Good conduct status', type: 'sel', opts: ['Active', 'Inactive'], blank: 1, nl: 1, hr: 1 }] },
   clients: { title: 'Clients', sub: 'Contracts, signed agreements, renewals and client assignments.', icon: '▤', noun: 'Client', fields: [
     { k: 'name', l: 'Client name', req: 1 }, { k: 'assignment', l: 'Assignment' }, { k: 'areaId', l: 'Area', type: 'ref', ref: 'areas' }, { k: 'phone', l: 'Phone', type: 'tel' },
@@ -219,6 +220,7 @@ const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); 
 const tone = v => ({ Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Permanent: 'info', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
 const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
 function cell(f, v, plain, r) {
+  if (f.get && r) { const t = f.get(r); return plain ? t : esc(t); }
   if (f.cur && r) { const t = curText(r.id) || (v ? nameOf('sites', v) : '—'); return plain ? t : esc(t); }
   if (f.type === 'session' && r) { const ss = db.trSchedule.find(x => x.id === v), t = ss ? nameOf('trProgrammes', ss.programmeId) : (r.programmeId ? nameOf('trProgrammes', r.programmeId) : '—'); return plain ? t : esc(t); }
   if (f.eff && r) { const t = trDates(r)[f.k] || ''; return plain ? t : esc(t || '—'); }
@@ -233,13 +235,30 @@ function download(name, text, type) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 function csv(k) {
-  const f = M[k].fields, rows = [f.map(x => x.tl || x.l)].concat(db[k].map(r => f.map(x => cell(x, r[x.k], 1, r))));
+  const f = k === 'deployment' && isAdm() ? ADM_DEP_COLS : M[k].fields, rows = [f.map(x => x.tl || x.l)].concat(db[k].map(r => f.map(x => cell(x, r[x.k], 1, r))));
   download(`crest-${k}-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
 }
 const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p class="muted">${P[k].sub}</p></div><div class="head-actions">${extra || ''}</div></div>`;
 
 /* ---------- Deployment: relievers and history ---------- */
 const permDep = id => db.deployment.find(d => d.guardId === id && d.assignType !== 'Reliever');
+/* Administration view of Deployment: one row per officer with contract details */
+function periodText(a, b) {
+  if (!a || !b || b < a) return '—';
+  const s = new Date(a + 'T00:00:00'), e = new Date(addDays(b, 1) + 'T00:00:00');
+  let m = (e.getFullYear() - s.getFullYear()) * 12 + e.getMonth() - s.getMonth(); if (e.getDate() < s.getDate()) m--;
+  const first = new Date(s.getFullYear(), s.getMonth() + m, 1), x = new Date(first.getFullYear(), first.getMonth(), Math.min(s.getDate(), new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()));
+  const d = Math.round((e - x) / 864e5), y = Math.floor(m / 12), mo = m % 12, p = [];
+  if (y) p.push(y + (y === 1 ? ' year' : ' years')); if (mo) p.push(mo + (mo === 1 ? ' month' : ' months')); if (d) p.push(d + (d === 1 ? ' day' : ' days'));
+  return p.join(' ') || '—';
+}
+const depG = r => db.guards.find(x => x.id === r.guardId) || {};
+const ADM_DEP_COLS = [
+  { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
+  { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(depG(r).cStart) },
+  { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(depG(r).cEnd) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => periodText(depG(r).cStart, depG(r).cEnd) },
+  { k: '_ext', l: 'EXTENSION OF CONTRACT', get: r => depG(r).cExt ? fmtD(depG(r).cExt) : '—' }];
+const nextOfficerNo = () => { let n = 0; db.guards.forEach(g => { const m = /^CS-(\d+)$/i.exec(String(g.idno)); if (m) n = Math.max(n, +m[1]); }); let id; do { n++; id = 'CS-' + String(n).padStart(3, '0'); } while (db.guards.some(g => String(g.idno).toLowerCase() === id.toLowerCase())); return id; };
 function logDep(action, rec, old) {
   const ch = [], val = (f, v) => v ? String(cell(f, v, 1)) : '';
   if (old) M.deployment.fields.forEach(f => { const a = val(f, old[f.k]), b = val(f, rec[f.k]); if (a !== b) ch.push(f.l + ': ' + (a || 'none') + ' → ' + (b || 'none')); });
@@ -283,7 +302,8 @@ function prepDep(o, id) {
 }
 document.addEventListener('change', e => {
   if (!state.edit || state.edit.k !== 'deployment') return;
-  if (e.target.name === 'assignType' || e.target.name === 'guardId') syncDep();
+  if (e.target.name === 'g_cStart' || e.target.name === 'g_cEnd') { const f = $('#modalForm').elements; if (f.g_period) f.g_period.value = periodText(f.g_cStart.value, f.g_cEnd.value) === '—' ? '' : periodText(f.g_cStart.value, f.g_cEnd.value); }
+  else if (e.target.name === 'assignType' || e.target.name === 'guardId') syncDep();
   else if (e.target.name === 'replacesId') { const d = permDep(e.target.value), f = $('#modalForm').elements; if (d) { f.siteId.value = d.siteId; if (d.shift) f.shift.value = d.shift; } }
 });
 
@@ -326,12 +346,12 @@ function list(k) {
   const m = M[k];
   return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '')) +
     `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
-    `<div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
+    `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? ADM_DEP_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
 }
 function drawRows(k) {
-  const m = M[k], q = (state.q[k] || '').toLowerCase(), cols = m.fields.filter(f => !f.nl), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
-  const rows = db[k].filter(r => !q || m.fields.some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && gHistText(r.id).includes(q))).filter(r => k !== 'trainees' || inPeriod(r)).sort((a, b) => key(b).localeCompare(key(a)));
+  const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? ADM_DEP_COLS : m.fields.filter(f => !f.nl), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
+  const rows = db[k].filter(r => !q || (depAdm ? cols : m.fields).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && gHistText(r.id).includes(q))).filter(r => k !== 'trainees' || inPeriod(r)).sort((a, b) => key(b).localeCompare(key(a)));
   $('#count').textContent = rows.length + ' of ' + db[k].length;
   if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
     $('#periodNote').textContent = f || e ? `Sessions from ${f || 'the beginning'} to ${e || 'today onwards'}: ${ss.length ? ss.map(x => nameOf('trProgrammes', x.programmeId) + ' (' + x.startDate + ' to ' + x.endDate + ')').join('; ') : 'none'}. Only trainees on those sessions are listed.` : 'Pick a From date and a To date to list only the trainees who were on a session in that period. All trainees are shown until you search.'; }
@@ -1432,7 +1452,10 @@ function openForm(k, id) {
     const val = f.eff && r ? trDates(r)[f.k] : v !== undefined ? v : (f.def === '@today' ? today() : '');
     return `<div${f.rel ? ' data-rel="1"' : ''}>${calField(f.l + (f.req ? ' *' : ''), f.k, val, { minFrom: f.minFrom, ro: !!(f.eff && r && r.sessionId && db.trSchedule.some(x => x.id === r.sessionId)) })}</div>`;
   };
-  const ng = k === 'deployment' && !r ? m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('') : '';
+  const ng = k === 'deployment' && !r ? (isAdm() ? `<label data-ng="1">Name *<input name="g_name" type="text" required></label><label data-ng="1">Age<input name="g_age" type="number" min="16" max="90"></label>` +
+    `<div data-ng="1">${calField('Date employed', 'g_enlisted', '')}</div><div data-ng="1">${calField('Current contract (start date)', 'g_cStart', '')}</div><div data-ng="1">${calField('End of contract', 'g_cEnd', '', { minFrom: 'g_cStart' })}</div>` +
+    `<label data-ng="1">Period of contract<input name="g_period" type="text" readonly placeholder="Worked out from the start and end dates"></label><div data-ng="1">${calField('Extension of contract (extended to)', 'g_cExt', '', { minFrom: 'g_cEnd' })}</div>`
+    : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) : '';
   $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
   $('#modal').hidden = false;
@@ -1511,9 +1534,16 @@ $('#modalForm').addEventListener('submit', e => {
   let newG = null;
   if (k === 'deployment' && !prepDep(o, id)) return;
   if (k === 'deployment' && o.guardId === '__new') {
+    if (isAdm()) {
+      if (!o.g_name) { toast('Enter the new Security Officer\'s name'); return; }
+      if (o.g_cStart && o.g_cEnd && o.g_cEnd < o.g_cStart) { toast('The contract end date must be on or after the start date'); return; }
+      if (o.g_cExt && o.g_cEnd && o.g_cExt < o.g_cEnd) { toast('The extension must run past the end of the contract'); return; }
+      o.g_idno = nextOfficerNo(); o.g_status = 'Active';
+    }
     if (!o.g_name || !o.g_idno) { toast('Enter the new Security Officer\'s name and Security Officer number'); return; }
     if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
     newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : o.siteId, status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
+    if (isAdm()) Object.assign(newG, { age: o.g_age || '', enlisted: o.g_enlisted || '', cStart: o.g_cStart || '', cEnd: o.g_cEnd || '', cExt: o.g_cExt || '' });
     db.guards.push(newG); o.guardId = newG.id;
   }
   if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
@@ -1612,6 +1642,7 @@ function saveGuardHR(form) {
   const g = db.guards.find(x => x.id === state.edit.id); if (!g) return closeModal();
   const o = {}; new FormData(form).forEach((v, n) => { o[n] = String(v).trim(); });
   if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
+  if (o.cExt && o.cEnd && o.cExt < o.cEnd) return toast('The extension must run past the end of the contract');
   M.guards.fields.filter(f => f.hr).forEach(f => { g[f.k] = o[f.k] || ''; }); g.updated = new Date().toISOString();
   save(); closeModal(); render(); toast('HR details saved');
 }
