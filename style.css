@@ -573,3 +573,7 @@ canvas.sig{display:block;width:100%;max-width:320px;height:90px;border:1px dashe
 .ops-sec .aud-wrap{margin:0 10px 8px}
 .ops-none{padding:2px 10px 8px;margin:0}
 .ops-st{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ph-sub{margin-top:0}
+.stmt-pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 10px 10px}
+.stmt-th{max-height:110px;max-width:100%;border:1px solid #bbb;border-radius:4px;background:#fff}
+.op-form label.ck{display:flex;flex-direction:row;align-items:center;gap:8px}.op-form label.ck input{width:auto;margin:0}

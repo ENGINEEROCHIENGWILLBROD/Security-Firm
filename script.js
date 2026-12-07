@@ -37,7 +37,7 @@ const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager', isOps = () => user && user.dept === 'Operation manager';
 const isField = () => user && user.dept === 'Field officer';
-const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? user.role === 'admin' : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance' || user.role === 'admin') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || user.role === 'admin') : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || user.role === 'admin') : k === 'employees' ? (user.role === 'admin' || user.dept === 'HR Manager') : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -145,7 +145,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -303,7 +303,7 @@ function dash(extra) {
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add')).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
-    + (user.role === 'admin' ? btn('PANEL HEARING', 'data-page="panel"') + btn('BACKUP', 'data-act="backup"') : '');
+    + (allowed('panel') ? btn('PANEL HEARING' + (invHR() && invWaiting() ? ' (' + invWaiting() + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
@@ -1389,6 +1389,7 @@ function render() {
   if (k === 'leave' && state.lv === 'setup') drawLeaves();
   if (k === 'ops') drawOps();
   if (k === 'cof') drawCof();
+  if (k === 'panel') { drawStmt(); drawInv(); }
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'salary') drawSalary();
@@ -1916,8 +1917,8 @@ function PdfDoc(land) {
   const d = {
     text(t, o) { o = o || {}; const size = o.size || 10, lead = size * 1.4, bold = !!o.bold; wrap(t, size, bold, W - 2 * M).forEach(l => { need(lead); y -= lead; cur.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${M} ${y.toFixed(2)} Td <${hex(l)}> Tj ET`); }); y -= o.gap == null ? 3 : o.gap; },
     rule() { need(10); y -= 4; cur.ops.push(`0.6 w ${M} ${y.toFixed(2)} m ${(W - M).toFixed(2)} ${y.toFixed(2)} l S`); y -= 8; },
-    image(url, iw, ih, caption, scale) {
-      const maxW = W - 2 * M, maxH = maxImgH(); let w = Math.min(maxW, scale ? iw * scale : iw), h = w * ih / iw; if (h > maxH) { h = maxH; w = h * iw / ih; }
+    image(url, iw, ih, caption, scale, tall) {
+      const maxW = W - 2 * M, maxH = tall ? H - 2 * M - 50 : maxImgH(); let w = Math.min(maxW, scale ? iw * scale : iw), h = w * ih / iw; if (h > maxH) { h = maxH; w = h * iw / ih; }
       need(h + (caption ? 24 : 8));
       if (caption) d.text(caption, { size: 8, gap: 2 }); const id = imgs.length; imgs.push({ url, iw, ih }); y -= h; cur.imgs.push(id);
       cur.ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${M} ${y.toFixed(2)} cm /Im${id} Do Q`); y -= 10;
@@ -2239,7 +2240,7 @@ document.addEventListener('submit', e => {
   const pw = String(new FormData(e.target).get('pw') || '');
   if (!opsPwOk(pw)) { $('#opPwErr').textContent = 'Wrong password. Nothing was deleted.'; return; }
   const ids = opsDelIds || [], col = opsDelCol; opsDelIds = null; opsDelCol = 'opsRec'; db[col] = db[col].filter(r => !ids.includes(r.id)); save();
-  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
+  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else if (col === 'stmtRec') drawStmt(); else if (col === 'invRec') drawInv(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
 });
 function opsPdfShow(name, saved) {
   const k = String(name).trim().toLowerCase(), p = opsPacks().find(x => x.key === k); if (!p) return toast('Nothing filled for this client yet');
@@ -2363,14 +2364,178 @@ document.addEventListener('submit', e => {
 /* ---- Panel Hearing (Administration) ---- */
 const PANEL_T = { stmt: 'STATEMENT FORM', inv: 'INVITATION TO DISCIPLINARY HEARING FORM', att: 'HEARING ATTENDANCE REGISTER' };
 function panelPage() {
-  const v = PANEL_T[state.phv] ? state.phv : 'home';
+  const hr = invHR(), keys = hr ? ['inv'] : Object.keys(PANEL_T), v = hr ? 'inv' : (PANEL_T[state.phv] ? state.phv : 'home'), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  const body = v === 'stmt' ? `<div class="dsh-btns op-tabs ph-sub">${bt('GENERATE FORM', 'data-stact="gen"')}${bt('SAVED FORMS', 'data-stact="saved"', state.phs === 'saved')}</div>` + (state.phs === 'saved' ? stmtSaved() : '')
+    : v === 'inv' ? invPage() : v === 'home' ? '' : `<div class="panel"><h3>${PANEL_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search, PDF and delete.</p></div>`;
   return `<div class="dsh">${dshTop('PANEL HEARING')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
-    `<div class="dsh-btns op-tabs">${Object.keys(PANEL_T).map(k => `<button class="dsh-btn${v === k ? ' on' : ''}" data-phv="${k}">${PANEL_T[k]}</button>`).join('')}</div>` +
-    (v === 'home' ? '' : `<div class="panel"><h3>${PANEL_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search, PDF and delete.</p></div>`) + `</div>`;
+    `<div class="dsh-btns op-tabs">${keys.map(k => bt(PANEL_T[k], `data-phv="${k}"`, v === k)).join('')}</div>${body}</div>`;
+}
+/* Invitation to Disciplinary Hearing: Administration fills and approves, HR Manager gives the final approval */
+const INV_TYPES = [['tHear', 'Disciplinary Hearing'], ['tGriev', 'Grievance Hearing'], ['tAppeal', 'Appeal Hearing']];
+const INV_REFS = [['refDP', 'Disciplinary Procedure'], ['refCP', 'Company policies'], ['refCC', 'Employee Code of conduct']];
+const INV_ST = { d: 'Draft', w: 'Awaiting HR approval', a: 'Approved by HR' };
+const invHR = () => !!user && isHR() && user.role !== 'admin';
+const invWaiting = () => db.invRec.filter(r => r.status === 'w').length;
+const invTick = v => '[' + (v === 'Yes' ? 'x' : ' ') + '] Yes    [' + (v === 'No' ? 'x' : ' ') + '] No';
+const invMark = b => b ? '[x]' : '[ ]';
+function invPage() {
+  const hr = invHR();
+  return `<div class="dsh-search"><label for="ivq">SEARCH:</label><input id="ivq" type="search" autocomplete="off" placeholder="Name, department, place, status or date" value="${esc(state.q.inv || '')}"><button type="button" class="dsh-btn" data-ivact="search">SEARCH</button>${hr ? '' : `<button type="button" class="dsh-btn" data-ivact="add">${state.ivAdd ? 'CLOSE FORM' : '+ NEW INVITATION'}</button>`}<span class="muted" id="ivcount"></span></div>` +
+    (state.ivAdd && !hr ? invForm() : '') + `<div id="ivb" class="aud-list"></div>`;
+}
+function invForm() {
+  const tx = (k, l, rq, ty) => `<label>${l}${rq ? ' *' : ''}<input type="${ty || 'text'}" name="${k}"${rq ? ' required' : ''}></label>`;
+  const yn = (k, l) => `<label>${l}<span class="selbox"><select name="${k}"><option value="">Select…</option><option>Yes</option><option>No</option></select></span></label>`;
+  const ck = (k, l) => `<label class="ck"><input type="checkbox" name="${k}"> ${l}</label>`, T = t => `<div class="aud-title">${t}</div>`, G = h => `<div class="op-form">${h}</div>`;
+  return `<div class="panel"><form id="invForm" autocomplete="off">` +
+    T('SECTION A: EMPLOYEE DETAILS') + G(tx('name', 'Name of Accused Employee', 1) + tx('desig', 'Designation') + tx('loc', 'Location') + tx('dept', 'Department')) +
+    T('SECTION B: STATUS OF EMPLOYEE') + G(yn('susp', 'Suspended?') + tx('suspFrom', 'If Yes, From', 0, 'date') + tx('suspTo', 'To', 0, 'date') + yn('duty', 'To Remain on Duty?') + yn('uniform', 'Uniform Returned to Company Stores?')) +
+    T('SECTION C: TYPE OF APPLICATION (TICK)') + G(INV_TYPES.map(t => ck(t[0], t[1])).join('')) +
+    T('SECTION D: HEARING DETAILS') + G(tx('hDate', 'Date of Hearing', 1, 'date') + tx('hTime', 'Time', 0, 'time') + tx('hPlace', 'Place')) +
+    T('SECTION E: ALLEGED MISCONDUCT') + `<p class="muted">State the policies, procedures, or guidelines that have been reported to have been violated by the employee.</p>` + G(tx('mis1', 'Type of Misconduct / Policy / Procedure / Guideline Violated (1)') + tx('mis2', '(2)') + tx('mis3', '(3)')) +
+    `<p class="muted">Reference Documents (tick as applicable)</p>` + G(INV_REFS.map(t => ck(t[0], t[1])).join('')) +
+    T('SECTION F: WITNESS INFORMATION') + G(yn('witness', 'Do you have a witness?') + tx('wName', 'Name of Witness') + tx('wDesig', 'Designation')) +
+    T('SECTION G: ACKNOWLEDGMENT AND RECEIPT') + `<p class="muted">Administration approves this form and sends it to the HR Manager for final approval. No signature is needed here. The employee signs the Received By line on the printed copy.</p>` + G(tx('recBy', 'Received By (name)')) +
+    `<div class="op-acts"><button type="button" class="btn" data-ivact="add">Cancel</button><button class="btn" type="submit" data-ivsend="0">Save draft</button><button class="btn primary" type="submit" data-ivsend="1">Approve &amp; send to HR</button></div></form></div>`;
+}
+function invPairs(r) {
+  return [['Designation', r.desig], ['Location', r.loc], ['Department', r.dept],
+    ['Suspended?', r.susp ? r.susp + (r.susp === 'Yes' && (r.suspFrom || r.suspTo) ? ' (from ' + fmtD(r.suspFrom) + ' to ' + fmtD(r.suspTo) + ')' : '') : ''],
+    ['To remain on duty?', r.duty], ['Uniform returned to company stores?', r.uniform],
+    ['Type of application', INV_TYPES.filter(t => r[t[0]]).map(t => t[1]).join(', ')],
+    ['Date of hearing', r.hDate && fmtD(r.hDate)], ['Time', r.hTime], ['Place', r.hPlace],
+    ['Alleged misconduct / policy violated', (r.mis || []).filter(Boolean).join('\n')], ['Reference documents', INV_REFS.filter(t => r[t[0]]).map(t => t[1]).join(', ')],
+    ['Witness?', r.witness], ['Name of witness', r.wName], ['Witness designation', r.wDesig],
+    ['Administration approval', r.adminBy ? r.adminBy + ' on ' + fmtD(r.adminAt) : 'Not yet approved'], ['HR final approval', r.hrBy ? r.hrBy + ' on ' + fmtD(r.hrAt) : (r.adminBy ? 'Pending' : '')], ['Received by', r.recBy]
+  ].filter(x => String(x[1] || '').trim());
+}
+function invText(r) { return [r.name, r.dept, r.loc, r.hPlace, r.hDate, fmtD(r.hDate), INV_ST[r.status], r.desig, (r.mis || []).join(' '), r.wName].join(' ').toLowerCase(); }
+function invCard(r) {
+  const hr = invHR(), acts = `<button type="button" class="btn primary" data-ivpdf="${r.id}">PDF</button>` +
+    (!hr && r.status === 'd' ? `<button type="button" class="btn" data-ivact="send" data-id="${r.id}">Approve &amp; send to HR</button>` : '') +
+    (hr && r.status === 'w' ? `<button type="button" class="btn primary" data-ivact="final" data-id="${r.id}">Final approval</button>` : '') +
+    (!hr ? `<button type="button" class="btn danger" data-ivdel="${r.id}">Delete</button>` : '');
+  return `<div class="aud-card"><div class="aud-head"><span><b>Accused:</b> ${esc(r.name)} &nbsp; <b>Hearing:</b> ${esc(r.hDate ? fmtD(r.hDate) : '—')} &nbsp; <span class="pill">${esc(INV_ST[r.status] || '')}</span></span><span class="aud-acts">${acts}</span></div>` +
+    `<div class="ops-kv">${invPairs(r).map(([l, v]) => `<p><b>${esc(l)}</b><br>${esc(String(v))}</p>`).join('')}</div></div>`;
+}
+function drawInv() {
+  const el = $('#ivb'); if (!el) return;
+  const q = (state.q.inv || '').trim().toLowerCase(), all = db.invRec.filter(r => !invHR() || r.status !== 'd').sort((a, b) => String(b.created).localeCompare(String(a.created))), ar = all.filter(r => !q || invText(r).includes(q));
+  $('#ivcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' invitation' + (all.length === 1 ? '' : 's');
+  el.innerHTML = ar.length ? ar.map(invCard).join('') : `<p class="empty">${q ? 'No invitations match your search.' : invHR() ? 'Nothing is waiting for your approval.' : 'No invitations yet. Press + NEW INVITATION.'}</p>`;
+}
+function invPdf(r) {
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  const H = t => doc.text(t, { size: 10, bold: true, gap: 3 }), tb = (h, rows, w) => { doc.table(h, rows, w); doc.text('', { gap: 4 }); }, v = x => String(x || '').trim() || '-';
+  doc.rule(); doc.text('INVITATION TO DISCIPLINARY HEARING FORM', { size: 13, bold: true, gap: 4 });
+  H('SECTION A: EMPLOYEE DETAILS'); tb(['Field', 'Details'], [['Name of Accused Employee', v(r.name)], ['Designation', v(r.desig)], ['Location', v(r.loc)], ['Department', v(r.dept)]], [190, 321]);
+  H('SECTION B: STATUS OF EMPLOYEE'); tb(['Field', 'Tick', 'Details'], [['Suspended?', invTick(r.susp), 'If Yes, From: ' + (r.suspFrom ? fmtD(r.suspFrom) : '________') + '   To: ' + (r.suspTo ? fmtD(r.suspTo) : '________')], ['To Remain on Duty?', invTick(r.duty), ''], ['Uniform Returned to Company Stores?', invTick(r.uniform), '']], [190, 110, 211]);
+  H('SECTION C: TYPE OF APPLICATION'); tb(['Type', 'Tick (x)'], INV_TYPES.map(t => [t[1], invMark(r[t[0]])]), [300, 211]);
+  H('SECTION D: HEARING DETAILS'); tb(['Field', 'Details'], [['Date of Hearing', r.hDate ? fmtD(r.hDate) : '-'], ['Time', v(r.hTime)], ['Place', v(r.hPlace)]], [190, 321]);
+  H('SECTION E: ALLEGED MISCONDUCT'); doc.text('Please state the policies, procedures, or guidelines that have been reported to have been violated by the employee:', { size: 9, gap: 3 });
+  tb(['Type of Misconduct / Policy / Procedure / Guideline Violated'], [0, 1, 2].map(i => [(r.mis || [])[i] || '\n']), [511]);
+  doc.ensure(80);
+  tb(['Reference Documents (Tick as applicable)', 'Tick (x)'], INV_REFS.map(t => [t[1], invMark(r[t[0]])]), [300, 211]);
+  H('SECTION F: WITNESS INFORMATION'); tb(['Field', 'Details'], [['Do you have a witness?', invTick(r.witness)], ['Name of Witness', v(r.wName)], ['Designation', v(r.wDesig)]], [190, 321]);
+  doc.ensure(190); H('SECTION G: ACKNOWLEDGMENT AND RECEIPT');
+  doc.text("The Human Resources and Administration Manager should retain a copy of this form in the employee's file for purposes of reference during the hearing session. The approval below indicates that you are inviting an employee to face the disciplinary committee and that any information on this form is correctly indicated as received.", { size: 9, gap: 4 });
+  tb(['Approval', 'Name', 'Date'], [['Administration (approved and sent to HR)', r.adminBy || 'Not yet approved', r.adminAt ? fmtD(r.adminAt) : '-'], ['HR Manager (final approval)', r.hrBy || 'Pending', r.hrAt ? fmtD(r.hrAt) : '-']], [230, 171, 110]);
+  tb(['Received By', 'Sign', 'Date'], [[(r.recBy || '') + '\n\n', '\n\n', '\n\n']], [220, 171, 120]);
+  return { name: 'invitation-to-disciplinary-hearing-' + String(r.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-phv],[data-page="panel"]'); if (!t || !user) return;
-  if (t.dataset.phv) { state.phv = state.phv === t.dataset.phv ? '' : t.dataset.phv; render(); } else state.phv = '';
+  const t = e.target.closest('[data-ivact],[data-ivpdf],[data-ivdel]'); if (!t || !user) return;
+  const a = t.dataset.ivact, hr = invHR();
+  try {
+    if (a === 'add' && !hr) { state.ivAdd = !state.ivAdd; render(); }
+    else if (a === 'search') drawInv();
+    else if (a === 'send' && !hr) { const r = db.invRec.find(x => x.id === t.dataset.id); if (r && r.status === 'd') { Object.assign(r, { status: 'w', adminBy: user.name, adminAt: today() }); save(); drawInv(); toast('Approved and sent to the HR Manager'); } }
+    else if (a === 'final' && hr) { const r = db.invRec.find(x => x.id === t.dataset.id); if (r && r.status === 'w' && confirm('Give final approval to the invitation for ' + r.name + '?')) { Object.assign(r, { status: 'a', hrBy: user.name, hrAt: today() }); save(); drawInv(); toast('Final approval given'); } }
+    else if (t.dataset.ivpdf) { const r = db.invRec.find(x => x.id === t.dataset.ivpdf); if (r) cofShowPdf(invPdf(r), 'PDF ready', 'The invitation for ' + r.name + ' is ready to print, save or share.'); }
+    else if (t.dataset.ivdel && !hr) { const r = db.invRec.find(x => x.id === t.dataset.ivdel); if (r) opsAskDelete([r.id], 'the invitation for ' + r.name, 'invRec'); }
+  } catch (err) { toast('Could not complete: ' + err.message); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'ivq') { state.q.inv = e.target.value; drawInv(); } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'invForm') return; e.preventDefault(); if (invHR()) return;
+  const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), send = e.submitter && e.submitter.dataset.ivsend === '1';
+  if (!g('name')) return toast('Enter the name of the accused employee');
+  if (send && !g('hDate')) return toast('Enter the date of the hearing before sending to HR');
+  const rec = { id: uid(), created: new Date().toISOString(), by: user.name, status: send ? 'w' : 'd', mis: [g('mis1'), g('mis2'), g('mis3')].filter(Boolean) };
+  ['name', 'desig', 'loc', 'dept', 'susp', 'suspFrom', 'suspTo', 'duty', 'uniform', 'hDate', 'hTime', 'hPlace', 'witness', 'wName', 'wDesig', 'recBy'].forEach(k => { rec[k] = g(k); });
+  INV_TYPES.concat(INV_REFS).forEach(t => { rec[t[0]] = f.get(t[0]) === 'on'; });
+  if (send) { rec.adminBy = user.name; rec.adminAt = today(); }
+  db.invRec.push(rec); if (!save()) { db.invRec.pop(); return; }
+  state.ivAdd = false; render(); toast(send ? 'Approved and sent to the HR Manager' : 'Saved as draft');
+});
+/* Statement form: blank PDF, saved forms (details + pictures of the filled form), search */
+const STMT_F = [['name', 'Full Name', 1], ['idno', 'ID.No'], ['age', 'Age'], ['address', 'Address'], ['phone', 'Cell Phone'], ['occupation', 'Occupation'], ['employer', 'Employer'], ['residence', 'Residence'], ['venue', 'Venue']];
+function stmtSaved() {
+  return `<div class="dsh-search"><label for="stq">SEARCH:</label><input id="stq" type="search" autocomplete="off" placeholder="Name, ID no, phone, venue or date" value="${esc(state.q.stmt || '')}"><button type="button" class="dsh-btn" data-stact="search">SEARCH</button><button type="button" class="dsh-btn" data-stact="add">${state.stmtAdd ? 'CLOSE FORM' : '+ SAVE NEW FORM'}</button><span class="muted" id="stcount"></span></div>` +
+    (state.stmtAdd ? `<div class="panel"><form id="stmtForm" autocomplete="off"><div class="op-form">${STMT_F.map(([k, l, rq]) => `<label>${l}${rq ? ' *' : ''}<input type="text" name="${k}"${rq ? ' required' : ''}></label>`).join('')}<label>Date and Time (automatic)<input type="text" value="${esc(fmtD(today()) + '  ' + nowT())}" readonly></label></div>` +
+      `<div class="aud-title">PICTURES OF THE FILLED FORM</div><div class="op-form"><label>Take a picture<input type="file" accept="image/*" capture="environment"></label><label>Or choose from your folder / gallery<input type="file" accept="image/*" multiple></label></div><p class="muted">Up to 3 pictures. They are shrunk automatically to save space.</p>` +
+      `<div class="op-acts"><button type="button" class="btn" data-stact="add">Cancel</button><button class="btn primary" type="submit">Save form</button></div></form></div>` : '') + `<div id="stb" class="aud-list"></div>`;
+}
+function stmtText(r) { return [r.date, fmtD(r.date), r.time, r.by].concat(STMT_F.map(f => r[f[0]])).join(' ').toLowerCase(); }
+function stmtCard(r) {
+  return `<div class="aud-card"><div class="aud-head"><span><b>Name:</b> ${esc(r.name)} &nbsp; <b>Saved:</b> ${esc(fmtD(r.date))} ${esc(r.time || '')}</span><span class="aud-acts"><button type="button" class="btn primary" data-stpdf="${r.id}">PDF</button><button type="button" class="btn danger" data-stdel="${r.id}">Delete</button></span></div>` +
+    `<div class="ops-kv">${STMT_F.filter(f => f[0] !== 'name' && String(r[f[0]] || '').trim()).map(f => `<p><b>${f[1]}</b><br>${esc(r[f[0]])}</p>`).join('')}<p><b>Date and Time</b><br>${esc(fmtD(r.date))} ${esc(r.time || '')}</p></div>` +
+    `<div class="stmt-pics">${(r.pics || []).map((x, i) => `<img class="stmt-th" src="${x.data}" alt="Filled form picture ${i + 1}">`).join('')}</div></div>`;
+}
+function drawStmt() {
+  const el = $('#stb'); if (!el) return;
+  const q = (state.q.stmt || '').trim().toLowerCase(), all = db.stmtRec.slice().sort((a, b) => String(b.created).localeCompare(String(a.created))), ar = all.filter(r => !q || stmtText(r).includes(q));
+  $('#stcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' saved form' + (all.length === 1 ? '' : 's');
+  el.innerHTML = ar.length ? ar.map(stmtCard).join('') : `<p class="empty">${q ? 'No saved forms match your search.' : 'No saved forms yet. Press + SAVE NEW FORM.'}</p>`;
+}
+function stmtPdf(r) {
+  const doc = PdfDoc(), v = k => String(r && r[k] || '').trim(), bl = (k, n) => v(k) || '_'.repeat(n); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  doc.rule(); doc.text('STATEMENT FORM', { size: 13, bold: true, gap: 6 });
+  const g = { size: 10, gap: 6 };
+  doc.text('Full Name: ' + bl('name', 30) + '     Address: ' + bl('address', 30), g);
+  doc.text('ID.No: ' + bl('idno', 20) + '     Age: ' + bl('age', 12) + '     Cell Phone: ' + bl('phone', 20), g);
+  doc.text('Occupation: ' + bl('occupation', 18) + '     Employer: ' + bl('employer', 18) + '     Residence: ' + bl('residence', 18), g);
+  doc.text('Date: ' + (r ? fmtD(r.date) : '_'.repeat(18)) + '     Time: ' + (r ? (r.time || '') : '_'.repeat(14)) + '     Venue: ' + bl('venue', 22), { size: 10, gap: 8 });
+  doc.text('State as follows:-', { size: 10, gap: 4 });
+  if (!r) {
+    for (let i = 0; i < 27; i++) doc.rule();
+    doc.text('Name: ' + '_'.repeat(36) + '   Date: ' + '_'.repeat(16) + '   Signature: ' + '_'.repeat(20), { size: 10, gap: 4 });
+  } else {
+    doc.text('Scanned copy of the filled and signed statement (' + r.pics.length + ' picture' + (r.pics.length === 1 ? '' : 's') + ')', { size: 9, gap: 4 });
+    r.pics.forEach((x, i) => { doc.pageBreak(); doc.image(x.data, x.w, x.h, 'Picture ' + (i + 1) + ' of ' + r.pics.length, 0, true); });
+  }
+  return { name: 'statement-form-' + (r ? v('name').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + r.date : 'blank') + '.pdf', blob: doc.build() };
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-phv],[data-page="panel"],[data-stact],[data-stpdf],[data-stdel]'); if (!t || !user) return;
+  if (t.dataset.phv) { if (invHR()) return; state.phv = state.phv === t.dataset.phv ? '' : t.dataset.phv; state.phs = ''; state.stmtAdd = false; return render(); }
+  if (t.dataset.page === 'panel') { state.phv = ''; state.phs = ''; state.stmtAdd = false; return; }
+  const a = t.dataset.stact;
+  try {
+    if (a === 'gen') cofShowPdf(stmtPdf(null), 'Blank form ready', 'Print the Statement Form, or save or share the PDF.');
+    else if (a === 'saved') { state.phs = state.phs === 'saved' ? '' : 'saved'; state.stmtAdd = false; render(); }
+    else if (a === 'add') { state.stmtAdd = !state.stmtAdd; render(); }
+    else if (a === 'search') drawStmt();
+    else if (t.dataset.stpdf) { const r = db.stmtRec.find(x => x.id === t.dataset.stpdf); if (r) cofShowPdf(stmtPdf(r), 'PDF ready', 'The saved statement form of ' + r.name + ' is ready to print, save or share.'); }
+    else if (t.dataset.stdel) { const r = db.stmtRec.find(x => x.id === t.dataset.stdel); if (r) opsAskDelete([r.id], 'the statement form of ' + r.name, 'stmtRec'); }
+  } catch (err) { toast('Could not generate the PDF: ' + err.message); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'stq') { state.q.stmt = e.target.value; drawStmt(); } });
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'stmtForm') return; e.preventDefault();
+  const form = e.target, f = new FormData(form), btn = form.querySelector('[type=submit]');
+  const files = Array.from(form.querySelectorAll('input[type=file]')).reduce((a, i) => a.concat(Array.from(i.files)), []).filter(x => x && x.size);
+  if (!String(f.get('name') || '').trim()) return toast('Enter the full name');
+  if (!files.length) return toast('Take a picture or choose the filled form from your folder');
+  if (files.length > 3) toast('Only the first 3 pictures are saved');
+  btn.disabled = true; toast('Saving…');
+  try {
+    const pics = []; for (const fl of files.slice(0, 3)) pics.push(await dCompress(fl));
+    const rec = { id: uid(), created: new Date().toISOString(), by: user.name, date: today(), time: nowT(), pics };
+    STMT_F.forEach(x => { rec[x[0]] = String(f.get(x[0]) || '').trim(); });
+    db.stmtRec.push(rec); if (!save()) { db.stmtRec.pop(); btn.disabled = false; return; }
+    state.stmtAdd = false; render(); toast('Saved');
+  } catch (err) { btn.disabled = false; toast(err.message || 'Could not save the form'); }
 });
 const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
 function opsPage() {
