@@ -145,7 +145,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -1389,7 +1389,7 @@ function render() {
   if (k === 'leave' && state.lv === 'setup') drawLeaves();
   if (k === 'ops') drawOps();
   if (k === 'cof') drawCof();
-  if (k === 'panel') { drawStmt(); drawInv(); }
+  if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); }
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'salary') drawSalary();
@@ -2240,7 +2240,7 @@ document.addEventListener('submit', e => {
   const pw = String(new FormData(e.target).get('pw') || '');
   if (!opsPwOk(pw)) { $('#opPwErr').textContent = 'Wrong password. Nothing was deleted.'; return; }
   const ids = opsDelIds || [], col = opsDelCol; opsDelIds = null; opsDelCol = 'opsRec'; db[col] = db[col].filter(r => !ids.includes(r.id)); save();
-  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else if (col === 'stmtRec') drawStmt(); else if (col === 'invRec') drawInv(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
+  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else if (col === 'stmtRec') drawStmt(); else if (col === 'invRec') drawInv(); else if (col === 'attRec') drawAtt(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
 });
 function opsPdfShow(name, saved) {
   const k = String(name).trim().toLowerCase(), p = opsPacks().find(x => x.key === k); if (!p) return toast('Nothing filled for this client yet');
@@ -2364,9 +2364,9 @@ document.addEventListener('submit', e => {
 /* ---- Panel Hearing (Administration) ---- */
 const PANEL_T = { stmt: 'STATEMENT FORM', inv: 'INVITATION TO DISCIPLINARY HEARING FORM', att: 'HEARING ATTENDANCE REGISTER' };
 function panelPage() {
-  const hr = invHR(), keys = hr ? ['inv'] : Object.keys(PANEL_T), v = hr ? 'inv' : (PANEL_T[state.phv] ? state.phv : 'home'), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  const hr = invHR(), keys = hr ? ['inv', 'att'] : Object.keys(PANEL_T), v = hr ? (state.phv === 'att' ? 'att' : 'inv') : (PANEL_T[state.phv] ? state.phv : 'home'), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const body = v === 'stmt' ? `<div class="dsh-btns op-tabs ph-sub">${bt('GENERATE FORM', 'data-stact="gen"')}${bt('SAVED FORMS', 'data-stact="saved"', state.phs === 'saved')}</div>` + (state.phs === 'saved' ? stmtSaved() : '')
-    : v === 'inv' ? invPage() : v === 'home' ? '' : `<div class="panel"><h3>${PANEL_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search, PDF and delete.</p></div>`;
+    : v === 'inv' ? invPage() : v === 'att' ? attPage() : v === 'home' ? '' : `<div class="panel"><h3>${PANEL_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search, PDF and delete.</p></div>`;
   return `<div class="dsh">${dshTop('PANEL HEARING')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
     `<div class="dsh-btns op-tabs">${keys.map(k => bt(PANEL_T[k], `data-phv="${k}"`, v === k)).join('')}</div>${body}</div>`;
 }
@@ -2375,7 +2375,7 @@ const INV_TYPES = [['tHear', 'Disciplinary Hearing'], ['tGriev', 'Grievance Hear
 const INV_REFS = [['refDP', 'Disciplinary Procedure'], ['refCP', 'Company policies'], ['refCC', 'Employee Code of conduct']];
 const INV_ST = { d: 'Draft', w: 'Awaiting HR approval', a: 'Approved by HR' };
 const invHR = () => !!user && isHR() && user.role !== 'admin';
-const invWaiting = () => db.invRec.filter(r => r.status === 'w').length;
+const invWaiting = () => db.invRec.filter(r => r.status === 'w').length + db.attRec.filter(r => r.status === 'w').length;
 const invTick = v => '[' + (v === 'Yes' ? 'x' : ' ') + '] Yes    [' + (v === 'No' ? 'x' : ' ') + '] No';
 const invMark = b => b ? '[x]' : '[ ]';
 function invPage() {
@@ -2468,6 +2468,82 @@ document.addEventListener('submit', e => {
   db.invRec.push(rec); if (!save()) { db.invRec.pop(); return; }
   state.ivAdd = false; render(); toast(send ? 'Approved and sent to the HR Manager' : 'Saved as draft');
 });
+/* Hearing Attendance Register: Administration fills and approves, HR Manager gives the final approval */
+function attPage() {
+  const hr = invHR();
+  return `<div class="dsh-search"><label for="atq">SEARCH:</label><input id="atq" type="search" autocomplete="off" placeholder="Employee, location, panelist, status or date" value="${esc(state.q.att || '')}"><button type="button" class="dsh-btn" data-atact="search">SEARCH</button>${hr ? '' : `<button type="button" class="dsh-btn" data-atact="add">${state.atAdd ? 'CLOSE FORM' : '+ NEW REGISTER'}</button>`}<span class="muted" id="atcount"></span></div>` +
+    (state.atAdd && !hr ? attForm() : '') + `<div id="atb" class="aud-list"></div>`;
+}
+function attForm() {
+  const tx = (k, l, rq, ty) => `<label>${l}${rq ? ' *' : ''}<input type="${ty || 'text'}" name="${k}"${rq ? ' required' : ''}></label>`, ck = (k, l) => `<label class="ck"><input type="checkbox" name="${k}"> ${l}</label>`, T = t => `<div class="aud-title">${t}</div>`, G = h => `<div class="op-form">${h}</div>`;
+  const pan = [1, 2, 3, 4, 5, 6, 7].map(i => tx('pn' + i, 'Panelist ' + i + ' (name)') + tx('pd' + i, 'Panelist ' + i + ' (designation / role)')).join('');
+  return `<div class="panel"><form id="attForm" autocomplete="off">` +
+    T('SECTION A: HEARING TYPE (TICK AS APPLICABLE)') + G(ck('tD', 'Disciplinary') + ck('tG', 'Grievance') + ck('tA', 'Appeal')) +
+    T('SECTION B: EMPLOYEE DETAILS (INVITED)') + G(tx('name', 'Name of Employee', 1) + tx('hDate', 'Date of Hearing', 1, 'date') + tx('desig', 'Designation') + tx('loc', 'Division / Location') + tx('mis1', 'Type of Misconduct / Appeal / Grievance (1)') + tx('mis2', '(2)') + tx('mis3', '(3)')) +
+    T('SECTION C: PANELISTS ATTENDANCE') + G(pan) +
+    T('SECTION E: DELIBERATIONS &amp; VERDICT') + G(`<label class="op-wide">Deliberations Summary<textarea name="delib" rows="3"></textarea></label>` + tx('verdict', 'Verdict / Outcome')) +
+    `<p class="muted">Administration approves this register and sends it to the HR Manager for final approval. The employee and the panelists sign on the printed copy.</p>` +
+    `<div class="op-acts"><button type="button" class="btn" data-atact="add">Cancel</button><button class="btn" type="submit" data-atsend="0">Save draft</button><button class="btn primary" type="submit" data-atsend="1">Approve &amp; send to HR</button></div></form></div>`;
+}
+function attPairs(r) {
+  return [['Type of hearing', [r.tD && 'Disciplinary', r.tG && 'Grievance', r.tA && 'Appeal'].filter(Boolean).join(', ')], ['Date of hearing', r.hDate && fmtD(r.hDate)], ['Designation', r.desig], ['Division / location', r.loc],
+    ['Type of misconduct / appeal / grievance', (r.mis || []).filter(Boolean).join('\n')], ['Panelists', (r.pan || []).map((p, i) => (i + 1) + '. ' + p.n + (p.d ? ' (' + p.d + ')' : '')).join('\n')],
+    ['Deliberations summary', r.delib], ['Verdict / outcome', r.verdict],
+    ['Administration approval', r.adminBy ? r.adminBy + ' on ' + fmtD(r.adminAt) : 'Not yet approved'], ['HR final approval', r.hrBy ? r.hrBy + ' on ' + fmtD(r.hrAt) : (r.adminBy ? 'Pending' : '')]
+  ].filter(x => String(x[1] || '').trim());
+}
+function attText(r) { return [r.name, r.loc, r.desig, r.hDate, fmtD(r.hDate), INV_ST[r.status], (r.mis || []).join(' '), (r.pan || []).map(p => p.n + ' ' + p.d).join(' '), r.verdict].join(' ').toLowerCase(); }
+function attCard(r) {
+  const hr = invHR(), acts = `<button type="button" class="btn primary" data-atpdf="${r.id}">PDF</button>` +
+    (!hr && r.status === 'd' ? `<button type="button" class="btn" data-atact="send" data-id="${r.id}">Approve &amp; send to HR</button>` : '') +
+    (hr && r.status === 'w' ? `<button type="button" class="btn primary" data-atact="final" data-id="${r.id}">Final approval</button>` : '') +
+    (!hr ? `<button type="button" class="btn danger" data-atdel="${r.id}">Delete</button>` : '');
+  return `<div class="aud-card"><div class="aud-head"><span><b>Employee:</b> ${esc(r.name)} &nbsp; <b>Hearing:</b> ${esc(r.hDate ? fmtD(r.hDate) : '—')} &nbsp; <span class="pill">${esc(INV_ST[r.status] || '')}</span></span><span class="aud-acts">${acts}</span></div>` +
+    `<div class="ops-kv">${attPairs(r).map(([l, v]) => `<p><b>${esc(l)}</b><br>${esc(String(v))}</p>`).join('')}</div></div>`;
+}
+function drawAtt() {
+  const el = $('#atb'); if (!el) return;
+  const q = (state.q.att || '').trim().toLowerCase(), all = db.attRec.filter(r => !invHR() || r.status !== 'd').sort((a, b) => String(b.created).localeCompare(String(a.created))), ar = all.filter(r => !q || attText(r).includes(q));
+  $('#atcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' register' + (all.length === 1 ? '' : 's');
+  el.innerHTML = ar.length ? ar.map(attCard).join('') : `<p class="empty">${q ? 'No registers match your search.' : invHR() ? 'Nothing is waiting for your approval.' : 'No registers yet. Press + NEW REGISTER.'}</p>`;
+}
+function attPdf(r) {
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  const H = t => doc.text(t, { size: 10, bold: true, gap: 3 }), tb = (h, rows, w) => { doc.table(h, rows, w); doc.text('', { gap: 4 }); }, v = x => String(x || '').trim() || '-';
+  doc.rule(); doc.text('HEARING ATTENDANCE REGISTER', { size: 13, bold: true, gap: 4 });
+  H('SECTION A: HEARING TYPE'); tb(['TYPE OF HEARING', 'DISCIPLINARY', 'GRIEVANCE', 'APPEAL'], [['Tick (x) as applicable', invMark(r.tD), invMark(r.tG), invMark(r.tA)]], [190, 107, 107, 107]);
+  H('SECTION B: EMPLOYEE DETAILS (INVITED)'); tb(['Field', 'Details'], [['Name of Employee', v(r.name)], ['Date of Hearing', r.hDate ? fmtD(r.hDate) : '-'], ['Designation', v(r.desig)], ['Division / Location', v(r.loc)], ['Sign', '\n\n']], [190, 321]);
+  tb(['No.', 'Type of Misconduct / Appeal / Grievance'], [0, 1, 2].map(i => [String(i + 1), (r.mis || [])[i] || '\n']), [40, 471]);
+  doc.ensure(190); H('SECTION C: PANELISTS ATTENDANCE'); tb(['SQ', 'NAME OF PANELIST', 'DESIGNATION / ROLE', 'SIGNATURE'], [0, 1, 2, 3, 4, 5, 6].map(i => { const p = (r.pan || [])[i] || {}; return [String(i + 1), (p.n || '') + '\n', (p.d || '') + '\n', '\n']; }), [30, 200, 150, 131]);
+  doc.ensure(150); H('SECTION E: DELIBERATIONS & VERDICT'); tb(['Item', 'Details'], [['Deliberations Summary', (r.delib || '') + '\n\n'], ['Verdict / Outcome', v(r.verdict)]], [150, 361]);
+  tb(['Approval (HR Sign/Rep)', 'Name', 'Date'], [['Administration (approved and sent to HR)', r.adminBy || 'Not yet approved', r.adminAt ? fmtD(r.adminAt) : '-'], ['HR Manager (final approval)', r.hrBy || 'Pending', r.hrAt ? fmtD(r.hrAt) : '-']], [230, 171, 110]);
+  return { name: 'hearing-attendance-register-' + String(r.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-atact],[data-atpdf],[data-atdel]'); if (!t || !user) return;
+  const a = t.dataset.atact, hr = invHR();
+  try {
+    if (a === 'add' && !hr) { state.atAdd = !state.atAdd; render(); }
+    else if (a === 'search') drawAtt();
+    else if (a === 'send' && !hr) { const r = db.attRec.find(x => x.id === t.dataset.id); if (r && r.status === 'd') { Object.assign(r, { status: 'w', adminBy: user.name, adminAt: today() }); save(); drawAtt(); toast('Approved and sent to the HR Manager'); } }
+    else if (a === 'final' && hr) { const r = db.attRec.find(x => x.id === t.dataset.id); if (r && r.status === 'w' && confirm('Give final approval to the attendance register for ' + r.name + '?')) { Object.assign(r, { status: 'a', hrBy: user.name, hrAt: today() }); save(); drawAtt(); toast('Final approval given'); } }
+    else if (t.dataset.atpdf) { const r = db.attRec.find(x => x.id === t.dataset.atpdf); if (r) cofShowPdf(attPdf(r), 'PDF ready', 'The attendance register for ' + r.name + ' is ready to print, save or share.'); }
+    else if (t.dataset.atdel && !hr) { const r = db.attRec.find(x => x.id === t.dataset.atdel); if (r) opsAskDelete([r.id], 'the attendance register for ' + r.name, 'attRec'); }
+  } catch (err) { toast('Could not complete: ' + err.message); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'atq') { state.q.att = e.target.value; drawAtt(); } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'attForm') return; e.preventDefault(); if (invHR()) return;
+  const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), send = e.submitter && e.submitter.dataset.atsend === '1';
+  if (!g('name')) return toast('Enter the name of the employee');
+  if (send && !g('hDate')) return toast('Enter the date of the hearing before sending to HR');
+  const rec = { id: uid(), created: new Date().toISOString(), by: user.name, status: send ? 'w' : 'd', mis: [g('mis1'), g('mis2'), g('mis3')].filter(Boolean), pan: [1, 2, 3, 4, 5, 6, 7].map(i => ({ n: g('pn' + i), d: g('pd' + i) })).filter(p => p.n || p.d) };
+  ['name', 'hDate', 'desig', 'loc', 'delib', 'verdict'].forEach(k => { rec[k] = g(k); });
+  ['tD', 'tG', 'tA'].forEach(k => { rec[k] = f.get(k) === 'on'; });
+  if (send) { rec.adminBy = user.name; rec.adminAt = today(); }
+  db.attRec.push(rec); if (!save()) { db.attRec.pop(); return; }
+  state.atAdd = false; render(); toast(send ? 'Approved and sent to the HR Manager' : 'Saved as draft');
+});
 /* Statement form: blank PDF, saved forms (details + pictures of the filled form), search */
 const STMT_F = [['name', 'Full Name', 1], ['idno', 'ID.No'], ['age', 'Age'], ['address', 'Address'], ['phone', 'Cell Phone'], ['occupation', 'Occupation'], ['employer', 'Employer'], ['residence', 'Residence'], ['venue', 'Venue']];
 function stmtSaved() {
@@ -2508,7 +2584,7 @@ function stmtPdf(r) {
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-phv],[data-page="panel"],[data-stact],[data-stpdf],[data-stdel]'); if (!t || !user) return;
-  if (t.dataset.phv) { if (invHR()) return; state.phv = state.phv === t.dataset.phv ? '' : t.dataset.phv; state.phs = ''; state.stmtAdd = false; return render(); }
+  if (t.dataset.phv) { if (invHR()) { state.phv = t.dataset.phv; return render(); } state.phv = state.phv === t.dataset.phv ? '' : t.dataset.phv; state.phs = ''; state.stmtAdd = false; return render(); }
   if (t.dataset.page === 'panel') { state.phv = ''; state.phs = ''; state.stmtAdd = false; return; }
   const a = t.dataset.stact;
   try {
