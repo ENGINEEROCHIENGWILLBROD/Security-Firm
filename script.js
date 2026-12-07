@@ -259,7 +259,7 @@ const ADM_DEP_COLS = [
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
   { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
-  { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }];
+  { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }, { k: '_cond', l: 'GOOD CONDUCT STATUS', get: r => depG(r).conduct || '—' }];
 const nextOfficerNo = () => { let n = 0; db.guards.forEach(g => { const m = /^CS-(\d+)$/i.exec(String(g.idno)); if (m) n = Math.max(n, +m[1]); }); let id; do { n++; id = 'CS-' + String(n).padStart(3, '0'); } while (db.guards.some(g => String(g.idno).toLowerCase() === id.toLowerCase())); return id; };
 function logDep(action, rec, old) {
   const ch = [], val = (f, v) => v ? String(cell(f, v, 1)) : '';
@@ -1455,9 +1455,9 @@ function openForm(k, id) {
     return `<div${f.rel ? ' data-rel="1"' : ''}>${calField(f.l + (f.req ? ' *' : ''), f.k, val, { minFrom: f.minFrom, ro: !!(f.eff && r && r.sessionId && db.trSchedule.some(x => x.id === r.sessionId)) })}</div>`;
   };
   const gFld = f => { const g = Object.assign({}, f, { k: 'g_' + f.k }), mf = f.minFrom ? 'g_' + f.minFrom : ''; return f.type === 'date' ? `<div data-ng="1">${calField(f.l, g.k, '', { minFrom: mf })}</div>` : `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(g, f.k === 'idno' ? nextOfficerNo() : undefined)}</label>`; };
-  const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => f.k !== 'siteId').map(gFld).join('')
+  const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => !['siteId', 'enlisted', 'cExt', 'gtype'].includes(f.k)).map(gFld).join('')
     : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) : '';
-  $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
+  $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.filter(f => !(k === 'deployment' && isAdm() && f.k === 'siteId')).map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
   $('#modal').hidden = false;
   if (k === 'deployment') syncDep();
@@ -1542,8 +1542,8 @@ $('#modalForm').addEventListener('submit', e => {
     }
     if (!o.g_name || !o.g_idno) { toast('Enter the new Security Officer\'s name and Security Officer number'); return; }
     if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
-    newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : o.siteId, status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
-    if (isAdm()) M.guards.fields.filter(f => !['name', 'idno', 'phone', 'siteId', 'status'].includes(f.k)).forEach(f => { newG[f.k] = o['g_' + f.k] || ''; });
+    newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : (o.siteId || ''), status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
+    if (isAdm()) { M.guards.fields.filter(f => !['name', 'idno', 'phone', 'siteId', 'status'].includes(f.k)).forEach(f => { newG[f.k] = o['g_' + f.k] || ''; }); newG.gtype = o.assignType === 'Reliever' ? 'Reliever' : 'Regular'; }
     db.guards.push(newG); o.guardId = newG.id;
   }
   if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
