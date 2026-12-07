@@ -747,30 +747,33 @@ function drawLvPanel() {
 }
 function lvExtForm() {
   const names = lvOn().map(l => `<option value="${esc(l.name + ' (' + l.number + ')')}"></option>`).join('');
-  return `<div class="panel lv-ext"><form id="lvExtForm"><datalist id="lvExtNames">${names}</datalist><div class="srow srow3">` +
+  return `<div class="panel lv-ext"><form id="lvExtForm"><datalist id="lvExtNames">${names}</datalist><div class="srow srow4">` +
     `<label>Security Officer / staff on leave<input id="lvExtName" list="lvExtNames" required autocomplete="off" placeholder="Select or type a name"></label>` +
-    `<label>Days extended<input type="number" name="days" min="1" max="365" required placeholder="e.g. 7"></label>` +
-    `<div class="sacts"><button class="btn primary" type="submit">Save extension</button></div></div><small class="muted" id="lvExtInfo">${lvOn().length ? 'Only people currently on leave can be extended.' : 'Nobody is on leave right now, so there is nothing to extend.'}</small></form></div>`;
+    calField('Extend leave until *', 'until', '', {}) +
+    `<label>Days extended<input type="number" name="days" min="1" max="365" placeholder="e.g. 7"></label>` +
+    `<div class="sacts"><button class="btn primary" type="submit">Save extension</button></div></div><small class="muted" id="lvExtInfo">${lvOn().length ? 'Pick the person, then pick the new end date on the calendar (or type the days extended).' : 'Nobody is on leave right now, so there is nothing to extend.'}</small></form></div>`;
 }
 function leavePage() {
-  const v = !state.lv || state.lv === 'home' ? 'on' : state.lv, t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
-  state.lv = v;
+  const v = state.lv || 'home', t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
   const sec = x => `<div class="dsh-sec">${x}</div>`;
-  const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">LEAVE DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
-  const card = (l, n, extra) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}</div>`;
-  const btn = (k, l) => `<button type="button" class="dsh-btn${v === k ? ' on' : ''}" data-lv="${k}">${l}</button>`;
-  const cards = `<div class="dsh-cards lv4">${card('ON LEAVE', on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>`;
-  const btns = `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('setup', 'SET UP LEAVE')}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div>`;
-  let panel;
-  if (v === 'setup') panel = sec('SET UP LEAVE') + leaveSetup();
+  const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${{ on: 'ON LEAVE', up: 'UPCOMING LEAVE', ext: 'EXTEND LEAVE', back: 'BACK FROM LEAVE', setup: 'SET UP LEAVE' }[v] || 'LEAVE'} DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
+  if (v === 'home' || !['on', 'up', 'ext', 'back', 'setup'].includes(v)) {
+    const card = (l, n, extra) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}</div>`;
+    const btn = (k, l) => `<button type="button" class="dsh-btn" data-lv="${k}">${l}</button>`;
+    return `<div class="dsh">${head}<div class="dsh-cards lv4">${card('ON LEAVE', on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>` +
+      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('setup', 'SET UP LEAVE')}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
+  }
+  const back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
+  let body;
+  if (v === 'setup') body = sec('SET UP LEAVE') + leaveSetup();
   else {
     const title = v === 'on' ? 'ON LEAVE (' + on.length + ')' : v === 'up' ? 'UPCOMING LEAVE: STARTING WITHIN 1 MONTH (' + up.length + ')' : v === 'back' ? 'BACK FROM LEAVE (' + bk.length + ')' : 'EXTEND LEAVE';
     const alert = v === 'up' && up.length ? `<p class="lv-alert">${up.length} leave${up.length === 1 ? '' : 's'} starting within the next month${soon ? ', ' + soon + ' within ' + LV_SOON + ' days' : ''}. Plan cover for these Security Officers.</p>` : '';
-    panel = sec(title) + alert + (v === 'ext' ? lvExtForm() + sec('EXTENDED LEAVE RECORDS') : '') +
+    body = sec(title) + alert + (v === 'ext' ? lvExtForm() + sec('EXTENDED LEAVE RECORDS') : '') +
       `<div class="panel"><div class="toolbar"><input class="search" id="lvq" type="search" placeholder="Search by name, number, phone, type, site, date…" aria-label="Search" value="${esc(state.q.lvp || '')}"><span class="muted" id="lvCount"></span></div>` +
       `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lvCols(v).map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody id="lvBody"></tbody></table></div></div>`;
   }
-  return `<div class="dsh">${head}${cards}${btns}<div id="lvPanel">${panel}</div></div>`;
+  return `<div class="dsh">${head}${back}${body}</div>`;
 }
 function leaveSetup() {
   const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
@@ -807,7 +810,15 @@ function lvFill() {
 document.addEventListener('input', e => {
   if (e.target.id === 'lq') { state.q.leave = e.target.value; drawLeaves(); }
   else if (e.target.id === 'lvq') { state.q.lvp = e.target.value; drawLvPanel(); }
-  else if (e.target.id === 'lvExtName') { const l = lvExtFind(e.target.value), i = $('#lvExtInfo'); if (i) i.textContent = l ? 'On leave until ' + fmtD(l.end) + '. Enter the extra days to add.' : 'Only people currently on leave can be extended.'; }
+  else if (e.target.id === 'lvExtName') {
+    const l = lvExtFind(e.target.value), i = $('#lvExtInfo'), f = $('#lvExtForm'), box = f && f.querySelector('[data-cf="until"]');
+    if (box) { box.dataset.min = l ? lvIso(l.end, 1) : ''; const inp = box.querySelector('input'); inp.value = ''; calSync(inp); f.days.value = ''; }
+    if (i) i.textContent = l ? 'On leave until ' + fmtD(l.end) + '. Pick the new end date on the calendar or type the days extended.' : 'Only people currently on leave can be extended.';
+  }
+  else if (e.target.name === 'days' && e.target.form && e.target.form.id === 'lvExtForm') {
+    const f = e.target.form, l = lvExtFind($('#lvExtName').value), n = parseInt(e.target.value, 10), box = f.querySelector('[data-cf="until"]'), inp = box.querySelector('input');
+    inp.value = l && n >= 1 && n <= 365 ? lvIso(l.end, n) : ''; calSync(inp);
+  }
   else if (e.target.id === 'lvNo') { lvFill(); }
   else if (e.target.id === 'lvName') {
     const v = e.target.value.trim().toLowerCase(), g = db.guards.find(x => (x.name + ' (' + x.idno + ')').toLowerCase() === v), s = db.staff.find(x => x.status !== 'Resigned' && (fullName(x) + ' (' + x.mno + ')').toLowerCase() === v);
@@ -816,7 +827,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('click', e => {
   const v = e.target.closest('[data-lv]');
-  if (v) { state.lv = v.dataset.lv; state.q.lvp = ''; lvPerson = null; render(); const pn = $('#lvPanel'); if (pn) pn.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo(0, 0); return; }
+  if (v) { state.lv = v.dataset.lv; state.q.lvp = ''; lvPerson = null; render(); window.scrollTo(0, 0); return; }
   const b = e.target.closest('[data-lact]'); if (!b) return;
   if (b.dataset.lact === 'setup') {
     const f = $('#leaveForm');
@@ -837,6 +848,11 @@ document.addEventListener('submit', e => {
   save(); lvPerson = null; state.lv = 'home'; render(); toast('Leave saved');
 });
 
+document.addEventListener('change', e => {
+  if (e.target.name !== 'until' || !e.target.form || e.target.form.id !== 'lvExtForm') return;
+  const l = lvExtFind($('#lvExtName').value); if (!l) { e.target.value = ''; calSync(e.target); return toast('Choose the person on leave first'); }
+  const n = dayDiff(l.end, e.target.value); e.target.form.days.value = n >= 1 ? n : '';
+});
 function lvExtFind(txt) {
   const v = String(txt || '').trim().toLowerCase(); if (!v) return null;
   const on = lvOn(), exact = on.find(l => (l.name + ' (' + l.number + ')').toLowerCase() === v || String(l.number).toLowerCase() === v);
@@ -846,9 +862,9 @@ function lvExtFind(txt) {
 document.addEventListener('submit', e => {
   if (e.target.id !== 'lvExtForm') return; e.preventDefault();
   if (!user) return;
-  const l = lvExtFind($('#lvExtName').value), n = parseInt(e.target.days.value, 10);
+  const l = lvExtFind($('#lvExtName').value), until = e.target.until.value, n = until && l ? dayDiff(l.end, until) : parseInt(e.target.days.value, 10);
   if (!l) return toast('Choose a person who is currently on leave');
-  if (!(n >= 1 && n <= 365)) return toast('Enter the number of days extended (1 to 365)');
+  if (!(n >= 1 && n <= 365)) return toast('Pick a new end date after the current one, or enter the days extended (1 to 365)');
   const newEnd = lvIso(l.end, n);
   if (db.leaves.some(x => x.id !== l.id && x.kind === l.kind && x.refId === l.refId && x.start > l.end && x.start <= newEnd)) return toast(l.name + ' has another leave starting before the extended end date');
   const old = l.end; l.origEnd = l.origEnd || old; l.end = newEnd; l.extDays = (l.extDays || 0) + n;
@@ -1068,8 +1084,8 @@ function guardDetails(id) {
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
     gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
-    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${can('edit') ? `<button type="button" class="btn primary" data-cact="ghr" data-id="${g.id}">Edit HR details</button>` : ''}</div>`;
-  $('#sModal').hidden = false;
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false; gdocEnsurePhoto(g);
 }
 function guardHistPanels(rows) {
   return rows.map(g => `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Assignments: ${esc(g.name)} (${esc(g.idno)})</h2></div>${histItems(g.id)}</section>`).join('');
@@ -1559,9 +1575,17 @@ function persistGuardDocs(g, docs) {
   const keys = Object.keys(docs || {}); if (!keys.length) return Promise.resolve(true);
   g.docs = g.docs || {};
   return Promise.all(keys.map(k => gdocPut(g.id, k, docs[k]).then(() => { g.docs[k] = { name: docs[k].name, type: docs[k].type, size: docs[k].size, at: docs[k].at }; })))
-    .then(() => docs.photo1 ? gdocThumb(docs.photo1.data).then(t => { if (t) g.photo = t; }) : 0)
+    .then(() => { const p = docs.photo1 || (!g.photo && docs.photo2); return p ? gdocThumb(p.data).then(t => { if (t) g.photo = t; }) : 0; })
     .then(() => { save(); return true; })
     .catch(() => { toast('Some documents could not be stored on this device'); return false; });
+}
+/* Older records: build the round profile picture from a stored passport photo if it is missing */
+function gdocEnsurePhoto(g) {
+  if (g.photo || !g.docs) return; const k = g.docs.photo1 ? 'photo1' : g.docs.photo2 ? 'photo2' : ''; if (!k) return;
+  gdocGet(g.id, k).then(d => d ? gdocThumb(d.data) : '').then(t => {
+    if (!t) return; g.photo = t; save();
+    const av = document.querySelector('#sCard .gp-av'); if (av) av.innerHTML = '<img src="' + t + '" alt="">'; render();
+  }).catch(() => { });
 }
 function gdocPick(file, key, cb) {
   const def = GDOCS.find(x => x.k === key);

@@ -624,3 +624,8 @@ canvas.sig{display:block;width:100%;max-width:320px;height:90px;border:1px dashe
 .lv-ext .srow{grid-template-columns:2fr 1fr auto;align-items:end}
 @media(max-width:700px){.lv-ext .srow{grid-template-columns:1fr}}
 @media(max-width:1000px){.dsh-cards.lv4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.lv-ext .srow{grid-template-columns:2fr 1.4fr .8fr auto}
+@media(max-width:900px){.lv-ext .srow{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.lv-ext .srow{grid-template-columns:1fr}}
+.lv-ext{overflow:visible}
