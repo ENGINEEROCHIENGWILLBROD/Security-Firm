@@ -2477,27 +2477,39 @@ const gdocPut = (gid, k, d) => gdocTx('readwrite', st => st.put(d, gid + '|' + k
 const gdocGet = (gid, k) => gdocTx('readonly', st => st.get(gid + '|' + k));
 const gdocDelAll = gid => {
   const g = (db.guards || []).find(x => x.id === gid) || (db.staff || []).find(x => x.id === gid);
-  if (g && g.docs) Object.keys(g.docs).forEach(k => gdocRemoteDel(gid, k));
+  if (g && g.docs) Object.keys(g.docs).forEach(k => gdocRemoteDel(gid, k, g.docs[k] && g.docs[k].chunks));
   return gdocTx('readwrite', st => st.delete(IDBKeyRange.bound(gid + '|', gid + '|\uffff'))).catch(() => { });
 };
-/* Online copy of each document: Firebase Storage at firms/{firmId}/guardDocs/{id}/{key}. The device copy stays as a cache. */
-const gdocPath = (gid, k) => 'firms/' + firmId + '/guardDocs/' + gid + '/' + k;
-function gdocRemoteDel(gid, k) {
-  if (!FB || !FB.storage || !firmId || !navigator.onLine) return;
-  try { FB.deleteObject(FB.sref(FB.storage, gdocPath(gid, k))).catch(() => { }); } catch (e) { }
+/* Online copy of each document, free on the Firebase Spark plan: stored in Firestore as text pieces (chunks) at
+   firms/{firmId}/guardDocs/{officer}__{key}__{n}. The device copy stays as a cache. */
+const GDOC_CHUNK = 700000;
+const gdocRef = (gid, k, n) => FB.doc(FB.fdb, 'firms', firmId, 'guardDocs', encodeURIComponent(gid) + '__' + k + '__' + n);
+function gdocRemoteDel(gid, k, count) {
+  if (!FB || !firmId || !count || !navigator.onLine) return;
+  try { const b = FB.writeBatch(FB.fdb); for (let n = 0; n < count; n++) b.delete(gdocRef(gid, k, n)); b.commit().catch(() => { }); } catch (e) { }
 }
 async function gdocUpload(g, k, d) {
-  if (!FB || !FB.storage || !firmId) return false;
+  if (!FB || !firmId || !navigator.onLine) return false;
   try {
-    await FB.uploadString(FB.sref(FB.storage, gdocPath(g.id, k)), d.data, 'data_url', { contentType: d.type || 'application/octet-stream' });
-    const f = g.docs && g.docs[k]; if (f) { f.path = gdocPath(g.id, k); f.up = true; }
+    const s = d.data, parts = []; for (let i = 0; i < s.length; i += GDOC_CHUNK) parts.push(s.slice(i, i + GDOC_CHUNK));
+    const old = (g.docs && g.docs[k] && g.docs[k].chunks) || 0, b = FB.writeBatch(FB.fdb);
+    parts.forEach((p, n) => b.set(gdocRef(g.id, k, n), { n, total: parts.length, d: p, name: d.name || '', type: d.type || '', by: user ? user.staffId : '', at: FB.serverTimestamp() }));
+    for (let n = parts.length; n < old; n++) b.delete(gdocRef(g.id, k, n));
+    await Promise.race([b.commit(), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 30000))]);
+    const f = g.docs && g.docs[k]; if (f) { f.chunks = parts.length; f.up = true; }
     return true;
   } catch (e) { console.error(e); return false; }
+}
+async function gdocRemoteGet(g, k) {
+  const f = g && g.docs && g.docs[k]; if (!f || !f.up || !f.chunks) return null;
+  const snaps = await Promise.all(Array.from({ length: f.chunks }, (_, i) => FB.getDoc(gdocRef(g.id, k, i))));
+  if (snaps.some(x => !x.exists())) return null;
+  return { name: f.name, type: f.type, size: f.size, at: f.at, data: snaps.map(x => x.data().d).join('') };
 }
 /* Upload every document that is only on this device (older records, or saved while offline) */
 let gdocSyncing = false;
 async function gdocSyncAll() {
-  if (gdocSyncing || !FB || !FB.storage || !firmId || !navigator.onLine || !db) return;
+  if (gdocSyncing || !FB || !firmId || !navigator.onLine || !db) return;
   gdocSyncing = true; let n = 0, bad = 0;
   try {
     for (const g of (db.guards || []).concat(db.staff || [])) {
@@ -2529,7 +2541,7 @@ function gdocThumb(data) {
 function persistGuardDocs(g, docs) {
   const keys = Object.keys(docs || {}); if (!keys.length) return Promise.resolve(true);
   g.docs = g.docs || {};
-  return Promise.all(keys.map(k => gdocPut(g.id, k, docs[k]).catch(() => { }).then(() => { g.docs[k] = { name: docs[k].name, type: docs[k].type, size: docs[k].size, at: docs[k].at }; return gdocUpload(g, k, docs[k]); })))
+  return Promise.all(keys.map(k => gdocPut(g.id, k, docs[k]).catch(() => { }).then(() => { g.docs[k] = { name: docs[k].name, type: docs[k].type, size: docs[k].size, at: docs[k].at, chunks: (g.docs[k] && g.docs[k].chunks) || 0 }; return gdocUpload(g, k, docs[k]); })))
     .then(() => { const p = docs.photo1 || (!g.photo && docs.photo2); return p ? gdocThumb(p.data).then(t => { if (t) g.photo = t; }) : 0; })
     .then(res => { save(); if (res && res.some(ok => !ok)) toast('Saved on this device. It will upload online when the connection is back.'); return true; })
     .catch(() => { toast('Some documents could not be saved'); return false; });
@@ -2553,13 +2565,14 @@ function gdocsFormHtml() {
 }
 async function openGuardDoc(gid, key, dl) {
   try {
-    const d = await gdocGet(gid, key).catch(() => null);
-    if (!d) { /* not on this device: open the online copy */
+    let d = await gdocGet(gid, key).catch(() => null);
+    if (!d) { /* not on this device: fetch the online copy */
       const g = db.guards.find(x => x.id === gid) || db.staff.find(x => x.id === gid), f = g && g.docs && g.docs[key];
-      if (!f || !f.up || !FB || !FB.storage) return toast(f ? 'That file has not finished uploading from the device that added it' : 'That file is not uploaded');
-      const url = await FB.getDownloadURL(FB.sref(FB.storage, f.path || gdocPath(gid, key)));
-      if (!window.open(url, '_blank')) toast('Your browser blocked the new tab. Try again.');
-      return;
+      if (!f) return toast('That file is not uploaded');
+      if (!f.up) return toast('That file has not finished uploading from the device that added it');
+      toast('Opening file...'); d = await gdocRemoteGet(g, key);
+      if (!d) return toast('Could not find the online copy of this file');
+      gdocPut(gid, key, d).catch(() => { }); /* keep a copy on this device */
     }
     const u = URL.createObjectURL(dataBlob(d.data));
     if (dl) { const a = document.createElement('a'); a.href = u; a.download = d.name || key; document.body.appendChild(a); a.click(); a.remove(); }

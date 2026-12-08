@@ -183,9 +183,12 @@ SESSIONS, TRAINEE DATES AND PERIOD SEARCH (v17)
 - Every date field in the app now opens the digital calendar (month and year drop-downs, Today, Clear).
 
 
-OFFICER DOCUMENTS (FIREBASE STORAGE)
-- Officer documents and passport photos upload to Firebase Storage at firms/{firmId}/guardDocs/{officer}/{document}, so every
-  signed-in device can open them. storage.rules keeps each firm's folder private (publish it in Firebase Console > Storage > Rules).
+OFFICER DOCUMENTS (ONLINE, FREE PLAN)
+- Officer documents and passport photos are saved online inside Firestore (no Firebase Storage or paid plan needed), at
+  firms/{firmId}/guardDocs, so every signed-in device can open them. The existing Firestore rules already keep each firm private.
+- Each file is split into pieces under 1 MB. Files stay at about 2 MB maximum (photos are shrunk automatically). The free plan
+  gives 1 GB of Firestore space for everything, so prefer photos/scans over big PDFs.
 - A copy stays on the device that added the file. Files added earlier (or while offline) upload automatically the next time
   that device signs in online. Documents that exist only on another device show a message until that device uploads them.
 - Deleting an officer also deletes that officer's online documents.
+- Later, if you move to the paid plan, these can be moved to Firebase Storage.
