@@ -1,16 +1,16 @@
 {
   "name": "crest-super-admin",
   "version": "1.0.0",
-  "description": "Crest Security Super Admin (Windows PC app)",
-  "author": "Crest Security Services Ltd.",
+  "description": "Security Management System Super Admin (Windows PC app)",
+  "author": "Security Management System",
   "main": "main.js",
   "scripts": { "start": "electron ." },
   "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
   "build": {
     "appId": "com.crest.superadmin",
-    "productName": "Crest Super Admin",
+    "productName": "Security Management System Super Admin",
     "files": ["main.js", "super-admin.html", "shield.png", "icon.png", "package.json"],
     "win": { "target": "nsis", "icon": "icon.png", "artifactName": "Install-Crest-Super-Admin.exe" },
-    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Crest Super Admin", "runAfterFinish": true, "deleteAppDataOnUninstall": false }
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "SMS Super Admin", "runAfterFinish": true, "deleteAppDataOnUninstall": false }
   }
 }
