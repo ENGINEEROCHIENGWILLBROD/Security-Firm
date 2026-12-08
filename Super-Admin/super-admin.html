@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crest CSMS | Super Admin</title><link rel="icon" href="shield.png">
+<style>
+:root{--navy:#172943;--red:#9f2936;--bg:#edf1f5;--line:#d7dee7;--muted:#657386}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px Arial,sans-serif;color:#26364b}
+header{background:var(--navy);color:white;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+main{max-width:1150px;margin:24px auto;padding:0 16px}.panel{background:white;border:1px solid var(--line);padding:18px;border-radius:9px;margin-bottom:16px}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 14px}p{color:var(--muted);line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.stat{background:#f6f8fa;border:1px solid var(--line);padding:14px;border-radius:7px}.stat b{font-size:25px;display:block;margin:8px 0}
+label{display:grid;gap:6px;font-weight:bold;margin:10px 0}input,select{padding:10px;border:1px solid #c6d0dc;border-radius:5px;width:100%;font:inherit}
+button,.btn{border:1px solid #bfc9d5;background:#fff;border-radius:5px;padding:9px 13px;cursor:pointer;font-weight:bold;color:#26364b}
+button.primary{background:var(--red);border-color:var(--red);color:white}button.danger{color:#a51f2d}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hidden{display:none!important}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{background:#f3f5f7}
+.note{background:#fff6df;border:1px solid #ecd89e;padding:12px;border-radius:6px;color:#614b13}
+.badge{font-size:11px;padding:4px 7px;background:#e6f3ec;color:#17613e;border-radius:12px}
+nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
+#message{margin:10px 0;color:#17613e;font-weight:bold}.portal{border:1px solid var(--line);padding:14px;border-radius:7px}
+@media(max-width:600px){header{padding:15px}td,th{font-size:12px;padding:7px}}
+</style></head><body>
+<header><div><h1>CREST SECURITY — SUPER ADMIN</h1><small>Phase 1 · Local development workspace</small></div><button id="logout" class="hidden">Sign out</button></header>
+<main>
+<div class="note"><b>Development notice:</b> This first phase stores its data in this browser on this device. It is not yet a secure production master account, does not synchronize across devices, and does not provide remote computer access. Connect a server-side identity and database before using real company or officer data.</div>
+<section id="setup" class="panel hidden"><h2>Create your first Super Admin account</h2><p>This setup can only be completed once in this browser. Use a unique password and keep it private.</p>
+<form id="setupForm"><label>Your name<input name="name" required maxlength="80"></label><label>Super Admin email<input name="email" type="email" required></label><label>Create password (at least 12 characters)<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><label>Confirm password<input name="confirm" type="password" minlength="12" required autocomplete="new-password"></label><button class="primary">Create local Super Admin</button></form></section>
+<section id="login" class="panel hidden"><h2>Super Admin sign in</h2><form id="loginForm"><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label><button class="primary">Sign in</button></form></section>
+<div id="workspace" class="hidden">
+<section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2 id="welcome">Master Control Centre</h2><p>Manage firms, departments and isolated portal update workflows.</p></div><span class="badge">LOCAL MODE</span></div>
+<div class="grid"><div class="stat">Registered firms<b id="firmCount">0</b></div><div class="stat">Departments<b id="deptCount">0</b></div><div class="stat">Portals tracked<b>4</b></div></div></section>
+<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="portals">Portal management</button><button class="tab" data-tab="audit">Activity log</button></nav>
+<section id="firms" class="panel tabpage"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div></section>
+<section id="departments" class="panel tabpage hidden"><h2>Create department</h2><form id="deptForm" class="grid"><label>Department name<input name="name" required></label><label>Security firm<select name="firm" id="firmSelect" required></select></label><label>Department manager (optional)<input name="manager"></label><div class="actions"><button class="primary">Add department</button></div></form><h2 style="margin-top:22px">Departments</h2><div id="deptTable"></div></section>
+<section id="portals" class="panel tabpage hidden"><h2>Independent portal management</h2><p>Prepare and preview a proposed update. Publishing is represented as a local workflow only until a real deployment pipeline is connected.</p><div class="grid" id="portalCards"></div></section>
+<section id="audit" class="panel tabpage hidden"><h2>Local activity log</h2><div id="auditTable"></div></section>
+</div><div id="message" role="status"></div></main>
+<script>
+const KEY='crest_superadmin_phase1_v1';
+const PORTALS=['Administration','HR Manager','Security Operations','Finance'];
+let data=load(),session=false;
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{admin:null,firms:[],departments:[],portals:{},audit:[]}}catch(e){return {admin:null,firms:[],departments:[],portals:{},audit:[]}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+function msg(t){document.getElementById('message').textContent=t}
+function show(id,on=true){document.getElementById(id).classList.toggle('hidden',!on)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function log(action,detail){data.audit.unshift({time:new Date().toLocaleString(),action,detail});data.audit=data.audit.slice(0,100);save()}
+async function hash(password,salt){const enc=new TextEncoder();const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:250000,hash:'SHA-256'},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function refresh(){document.getElementById('firmCount').textContent=data.firms.length;document.getElementById('deptCount').textContent=data.departments.length;
+document.getElementById('firmSelect').innerHTML=data.firms.map((f,i)=>`<option value="${i}">${esc(f.name)}</option>`).join('')||'<option value="">Register a firm first</option>';
+document.getElementById('firmTable').innerHTML=data.firms.length?`<table><tr><th>Firm</th><th>Reference</th><th>Email</th><th>Status</th><th></th></tr>${data.firms.map((f,i)=>`<tr><td>${esc(f.name)}</td><td>${esc(f.ref)}</td><td>${esc(f.email)}</td><td>${esc(f.status)}</td><td><button class="danger" onclick="removeFirm(${i})">Remove</button></td></tr>`).join('')}</table>`:'<p>No firms registered yet.</p>';
+document.getElementById('deptTable').innerHTML=data.departments.length?`<table><tr><th>Department</th><th>Firm</th><th>Manager</th></tr>${data.departments.map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(data.firms[d.firm]?.name||'Unknown')}</td><td>${esc(d.manager)}</td></tr>`).join('')}</table>`:'<p>No departments created yet.</p>';
+document.getElementById('portalCards').innerHTML=PORTALS.map(name=>{let p=data.portals[name]||{version:'1.0',status:'Ready',permission:false,draft:''};return `<article class="portal"><h3>${name}</h3><p>Current version: ${esc(p.version)} · ${esc(p.status)}</p><label><input type="checkbox" ${p.permission?'checked':''} onchange="permission('${name}',this.checked)"> Allow assigned manager/developer to prepare update requests</label><label>Proposed change<input id="draft-${name}" value="${esc(p.draft||'')}" placeholder="Describe the proposed change"></label><div class="actions"><button onclick="preview('${name}')">Demo / Preview</button><button onclick="requestUpdate('${name}')">Submit for approval</button></div></article>`}).join('');
+document.getElementById('auditTable').innerHTML=data.audit.length?`<table><tr><th>Time</th><th>Action</th><th>Details</th></tr>${data.audit.map(a=>`<tr><td>${esc(a.time)}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td></tr>`).join('')}</table>`:'<p>No activity recorded.</p>'}
+document.getElementById('setupForm').addEventListener('submit',async e=>{e.preventDefault();if(data.admin)return;let f=new FormData(e.target),pw=f.get('password');if(pw!==f.get('confirm'))return msg('Passwords do not match.');if(pw.length<12)return msg('Use at least 12 characters.');let salt=crypto.randomUUID();data.admin={name:f.get('name').trim(),email:f.get('email').trim().toLowerCase(),salt,hash:await hash(pw,salt)};log('Initial setup','Created local Super Admin account');save();show('setup',false);show('login');msg('Account created. Sign in to continue.')});
+document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();let f=new FormData(e.target),a=data.admin;if(a&&f.get('email').trim().toLowerCase()===a.email&&await hash(f.get('password'),a.salt)===a.hash){session=true;show('login',false);show('workspace');show('logout');document.getElementById('welcome').textContent='Welcome, '+a.name;log('Sign in','Super Admin signed in');refresh();msg('Signed in locally.')}else msg('Email or password is incorrect.')});
+document.getElementById('firmForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);data.firms.push({name:f.get('name').trim(),ref:f.get('ref').trim(),email:f.get('email').trim(),status:f.get('status')});log('Firm registered',f.get('name'));save();e.target.reset();refresh();msg('Firm added locally.')});
+document.getElementById('deptForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);if(!data.firms.length)return msg('Register a firm first.');data.departments.push({name:f.get('name').trim(),firm:Number(f.get('firm')),manager:f.get('manager').trim()});log('Department created',f.get('name'));save();e.target.reset();refresh();msg('Department added locally.')});
+window.removeFirm=i=>{if(!confirm('Remove this local firm record?'))return;let n=data.firms[i].name;data.firms.splice(i,1);data.departments=data.departments.filter(d=>d.firm!==i).map(d=>({...d,firm:d.firm>i?d.firm-1:d.firm}));log('Firm removed',n);save();refresh()};
+window.permission=(n,v)=>{data.portals[n]??={version:'1.0',status:'Ready',draft:''};data.portals[n].permission=v;log('Portal preparation permission',n+': '+(v?'enabled':'disabled'));save();refresh()};
+window.preview=n=>{let v=document.getElementById('draft-'+n).value;alert('PREVIEW — '+n+'\\n\\nCurrent portal version: '+(data.portals[n]?.version||'1.0')+'\\nProposed change:\\n'+(v||'No change description entered')+'\\n\\nThis is a workflow preview, not a live copy of the portal.');};
+window.requestUpdate=n=>{let v=document.getElementById('draft-'+n).value.trim();if(!v)return msg('Describe the proposed change first.');data.portals[n]??={version:'1.0',status:'Ready',permission:false};data.portals[n].draft=v;data.portals[n].status='Awaiting Super Admin approval';log('Update submitted',n+': '+v);save();refresh();msg(n+' update submitted for your approval. No portal has been changed.')};
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tabpage').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab))}));
+document.getElementById('logout').addEventListener('click',()=>{session=false;show('workspace',false);show('logout',false);show('login');document.getElementById('loginForm').reset();msg('Signed out.')});
+if(data.admin)show('login');else show('setup');
+</script></body></html>

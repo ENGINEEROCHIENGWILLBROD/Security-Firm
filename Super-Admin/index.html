@@ -1,1 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0e1a3d">
+<title>Crest Security | Management System</title>
+<link rel="icon" href="shield.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="login" id="login">
+  <div class="login-card">
+    <img src="logo.png" alt="Crest Security Services Ltd">
+    <h1>Management System</h1>
+    <p class="muted" id="loginSub">Select your department, then sign in</p>
+    <div class="dept-pick" id="deptPick" role="group" aria-label="Department"></div>
+    <form id="loginForm">
+      <label>Email<input type="email" name="email" autocomplete="username" required></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="err" id="loginErr" role="alert"></p>
+      <button class="btn primary" type="submit">Sign in</button>
+    </form>
+    <form id="pwForm" hidden>
+      <p class="muted">Welcome, <strong id="pwWho"></strong>. Create your own password to finish setting up your account.</p>
+      <label>New password<input type="password" name="p1" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirm new password<input type="password" name="p2" autocomplete="new-password" minlength="8" required></label>
+      <p class="err" id="pwErr" role="alert"></p>
+      <button class="btn primary" type="submit">Save password and continue</button>
+      <button class="btn" type="button" id="pwCancel">Back</button>
+    </form>
+    <p style="margin-top:14px"><a href="super-admin.html" style="color:#9f2936;font-weight:700">Super Admin setup / sign in</a></p>
+    <div class="demo-box" id="demoBox">Demo accounts (Firebase sign-in comes later):<br>
+      Administration: <code>admin@crest.demo</code> / <code>admin123</code><br>
+      Area Supervisor: <code>supervisor@crest.demo</code> / <code>super123</code><br>
+      HR Manager: <code>hr@crest.demo</code> / <code>hr12345</code><br>
+      Store officer: <code>store@crest.demo</code> / <code>store123</code><br>
+      Field officer: <code>field@crest.demo</code> / <code>field123</code><br>
+      Operation manager: <code>ops@crest.demo</code> / <code>ops12345</code><br>
+      Other departments: the administrator creates your account under Management.</div>
+  </div>
+</div>
 
+<div class="app-shell" id="app" hidden>
+  <main class="main-area">
+    <img class="print-letterhead" id="printLetterhead" alt="Crest Security Services Ltd">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="crumb">Crest Security / <strong id="crumb">Dashboard</strong></div>
+      </div>
+      <div class="topbar-right">
+        <span class="tag">LOCAL MODE</span>
+        <div class="profile"><div class="avatar" id="avatar">AD</div><div><strong id="uName">Admin</strong><small id="uRole">admin</small></div></div>
+      </div>
+    </header>
+    <section class="content" id="page"></section>
+    <footer class="footer"><span>© 2026 Crest Security Services Ltd.</span><span>CSMS Phase 2</span></footer>
+  </main>
+  <div class="menu-wrap" id="menuWrap">
+    <button class="menu-btn" id="menuToggle" aria-label="Menu" aria-haspopup="true" aria-expanded="false">☰</button>
+    <div class="menu-drop" id="menuDrop" hidden>
+      <nav class="nav" id="nav" aria-label="Main menu"></nav>
+      <div class="menu-foot">
+        <button class="nav-item" id="logout"><span class="nav-icon">⏻</span><span>Sign out</span></button>
+        <div class="demo-note">Data is saved on this device only until Firebase is connected.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden><form class="modal-card" id="modalForm"></form></div>
+<div class="modal" id="sModal" hidden><div class="modal-card" id="sCard"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="letterhead.js"></script>
+<script src="script.js"></script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}</script>
+</body>
+</html>
