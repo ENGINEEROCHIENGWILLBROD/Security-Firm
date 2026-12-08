@@ -453,7 +453,7 @@ function staffDetails(s) {
   const ini = String(s.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + (isSup(s) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !isSup(s) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
-    (isSup(s) ? gdocsCard(s) : '') +
+    (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : '') +
     ((res || user.role !== 'admin') ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
       `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button><button class="btn primary" type="submit">Save</button></div></form>`);
   $('#sModal').hidden = false; if (isSup(s)) gdocEnsurePhoto(s);
@@ -1165,14 +1165,15 @@ function supJdPanel() {
     `<p><b><u>JOB PURPOSE:</u></b></p>${SUP_JD.purpose.map(t => `<p>${esc(t)}</p>`).join('')}` +
     `<p><b><u>DUTIES AND RESPONSIBILITIES.</u></b></p><ul>${SUP_JD.duties.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
 }
-function supJdPdf() {
+function supJdPdf(o) {
+  o = o || {};
   const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
   doc.rule(); doc.text('JOB DESCRIPTION', { size: 13, bold: true, gap: 6 });
   doc.text('POSITION: ' + SUP_JD.position, { size: 10, bold: true, gap: 3 }); doc.text('REPORTING TO: ' + SUP_JD.reporting, { size: 10, bold: true, gap: 8 });
   doc.text('JOB PURPOSE:', { size: 10, bold: true, gap: 3 }); SUP_JD.purpose.forEach(t => doc.text(t, { size: 10, gap: 6 }));
   doc.text('DUTIES AND RESPONSIBILITIES.', { size: 10, bold: true, gap: 3 }); SUP_JD.duties.forEach(t => doc.text('-  ' + t, { size: 10, gap: 5 }));
   doc.ensure(90); doc.text('', { gap: 16 });
-  doc.table(['Acknowledged by (Supervisor)', 'Sign', 'Date'], [['Name:\n\n', '\n\n', '\n\n']], [230, 171, 110]);
+  doc.table(['Acknowledged by (Supervisor)', 'Sign', 'Date'], [['Name: ' + (o.name || '') + '\n\n', '\n\n', (o.date ? fmtD(o.date) : '') + '\n\n']], [230, 171, 110]);
   return { name: 'supervisor-job-description.pdf', blob: doc.build() };
 }
 document.addEventListener('click', e => {
@@ -1218,16 +1219,16 @@ const soJdVals = () => ({ name: ($('#soName') || {}).value || '', no: ($('#soNo'
 function soJdPanel() {
   const ol = a => `<ol>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`, ul = a => `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   return `<div class="panel sup-jd"><div class="toolbar"><h3 style="margin:0;flex:1">JOB DESCRIPTION: SECURITY OFFICER</h3><button type="button" class="btn primary" data-sojd="pdf">PDF (print / save / share)</button><button type="button" class="btn" data-sojd="close">Close</button></div>` +
-    `<p class="muted">Fill in the officer's details below. They are printed on the signature lines of both documents. Leave the signature blank to sign by hand on the printed copy.</p>` +
-    `<div class="op-form"><label>Security Officer No (fills the name)<input id="soNo" autocomplete="off"></label><label>Name<input id="soName" autocomplete="off"></label><label>Date<input id="soDate" type="date" value="${today()}"></label></div>` +
+    `<p class="muted">To keep the job description of a particular Security Officer, open that officer's Details and press Save job description. The name and date below are optional and print on the signature lines of this general copy. Leave the signature blank to sign by hand.</p>` +
+    `<div class="op-form"><label>Name<input id="soName" autocomplete="off"></label><label>Date<input id="soDate" type="date" value="${today()}"></label></div>` +
     `<p><b>POSITION:</b> ${esc(SO_JD.position)}</p><p><b>REPORTING TO:</b> ${esc(SO_JD.reporting)}</p>${SO_JD.purpose.map(t => `<p>${esc(t)}</p>`).join('')}` +
     `<p><b><u>DUTIES AND RESPONSIBILITIES</u></b></p>${ul(SO_JD.duties)}<p><b><u>QUALIFICATION</u></b></p>${ul(SO_JD.qual)}` +
     `<hr><p><b><u>${esc(SO_CODE.title)}</u></b></p><p><b><u>GROSS MISCONDUCT.</u></b></p><p>${esc(SO_CODE.grossIntro)}</p>${ol(SO_CODE.gross)}` +
     `<p><b><u>MISCONDUCT.</u></b></p><p>${esc(SO_CODE.misIntro)}</p><p>Any employee who:</p>${ol(SO_CODE.mis)}` +
     `<p>I have read and understood which I ______________________ I will comply to the company code of conduct.</p></div>`;
 }
-function soJdPdf() {
-  const v = soJdVals(), nm = v.name.trim(), dt = v.date ? fmtD(v.date) : '', doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+function soJdPdf(vals) {
+  const v = vals || soJdVals(), nm = v.name.trim(), dt = v.date ? fmtD(v.date) : '', doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
   const P = (t, o) => doc.text(t, Object.assign({ size: 8.5, gap: 3 }, o || {})), L = a => a.forEach(t => P('-  ' + t, { gap: 1.5 })), N = a => a.forEach((t, i) => P((i + 1) + '.  ' + t, { gap: 1.5 }));
   doc.rule(); P('JOB DESCRIPTION', { size: 12, bold: true, gap: 4 });
   P('POSITION: ' + SO_JD.position, { size: 9.5, bold: true, gap: 2 }); P('REPORTING TO: ' + SO_JD.reporting, { size: 9.5, bold: true, gap: 5 });
@@ -1320,6 +1321,35 @@ document.addEventListener('submit', e => {
     `<div class="dlist"><div class="drow"><span>Security Officer No</span><strong>${esc(g.idno)}</strong></div><div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="view" data-id="${g.id}">View details</button><button type="button" class="btn primary" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false; toast('Security Officer No. ' + g.idno + ' (' + g.name + ') file updated');
+});
+
+/* ---------- Boxes inside the officer / supervisor Details: personal details form + saved job description ---------- */
+function pdBox(g) {
+  const pd = g.pd || {}, has = Object.keys(pd).length, kids = [1, 2, 3, 4, 5, 6, 7].map(i => pd['child' + i]).filter(Boolean);
+  const j = a => a.filter(Boolean).join(' · '), row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? esc(v) : '—'}</strong></div>`;
+  const body = has ? row('Name', j([pd.sur, pd.fore])) + row('Male/Female', pd.sex) + row('Relationship status', pd.marital) + row('Date of birth', pd.dob ? fmtD(pd.dob) : '') + row('Mobile number', pd.mobile) + row('Home address', pd.home) + row('Postal address', j([pd.postal, pd.postcode])) +
+    row('Emergency contact', j([pd.ecName, pd.ecRel, pd.ecMobile, pd.ecHome])) + row('Next of kin', j([pd.nkName, pd.nkRel, pd.nkMobile, pd.nkHome])) + row('Medical conditions', j([pd.medical, pd.medDetails])) +
+    row('Spouse', j([pd.spouse, pd.spouseMobile])) + row('Father', pd.father) + row('Mother', pd.mother) + row('Residential address', pd.resAddr) + row('Children', j([pd.nChildren && 'Number: ' + pd.nChildren, kids.join(', ')])) :
+    '<p class="muted" style="grid-column:1/-1">The form has not been filled in yet. Press Update to fill it in, or print it blank to complete by hand.</p>';
+  return `<section class="gp-card" style="grid-column:1/-1"><h3>Employee personal details form</h3><div class="dlist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:22px">${body}</div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">PDF (print / save / share)</button>${can('edit') ? `<button type="button" class="btn primary" data-gpd="upd" data-id="${g.id}">Update</button>` : ''}</div></section>`;
+}
+function jdBox(r, kind) {
+  const jd = r.jd, can2 = can('edit') || (user && user.role === 'admin'), title = kind === 's' ? 'Supervisor job description' : 'Security Officer job description';
+  return `<section class="gp-card" style="grid-column:1/-1"><h3>${title}</h3>` +
+    (jd ? `<p><b>Saved for ${esc(kind === 's' ? fullName(r) : r.name)}</b> · ${jd.date ? fmtD(jd.date) : '—'} <small class="muted">by ${esc(jd.by || '')}</small></p>` : '<p class="muted">Not saved yet. Pick the date and press Save job description.</p>') +
+    `<div class="form-acts" style="align-items:flex-end">${can2 ? `<label style="margin:0">Date<input type="date" id="gjdDate" value="${esc((jd && jd.date) || today())}"></label><button type="button" class="btn primary" data-gjd="save" data-kind="${kind}" data-id="${r.id}">${jd ? 'Update job description' : 'Save job description'}</button>` : ''}` +
+    `<button type="button" class="btn" data-gjd="pdf" data-kind="${kind}" data-id="${r.id}">View / PDF</button></div></section>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gjd]'); if (!b || !user) return; const s = b.dataset.kind === 's', r = (s ? db.staff : db.guards).find(x => x.id === b.dataset.id); if (!r) return;
+  if (b.dataset.gjd === 'save') {
+    const date = ($('#gjdDate') || {}).value; if (!date) return toast('Pick the date');
+    r.jd = { date, at: new Date().toISOString(), by: user.name }; if (!save()) return; s ? staffDetails(r) : guardDetails(r.id); toast('Job description saved for ' + (s ? fullName(r) : r.name));
+  } else {
+    const date = r.jd ? r.jd.date : '';
+    try { cofShowPdf(s ? supJdPdf({ name: fullName(r), date }) : soJdPdf({ name: r.name, no: r.idno || '', date }), 'PDF ready', 'The job description for ' + (s ? fullName(r) : r.name) + ' is ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); }
+  }
 });
 
 /* ---------- Clients: contracts, agreements, renewals, contacts ---------- */
@@ -1533,7 +1563,7 @@ function guardDetails(id) {
     card('Personal and statutory', row('Security Officer number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
-    gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
+    pdBox(g) + jdBox(g, 'g') + gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">Personal details form (PDF)</button>${can('edit') ? `<button type="button" class="btn" data-gpd="upd" data-id="${g.id}">Update</button>` : ''}<button type="button" class="btn" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false; gdocEnsurePhoto(g);
 }
