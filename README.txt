@@ -18,8 +18,8 @@ STARTING A NEW FIRM (EVERYTHING STARTS AT ZERO)
   added by the firm itself.
 - The Super Admin registers the firm, then its departments and management staff, and gives each person their email and a
   TEMPORARY password.
-- The person picks their department on the login page and signs in with the temporary password. The app then asks them to
-  create their own password (8+ characters) before they can continue. That is a one-time step; after it they sign in with
+- The person signs in with their email and the temporary password. The app then asks them to create their own password
+  (8+ characters) before they can continue. That is a one-time step; after it they sign in with
   their own password. Until then their status shows "Awaiting first login".
 
 WHAT WORKS
@@ -192,3 +192,15 @@ OFFICER DOCUMENTS (ONLINE, FREE PLAN)
   that device signs in online. Documents that exist only on another device show a message until that device uploads them.
 - Deleting an officer also deletes that officer's online documents.
 - Later, if you move to the paid plan, these can be moved to Firebase Storage.
+
+
+PROJECT DEMO AND DEPARTMENT UPDATES
+- Demo: the whole system with made-up sample data at /Security-Firm/demo/ (also shown inside Super Admin > Demo and updates).
+  It never connects to any real firm and nothing is saved. Choose a department to see the system as that department sees it.
+  New features always show in the demo first.
+- Updates: new features are written inside feat('key'). In the live app a feature stays hidden until the Super Admin publishes
+  that update to the person's department (or to the whole system) and the person presses Update. The demo shows every feature.
+- Waiting updates are listed in updates.json (key, title, notes, depts). Super Admin > Demo and updates shows them and has
+  Publish live (planned department, another department, or whole system) and Withdraw.
+- Published updates are stored online in the releases collection (publish rule: Super Admin only; republish firestore.rules).
+- demo.js is published only with the demo copy, never with the live app.

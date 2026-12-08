@@ -4,7 +4,7 @@ service cloud.firestore {
 
     // ---- Paste your Super Admin's UID here (Firebase console > Authentication > Users > User UID) ----
     function isSuper() {
-      return request.auth != null && request.auth.uid == 'nYvEvAudgpdz8Qku0Qk4qwhNxdE2';
+      return request.auth != null && request.auth.uid == 'PASTE_SUPER_ADMIN_UID_HERE';
     }
     function signedIn() { return request.auth != null; }
     function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
@@ -51,6 +51,9 @@ service cloud.firestore {
         request.resource.data.mustChange == false
       );
     }
+
+    // Department updates published by the Super Admin: any signed-in person can read them, only the Super Admin can change them
+    match /releases/{id} { allow read: if signedIn(); allow write: if isSuper(); }
 
     match /portals/{id} { allow read, write: if isSuper(); }
     match /audit/{id}   { allow read, create: if isSuper(); }

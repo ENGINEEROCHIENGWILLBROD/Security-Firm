@@ -160,6 +160,7 @@ function ensureRecurring() {
 }
 /* A new firm starts with no records at all. Remove any demo/sample records left by earlier versions. */
 function purgeDemo() {
+  if (window.CSMS_DEMO) return false; /* the demo site keeps its sample data */
   let ch = false;
   if (db.empDemo.length) { db.empDemo = []; ch = true; }
   if (db.shiftDemo.length) { db.shiftDemo = []; ch = true; }
@@ -250,7 +251,7 @@ function remoteChanged() {
     try { render(); } catch (e) { console.error(e); }
   }, 600);
 }
-function stopFirm() { saReady = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
+function stopFirm() { relDocs = []; saReady = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
 async function loadFirm(fid) {
   stopFirm(); firmId = fid; db = {}; COLS().forEach(c => db[c] = []);
   const first = { rec: false, dep: false, stf: false }, ready = [];
@@ -3477,7 +3478,7 @@ function opsPackPdf(p) {
   return { name: 'client-risk-assessment-' + p.key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') + '-' + today() + '.pdf', blob: doc.build() };
 }
 let opsOut = null, opsDelIds = null, opsDelCol = 'opsRec';
-const opsPwOk = async pw => { try { await FB.reauthenticateWithCredential(FB.auth.currentUser, FB.EmailAuthProvider.credential(FB.auth.currentUser.email, pw)); return true; } catch (e) { return false; } };
+const opsPwOk = async pw => { if (window.CSMS_DEMO) return true; try { await FB.reauthenticateWithCredential(FB.auth.currentUser, FB.EmailAuthProvider.credential(FB.auth.currentUser.email, pw)); return true; } catch (e) { return false; } };
 function opsAskDelete(ids, what, col) {
   if (!ids.length) return toast('Nothing to delete');
   opsDelIds = ids; opsDelCol = col || 'opsRec';
@@ -4283,6 +4284,7 @@ async function startFirm(fu, u, fd) {
   await loadFirm(u.firmId); setTimeout(gdocSyncAll, 3000);
   if (!db.company || !db.company.name) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
   signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, staffId: fu.uid, firmId: u.firmId });
+  relWatch();
 }
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); if (!FB) return loginErr('Still connecting. Please wait a moment and try again.');
@@ -4323,17 +4325,35 @@ loginView(false);
 (function connect() {
   let tried = false;
   const go = () => {
+    if (window.CSMS_DEMO) return; /* the demo never touches real data */
     FB = window.FB; if (tried) return; tried = true;
     FB.onAuthStateChanged(FB.auth, fu => { if (user || pending || signingIn) return; if (fu) { loginErr(''); enter(fu); } });
   };
   if (window.FB) go(); else window.addEventListener('fb-ready', go, { once: true });
-  setTimeout(() => { if (!window.FB) loginErr('Could not reach the online service. Check your internet connection and reload.'); }, 10000);
+  setTimeout(() => { if (!window.FB && !window.CSMS_DEMO) loginErr('Could not reach the online service. Check your internet connection and reload.'); }, 10000);
 })();
+
+/* ---------- Department updates ----------
+   The Super Admin publishes an update to one or more departments, or to the whole system (Super Admin > Demo and updates).
+   Each person sees "Update" only when an update for THEIR department is live. Everything new is written inside feat('key'),
+   so it stays hidden until that department has applied the update. The demo site shows every feature. */
+let relDocs = [], relApplied = new Set();
+const relStore = () => 'csms_rel_' + (user ? user.staffId : '');
+const relTok = r => r.key + '@' + (r.rev || 0);
+const relFor = r => !!r && r.status === 'Live' && Array.isArray(r.depts) && !!user && (r.depts.includes('all') || r.depts.includes(user.dept));
+const relPending = () => relDocs.filter(r => relFor(r) && !relApplied.has(relTok(r)));
+function feat(key) { return !!window.CSMS_DEMO || relDocs.some(r => r.key === key && relFor(r) && relApplied.has(relTok(r))); }
+function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))); try { localStorage.setItem(relStore(), JSON.stringify([...relApplied])); } catch (e) { } }
+function relWatch() {
+  relDocs = []; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
+  if (!FB) return;
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); if (window.csmsUpdateCheck) window.csmsUpdateCheck(); }, () => { })); } catch (e) { }
+}
 
 /* ---------- App updates: banner, Update button, three-dot "Updating" screen ---------- */
 const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number here */
 (function appUpdater() {
-  if (APP_VERSION === 'dev' || !/^https?:$/.test(location.protocol)) return;
+  if (APP_VERSION === 'dev' || window.CSMS_DEMO || !/^https?:$/.test(location.protocol)) return;
   let shown = false;
   const bar = document.createElement('div');
   bar.id = 'updBar'; bar.hidden = true; bar.setAttribute('role', 'status');
@@ -4342,14 +4362,17 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
   ov.id = 'updScreen'; ov.hidden = true;
   ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><div class="upd-count"></div><p>Please wait. Do not close the app.</p><button class="btn" id="updRetry" type="button" hidden>Try again</button></div>';
   document.body.append(bar, ov);
-  async function check() {
+  const barMsg = bar.querySelector('span');
+  /* The banner shows only when an update for this person's department is live and not yet applied */
+  function check() {
+    if (busy) return;
+    const p = relPending();
+    if (!p.length) { bar.hidden = true; shown = false; return; }
     if (shown) return;
-    try {
-      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
-      const j = await r.json();
-      if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; }
-    } catch (e) { /* offline: try again later */ }
+    barMsg.textContent = 'An update for your department is ready: ' + p.map(r => r.title || r.key).join(', ') + '. It takes about 30 seconds and you will be signed out; your data is kept.';
+    shown = true; bar.hidden = false;
   }
+  window.csmsUpdateCheck = check;
   let busy = false;
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const get = async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error(f); return r.text(); };
@@ -4376,6 +4399,7 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
     while (!v && Date.now() < end) await wait(1000);
     clearInterval(tick);
     if (!v) { busy = false; num.textContent = ''; msg.textContent = 'The update could not finish. Check your internet and try again.'; retry.hidden = false; return; }
+    relApplyPending();
     try { sessionStorage.removeItem('csms_user'); } catch (e) { } /* sign out only; records in localStorage are untouched */
     try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); } catch (e) { }
     try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
