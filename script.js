@@ -4283,8 +4283,8 @@ async function enterInner(fu) {
 async function startFirm(fu, u, fd) {
   await loadFirm(u.firmId); setTimeout(gdocSyncAll, 3000);
   if (!db.company || !db.company.name) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
-  signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, staffId: fu.uid, firmId: u.firmId });
-  relWatch();
+  signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, deptId: u.deptId || '', staffId: fu.uid, firmId: u.firmId });
+  relWatch(); presenceStart();
 }
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); if (!FB) return loginErr('Still connecting. Please wait a moment and try again.');
@@ -4307,9 +4307,54 @@ $('#pwForm').addEventListener('submit', async e => {
   const pd = pending; pending = null; $('#pwErr').textContent = ''; e.target.reset(); loginView(false);
   pd.u.mustChange = false; await startFirm(pd.fu, pd.u, pd.fd); toast('Password created. Welcome!');
 });
+/* ---------- Live presence (feeds Super Admin > Runs) ----------
+   Signing in marks the person Active; a heartbeat keeps them Active while the system is open;
+   signing out (or closing the app) marks them Inactive. If a device just dies, the Super Admin
+   treats a person with no heartbeat for 3 minutes as Inactive. */
+const PRES_BEAT = 60000;
+let presT = null, presOn = false;
+const presRef = () => FB.doc(FB.fdb, 'presence', user.staffId);
+const presBase = () => ({ uid: user.staffId, firmId: user.firmId, deptId: user.deptId || '', name: fullName(user), email: user.email || '', dept: user.dept || '' });
+const presPage = () => (P[state.page] && P[state.page].title) || '';
+async function presBeat() {
+  if (!presOn || !user || !FB || !FB.setDoc) return;
+  try { await FB.setDoc(presRef(), Object.assign(presBase(), { online: true, lastSeen: FB.serverTimestamp(), page: presPage() }), { merge: true }); } catch (e) { }
+}
+async function presenceStart() {
+  if (window.CSMS_DEMO || !FB || !FB.setDoc || !user) return;
+  presOn = true; clearInterval(presT);
+  try {
+    let resume = false;
+    try { const d = await FB.getDoc(presRef()); const p = d.exists() ? d.data() : null; resume = !!(p && p.online === true && p.lastSeen && p.lastSeen.toMillis && Date.now() - p.lastSeen.toMillis() < 3 * PRES_BEAT); } catch (e) { }
+    if (resume) await presBeat();
+    else {
+      await FB.setDoc(presRef(), Object.assign(presBase(), { online: true, lastLogin: FB.serverTimestamp(), lastSeen: FB.serverTimestamp(), page: presPage() }), { merge: true });
+      await FB.addDoc(FB.collection(FB.fdb, 'presenceLog'), Object.assign(presBase(), { event: 'login', time: FB.serverTimestamp() }));
+    }
+  } catch (e) { console.error(e); }
+  presT = setInterval(presBeat, PRES_BEAT);
+}
+async function presenceStop() {
+  clearInterval(presT); presT = null;
+  if (!presOn || !user || !FB || !FB.setDoc) { presOn = false; return; }
+  presOn = false;
+  const job = (async () => {
+    await FB.setDoc(presRef(), Object.assign(presBase(), { online: false, lastLogout: FB.serverTimestamp(), lastSeen: FB.serverTimestamp() }), { merge: true });
+    await FB.addDoc(FB.collection(FB.fdb, 'presenceLog'), Object.assign(presBase(), { event: 'logout', time: FB.serverTimestamp() }));
+  })();
+  try { await Promise.race([job, new Promise(r => setTimeout(r, 4000))]); } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) presBeat(); });
+window.addEventListener('hashchange', () => { if (presOn) presBeat(); });
+window.addEventListener('pagehide', () => {
+  /* closing the tab or app: best-effort "Inactive" (the 3-minute rule covers it if this does not get through) */
+  if (presOn && user && FB && FB.setDoc) { try { FB.setDoc(presRef(), Object.assign(presBase(), { online: false, lastLogout: FB.serverTimestamp(), lastSeen: FB.serverTimestamp() }), { merge: true }); } catch (e) { } }
+});
+
 $('#pwCancel').addEventListener('click', async () => { pending = null; $('#pwForm').reset(); $('#pwErr').textContent = ''; loginView(false); try { await FB.signOut(FB.auth); } catch (e) { } });
 $('#logout').addEventListener('click', async () => {
   try { if (dirty) await flush(); } catch (e) { }
+  await presenceStop();
   user = null; stopFirm(); db = {}; COLS().forEach(c => db[c] = []);
   try { await FB.signOut(FB.auth); } catch (e) { }
   location.hash = ''; closeMenu(); $('#app').hidden = true; $('#login').hidden = false; loginView(false);

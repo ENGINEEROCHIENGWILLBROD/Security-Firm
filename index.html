@@ -66,7 +66,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getStorage, ref as sref, uploadString, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
-import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, collection, query, where, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, collection, query, where, onSnapshot, writeBatch, serverTimestamp, setDoc, addDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const app = initializeApp({
   apiKey: "AIzaSyAfZuKRG5W_ptbVsPnVhLatAw-05XdBtS4",
   authDomain: "crest-security-system.firebaseapp.com",
@@ -79,7 +79,7 @@ const auth = getAuth(app);
 let fdb;
 try { fdb = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (e) { fdb = getFirestore(app); }
 const storage = getStorage(app);
-window.FB = { auth, fdb, storage, sref, uploadString, getDownloadURL, deleteObject, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, doc, getDoc, collection, query, where, onSnapshot, writeBatch, serverTimestamp };
+window.FB = { auth, fdb, storage, sref, uploadString, getDownloadURL, deleteObject, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, doc, getDoc, collection, query, where, onSnapshot, writeBatch, serverTimestamp, setDoc, addDoc };
 window.dispatchEvent(new Event('fb-ready'));
 </script>
 <script src="letterhead.js"></script>

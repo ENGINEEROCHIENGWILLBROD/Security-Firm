@@ -55,6 +55,16 @@ service cloud.firestore {
     // Department updates published by the Super Admin: any signed-in person can read them, only the Super Admin can change them
     match /releases/{id} { allow read: if signedIn(); allow write: if isSuper(); }
 
+    // Live presence (Super Admin > Runs): each person writes only their own sign-in / heartbeat record; only the Super Admin reads
+    match /presence/{uid} {
+      allow read: if isSuper();
+      allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.uid == request.auth.uid;
+    }
+    match /presenceLog/{id} {
+      allow read: if isSuper();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.event in ['login', 'logout'];
+    }
+
     match /portals/{id} { allow read, write: if isSuper(); }
     match /audit/{id}   { allow read, create: if isSuper(); }
 
