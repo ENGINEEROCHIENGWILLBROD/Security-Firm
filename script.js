@@ -1286,7 +1286,7 @@ function pdPdf(g) {
   doc.text('Are there any medical conditions we should know about in the case of an emergency? Yes/No* (Delete as appropriate). If yes write details.', { size: 9, gap: 2 });
   doc.text((pd.medical ? pd.medical : 'Yes / No') + (pd.medDetails ? ': ' + pd.medDetails : ''), { size: 9, bold: true, gap: 6 });
   doc.pageBreak();
-  tb('Family Details (if applicable)', [['Name of Spouse(s) if any', v('spouse')], ['Mobile Number', v('spouseMobile')], ['Name of Father', v('father')], ['Name of Mother', v('mother')], ['Residential Address', v('resAddr')], ['Number of Children (if any)', v('nChildren')]].concat([1, 2, 3, 4, 5, 6, 7].map(i => ['Name of child ' + i, v('child' + i)])));
+  tb('Family Details (if applicable)', [['Name of Spouse(s) if any', v('spouse')], ['Mobile Number', v('spouseMobile')], ['Name of Father', v('father')], ['Name of Mother', v('mother')], ['Residential Address', v('resAddr')], ['Number of Children (if any)', v('nChildren')]].concat([1, 2, 3, 4, 5, 6, 7].map(i => ['Name of child ' + i, v('child' + i)])).concat((pd.members || []).map((m, i) => ['Family member ' + (i + 1), [m.name, m.rel, m.mobile].filter(Boolean).join(' · ') || '-'])));
   doc.text('Declaration:', { size: 10, bold: true, gap: 2 }); doc.text('I declare that the above information is true.', { size: 9, gap: 6 });
   doc.table(['Signature', 'Designation', 'Date'], [['\n\n', v('desig') + '\n\n', d('declDate') + '\n\n']], [200, 171, 140]);
   return { name: 'personal-details-form-' + String(g.name || g.idno).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
@@ -1314,7 +1314,7 @@ document.addEventListener('submit', e => {
   if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
   if (o.cExt && o.cEnd && o.cExt < o.cEnd) return toast('The extension must run past the end of the contract');
   GUPD_FIELDS().forEach(f => { g[f.k] = o[f.k] || ''; });
-  const pd = pdCollect(o, 'pd_'); if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
+  const pd = pdCollect(o, 'pd_'); if (g.pd && g.pd.members) pd.members = g.pd.members; if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
   g.updated = new Date().toISOString(); g.updatedBy = user.name;
   if (!save()) return; render();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-id"><h2>File updated</h2><div class="muted">The changes have been saved.</div></div></div>` +
@@ -1329,10 +1329,10 @@ function pdBox(g) {
   const j = a => a.filter(Boolean).join(' · '), row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? esc(v) : '—'}</strong></div>`;
   const body = has ? row('Name', j([pd.sur, pd.fore])) + row('Male/Female', pd.sex) + row('Relationship status', pd.marital) + row('Date of birth', pd.dob ? fmtD(pd.dob) : '') + row('Mobile number', pd.mobile) + row('Home address', pd.home) + row('Postal address', j([pd.postal, pd.postcode])) +
     row('Emergency contact', j([pd.ecName, pd.ecRel, pd.ecMobile, pd.ecHome])) + row('Next of kin', j([pd.nkName, pd.nkRel, pd.nkMobile, pd.nkHome])) + row('Medical conditions', j([pd.medical, pd.medDetails])) +
-    row('Spouse', j([pd.spouse, pd.spouseMobile])) + row('Father', pd.father) + row('Mother', pd.mother) + row('Residential address', pd.resAddr) + row('Children', j([pd.nChildren && 'Number: ' + pd.nChildren, kids.join(', ')])) :
+    row('Spouse', j([pd.spouse, pd.spouseMobile])) + row('Father', pd.father) + row('Mother', pd.mother) + row('Residential address', pd.resAddr) + row('Children', j([pd.nChildren && 'Number: ' + pd.nChildren, kids.join(', ')])) + (pd.members || []).map((m, i) => row('Family member ' + (i + 1), j([m.name, m.rel, m.mobile]))).join('') :
     '<p class="muted" style="grid-column:1/-1">The form has not been filled in yet. Press Update to fill it in, or print it blank to complete by hand.</p>';
   return `<section class="gp-card" style="grid-column:1/-1"><h3>Employee personal details form</h3><div class="dlist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:22px">${body}</div>` +
-    `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">PDF (print / save / share)</button>${can('edit') ? `<button type="button" class="btn primary" data-gpd="upd" data-id="${g.id}">Update</button>` : ''}</div></section>`;
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">PDF (print / save / share)</button>${can('edit') ? `<button type="button" class="btn primary" data-gpd="pdupd" data-id="${g.id}">Update</button>` : ''}</div></section>`;
 }
 function jdBox(r, kind) {
   const jd = r.jd, can2 = can('edit') || (user && user.role === 'admin'), title = kind === 's' ? 'Supervisor job description' : 'Security Officer job description';
@@ -4049,4 +4049,49 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
   document.addEventListener('reset', e => { setTimeout(() => e.target.querySelectorAll && e.target.querySelectorAll('input[data-ofps]').forEach(i => i._ofp && i._ofp.show && i._ofp.show()), 0); });
   window.addEventListener('resize', place);
   window.addEventListener('scroll', place, true);
+})();
+
+/* ---------- Employee personal details: full wide (landscape) screen to update the form ---------- */
+(function () {
+  const secHtml = (t, fs, pd) => `<section class="pd-sec"><h3>${esc(t)}</h3><div class="pd-grid">` + fs.map(([k, l, ty, opts]) =>
+    ty === 'date' ? `<div>${calField(l, 'pd_' + k, pd[k] || '', {})}</div>`
+      : ty === 'sel' ? `<label>${esc(l)}<span class="selbox"><select name="pd_${k}"><option value=""></option>${opts.map(o => `<option${pd[k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label>`
+        : `<label>${esc(l)}<input name="pd_${k}" value="${esc(pd[k] || '')}" autocomplete="off"></label>`).join('') + `</div></section>`;
+  const memRow = m => `<div class="pd-mem"><input data-m="name" placeholder="Name" value="${esc(m.name || '')}" autocomplete="off"><input data-m="rel" placeholder="Relationship" value="${esc(m.rel || '')}" autocomplete="off"><input data-m="mobile" placeholder="Mobile no" value="${esc(m.mobile || '')}" autocomplete="off"><button type="button" class="btn" data-pdx="rm" aria-label="Remove this member">\u00D7</button></div>`;
+  function open(id) {
+    const g = db.guards.find(x => x.id === id); if (!g || !can('edit')) return;
+    const pd = g.pd || {}; let el = document.getElementById('pdScreen'); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'pdScreen'; el.className = 'pd-screen';
+    el.innerHTML = `<form id="pdUpdForm" data-id="${g.id}" autocomplete="off"><header class="pd-head"><div><h2>Employee Personal Details Form</h2><div class="muted">${esc(g.name)} (${esc(g.idno)}) \u00B7 the details already filled are shown. Change or add anything, then press Save.</div></div>` +
+      `<div class="pd-acts"><button type="button" class="btn" data-pdx="cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></header>` +
+      `<p class="pd-hint">Turn your phone sideways for the wide view.</p><div class="pd-body">${PD_SECS.map(([t, fs]) => secHtml(t, fs, pd)).join('')}` +
+      `<section class="pd-sec pd-wide"><h3>Other family members</h3><p class="muted">Add any further family member not listed above.</p><div id="pdMems">${(pd.members || []).map(memRow).join('')}</div><button type="button" class="btn" data-pdx="add">+ Add member</button></section></div></form>`;
+    document.body.appendChild(el); document.body.classList.add('pd-open');
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => { }); } catch (e) { }
+    el.scrollTop = 0;
+  }
+  function close() {
+    const el = document.getElementById('pdScreen'); if (el) el.remove(); document.body.classList.remove('pd-open');
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-gpd="pdupd"]');
+    if (b && user) { e.stopPropagation(); open(b.dataset.id); return; }
+    const x = e.target.closest('[data-pdx]'); if (!x) return;
+    if (x.dataset.pdx === 'cancel') close();
+    else if (x.dataset.pdx === 'add') { const d = document.createElement('div'); d.innerHTML = memRow({}); $('#pdMems').appendChild(d.firstChild); $('#pdMems').lastChild.querySelector('input').focus(); }
+    else if (x.dataset.pdx === 'rm') x.closest('.pd-mem').remove();
+  }, true);
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'pdUpdForm') return; e.preventDefault(); if (!user || !can('edit')) return;
+    const g = db.guards.find(x => x.id === e.target.dataset.id); if (!g) return;
+    const o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
+    const pd = pdCollect(o, 'pd_');
+    const mem = Array.from(e.target.querySelectorAll('.pd-mem')).map(r => ({ name: r.querySelector('[data-m=name]').value.trim(), rel: r.querySelector('[data-m=rel]').value.trim(), mobile: r.querySelector('[data-m=mobile]').value.trim() })).filter(m => m.name || m.rel || m.mobile);
+    if (mem.length) pd.members = mem;
+    if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
+    g.updated = new Date().toISOString(); g.updatedBy = user.name;
+    if (!save()) return; close(); render(); guardDetails(g.id); toast('Personal details of ' + g.name + ' updated');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('pdScreen') && !document.querySelector('.ofp-pop')) close(); });
 })();
