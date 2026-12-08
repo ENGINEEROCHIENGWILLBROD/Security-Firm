@@ -1,16 +1,16 @@
 {
-  "name": "crest-csms",
-  "version": "19.0.0",
-  "description": "Crest Security Management System",
+  "name": "crest-super-admin",
+  "version": "1.0.0",
+  "description": "Crest Security Super Admin (Windows PC app)",
   "author": "Crest Security Services Ltd.",
   "main": "main.js",
   "scripts": { "start": "electron ." },
   "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
   "build": {
-    "appId": "com.crest.csms",
-    "productName": "Crest CSMS",
-    "files": ["main.js", "package.json"],
-    "win": { "target": "nsis", "icon": "icon.png", "artifactName": "Install-Crest-CSMS.exe" },
-    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Crest CSMS", "runAfterFinish": true, "deleteAppDataOnUninstall": false }
+    "appId": "com.crest.superadmin",
+    "productName": "Crest Super Admin",
+    "files": ["main.js", "super-admin.html", "shield.png", "icon.png", "package.json"],
+    "win": { "target": "nsis", "icon": "icon.png", "artifactName": "Install-Crest-Super-Admin.exe" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Crest Super Admin", "runAfterFinish": true, "deleteAppDataOnUninstall": false }
   }
 }
