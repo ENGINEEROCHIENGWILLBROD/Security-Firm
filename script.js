@@ -149,7 +149,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   shifts: { title: 'Shift', sub: 'Day and night shift Security Officers. Search a Security Officer or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'minutes', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
@@ -334,7 +334,7 @@ function dash(extra) {
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
-    + (allowed('panel') ? btn('HEARING PANEL' + (invHR() && invWaiting() ? ' (' + invWaiting() + ')' : ''), 'data-page="panel"') : '') + (allowed('minutes') ? btn('MINUTES' + (mnCount() ? ' (' + mnCount() + ')' : ''), 'data-page="minutes"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
+    + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
@@ -2078,6 +2078,179 @@ document.addEventListener('click', e => {
   else if (invHR() && r.status === 'w' && a === 'return') { const note = $('#mnNote').value.trim(); if (!note) return toast('Write a comment first'); Object.assign(r, { status: 'r', note }); mnDone('Returned to Administration'); }
 });
 
+/* ---- Import from Excel (.xlsx) or CSV ---- */
+const impNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const impLow = s => String(s || '').trim().toLowerCase();
+function impCsv(text) {
+  text = text.replace(/^\ufeff/, '');
+  const first = text.split('\n')[0], sep = first.includes('\t') ? '\t' : first.split(';').length > first.split(',').length ? ';' : ',';
+  const rows = [[]]; let cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+    else if (c === '"' && !cell) q = true;
+    else if (c === sep) { rows[rows.length - 1].push(cell); cell = ''; }
+    else if (c === '\n') { rows[rows.length - 1].push(cell); cell = ''; rows.push([]); }
+    else if (c !== '\r') cell += c;
+  }
+  rows[rows.length - 1].push(cell); return rows;
+}
+async function impXlsx(buf) {
+  const d = new DataView(buf), u = new Uint8Array(buf), td = new TextDecoder(), files = {};
+  let e = buf.byteLength - 22; while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('bad file');
+  for (let i = 0, p = d.getUint32(e + 16, true); i < d.getUint16(e + 10, true); i++) {
+    const n = d.getUint16(p + 28, true);
+    files[td.decode(u.subarray(p + 46, p + 46 + n))] = { m: d.getUint16(p + 10, true), size: d.getUint32(p + 20, true), at: d.getUint32(p + 42, true) };
+    p += 46 + n + d.getUint16(p + 30, true) + d.getUint16(p + 32, true);
+  }
+  const xml = async name => {
+    const f = files[name]; if (!f) return null;
+    const s = f.at + 30 + d.getUint16(f.at + 26, true) + d.getUint16(f.at + 28, true); let b = u.subarray(s, s + f.size);
+    if (f.m) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    return new DOMParser().parseFromString(td.decode(b), 'application/xml');
+  };
+  const tags = (x, t) => x ? Array.from(x.getElementsByTagName(t)) : [];
+  const strings = tags(await xml('xl/sharedStrings.xml'), 'si').map(si => tags(si, 't').map(t => t.textContent).join(''));
+  const sheet = await xml(Object.keys(files).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()[0]);
+  return tags(sheet, 'row').map(row => {
+    const out = [];
+    tags(row, 'c').forEach((c, i) => {
+      const ref = (c.getAttribute('r') || '').replace(/\d/g, ''), col = ref ? [...ref].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1 : i;
+      const t = c.getAttribute('t'), v = (tags(c, 'v')[0] || {}).textContent || '';
+      out[col] = t === 's' ? strings[+v] : t === 'inlineStr' ? tags(c, 't').map(x => x.textContent).join('') : v;
+    });
+    return Array.from(out, x => x || '');
+  });
+}
+const impDate = v => {
+  v = String(v || '').trim(); if (!v) return '';
+  if (/^\d{5}(\.\d+)?$/.test(v)) return new Date(Math.round((Math.floor(+v) - 25569) * 864e5)).toISOString().slice(0, 10);
+  let m = v.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/), y, mo, day;
+  if (m) [, y, mo, day] = m; else { m = v.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/); if (!m) return null; [, day, mo, y] = m; }
+  const out = y + '-' + String(mo).padStart(2, '0') + '-' + String(day).padStart(2, '0'), t = new Date(out + 'T00:00:00Z');
+  return !isNaN(t) && t.toISOString().slice(0, 10) === out ? out : null;
+};
+const impTime = v => { v = String(v || '').trim(); if (/^0?\.\d+$/.test(v)) { const n = Math.round(+v * 1440); return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); } return /^\d{1,2}:\d{2}/.test(v) ? v.slice(0, 5).replace(/:$/, '').padStart(5, '0') : v; };
+const impPick = (v, list, def) => list.find(x => impLow(x) === impLow(v)) || (v ? null : def);
+const impGuard = no => db.guards.find(g => impLow(g.idno) === impLow(no));
+const impStamp = o => Object.assign({ id: uid() }, o, { created: new Date().toISOString(), by: user.name, imported: true });
+function impSite(name, clientId) {
+  if (!name) return '';
+  let s = db.sites.find(x => impLow(x.name) === impLow(name));
+  if (!s) db.sites.push(s = impStamp({ name, clientId: clientId || '', location: '', need: '', status: 'Active' }));
+  return s.id;
+}
+/* Each type: columns for the template, who may import, and how one row is saved. A returned string is the reason a row was skipped. */
+const IMP = {
+  deployment: {
+    who: () => isAdm(),
+    cols: ['Full name', 'Security Officer number', 'Phone', 'Client', 'Site', 'Shift', 'Assignment type', 'Start date', 'Job no', 'Age', 'Designation', 'NSSF no', 'SHIF no', 'KRA PIN', 'Date employed', 'Contract start date', 'Contract end date'],
+    row(g) {
+      const name = g('Full name'), idno = g('Security Officer number'); if (!name || !idno) return 'Name or officer number missing';
+      const dates = ['Start date', 'Date employed', 'Contract start date', 'Contract end date'].map(k => impDate(g(k))); if (dates.includes(null)) return 'Date not understood';
+      const [start, enlisted, cStart, cEnd] = dates; if (cStart && cEnd && cEnd < cStart) return 'Contract ends before it starts';
+      const shift = impPick(g('Shift'), ['Day', 'Night'], 'Day'), type = impPick(g('Assignment type'), ['Regular', 'Reliever'], 'Regular');
+      if (!shift || !type) return 'Shift must be Day or Night; type Regular or Reliever';
+      if (type === 'Reliever') return 'Add relievers by hand (they need relief dates and who they replace)';
+      let guard = impGuard(idno); if (guard && db.deployment.some(x => x.guardId === guard.id && x.assignType !== 'Reliever')) return 'Already deployed';
+      let c = null; const cname = g('Client');
+      if (cname) { c = db.clients.find(x => impLow(x.name) === impLow(cname)); if (!c) db.clients.push(c = impStamp({ name: cname, names: [cname], assignment: g('Site'), areaId: '', guardIds: [], dayGuardIds: [], nightGuardIds: [] })); }
+      const siteId = impSite(g('Site'), c && c.id);
+      if (!guard) db.guards.push(guard = impStamp({ name, idno, status: 'Active', gtype: 'Regular' }));
+      Object.entries({ phone: g('Phone'), jobNo: g('Job no'), age: g('Age'), designation: g('Designation'), nssf: g('NSSF no'), shif: g('SHIF no'), kra: g('KRA PIN'), enlisted, cStart, cEnd, siteId }).forEach(([k, v]) => { if (v) guard[k] = v; });
+      if (c) {
+        c.guardIds = c.guardIds || []; const list = shift === 'Night' ? 'nightGuardIds' : 'dayGuardIds'; c[list] = c[list] || [];
+        if (!c.guardIds.includes(guard.id)) c.guardIds.push(guard.id);
+        if (!c[list].includes(guard.id)) c[list].push(guard.id);
+        if (!db.gassign.some(r => r.guardId === guard.id && !r.to)) db.gassign.push({ id: uid(), guardId: guard.id, clientId: c.id, clientName: c.name, assignment: c.assignment || g('Site'), areaName: '—', from: start || today(), to: '', by: user.name });
+      }
+      const rec = impStamp({ guardId: guard.id, assignType: 'Regular', siteId, shift, startDate: start || today(), reliefReason: '', replacesId: '', endDate: '', availability: '', notes: 'Imported' });
+      db.deployment.push(rec); logDep('Assigned', rec);
+    }
+  },
+  supervisors: {
+    who: () => isAdm(),
+    cols: ['Salutation', 'Full name', 'ID No', 'M/No', 'Phone', 'Email', 'Temporary password', 'Start date'],
+    row(g) {
+      const o = { salutation: impPick(g('Salutation').replace(/\.$/, ''), SALUTES.map(x => x), '') || SALUTES.find(x => impNorm(x) === impNorm(g('Salutation'))) || '', name: g('Full name'), idno: g('ID No'), mno: g('M/No'), phone: g('Phone'), email: impLow(g('Email')), startDate: impDate(g('Start date')), designation: 'Area Supervisor' };
+      const pass = g('Temporary password');
+      if (!o.name || !o.idno || !o.email) return 'Name, ID No or email missing';
+      if (pass.length < 6) return 'Temporary password needs at least 6 characters';
+      if (!o.startDate) return 'Start date missing or not understood';
+      if (emailTaken(o.email) || db.staff.some(s => s.idno === o.idno)) return 'Email or ID No already registered';
+      db.staff.push(impStamp(Object.assign(o, { deptId: '', pass, status: 'Active', mustChange: true })));
+    }
+  },
+  attendance: {
+    who: () => isAdm(),
+    cols: ['Date', 'Security Officer number', 'Site', 'Round 1', 'Round 2', 'Off days', 'Status'],
+    row(g) {
+      const date = impDate(g('Date')), guard = impGuard(g('Security Officer number'));
+      if (!date) return 'Date missing or not understood';
+      if (!guard) return 'Officer number not found (import deployment first)';
+      const status = impPick(g('Status'), ['Present', 'Late', 'Absent', 'Off duty'], 'Present'); if (!status) return 'Status must be Present, Late, Absent or Off duty';
+      if (db.attendance.some(a => a.guardId === guard.id && a.date === date)) return 'Already recorded for that day';
+      const siteId = impSite(g('Site')) || guard.siteId || ''; if (!siteId) return 'Site missing';
+      db.attendance.push(impStamp({ date, guardId: guard.id, siteId, timeIn: impTime(g('Round 1')), timeOut: impTime(g('Round 2')), offDays: g('Off days'), status }));
+    }
+  },
+  hrContracts: {
+    who: () => isAdm(),
+    cols: ['Security Officer number', 'Contract start date', 'Contract end date', 'Extended to'],
+    row(g) {
+      const guard = impGuard(g('Security Officer number')); if (!guard) return 'Officer number not found (import deployment first)';
+      const s = impDate(g('Contract start date')), e = impDate(g('Contract end date')), x = impDate(g('Extended to'));
+      if (!s || !e || x === null) return 'Date missing or not understood';
+      if (e < s || (x && x < e)) return 'Dates are in the wrong order';
+      Object.assign(guard, { cStart: s, cEnd: e, cExt: x, updated: new Date().toISOString() });
+    }
+  },
+  leave: {
+    who: () => isAdm() || isHR(),
+    cols: ['Security Officer No or M/No', 'Leave type', 'Start date', 'End date'],
+    row(g) {
+      const p = findPerson(g('Security Officer No or M/No')); if (!p || p.resigned) return 'Person not found or resigned';
+      const type = impPick(g('Leave type'), LEAVE_TYPES, null), start = impDate(g('Start date')), end = impDate(g('End date'));
+      if (!type) return 'Leave type must be one of: ' + LEAVE_TYPES.join(', ');
+      if (!start || !end || end < start) return 'Check the leave dates';
+      if (db.leaves.some(l => l.kind === p.kind && l.refId === p.refId && !(end < l.start || start > l.end))) return 'Already has leave in that period';
+      db.leaves.push(impStamp({ type, kind: p.kind, refId: p.refId, name: p.name, number: p.number, idno: p.idno, phone: p.phone, site: p.site, designation: p.designation, email: p.email || '', start, end }));
+    }
+  }
+};
+function addImportBar(k) {
+  if (!IMP[k] || !user || !IMP[k].who()) return;
+  $('#page .back-bar').insertAdjacentHTML('afterend', `<div class="back-bar no-print"><button type="button" class="btn primary" data-imp="pick">⇪ Import from Excel</button><button type="button" class="btn" data-imp="template">Download template</button><input type="file" id="impFile" accept=".xlsx,.csv,.txt" hidden></div>`);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-imp]'); if (!t || !user || !IMP[state.page]) return;
+  if (t.dataset.imp === 'pick') return $('#impFile').click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + IMP[state.page].cols.join(',') + '\r\n'], { type: 'text/csv' })); a.download = state.page + '-import-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'impFile') return;
+  const file = e.target.files[0], spec = IMP[state.page]; e.target.value = ''; if (!file || !spec || !spec.who()) return;
+  let rows;
+  try {
+    if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
+    rows = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer()) : impCsv(await file.text());
+  } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
+  const head = (rows.shift() || []).map(impNorm), missing = spec.cols.slice(0, 2).filter(c => !head.includes(impNorm(c)));
+  if (missing.length) return alert('The first row must have these column names:\n' + spec.cols.join(', '));
+  /* Try the import on a copy first, so nothing changes unless it is confirmed */
+  const before = JSON.stringify(db), skipped = []; let done = 0;
+  rows.forEach((r, i) => {
+    if (!r.some(x => String(x).trim())) return;
+    const why = spec.row(name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(r[n] || '').trim(); });
+    if (why) skipped.push('Row ' + (i + 2) + ': ' + why); else done++;
+  });
+  const note = skipped.length ? '\n\nSkipped ' + skipped.length + ':\n' + skipped.slice(0, 8).join('\n') + (skipped.length > 8 ? '\n…' : '') : '';
+  if (!done || !confirm('Import ' + done + ' record(s)?' + note)) { db = JSON.parse(before); if (!done) alert('Nothing was imported.' + note); return; }
+  if (!save()) { db = JSON.parse(before); return; }
+  render(); toast(done + ' record(s) imported');
+});
+
 /* Every opened portal gets two buttons: its own dashboard, and the main dashboard */
 const cameFrom = {};
 function addBackButtons(k) {
@@ -2105,7 +2278,7 @@ function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
   $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
-  if (k !== 'overview') addBackButtons(k);
+  if (k !== 'overview') { addBackButtons(k); addImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Crest Security').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
@@ -3338,7 +3511,7 @@ function panelPage() {
   const body = v === 'stmt' ? `<div class="dsh-btns op-tabs ph-sub">${bt('GENERATE FORM', 'data-stact="gen"')}${bt('SAVED FORMS', 'data-stact="saved"', state.phs === 'saved')}</div>` + (state.phs === 'saved' ? stmtSaved() : '')
     : v === 'inv' ? invPage() : v === 'att' ? attPage() : v === 'home' ? '' : `<div class="panel"><h3>${PANEL_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search, PDF and delete.</p></div>`;
   return `<div class="dsh">${dshTop('HEARING PANEL')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
-    `<div class="dsh-btns op-tabs">${keys.map(k => bt(PANEL_T[k], `data-phv="${k}"`, v === k)).join('')}</div>${body}</div>`;
+    `<div class="dsh-btns op-tabs">${keys.map(k => bt(PANEL_T[k], `data-phv="${k}"`, v === k)).join('')}${bt('MINUTES' + (mnCount() ? ' (' + mnCount() + ')' : ''), 'data-page="minutes"')}</div>${body}</div>`;
 }
 /* Invitation to Disciplinary Hearing: Administration fills and approves, HR Manager gives the final approval */
 const INV_TYPES = [['tHear', 'Disciplinary Hearing'], ['tGriev', 'Grievance Hearing'], ['tAppeal', 'Appeal Hearing']];
