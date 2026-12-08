@@ -3899,3 +3899,154 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   setTimeout(check, 4000); setInterval(check, 60000);
 })();
+
+/* ---------- Name picker: small arrow on every Security Officer name field ----------
+   Press the arrow (or start typing) to choose a name from the list. Choosing a name fills the
+   other details of the form (Mobile no, ID no, Designation, Site...) where the form has them.
+   The name can still be typed by hand. */
+(function () {
+  const fire = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true }));
+  const CAT = 'Select or type a name';
+  /* Officers (and optionally management staff) as picker items */
+  function people(withStaff) {
+    const out = [];
+    (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status)).forEach(g => out.push({
+      label: g.name, sub: g.idno || '',
+      p: { name: g.name, no: g.idno || '', idno: g.idno || '', phone: g.phone || '', designation: g.designation || 'Security Officer', site: g.siteId ? nameOf('sites', g.siteId) : '', company: co().name }
+    }));
+    if (withStaff) (db.staff || []).filter(s => s.status !== 'Resigned').forEach(s => out.push({
+      label: fullName(s), sub: (s.mno || '') + ' · Staff',
+      p: { name: fullName(s), no: s.mno || '', idno: s.idno || '', phone: s.phone || '', designation: s.designation || '', site: '', company: co().name }
+    }));
+    return out.sort((a, b) => String(a.label).localeCompare(String(b.label)));
+  }
+  /* Text name fields: form selector, field selector, and what to fill in */
+  const LEAVE = '#lvAppForm,#lvForm2';
+  const RULES = [
+    { f: '#leaveForm', n: '#lvName', staff: 1, set: (c, it) => { c.input.value = it.p.name + ' (' + it.p.no + ')'; fire(c.input, 'input'); } },
+    { f: LEAVE, n: '#lfName', staff: 1, set: (c, it) => { const no = c.form.querySelector('#lfNo'); no.value = it.p.no; fire(no, 'input'); } },
+    { f: LEAVE, n: '[name=rName]', staff: 1, fill: { rDesig: 'designation' } },
+    { f: LEAVE, n: '[name=aName]', staff: 1 },
+    { f: '#lvExtForm', n: '#lvExtName', list: 'lvExtNames' },
+    { f: '#stmtForm', n: '[name=name]', staff: 1, fill: { idno: 'idno', phone: 'phone', occupation: 'designation', employer: 'company' } },
+    { f: '#invForm', n: '[name=name]', staff: 1, fill: { desig: 'designation', loc: 'site' } },
+    { f: '#invForm', n: '[name=wName]', staff: 1, fill: { wDesig: 'designation' } },
+    { f: '#attForm', n: '[name=name]', staff: 1, fill: { desig: 'designation', loc: 'site' } },
+    { f: '#attForm', n: '[name^=pn]', staff: 1, fill: c => ({ ['pd' + c.input.name.slice(2)]: 'designation' }) },
+    { f: '#swForm', n: '[name=name]', staff: 1, fill: { des: 'designation' } },
+    { f: '#opForm', n: '[name=person]', fill: { site: 'site' } }
+  ];
+  let pop = null, cur = null, act = -1;
+  function closePop() { if (pop) { pop.remove(); pop = null; } if (cur) { cur.btn.setAttribute('aria-expanded', 'false'); cur.input.setAttribute('aria-expanded', 'false'); cur = null; } act = -1; }
+  function place() {
+    if (!pop || !cur) return;
+    if (!cur.input.isConnected) return closePop();
+    const r = cur.input.getBoundingClientRect(), vh = window.innerHeight;
+    if (r.bottom < 0 || r.top > vh) return closePop();
+    const below = vh - r.bottom - 8, above = r.top - 8, up = below < 150 && above > below;
+    pop.style.width = Math.max(r.width, 200) + 'px';
+    pop.style.left = Math.max(4, Math.min(r.left, window.innerWidth - pop.offsetWidth - 4)) + 'px';
+    pop.style.maxHeight = Math.max(90, Math.min(260, up ? above : below)) + 'px';
+    if (up) { pop.style.top = 'auto'; pop.style.bottom = (vh - r.top + 2) + 'px'; } else { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + 2) + 'px'; }
+  }
+  function openPop(c, all) {
+    const q = all ? '' : c.input.value.trim().toLowerCase();
+    const list = c.items().filter(it => !q || (it.label + ' ' + it.sub).toLowerCase().includes(q));
+    if (!list.length && !all) return closePop();
+    closePop(); cur = c; c.btn.setAttribute('aria-expanded', 'true'); c.input.setAttribute('aria-expanded', 'true');
+    pop = document.createElement('div'); pop.className = 'ofp-pop'; pop.setAttribute('role', 'listbox'); pop._list = list;
+    pop.innerHTML = list.length ? list.map((it, i) => `<div class="ofp-it" role="option" data-i="${i}"><span>${esc(it.label)}</span><small>${esc(it.sub)}</small></div>`).join('') : '<div class="ofp-none">No Security Officers to list yet. Type the name yourself.</div>';
+    document.body.appendChild(pop); place();
+    const sel = list.findIndex(it => it.label.toLowerCase() === c.input.value.trim().toLowerCase());
+    if (sel >= 0) { setAct(sel); }
+  }
+  function setAct(i) {
+    if (!pop) return; const els = pop.querySelectorAll('.ofp-it'); if (!els.length) return;
+    act = (i + els.length) % els.length; els.forEach((e, k) => e.classList.toggle('on', k === act)); els[act].scrollIntoView({ block: 'nearest' });
+  }
+  function pick(c, it) {
+    closePop(); c.busy = true;
+    try { c.onPick(it); } finally { c.busy = false; }
+    if (c.input.type !== 'hidden' && c.input.isConnected) c.input.focus({ preventScroll: true });
+  }
+  function build(input, extra) {
+    const wrap = document.createElement('span'), btn = document.createElement('button');
+    wrap.className = 'ofp'; btn.type = 'button'; btn.className = 'ofp-btn'; btn.textContent = '\u25BE'; btn.setAttribute('aria-label', 'Show the list of names'); btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false'); input.dataset.ofp = '1';
+    if (input.parentNode) input.parentNode.insertBefore(wrap, extra && extra.before || input);
+    wrap.appendChild(input); wrap.appendChild(btn);
+    const c = { input, btn, busy: false };
+    input._ofp = c; btn._ofp = c; return c;
+  }
+  /* A text field the person may also type into */
+  function textField(input, rule, form) {
+    if (input.type && !['text', 'search', ''].includes(input.type)) return;
+    const c = build(input); c.form = form;
+    if (rule.list) { input.removeAttribute('list'); c.items = () => Array.from(document.querySelectorAll('#' + rule.list + ' option')).map(o => ({ label: o.value, sub: '', p: null })); }
+    else { input.removeAttribute('list'); c.items = () => people(!!rule.staff); }
+    c.onPick = it => {
+      if (rule.set) return rule.set(c, it);
+      input.value = it.label; fire(input, 'input'); fire(input, 'change');
+      const map = typeof rule.fill === 'function' ? rule.fill(c) : rule.fill;
+      if (map && it.p) Object.keys(map).forEach(k => { const el = form.querySelector('[name="' + k + '"]'); if (el) { el.value = it.p[map[k]] || ''; fire(el, 'input'); fire(el, 'change'); } });
+    };
+    if (!input.placeholder) input.placeholder = CAT;
+  }
+  /* A list (select) of Security Officers becomes a field that can be typed into too; the select stays as the real value */
+  function selectField(sel) {
+    const host = sel.parentElement && sel.parentElement.classList.contains('selbox') ? sel.parentElement : sel;
+    const input = document.createElement('input'); input.type = 'text'; input.autocomplete = 'off'; input.placeholder = CAT;
+    host.parentNode.insertBefore(input, host);
+    const c = build(input); c.sel = sel; sel.dataset.ofp = '1'; input.dataset.ofps = '1';
+    input.required = sel.required; sel.required = false; input.disabled = sel.disabled; host.style.display = 'none'; sel.tabIndex = -1;
+    const opts = () => Array.from(sel.options).filter(o => o.value !== '').map(o => ({ label: o.text, sub: '', value: o.value }));
+    const show = () => { const o = sel.options[sel.selectedIndex]; input.value = o && o.value !== '' ? o.text : ''; input.setCustomValidity(''); };
+    c.items = opts; c.show = show;
+    c.set = o => { if (sel.value !== o.value) { sel.value = o.value; fire(sel, 'change'); } input.value = o.label; input.setCustomValidity(''); };
+    c.onPick = it => { c.set(it); fire(input, 'change'); };
+    c.type = () => {
+      const t = input.value.trim().toLowerCase(), m = t ? opts().filter(o => o.label.toLowerCase() === t) : [];
+      if (m.length === 1) return c.set(m[0]);
+      if (sel.value) { sel.value = ''; fire(sel, 'change'); }
+      input.setCustomValidity(t ? 'Choose a name from the list' : '');
+    };
+    show();
+  }
+  function scan() {
+    if (!user) return;
+    RULES.forEach(r => document.querySelectorAll(r.f).forEach(form => form.querySelectorAll(r.n).forEach(inp => { if (!inp.dataset.ofp && !inp.readOnly) textField(inp, r, form); })));
+    document.querySelectorAll('select[name=guardId],select[name=replacesId]').forEach(s => { if (!s.dataset.ofp) selectField(s); });
+    document.querySelectorAll('input[data-ofps]').forEach(i => { const s = i._ofp && i._ofp.sel; if (s && i.disabled !== s.disabled) i.disabled = s.disabled; });
+    if (cur && !cur.input.isConnected) closePop();
+  }
+  let q = 0; const sched = () => { if (!q) q = requestAnimationFrame(() => { q = 0; try { scan(); } catch (e) { console.error(e); } }); };
+  new MutationObserver(sched).observe(document.body, { childList: true, subtree: true }); sched();
+
+  document.addEventListener('click', e => {
+    const it = e.target.closest && e.target.closest('.ofp-it');
+    if (it && pop && cur) { const x = pop._list[+it.dataset.i]; if (x) pick(cur, x); return; }
+    const b = e.target.closest && e.target.closest('.ofp-btn');
+    if (b && b._ofp) { const c = b._ofp; if (c.input.disabled || c.input.readOnly) return; if (cur === c) closePop(); else openPop(c, true); }
+  });
+  document.addEventListener('mousedown', e => {
+    if (!pop) return;
+    if (e.target.closest('.ofp-pop')) { e.preventDefault(); return; }
+    if (!(e.target.closest('.ofp-btn') || e.target === (cur && cur.input))) closePop();
+  }, true);
+  document.addEventListener('input', e => {
+    const c = e.target._ofp; if (!c || c.busy) return;
+    if (c.type) c.type();
+    openPop(c, false);
+  });
+  document.addEventListener('keydown', e => {
+    const c = e.target._ofp; if (!c) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (cur !== c || !pop) openPop(c, true); else setAct(act + 1); }
+    else if (e.key === 'ArrowUp' && pop && cur === c) { e.preventDefault(); setAct(act - 1); }
+    else if (e.key === 'Enter' && pop && cur === c && act >= 0) { e.preventDefault(); const x = pop._list[act]; if (x) pick(c, x); }
+    else if (e.key === 'Escape' && pop) { e.stopPropagation(); closePop(); }
+    else if (e.key === 'Tab') closePop();
+  }, true);
+  document.addEventListener('reset', e => { setTimeout(() => e.target.querySelectorAll && e.target.querySelectorAll('input[data-ofps]').forEach(i => i._ofp && i._ofp.show && i._ofp.show()), 0); });
+  window.addEventListener('resize', place);
+  window.addEventListener('scroll', place, true);
+})();

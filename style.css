@@ -646,3 +646,16 @@ canvas.sig{display:block;width:100%;max-width:320px;height:90px;border:1px dashe
 
 #indForm .ind-title{grid-column:1/-1;margin:0;font-size:14px;letter-spacing:.5px;color:#3f5a82}
 .sup-jd{margin:12px 0}.sup-jd p{margin:6px 0;line-height:1.5}.sup-jd ul{margin:6px 0 6px 20px;padding:0}.sup-jd li{margin:5px 0;line-height:1.5}
+
+/* ---------- Name picker (small arrow beside Security Officer name fields) ---------- */
+.ofp{position:relative;display:block}
+.ofp>input{padding-right:30px}
+.ofp-btn{position:absolute;right:1px;top:1px;bottom:1px;width:28px;border:0;background:transparent;color:var(--muted);font-size:13px;line-height:1;cursor:pointer;padding:0;border-radius:0 2px 2px 0}
+.ofp-btn:hover{color:var(--text);background:#eef1f4}
+.ofp-pop{position:fixed;z-index:200;background:#fff;border:1px solid #cfd7e4;border-radius:3px;box-shadow:0 6px 18px #0003;overflow-y:auto;font-size:13px;font-weight:400}
+.ofp-it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.ofp-it:last-child{border-bottom:0}
+.ofp-it.on,.ofp-it:hover{background:#eaf0f8}
+.ofp-it small{color:var(--muted);white-space:nowrap}
+.ofp-none{padding:10px 12px;color:var(--muted)}
+@media print{.ofp-btn,.ofp-pop{display:none!important}.ofp>input{padding-right:12px}}
