@@ -466,7 +466,7 @@ function settings() {
   return head('settings') + companySection() +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Backup and restore</h2></div><p class="muted">Download every record as one file, or restore from an earlier backup.</p><div class="head-actions" style="margin-top:12px"><button class="btn" data-act="backup">Download backup</button><label class="btn" style="display:inline-block;cursor:pointer">Restore from backup<input type="file" id="restore" accept=".json" hidden></label></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Delete all records</h2></div><p class="muted">Deletes every record of this firm, online. Download a backup first. Departments and management accounts are kept; they are managed by the Super Admin.</p><div class="head-actions" style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete all records</button></div></section>` +
-    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data. Uploaded officer documents and photos are still kept on the device they were added on.</p></section>`;
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data. Officer documents and photos are uploaded to your firm's online storage, so they open on every signed-in device.</p></section>`;
 }
 
 /* ---------- Company profile ---------- */
@@ -2475,7 +2475,45 @@ function gdocDB() {
 const gdocTx = (mode, fn) => gdocDB().then(d => new Promise((res, rej) => { const t = d.transaction('docs', mode), r = fn(t.objectStore('docs')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }));
 const gdocPut = (gid, k, d) => gdocTx('readwrite', st => st.put(d, gid + '|' + k));
 const gdocGet = (gid, k) => gdocTx('readonly', st => st.get(gid + '|' + k));
-const gdocDelAll = gid => gdocTx('readwrite', st => st.delete(IDBKeyRange.bound(gid + '|', gid + '|\uffff'))).catch(() => { });
+const gdocDelAll = gid => {
+  const g = (db.guards || []).find(x => x.id === gid) || (db.staff || []).find(x => x.id === gid);
+  if (g && g.docs) Object.keys(g.docs).forEach(k => gdocRemoteDel(gid, k));
+  return gdocTx('readwrite', st => st.delete(IDBKeyRange.bound(gid + '|', gid + '|\uffff'))).catch(() => { });
+};
+/* Online copy of each document: Firebase Storage at firms/{firmId}/guardDocs/{id}/{key}. The device copy stays as a cache. */
+const gdocPath = (gid, k) => 'firms/' + firmId + '/guardDocs/' + gid + '/' + k;
+function gdocRemoteDel(gid, k) {
+  if (!FB || !FB.storage || !firmId || !navigator.onLine) return;
+  try { FB.deleteObject(FB.sref(FB.storage, gdocPath(gid, k))).catch(() => { }); } catch (e) { }
+}
+async function gdocUpload(g, k, d) {
+  if (!FB || !FB.storage || !firmId) return false;
+  try {
+    await FB.uploadString(FB.sref(FB.storage, gdocPath(g.id, k)), d.data, 'data_url', { contentType: d.type || 'application/octet-stream' });
+    const f = g.docs && g.docs[k]; if (f) { f.path = gdocPath(g.id, k); f.up = true; }
+    return true;
+  } catch (e) { console.error(e); return false; }
+}
+/* Upload every document that is only on this device (older records, or saved while offline) */
+let gdocSyncing = false;
+async function gdocSyncAll() {
+  if (gdocSyncing || !FB || !FB.storage || !firmId || !navigator.onLine || !db) return;
+  gdocSyncing = true; let n = 0, bad = 0;
+  try {
+    for (const g of (db.guards || []).concat(db.staff || [])) {
+      if (!g || !g.docs) continue;
+      for (const k of Object.keys(g.docs)) {
+        const f = g.docs[k]; if (!f || f.up) continue;
+        let d = null; try { d = await gdocGet(g.id, k); } catch (e) { }
+        if (!d || !d.data) continue; /* not on this device; another device will upload it */
+        if (await gdocUpload(g, k, d)) { n++; save(); } else bad++;
+      }
+    }
+  } finally { gdocSyncing = false; }
+  if (n) toast(n + ' document' + (n === 1 ? '' : 's') + ' uploaded online');
+  else if (bad) toast('Some documents could not be uploaded yet. Will retry.');
+}
+window.addEventListener('online', () => setTimeout(gdocSyncAll, 1500));
 function gdocThumb(data) {
   return new Promise(res => {
     const im = new Image(); im.onerror = () => res('');
@@ -2491,10 +2529,10 @@ function gdocThumb(data) {
 function persistGuardDocs(g, docs) {
   const keys = Object.keys(docs || {}); if (!keys.length) return Promise.resolve(true);
   g.docs = g.docs || {};
-  return Promise.all(keys.map(k => gdocPut(g.id, k, docs[k]).then(() => { g.docs[k] = { name: docs[k].name, type: docs[k].type, size: docs[k].size, at: docs[k].at }; })))
+  return Promise.all(keys.map(k => gdocPut(g.id, k, docs[k]).catch(() => { }).then(() => { g.docs[k] = { name: docs[k].name, type: docs[k].type, size: docs[k].size, at: docs[k].at }; return gdocUpload(g, k, docs[k]); })))
     .then(() => { const p = docs.photo1 || (!g.photo && docs.photo2); return p ? gdocThumb(p.data).then(t => { if (t) g.photo = t; }) : 0; })
-    .then(() => { save(); return true; })
-    .catch(() => { toast('Some documents could not be stored on this device'); return false; });
+    .then(res => { save(); if (res && res.some(ok => !ok)) toast('Saved on this device. It will upload online when the connection is back.'); return true; })
+    .catch(() => { toast('Some documents could not be saved'); return false; });
 }
 /* Older records: build the round profile picture from a stored passport photo if it is missing */
 function gdocEnsurePhoto(g) {
@@ -2515,12 +2553,19 @@ function gdocsFormHtml() {
 }
 async function openGuardDoc(gid, key, dl) {
   try {
-    const d = await gdocGet(gid, key); if (!d) return toast('That file is not stored on this device');
+    const d = await gdocGet(gid, key).catch(() => null);
+    if (!d) { /* not on this device: open the online copy */
+      const g = db.guards.find(x => x.id === gid) || db.staff.find(x => x.id === gid), f = g && g.docs && g.docs[key];
+      if (!f || !f.up || !FB || !FB.storage) return toast(f ? 'That file has not finished uploading from the device that added it' : 'That file is not uploaded');
+      const url = await FB.getDownloadURL(FB.sref(FB.storage, f.path || gdocPath(gid, key)));
+      if (!window.open(url, '_blank')) toast('Your browser blocked the new tab. Try again.');
+      return;
+    }
     const u = URL.createObjectURL(dataBlob(d.data));
     if (dl) { const a = document.createElement('a'); a.href = u; a.download = d.name || key; document.body.appendChild(a); a.click(); a.remove(); }
     else if (!window.open(u, '_blank')) toast('Your browser blocked the new tab. Use Download instead.');
     setTimeout(() => URL.revokeObjectURL(u), 60000);
-  } catch (x) { toast('Could not open the file'); }
+  } catch (x) { console.error(x); toast(navigator.onLine ? 'Could not open the file' : 'You are offline. Connect to open this file.'); }
 }
 function gdocsCard(g) {
   const docs = g.docs || {}, n = GDOCS.filter(d => docs[d.k]).length, ed = can('edit');
@@ -4285,7 +4330,7 @@ async function enterInner(fu) {
   }
 }
 async function startFirm(fu, u, fd) {
-  await loadFirm(u.firmId);
+  await loadFirm(u.firmId); setTimeout(gdocSyncAll, 3000);
   if (!db.company || !db.company.name) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
   signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, staffId: fu.uid, firmId: u.firmId });
 }

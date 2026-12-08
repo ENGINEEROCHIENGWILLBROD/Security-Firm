@@ -1,0 +1,26 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSuper() {
+      return request.auth != null && request.auth.uid == 'nYvEvAudgpdz8Qku0Qk4qwhNxdE2';
+    }
+    // A signed-in, active person who belongs to the firm, whose firm is Active
+    function isMember(firmId) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.firmId == firmId
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'Active'
+        && firestore.get(/databases/(default)/documents/firms/$(firmId)).data.status == 'Active';
+    }
+
+    // Officer documents and photos: one folder per firm, never visible to other firms
+    match /firms/{firmId}/{allPaths=**} {
+      allow read: if isSuper() || isMember(firmId);
+      allow create, update: if (isSuper() || isMember(firmId)) && request.resource.size < 5 * 1024 * 1024;
+      allow delete: if isSuper() || isMember(firmId);
+    }
+
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

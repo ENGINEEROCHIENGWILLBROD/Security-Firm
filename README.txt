@@ -181,3 +181,11 @@ SESSIONS, TRAINEE DATES AND PERIOD SEARCH (v17)
 - Trainees list (all trainees): a "Search by training session period" bar on top. Choose From and To dates and press Search: only
   trainees whose session overlaps that period are listed, with the matching sessions shown. Clear shows everyone again.
 - Every date field in the app now opens the digital calendar (month and year drop-downs, Today, Clear).
+
+
+OFFICER DOCUMENTS (FIREBASE STORAGE)
+- Officer documents and passport photos upload to Firebase Storage at firms/{firmId}/guardDocs/{officer}/{document}, so every
+  signed-in device can open them. storage.rules keeps each firm's folder private (publish it in Firebase Console > Storage > Rules).
+- A copy stays on the device that added the file. Files added earlier (or while offline) upload automatically the next time
+  that device signs in online. Documents that exist only on another device show a message until that device uploads them.
+- Deleting an officer also deletes that officer's online documents.
