@@ -10,61 +10,125 @@ h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 14px}p{color:var(--muted
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .stat{background:#f6f8fa;border:1px solid var(--line);padding:14px;border-radius:7px}.stat b{font-size:25px;display:block;margin:8px 0}
 label{display:grid;gap:6px;font-weight:bold;margin:10px 0}input,select{padding:10px;border:1px solid #c6d0dc;border-radius:5px;width:100%;font:inherit}
+input[type=checkbox]{width:auto}
 button,.btn{border:1px solid #bfc9d5;background:#fff;border-radius:5px;padding:9px 13px;cursor:pointer;font-weight:bold;color:#26364b}
 button.primary{background:var(--red);border-color:var(--red);color:white}button.danger{color:#a51f2d}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hidden{display:none!important}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{background:#f3f5f7}
+.rowacts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.rowacts select{width:auto;padding:7px}td button{padding:7px 11px}
 .note{background:#fff6df;border:1px solid #ecd89e;padding:12px;border-radius:6px;color:#614b13}
-.rowacts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.rowacts select{width:auto;padding:7px}td button{padding:7px 11px}.badge.suspended{background:#fbe5e7;color:#a51f2d}.badge.pending{background:#fff6df;color:#614b13}.badge{font-size:11px;padding:4px 7px;background:#e6f3ec;color:#17613e;border-radius:12px}
+.badge{font-size:11px;padding:4px 7px;background:#e6f3ec;color:#17613e;border-radius:12px}
+.badge.suspended{background:#fbe5e7;color:#a51f2d}.badge.pending{background:#fff6df;color:#614b13}
 nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
-#message{margin:10px 0;color:#17613e;font-weight:bold}.portal{border:1px solid var(--line);padding:14px;border-radius:7px}
+#message{margin:10px 0;color:#17613e;font-weight:bold}#message.err{color:#a51f2d}.portal{border:1px solid var(--line);padding:14px;border-radius:7px}
 @media(max-width:600px){header{padding:15px}td,th{font-size:12px;padding:7px}}
 </style></head><body>
-<header><div><h1>CREST SECURITY — SUPER ADMIN</h1><small>Phase 1 · Local development workspace</small></div><button id="logout" class="hidden">Sign out</button></header>
+<header><div><h1>CREST SECURITY — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
-<div class="note"><b>Development notice:</b> This first phase stores its data in this browser on this device. It is not yet a secure production master account, does not synchronize across devices, and does not provide remote computer access. Connect a server-side identity and database before using real company or officer data.</div>
-<section id="setup" class="panel hidden"><h2>Create your first Super Admin account</h2><p>This setup can only be completed once in this browser. Use a unique password and keep it private.</p>
-<form id="setupForm"><label>Your name<input name="name" required maxlength="80"></label><label>Super Admin email<input name="email" type="email" required></label><label>Create password (at least 12 characters)<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><label>Confirm password<input name="confirm" type="password" minlength="12" required autocomplete="new-password"></label><button class="primary">Create local Super Admin</button></form></section>
-<section id="login" class="panel hidden"><h2>Super Admin sign in</h2><form id="loginForm"><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label><button class="primary">Sign in</button></form></section>
+<div id="loading" class="panel"><p>Connecting…</p></div>
+<section id="login" class="panel hidden"><h2>Super Admin sign in</h2><form id="loginForm"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">Sign in</button></form><p>Only the Super Admin account created in the Firebase console can use this app.</p></section>
 <div id="workspace" class="hidden">
-<section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2 id="welcome">Master Control Centre</h2><p>Manage firms, departments and isolated portal update workflows.</p></div><span class="badge">LOCAL MODE</span></div>
+<section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms, departments and portal update requests. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
 <div class="grid"><div class="stat">Registered firms<b id="firmCount">0</b></div><div class="stat">Departments<b id="deptCount">0</b></div><div class="stat">Portals tracked<b>4</b></div></div></section>
 <nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="portals">Portal management</button><button class="tab" data-tab="audit">Activity log</button></nav>
 <section id="firms" class="panel tabpage"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div></section>
 <section id="departments" class="panel tabpage hidden"><h2>Create department</h2><form id="deptForm" class="grid"><label>Department name<input name="name" required></label><label>Security firm<select name="firm" id="firmSelect" required></select></label><label>Department manager (optional)<input name="manager"></label><div class="actions"><button class="primary">Add department</button></div></form><h2 style="margin-top:22px">Departments</h2><div id="deptTable"></div></section>
-<section id="portals" class="panel tabpage hidden"><h2>Independent portal management</h2><p>Prepare and preview a proposed update. Publishing is represented as a local workflow only until a real deployment pipeline is connected.</p><div class="grid" id="portalCards"></div></section>
-<section id="audit" class="panel tabpage hidden"><h2>Local activity log</h2><div id="auditTable"></div></section>
+<section id="portals" class="panel tabpage hidden"><h2>Portal management</h2><p>Prepare an update request, preview it, then approve or reject it. Approval is recorded online. Releasing new code to a portal is still done through GitHub.</p><div class="grid" id="portalCards"></div></section>
+<section id="audit" class="panel tabpage hidden"><h2>Activity log</h2><div id="auditTable"></div></section>
 </div><div id="message" role="status"></div></main>
-<script>
-const KEY='crest_superadmin_phase1_v1';
-const PORTALS=['Administration','HR Manager','Security Operations','Finance'];
-let data=load(),session=false;
-function load(){try{return JSON.parse(localStorage.getItem(KEY))||{admin:null,firms:[],departments:[],portals:{},audit:[]}}catch(e){return {admin:null,firms:[],departments:[],portals:{},audit:[]}}}
-function save(){localStorage.setItem(KEY,JSON.stringify(data))}
-function msg(t){document.getElementById('message').textContent=t}
-function show(id,on=true){document.getElementById(id).classList.toggle('hidden',!on)}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function log(action,detail){data.audit.unshift({time:new Date().toLocaleString(),action,detail});data.audit=data.audit.slice(0,100);save()}
-async function hash(password,salt){const enc=new TextEncoder();const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:250000,hash:'SHA-256'},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-function refresh(){document.getElementById('firmCount').textContent=data.firms.length;document.getElementById('deptCount').textContent=data.departments.length;
-document.getElementById('firmSelect').innerHTML=data.firms.map((f,i)=>`<option value="${i}">${esc(f.name)}</option>`).join('')||'<option value="">Register a firm first</option>';
-document.getElementById('firmTable').innerHTML=data.firms.length?`<table><tr><th>Firm</th><th>Reference</th><th>Email</th><th>Status</th><th>Action</th></tr>${data.firms.map((f,i)=>`<tr><td>${esc(f.name)}</td><td>${esc(f.ref)}</td><td>${esc(f.email)}</td><td><span class="badge ${esc(f.status).toLowerCase()}">${esc(f.status)}</span></td><td><div class="rowacts"><select aria-label="Change status" onchange="setFirmStatus(${i},this.value)">${['Pending','Active','Suspended'].map(x=>`<option ${x===f.status?'selected':''}>${x}</option>`).join('')}</select><button class="danger" onclick="removeFirm(${i})">Remove</button></div></td></tr>`).join('')}</table>`:'<p>No firms registered yet.</p>';
-document.getElementById('deptTable').innerHTML=data.departments.length?`<table><tr><th>Department</th><th>Firm</th><th>Manager</th><th>Action</th></tr>${data.departments.map((d,i)=>`<tr><td>${esc(d.name)}</td><td>${esc(data.firms[d.firm]?.name||'Unknown')}</td><td>${esc(d.manager)}</td><td><button class="danger" onclick="removeDept(${i})">Remove</button></td></tr>`).join('')}</table>`:'<p>No departments created yet.</p>';
-document.getElementById('portalCards').innerHTML=PORTALS.map(name=>{let p=data.portals[name]||{version:'1.0',status:'Ready',permission:false,draft:''};return `<article class="portal"><h3>${name}</h3><p>Current version: ${esc(p.version)} · ${esc(p.status)}</p><label><input type="checkbox" ${p.permission?'checked':''} onchange="permission('${name}',this.checked)"> Allow assigned manager/developer to prepare update requests</label><label>Proposed change<input id="draft-${name}" value="${esc(p.draft||'')}" placeholder="Describe the proposed change"></label><div class="actions"><button onclick="preview('${name}')">Demo / Preview</button><button onclick="requestUpdate('${name}')">Submit for approval</button></div>${p.status==='Awaiting Super Admin approval'?`<div class="actions"><button class="primary" onclick="approveUpdate('${name}')">Approve &amp; publish</button><button class="danger" onclick="rejectUpdate('${name}')">Reject</button></div>`:''}</article>`}).join('');
-document.getElementById('auditTable').innerHTML=data.audit.length?`<table><tr><th>Time</th><th>Action</th><th>Details</th></tr>${data.audit.map(a=>`<tr><td>${esc(a.time)}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td></tr>`).join('')}</table>`:'<p>No activity recorded.</p>'}
-document.getElementById('setupForm').addEventListener('submit',async e=>{e.preventDefault();if(data.admin)return;let f=new FormData(e.target),pw=f.get('password');if(pw!==f.get('confirm'))return msg('Passwords do not match.');if(pw.length<12)return msg('Use at least 12 characters.');let salt=crypto.randomUUID();data.admin={name:f.get('name').trim(),email:f.get('email').trim().toLowerCase(),salt,hash:await hash(pw,salt)};log('Initial setup','Created local Super Admin account');save();show('setup',false);show('login');msg('Account created. Sign in to continue.')});
-document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();let f=new FormData(e.target),a=data.admin;if(a&&f.get('email').trim().toLowerCase()===a.email&&await hash(f.get('password'),a.salt)===a.hash){session=true;show('login',false);show('workspace');show('logout');document.getElementById('welcome').textContent='Welcome, '+a.name;log('Sign in','Super Admin signed in');refresh();msg('Signed in locally.')}else msg('Email or password is incorrect.')});
-document.getElementById('firmForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);data.firms.push({name:f.get('name').trim(),ref:f.get('ref').trim(),email:f.get('email').trim(),status:f.get('status')});log('Firm registered',f.get('name'));save();e.target.reset();refresh();msg('Firm added locally.')});
-document.getElementById('deptForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);if(!data.firms.length)return msg('Register a firm first.');data.departments.push({name:f.get('name').trim(),firm:Number(f.get('firm')),manager:f.get('manager').trim()});log('Department created',f.get('name'));save();e.target.reset();refresh();msg('Department added locally.')});
-window.removeFirm=i=>{if(!confirm('Remove this local firm record?'))return;let n=data.firms[i].name;data.firms.splice(i,1);data.departments=data.departments.filter(d=>d.firm!==i).map(d=>({...d,firm:d.firm>i?d.firm-1:d.firm}));log('Firm removed',n);save();refresh()};
-window.setFirmStatus=(i,v)=>{data.firms[i].status=v;log('Firm status changed',data.firms[i].name+' -> '+v);save();refresh();msg(data.firms[i].name+' is now '+v+'.')};
-window.removeDept=i=>{if(!confirm('Remove this department?'))return;let n=data.departments[i].name;data.departments.splice(i,1);log('Department removed',n);save();refresh();msg('Department removed.')};
-window.approveUpdate=n=>{let p=data.portals[n];if(!p)return;let [a,b]=String(p.version||'1.0').split('.').map(Number);p.version=a+'.'+((b||0)+1);p.status='Published (local record)';log('Update approved',n+' -> v'+p.version+': '+p.draft);p.draft='';save();refresh();msg(n+' update approved and recorded as v'+p.version+'.')};
-window.rejectUpdate=n=>{let p=data.portals[n];if(!p)return;log('Update rejected',n+': '+p.draft);p.status='Ready';p.draft='';save();refresh();msg(n+' update rejected.')};
-window.permission=(n,v)=>{data.portals[n]??={version:'1.0',status:'Ready',draft:''};data.portals[n].permission=v;log('Portal preparation permission',n+': '+(v?'enabled':'disabled'));save();refresh()};
-window.preview=n=>{let v=document.getElementById('draft-'+n).value;alert('PREVIEW — '+n+'\n\nCurrent portal version: '+(data.portals[n]?.version||'1.0')+'\nProposed change:\n'+(v||'No change description entered')+'\n\nThis is a workflow preview, not a live copy of the portal.');};
-window.requestUpdate=n=>{let v=document.getElementById('draft-'+n).value.trim();if(!v)return msg('Describe the proposed change first.');data.portals[n]??={version:'1.0',status:'Ready',permission:false};data.portals[n].draft=v;data.portals[n].status='Awaiting Super Admin approval';log('Update submitted',n+': '+v);save();refresh();msg(n+' update submitted for your approval. No portal has been changed.')};
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tabpage').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab))}));
-document.getElementById('logout').addEventListener('click',()=>{session=false;show('workspace',false);show('logout',false);show('login');document.getElementById('loginForm').reset();msg('Signed out.')});
-if(data.admin)show('login');else show('setup');
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAfZuKRG5W_ptbVsPnVhLatAw-05XdBtS4",
+  authDomain: "crest-security-system.firebaseapp.com",
+  projectId: "crest-security-system",
+  storageBucket: "crest-security-system.firebasestorage.app",
+  messagingSenderId: "1042351953985",
+  appId: "1:1042351953985:web:8a5138de2a96484ccdcec0"
+};
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const PORTALS = ['Administration','HR Manager','Security Operations','Finance'];
+let firms = [], depts = [], portals = {}, audit = [], unsubs = [], me = null;
+
+const $ = id => document.getElementById(id);
+const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function msg(t, bad) { const m = $('message'); m.textContent = t; m.classList.toggle('err', !!bad); }
+function fail(e) { console.error(e); msg(e && e.code === 'permission-denied' ? 'Not allowed: this account has no access.' : 'Something went wrong: ' + ((e && e.message) || e), true); }
+async function log(action, detail) { try { await addDoc(collection(db, 'audit'), { time: serverTimestamp(), action, detail: String(detail || ''), by: me ? me.email : '' }); } catch (e) { console.error(e); } }
+const fmtTime = t => t && t.toDate ? t.toDate().toLocaleString() : '…';
+
+function render() {
+  $('firmCount').textContent = firms.length; $('deptCount').textContent = depts.length;
+  const sel = $('firmSelect'), keep = sel.value;
+  sel.innerHTML = firms.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('') || '<option value="">Register a firm first</option>';
+  if (keep && firms.some(f => f.id === keep)) sel.value = keep;
+  $('firmTable').innerHTML = firms.length ? `<table><tr><th>Firm</th><th>Reference</th><th>Email</th><th>Status</th><th>Action</th></tr>${firms.map(f => `<tr><td>${esc(f.name)}</td><td>${esc(f.ref)}</td><td>${esc(f.email)}</td><td><span class="badge ${esc(String(f.status).toLowerCase())}">${esc(f.status)}</span></td><td><div class="rowacts"><select aria-label="Change status" onchange="setFirmStatus('${esc(f.id)}',this.value)">${['Pending','Active','Suspended'].map(x => `<option ${x === f.status ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="danger" onclick="removeFirm('${esc(f.id)}')">Remove</button></div></td></tr>`).join('')}</table>` : '<p>No firms registered yet.</p>';
+  $('deptTable').innerHTML = depts.length ? `<table><tr><th>Department</th><th>Firm</th><th>Manager</th><th>Action</th></tr>${depts.map(d => `<tr><td>${esc(d.name)}</td><td>${esc((firms.find(f => f.id === d.firmId) || {}).name || 'Unknown')}</td><td>${esc(d.manager)}</td><td><button class="danger" onclick="removeDept('${esc(d.id)}')">Remove</button></td></tr>`).join('')}</table>` : '<p>No departments created yet.</p>';
+  const typed = {}; PORTALS.forEach((n, i) => { const el = $('draft-' + i); if (el) typed[i] = el.value; });
+  $('portalCards').innerHTML = PORTALS.map((name, i) => {
+    const p = Object.assign({ version: '1.0', status: 'Ready', permission: false, draft: '' }, portals[name] || {});
+    const val = typed[i] !== undefined && typed[i] !== '' ? typed[i] : (p.draft || '');
+    return `<article class="portal"><h3>${esc(name)}</h3><p>Current version: ${esc(p.version)} · ${esc(p.status)}</p><label><span><input type="checkbox" ${p.permission ? 'checked' : ''} onchange="permission(${i},this.checked)"> Allow assigned manager/developer to prepare update requests</span></label><label>Proposed change<input id="draft-${i}" value="${esc(val)}" placeholder="Describe the proposed change"></label><div class="actions"><button onclick="preview(${i})">Demo / Preview</button><button onclick="requestUpdate(${i})">Submit for approval</button></div>${p.status === 'Awaiting Super Admin approval' ? `<div class="actions"><button class="primary" onclick="approveUpdate(${i})">Approve &amp; publish</button><button class="danger" onclick="rejectUpdate(${i})">Reject</button></div>` : ''}</article>`;
+  }).join('');
+  $('auditTable').innerHTML = audit.length ? `<table><tr><th>Time</th><th>Action</th><th>Details</th><th>By</th></tr>${audit.map(a => `<tr><td>${esc(fmtTime(a.time))}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${esc(a.by)}</td></tr>`).join('')}</table>` : '<p>No activity recorded.</p>';
+}
+
+function start() {
+  const onErr = e => { fail(e); if (e && e.code === 'permission-denied') { stop(); signOut(auth); } };
+  unsubs = [
+    onSnapshot(query(collection(db, 'firms'), orderBy('createdAt')), s => { firms = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
+    onSnapshot(query(collection(db, 'departments'), orderBy('createdAt')), s => { depts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
+    onSnapshot(collection(db, 'portals'), s => { portals = {}; s.docs.forEach(d => portals[d.id] = d.data()); render(); }, onErr),
+    onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(100)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr)
+  ];
+}
+function stop() { unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; portals = {}; audit = []; }
+
+onAuthStateChanged(auth, user => {
+  show('loading', false); me = user;
+  if (user) { show('login', false); show('workspace'); show('logout'); $('who').textContent = user.email; stop(); start(); render(); }
+  else { stop(); show('workspace', false); show('logout', false); $('who').textContent = ''; show('login'); }
+});
+
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); const f = new FormData(e.target);
+  try { await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password')); e.target.reset(); msg('Signed in.'); }
+  catch (err) { msg(err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' ? 'Email or password is incorrect.' : err.code === 'auth/network-request-failed' ? 'No internet connection. Please connect and try again.' : err.code === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes and try again.' : 'Sign in failed: ' + (err.code || err.message), true); }
+});
+$('logout').addEventListener('click', async () => { await signOut(auth); msg('Signed out.'); });
+
+$('firmForm').addEventListener('submit', async e => {
+  e.preventDefault(); const f = new FormData(e.target), name = f.get('name').trim();
+  try { await addDoc(collection(db, 'firms'), { name, ref: f.get('ref').trim(), email: f.get('email').trim(), status: f.get('status'), createdAt: serverTimestamp() }); await log('Firm registered', name); e.target.reset(); msg('Firm added.'); } catch (err) { fail(err); }
+});
+$('deptForm').addEventListener('submit', async e => {
+  e.preventDefault(); const f = new FormData(e.target);
+  if (!firms.length || !f.get('firm')) return msg('Register a firm first.', true);
+  const name = f.get('name').trim();
+  try { await addDoc(collection(db, 'departments'), { name, firmId: f.get('firm'), manager: f.get('manager').trim(), createdAt: serverTimestamp() }); await log('Department created', name); e.target.reset(); msg('Department added.'); } catch (err) { fail(err); }
+});
+
+window.setFirmStatus = async (id, v) => { const fm = firms.find(x => x.id === id); try { await updateDoc(doc(db, 'firms', id), { status: v }); await log('Firm status changed', (fm ? fm.name : id) + ' -> ' + v); msg((fm ? fm.name : 'Firm') + ' is now ' + v + '.'); } catch (e) { fail(e); } };
+window.removeFirm = async id => {
+  const fm = firms.find(x => x.id === id); if (!fm || !confirm('Remove "' + fm.name + '" and its departments?')) return;
+  try { const b = writeBatch(db); depts.filter(d => d.firmId === id).forEach(d => b.delete(doc(db, 'departments', d.id))); b.delete(doc(db, 'firms', id)); await b.commit(); await log('Firm removed', fm.name); msg('Firm removed.'); } catch (e) { fail(e); }
+};
+window.removeDept = async id => { const d = depts.find(x => x.id === id); if (!d || !confirm('Remove department "' + d.name + '"?')) return; try { await deleteDoc(doc(db, 'departments', id)); await log('Department removed', d.name); msg('Department removed.'); } catch (e) { fail(e); } };
+async function savePortal(name, patch) { await setDoc(doc(db, 'portals', name), patch, { merge: true }); }
+window.permission = async (i, v) => { const n = PORTALS[i]; try { await savePortal(n, { permission: v }); await log('Portal preparation permission', n + ': ' + (v ? 'enabled' : 'disabled')); } catch (e) { fail(e); } };
+window.preview = i => { const n = PORTALS[i], v = $('draft-' + i).value; alert('PREVIEW — ' + n + '\n\nCurrent portal version: ' + ((portals[n] || {}).version || '1.0') + '\nProposed change:\n' + (v || 'No change description entered') + '\n\nThis is a workflow preview, not a live copy of the portal.'); };
+window.requestUpdate = async i => {
+  const n = PORTALS[i], v = $('draft-' + i).value.trim(); if (!v) return msg('Describe the proposed change first.', true);
+  try { await savePortal(n, { draft: v, status: 'Awaiting Super Admin approval' }); await log('Update submitted', n + ': ' + v); msg(n + ' update submitted for approval. No portal has been changed.'); } catch (e) { fail(e); }
+};
+window.approveUpdate = async i => {
+  const n = PORTALS[i], p = Object.assign({ version: '1.0', draft: '' }, portals[n] || {}), parts = String(p.version).split('.').map(Number), nv = (parts[0] || 1) + '.' + ((parts[1] || 0) + 1);
+  try { await savePortal(n, { version: nv, status: 'Approved v' + nv, draft: '', lastApproved: p.draft, approvedAt: serverTimestamp() }); await log('Update approved', n + ' -> v' + nv + ': ' + p.draft); msg(n + ' update approved as v' + nv + '.'); } catch (e) { fail(e); }
+};
+window.rejectUpdate = async i => { const n = PORTALS[i], p = portals[n] || {}; try { await savePortal(n, { status: 'Ready', draft: '' }); await log('Update rejected', n + ': ' + (p.draft || '')); msg(n + ' update rejected.'); } catch (e) { fail(e); } };
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
 </script></body></html>
