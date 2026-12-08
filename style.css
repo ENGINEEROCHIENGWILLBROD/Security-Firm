@@ -687,3 +687,5 @@ body.pd-open{overflow:hidden}
 button.clr-pick{cursor:pointer;text-align:left;font:inherit;color:inherit}
 button.clr-pick:hover,button.clr-pick:focus{background:#dfe8df;outline:2px solid #6f8f6f}
 #clInfo{display:flex;flex-direction:column;align-items:flex-start}
+.back-bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.back-bar .dsh-btn{flex:none;max-width:none}

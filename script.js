@@ -2024,15 +2024,34 @@ function trReports() {
     `<div class="grid2">${box('Competency levels', tally(db.trSkills, x => x.level))}${box('Security Officers trained by programme', tally(db.trAttendance.filter(a => a.status !== 'Absent'), a => nameOf('trProgrammes', a.programmeId)))}</div>`;
 }
 
+/* Every opened portal gets two buttons: its own dashboard, and the main dashboard */
+const cameFrom = {};
+function addBackButtons(k) {
+  document.querySelectorAll('#page [data-page="overview"], #page button.btn[data-dpa="dash"], #page [data-lv="home"], #page [data-csv="home"], #page [data-tact="back"]').forEach(x => {
+    if (x.closest('.menu-wrap')) return;
+    const row = x.parentElement; x.remove();
+    if (row.matches('.dsh-backrow, .lv-nav') && !row.children.length) row.remove();
+  });
+  const dsh = $('#page .dsh'), cls = dsh ? 'dsh-btn' : 'btn';
+  const html = `<button type="button" class="${cls}" data-pdash="1">← Back to dashboard</button><button type="button" class="${cls}" data-page="overview">⌂ Back to main dashboard</button>`;
+  const dp = $('#page .dp-bar');
+  if (dp) return dp.insertAdjacentHTML('beforeend', html);
+  const bar = `<div class="back-bar no-print">${html}</div>`, top = $('#page .dsh > .dsh-top');
+  if (top) top.insertAdjacentHTML('afterend', bar); else (dsh || $('#page')).insertAdjacentHTML('afterbegin', bar);
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-pdash]')) return;
+  Object.assign(state, { mv: 'home', notice: null, lv: 'home', lfEdit: null, cv: 'home', cfo: null, cAdd: false, tpAdd: false, opv: '', opAdd: false, sw: null, cSess: '', shv: '', phv: '', phs: '', stmtAdd: false, ivAdd: false, atAdd: false, cofAdd: false, supJd: false, soJd: false });
+  const parent = cameFrom[state.page];
+  if (parent && allowed(parent)) location.hash = parent; else { render(); window.scrollTo(0, 0); }
+});
+
 /* ---------- Render and routing ---------- */
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
   $('#page').innerHTML = k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
-  if (k !== 'overview' && !$('#page [data-page="overview"]')) {
-    const bk = '<button class="btn" data-page="overview">Back to dashboard</button>', ha = $('#page .head-actions');
-    if (ha) ha.insertAdjacentHTML('afterbegin', bk); else $('#page').insertAdjacentHTML('afterbegin', `<div class="head-actions" style="justify-content:flex-end;margin-bottom:10px">${bk}</div>`);
-  }
+  if (k !== 'overview') addBackButtons(k);
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Crest Security').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
@@ -2209,7 +2228,7 @@ function del(k, id) {
 /* ---------- Events ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
-  if (b.dataset.page) { closeMenu(); if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
+  if (b.dataset.page) { closeMenu(); const to = b.dataset.page; if (to !== state.page) { if (state.page !== 'overview' && to !== 'overview' && b.closest('#page') && !b.closest('.menu-wrap')) cameFrom[to] = state.page; else delete cameFrom[to]; } if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
   const { act, k, id } = b.dataset;
   if (act === 'add') openForm(k); else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
   else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
