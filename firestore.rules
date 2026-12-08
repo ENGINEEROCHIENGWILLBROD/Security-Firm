@@ -23,7 +23,9 @@ service cloud.firestore {
 
     // Each firm's working data (used by the main app in the next update)
     match /firms/{firmId}/{document=**} {
-      allow read, write: if isSuper() || isMember(firmId);
+      allow read: if isSuper() || isMember(firmId);
+      // Main Admin (role 'viewer') can only view, never change
+      allow write: if isSuper() || (isMember(firmId) && userDoc().role != 'viewer');
     }
 
     // Departments and management staff are registered by the Super Admin; the firm can read its own

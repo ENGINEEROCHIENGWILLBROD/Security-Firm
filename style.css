@@ -695,3 +695,5 @@ button.clr-pick:hover,button.clr-pick:focus{background:#dfe8df;outline:2px solid
 #clInfo{display:flex;flex-direction:column;align-items:flex-start}
 .back-bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .back-bar .dsh-btn{flex:none;max-width:none}
+
+.ma-card{max-width:560px}.ma-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:16px}.ma-grid .btn{padding:14px 10px;font-weight:700}

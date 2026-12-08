@@ -6,6 +6,9 @@ service firebase.storage {
       return request.auth != null && request.auth.uid == 'nYvEvAudgpdz8Qku0Qk4qwhNxdE2';
     }
     // A signed-in, active person who belongs to the firm, whose firm is Active
+    function isViewer() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'viewer';
+    }
     function isMember(firmId) {
       return request.auth != null
         && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
@@ -17,8 +20,8 @@ service firebase.storage {
     // Officer documents and photos: one folder per firm, never visible to other firms
     match /firms/{firmId}/{allPaths=**} {
       allow read: if isSuper() || isMember(firmId);
-      allow create, update: if (isSuper() || isMember(firmId)) && request.resource.size < 5 * 1024 * 1024;
-      allow delete: if isSuper() || isMember(firmId);
+      allow create, update: if (isSuper() || (isMember(firmId) && !isViewer())) && request.resource.size < 5 * 1024 * 1024;
+      allow delete: if isSuper() || (isMember(firmId) && !isViewer());
     }
 
     match /{allPaths=**} { allow read, write: if false; }

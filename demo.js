@@ -67,7 +67,7 @@
     issue(made[3], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Belts', qty: 1, ret: 0 }], addDays(d, -6));
   }
 
-  const DEPT_LIST = ['Administration', 'Area Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager'];
+  const DEPT_LIST = ['Administration', 'Area Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Main Admin'];
   function startDemo(dept) {
     firmId = ''; db = {}; COLS().forEach(c => { db[c] = []; });
     Object.assign(db, demoSeed()); demoExtras(); normalize();

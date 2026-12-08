@@ -22,7 +22,7 @@ const DEPTS = ['Area Supervisor', 'Field officer', 'Operation manager', 'Store o
 /* Old designations on saved accounts are renamed to the new ones when the app loads */
 const DESIG_RENAME = { 'Accountant': 'Accounts and Finance', 'Finance Manager': 'Accounts and Finance', 'Control Room Supervisor': 'Control Room' };
 const LOGIN_DEPTS = ['Administration'].concat(DEPTS);
-const ROLE_OF = { 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor' };
+const ROLE_OF = { 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Main Admin': 'viewer' };
 const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 'Rev.', 'Pastor', 'Sheikh', 'Capt.', 'Maj.', 'Col.', 'Lt.', 'Gen.', 'Amb.', 'Adv.', 'Sir', 'Madam'];
 let user = null;
 const state = { page: 'overview', q: {}, edit: null };
@@ -199,8 +199,9 @@ let FB = null, firmId = '', synced = new Map(), dirty = false, flushT = null, fl
 const recKey = (c, i) => encodeURIComponent(c) + '__' + encodeURIComponent(i);
 function setNet() { const t = document.querySelector('.topbar .tag'); if (t) t.textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE - will sync'; }
 window.addEventListener('online', () => { setNet(); if (dirty) save(); }); window.addEventListener('offline', setNet);
-function save() { dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
+function save() { if (user && user.viewer) return false; dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
 async function flush() {
+  if (user && user.viewer) { dirty = false; return; }
   if (!FB || !firmId || !dirty) return;
   if (flushing) { flushT = setTimeout(flush, 500); return; }
   dirty = false; flushing = true;
@@ -2494,6 +2495,7 @@ async function gdocRemoteGet(g, k) {
 /* Upload every document that is only on this device (older records, or saved while offline) */
 let gdocSyncing = false;
 async function gdocSyncAll() {
+  if (user && user.viewer) return;
   if (gdocSyncing || !FB || !firmId || !navigator.onLine || !db) return;
   gdocSyncing = true; let n = 0, bad = 0;
   try {
@@ -4246,15 +4248,61 @@ document.addEventListener('submit', e => {
   save(); state.sw = null; render(); toast(send ? 'Sent to Operation Manager for approval' : 'Saved, not yet sent');
 });
 
+
+/* ---------- Main Admin: view-only access to every department ---------- */
+const MAIN_ADMIN = 'Main Admin';
+const MA_BLOCK = /^(add|cadd|del|cdel|cedit|edit|wipe|regsave|regall|backup|final|send|cfile|cnadd|cnrm|crenew|file|save|fill|gen|delcase|delfile|editcase|newcase|upload|areadel|indicate|confirm|do|transfer|addstock|issue|retall|return)$/;
+const maBlocked = el => Array.prototype.some.call(el.attributes, a => /^data-.*act$/.test(a.name) && MA_BLOCK.test(a.value));
+function maPick() {
+  user.dept = MAIN_ADMIN; user.role = 'viewer'; user.viewer = true;
+  $('#login').hidden = true; $('#app').hidden = true; closeMenu();
+  let el = document.getElementById('maPick');
+  if (!el) { el = document.createElement('div'); el.className = 'login'; el.id = 'maPick'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="login-card ma-card"><h1>${esc((db.company && db.company.name) || 'SECURITY MANAGEMENT SYSTEM')}</h1><p class="muted">Main Admin: ${esc(fullName(user))}. Choose a department to view how it is running. View only.</p><div class="ma-grid">${LOGIN_DEPTS.map(d => `<button class="btn primary" type="button" data-ma="${esc(d)}">${esc(d.toUpperCase())}</button>`).join('')}</div><button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`;
+  el.hidden = false;
+}
+function maOpen(d) {
+  user.dept = d; user.role = d === 'Administration' ? 'admin' : (ROLE_OF[d] || 'staff'); user.viewAs = d; user.viewer = true;
+  state.mv = 'home'; state.q = {}; state.edit = null;
+  $('#maPick').hidden = true; $('#login').hidden = true; $('#app').hidden = false;
+  $('#uName').textContent = fullName(user); $('#uRole').textContent = 'Main Admin · ' + d; $('#avatar').textContent = user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
+    + '<button class="nav-item" data-ma="__back"><span class="nav-icon">⌂</span><span>All departments</span></button>';
+  setNet(); const tg = document.querySelector('.topbar .tag'); if (tg) tg.textContent = 'VIEW ONLY';
+  location.hash = 'overview'; route(); maLock();
+}
+function maLock() {
+  if (!isViewer()) return;
+  document.querySelectorAll('#page *, #modal *, #sModal *').forEach(el => {
+    if (el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button') { if (maBlocked(el) && !el.hidden) el.hidden = true; if (el.type === 'submit' && el.closest('form') && !el.hidden) el.hidden = true; }
+    if (el.type === 'file' && !el.hidden) el.hidden = true;
+  });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ma]'); if (b) {
+    e.preventDefault(); e.stopPropagation(); const v = b.dataset.ma;
+    if (v === '__out') { $('#maPick').hidden = true; user.viewer = false; $('#logout').click(); }
+    else if (v === '__back') { closeMenu(); $('#modal').hidden = true; $('#sModal').hidden = true; maPick(); }
+    else maOpen(v);
+    return;
+  }
+  if (!isViewer() || !user.viewAs) return;
+  const x = e.target.closest('button, a, [role=button], [data-page]');
+  if (x && x.closest('#page, #modal, #sModal') && maBlocked(x)) { e.preventDefault(); e.stopImmediatePropagation(); toast('View only: Main Admin cannot make changes'); }
+}, true);
+document.addEventListener('submit', e => { if (!isViewer()) return; e.preventDefault(); e.stopImmediatePropagation(); toast('View only: Main Admin cannot make changes'); }, true);
+document.addEventListener('change', e => { if (!isViewer() || !e.target.closest) return; if (e.target.closest('#page, #modal, #sModal') && e.target.matches('input[type=file], .dp-in, [data-asg], [data-tid]')) { e.stopImmediatePropagation(); e.target.value = e.target.defaultValue || ''; toast('View only: Main Admin cannot make changes'); } }, true);
+new MutationObserver(() => { if (isViewer()) maLock(); }).observe(document.body, { childList: true, subtree: true });
+
 /* ---------- Sign in / out (Firebase Authentication) ---------- */
 let pending = null;
 function loginView(pw) { ['#loginForm'].forEach(q => $(q).hidden = pw); $('#pwForm').hidden = !pw; $('#loginSub').textContent = pw ? 'First sign-in' : 'Sign in with your email and password'; }
 function signIn(u) {
-  user = u;
+  user = u; if (u.role === 'viewer' || u.dept === MAIN_ADMIN) { u.viewer = true; u.dept = MAIN_ADMIN; u.role = 'viewer'; return maPick(); }
   $('#login').hidden = true; $('#app').hidden = false;
   $('#uName').textContent = fullName(u); $('#uRole').textContent = u.dept || u.role; $('#avatar').textContent = u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('');
-  setNet(); applyBrand(); route();
+  setNet(); applyBrand(); if (u.viewer) { const tg = document.querySelector('.topbar .tag'); if (tg) tg.textContent = 'VIEW ONLY'; } route();
 }
 let signingIn = false, entering = false;
 const loginErr = m => { $('#loginErr').textContent = m || ''; };
@@ -4282,7 +4330,7 @@ async function enterInner(fu) {
 }
 async function startFirm(fu, u, fd) {
   await loadFirm(u.firmId); setTimeout(gdocSyncAll, 3000);
-  if (!db.company || !db.company.name) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
+  if (u.role !== 'viewer' && (!db.company || !db.company.name)) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
   signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, deptId: u.deptId || '', staffId: fu.uid, firmId: u.firmId });
   relWatch(); presenceStart();
 }
@@ -4357,7 +4405,7 @@ $('#logout').addEventListener('click', async () => {
   await presenceStop();
   user = null; stopFirm(); db = {}; COLS().forEach(c => db[c] = []);
   try { await FB.signOut(FB.auth); } catch (e) { }
-  location.hash = ''; closeMenu(); $('#app').hidden = true; $('#login').hidden = false; loginView(false);
+  location.hash = ''; closeMenu(); $('#app').hidden = true; { const mp = $('#maPick'); if (mp) mp.hidden = true; } $('#login').hidden = false; loginView(false);
 });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) flush(); });
