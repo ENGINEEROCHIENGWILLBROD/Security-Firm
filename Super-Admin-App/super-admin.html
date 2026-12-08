@@ -29,6 +29,15 @@ nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
 .upd-dots i:nth-child(2){animation-delay:.2s}.upd-dots i:nth-child(3){animation-delay:.4s}
 @keyframes updb{0%,80%,100%{transform:scale(.4);opacity:.4}40%{transform:scale(1);opacity:1}}
 @media(max-width:600px){header{padding:15px}td,th{font-size:12px;padding:7px}}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:14px 0}
+.stat.on b{color:#17613e}.stat.out b{color:#b27a0c}.stat.none b{color:#657386}
+.pill{display:inline-block;font-size:11px;font-weight:bold;padding:4px 9px;border-radius:12px;white-space:nowrap}.pill.on{background:#e6f3ec;color:#17613e}.pill.out{background:#fff1d6;color:#8a5b00}.pill.none{background:#e9edf2;color:#4c5b6e}
+.pill.on:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e9e6b;margin-right:6px;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.stack{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#e9edf2;min-width:140px}.stack i{display:block;height:100%}
+.c-on{background:#2e9e6b}.c-out{background:#e0a526}.c-none{background:#aab5c3}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin:8px 0}.legend span:before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.chart-wrap{overflow-x:auto}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -36,11 +45,18 @@ nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
 <section id="login" class="panel hidden"><h2>Super Admin sign in</h2><form id="loginForm"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">Sign in</button></form><p>Only the Super Admin account created in the Firebase console can use this app.</p></section>
 <div id="workspace" class="hidden">
 <section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms and departments, see the project demo, and publish updates to the departments you choose. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
-<div class="grid"><div class="stat">Registered firms<b id="firmCount">0</b></div><div class="stat">Departments<b id="deptCount">0</b></div><div class="stat">Management staff<b id="staffCount">0</b></div><div class="stat">Live updates<b id="liveCount">0</b></div></div></section>
-<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Activity log</button></nav>
+<div class="grid"><div class="stat">Registered firms<b id="firmCount">0</b></div><div class="stat">Departments<b id="deptCount">0</b></div><div class="stat">Management staff<b id="staffCount">0</b></div><div class="stat">Live updates<b id="liveCount">0</b></div><div class="stat">Active now<b id="onlineCount">0</b></div></div></section>
+<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Activity log</button></nav>
 <section id="firms" class="panel tabpage"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div></section>
 <section id="departments" class="panel tabpage hidden"><h2>Create department</h2><form id="deptForm" class="grid"><label>Department name<input name="name" required></label><label>Security firm<select name="firm" id="firmSelect" required></select></label><label>Target employees (optional)<input name="target" type="number" min="1" max="9999" inputmode="numeric"></label><div class="actions"><button class="primary">Add department</button></div></form><h2 style="margin-top:22px">Departments</h2><div id="deptTable"></div></section>
 <section id="management" class="panel tabpage hidden"><h2>Register management</h2><p>Create a management account for a firm. The person signs in with the email and temporary password, then creates their own password. Give them these details yourself.</p><div id="staffNotice"></div><form id="staffForm" class="grid"><label>Security firm<select name="firm" id="staffFirm" required></select></label><label>Title<select name="salutation" required><option value="">Select…</option><option>Mr</option><option>Mrs</option><option>Miss</option><option>Ms</option><option>Mx</option><option>Dr</option><option>Prof</option><option>Eng.</option><option>Hon.</option><option>Rev.</option><option>Pastor</option><option>Sheikh</option><option>Capt.</option><option>Maj.</option><option>Col.</option><option>Lt.</option><option>Gen.</option><option>Amb.</option><option>Adv.</option><option>Sir</option><option>Madam</option></select></label><label>Full name<input name="name" required autocomplete="off"></label><label>ID No<input name="idno" required autocomplete="off"></label><label>M/No<input name="mno" required autocomplete="off"></label><label>Phone<input name="phone" type="tel" required></label><label>Designation<select name="designation" required><option value="">Select…</option><option>Administration</option><option>Area Supervisor</option><option>Field officer</option><option>Operation manager</option><option>Store officer</option><option>Accounts and Finance</option><option>HR Manager</option><option>Control Room</option><option>Training Manager</option></select></label><label>Department<select name="deptId" id="staffDept"></select></label><label>Start date<input name="startDate" type="date" required></label><label>Email (their login)<input name="email" type="email" required autocomplete="off"></label><label>Temporary password<input name="pass" id="staffPass" required minlength="8" autocomplete="off"></label><div class="actions"><button class="primary" id="staffBtn">Create account</button></div></form><h2 style="margin-top:22px">Management staff</h2><label>Show firm<select id="staffFilter"></select></label><div id="staffTable"></div></section>
+<section id="runs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Runs — live system monitor</h2><p>Who is in the system right now. A person shows <b>Active</b> from the moment they sign in or open the system, and <b>Inactive</b> when they sign out or close it. A department is Active while at least one of its people is Active.</p></div><span class="badge">LIVE</span></div>
+<label style="max-width:320px">Show firm<select id="runsFirm"></select></label>
+<div class="grid" id="runsStats"></div>
+<div class="grid2"><div class="portal"><h2>Departments right now</h2><div id="runsDonut"></div></div><div class="portal"><h2>Sign-ins by hour (today)</h2><div id="runsHours" class="chart-wrap"></div></div></div>
+<h2>Department status</h2><div class="legend"><span style="--c:#2e9e6b">Active now</span><span style="--c:#e0a526">Signed in today, now inactive</span><span style="--c:#aab5c3">Did not log in today</span></div><div id="runsDepts"></div>
+<h2 style="margin-top:22px">People</h2><div id="runsPeople"></div>
+<h2 style="margin-top:22px">Sign-in and sign-out feed</h2><div id="runsFeed"></div></section>
 <section id="updates" class="panel tabpage hidden"><h2>Project demo</h2><p>The whole system filled with made-up sample data, so you can see how it looks and try every department. Nothing in it is real and nothing is saved. New features appear here first.</p>
 <div class="actions"><button id="demoToggle" type="button">Show the demo here</button><a class="btn" id="demoLink" target="_blank" rel="noopener" style="text-decoration:none">Open in its own window</a></div>
 <div id="demoBox" class="hidden"><iframe id="demoFrame" title="Project demo"></iframe></div>
@@ -95,7 +111,7 @@ function render() {
   if (dkeep && fd.some(d => d.id === dkeep)) dsel.value = dkeep;
   const rows = staff.filter(x => !flt.value || x.firmId === flt.value);
   $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${esc(x.designation)}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td>${res ? '' : `<div class="rowacts"><input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button></div>`}</td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
-  renderUpdates();
+  renderUpdates(); renderRuns();
   $('auditTable').innerHTML = audit.length ? `<table><tr><th>Time</th><th>Action</th><th>Details</th><th>By</th></tr>${audit.map(a => `<tr><td>${esc(fmtTime(a.time))}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${esc(a.by)}</td></tr>`).join('')}</table>` : '<p>No activity recorded.</p>';
 }
 
@@ -106,10 +122,12 @@ function start() {
     onSnapshot(query(collection(db, 'departments'), orderBy('createdAt')), s => { depts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(query(collection(db, 'staff'), orderBy('createdAt')), s => { staff = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'releases'), s => { releases = {}; s.docs.forEach(d => releases[d.id] = d.data()); render(); }, e => { console.error(e); msg('Updates are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
-    onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(100)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr)
+    onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(100)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
+    onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
+    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { plog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderRuns(); }, e => console.error(e))
   ];
 }
-function stop() { unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; }
+function stop() { unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; }
 
 onAuthStateChanged(auth, user => {
   show('loading', false); me = user;
@@ -186,6 +204,56 @@ $('staffForm').addEventListener('submit', async e => {
 $('staffFirm').addEventListener('change', render);
 $('staffFilter').addEventListener('change', render);
 $('staffPass').value = genPass(); $('staffForm').elements.startDate.value = todayStr();
+/* ---------- Runs: live monitor of who is in the system ---------- */
+let pres = {}, plog = [];
+const tms = t => t && t.toMillis ? t.toMillis() : 0;
+const PRES_STALE = 180000; /* no heartbeat for 3 minutes = inactive (covers a phone that died or lost internet) */
+const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const isOn = p => !!p && p.online === true && Date.now() - tms(p.lastSeen) < PRES_STALE;
+const seenToday = p => !!p && Math.max(tms(p.lastSeen), tms(p.lastLogin)) >= dayStart();
+const pState = x => { const p = pres[x.id]; return isOn(p) ? 'on' : seenToday(p) ? 'out' : 'none'; };
+const stamp = ms => ms ? new Date(ms).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+const stText = { on: 'Active', out: 'Inactive', none: 'Did not log in today' };
+function runsGroups() {
+  const firm = $('runsFirm').value, people = staff.filter(x => x.status !== 'Resigned' && (!firm || x.firmId === firm));
+  const g = depts.filter(d => !firm || d.firmId === firm).map(d => ({ name: d.name, firm: firmName(d.firmId), off: d.active === false, list: people.filter(x => x.deptId === d.id) }));
+  const un = people.filter(x => !x.deptId || !depts.some(d => d.id === x.deptId));
+  if (un.length) g.push({ name: 'Unassigned', firm: firm ? firmName(firm) : 'All firms', off: false, list: un });
+  g.forEach(r => { const c = { on: 0, out: 0, none: 0 }; r.list.forEach(x => c[pState(x)]++); r.c = c; r.st = c.on ? 'on' : c.out ? 'out' : 'none'; });
+  return { firm, people, groups: g };
+}
+function donut(vals) {
+  const tot = vals.reduce((a, v) => a + v.n, 0), R = 54, C = 2 * Math.PI * R; let off = 0;
+  const arcs = tot ? vals.filter(v => v.n).map(v => { const len = C * v.n / tot, s = `<circle cx="80" cy="80" r="${R}" fill="none" stroke="${v.col}" stroke-width="22" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"/>`; off += len; return s; }).join('') : `<circle cx="80" cy="80" r="${R}" fill="none" stroke="#e9edf2" stroke-width="22"/>`;
+  return `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><svg viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Departments active, inactive and not logged in">${arcs}<text x="80" y="78" text-anchor="middle" font-size="26" font-weight="bold" fill="#26364b">${tot}</text><text x="80" y="96" text-anchor="middle" font-size="11" fill="#657386">departments</text></svg><div>${vals.map(v => `<p style="margin:6px 0;color:#26364b"><span class="pill ${v.k}" style="${v.k === 'on' ? '' : ''}">${esc(v.label)}</span> <b>${v.n}</b></p>`).join('')}</div></div>`;
+}
+function hoursChart() {
+  const firm = $('runsFirm').value, h = new Array(24).fill(0), t0 = dayStart();
+  plog.forEach(e => { const t = tms(e.time); if (e.event === 'login' && t >= t0 && (!firm || e.firmId === firm)) h[new Date(t).getHours()]++; });
+  const max = Math.max(1, ...h), W = 600, H = 150, bw = W / 24;
+  const bars = h.map((n, i) => { const bh = Math.round((H - 34) * n / max); return `<rect x="${i * bw + 3}" y="${H - 20 - bh}" width="${bw - 6}" height="${bh}" rx="3" fill="#172943"><title>${i}:00 — ${n} sign-in${n === 1 ? '' : 's'}</title></rect>${n ? `<text x="${i * bw + bw / 2}" y="${H - 24 - bh}" text-anchor="middle" font-size="10" fill="#26364b">${n}</text>` : ''}${i % 3 === 0 ? `<text x="${i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#657386">${i}h</text>` : ''}`; }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="min-width:420px;width:100%" role="img" aria-label="Sign-ins by hour today"><line x1="0" y1="${H - 20}" x2="${W}" y2="${H - 20}" stroke="#d7dee7"/>${bars}</svg>`;
+}
+function renderRuns() {
+  if (!me) return;
+  const sel = $('runsFirm'), keep = sel.value;
+  const opts = '<option value="">All firms</option>' + firms.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+  if (sel.dataset.sig !== opts) { sel.innerHTML = opts; sel.dataset.sig = opts; if (keep && firms.some(f => f.id === keep)) sel.value = keep; }
+  const { firm, people, groups } = runsGroups();
+  const pc = { on: 0, out: 0, none: 0 }; people.forEach(x => pc[pState(x)]++);
+  const gc = { on: 0, out: 0, none: 0 }; groups.forEach(r => gc[r.st]++);
+  $('onlineCount').textContent = staff.filter(x => x.status !== 'Resigned' && pState(x) === 'on').length;
+  $('runsStats').innerHTML = `<div class="stat on">Active now<b>${pc.on}</b><small>people in the system</small></div><div class="stat out">Signed in today, now inactive<b>${pc.out}</b><small>people</small></div><div class="stat none">Did not log in today<b>${pc.none}</b><small>people</small></div><div class="stat">Departments active<b>${gc.on} / ${groups.length}</b><small>at least one person in</small></div>`;
+  $('runsDonut').innerHTML = donut([{ k: 'on', label: 'Active', n: gc.on, col: '#2e9e6b' }, { k: 'out', label: 'Inactive (signed in today)', n: gc.out, col: '#e0a526' }, { k: 'none', label: 'Did not log in today', n: gc.none, col: '#aab5c3' }]);
+  $('runsHours').innerHTML = hoursChart();
+  $('runsDepts').innerHTML = groups.length ? `<table><tr><th>Department</th><th>Firm</th><th>Status</th><th>People</th><th style="width:34%">Breakdown</th></tr>${groups.map(r => { const n = r.list.length, w = k => n ? (100 * r.c[k] / n).toFixed(1) : 0; return `<tr><td><b>${esc(r.name)}</b>${r.off ? ' <span class="badge suspended">switched off</span>' : ''}</td><td>${esc(r.firm)}</td><td><span class="pill ${r.st}">${esc(n ? stText[r.st] : 'No staff yet')}</span></td><td>${r.c.on} active · ${r.c.out} signed out · ${r.c.none} not in today<br><small>of ${n}</small></td><td><div class="stack" title="${r.c.on} active, ${r.c.out} inactive, ${r.c.none} did not log in"><i class="c-on" style="width:${w('on')}%"></i><i class="c-out" style="width:${w('out')}%"></i><i class="c-none" style="width:${w('none')}%"></i></div></td></tr>`; }).join('')}</table>` : '<p>No departments created yet.</p>';
+  const order = { on: 0, out: 1, none: 2 }, rows = people.slice().sort((a, b) => order[pState(a)] - order[pState(b)] || fullName(a).localeCompare(fullName(b)));
+  $('runsPeople').innerHTML = rows.length ? `<table><tr><th>Person</th><th>Department</th><th>Status</th><th>Signed in</th><th>Signed out / last seen</th><th>Now on</th></tr>${rows.map(x => { const p = pres[x.id], s = pState(x), dn = (depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned'; return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.designation)}${firm ? '' : ' · ' + esc(firmName(x.firmId))}</small></td><td>${esc(dn)}</td><td><span class="pill ${s}">${esc(stText[s])}</span>${!p ? '<br><small>never logged in</small>' : ''}</td><td>${p ? esc(stamp(tms(p.lastLogin))) : '—'}</td><td>${s === 'on' ? '—' : p ? esc(stamp(Math.max(tms(p.lastLogout), tms(p.lastSeen)))) : '—'}</td><td>${s === 'on' ? esc(p.page || '—') : '—'}</td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
+  const feed = plog.filter(e => !firm || e.firmId === firm).slice(0, 40);
+  $('runsFeed').innerHTML = feed.length ? `<table><tr><th>Time</th><th>Person</th><th>Department</th><th>Event</th></tr>${feed.map(e => `<tr><td>${esc(stamp(tms(e.time)))}</td><td>${esc(e.name)}</td><td>${esc((depts.find(d => d.id === e.deptId) || {}).name || e.dept || '')}</td><td><span class="pill ${e.event === 'login' ? 'on' : 'none'}">${e.event === 'login' ? 'Signed in' : 'Signed out'}</span></td></tr>`).join('')}</table>` : '<p>No sign-ins recorded yet. They appear here as people sign in and out of the main app.</p>';
+}
+$('runsFirm').addEventListener('change', renderRuns);
+setInterval(renderRuns, 30000);
 /* ---------- Project demo and department updates ---------- */
 const DEPT_NAMES = Object.keys(ROLE_OF);
 const deptLabel = a => (a || []).map(x => x === 'all' ? 'Whole system' : x).join(', ');
