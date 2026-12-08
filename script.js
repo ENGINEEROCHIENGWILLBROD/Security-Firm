@@ -4254,6 +4254,7 @@ const MAIN_ADMIN = 'Main Admin';
 const MA_BLOCK = /^(add|cadd|del|cdel|cedit|edit|wipe|regsave|regall|backup|final|send|cfile|cnadd|cnrm|crenew|file|save|fill|gen|delcase|delfile|editcase|newcase|upload|areadel|indicate|confirm|do|transfer|addstock|issue|retall|return)$/;
 const maBlocked = el => Array.prototype.some.call(el.attributes, a => /^data-.*act$/.test(a.name) && MA_BLOCK.test(a.value));
 function maPick() {
+  { const o = document.getElementById('maOut'); if (o) o.remove(); }
   user.dept = MAIN_ADMIN; user.role = 'viewer'; user.viewer = true;
   $('#login').hidden = true; $('#app').hidden = true; closeMenu();
   let el = document.getElementById('maPick');
@@ -4269,6 +4270,7 @@ function maOpen(d) {
   $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
     + '<button class="nav-item" data-ma="__back"><span class="nav-icon">⌂</span><span>All departments</span></button>';
   setNet(); const tg = document.querySelector('.topbar .tag'); if (tg) tg.textContent = 'VIEW ONLY';
+  if (!document.getElementById('maOut')) document.querySelector('.topbar-right').insertAdjacentHTML('afterbegin', '<button type="button" class="btn ma-out" id="maOut" data-ma="__back">LOG OUT FROM DEPARTMENT</button>');
   location.hash = 'overview'; route(); maLock();
 }
 function maLock() {
@@ -4405,7 +4407,7 @@ $('#logout').addEventListener('click', async () => {
   await presenceStop();
   user = null; stopFirm(); db = {}; COLS().forEach(c => db[c] = []);
   try { await FB.signOut(FB.auth); } catch (e) { }
-  location.hash = ''; closeMenu(); $('#app').hidden = true; { const mp = $('#maPick'); if (mp) mp.hidden = true; } $('#login').hidden = false; loginView(false);
+  location.hash = ''; closeMenu(); $('#app').hidden = true; { const mp = $('#maPick'), mo = $('#maOut'); if (mp) mp.hidden = true; if (mo) mo.remove(); } $('#login').hidden = false; loginView(false);
 });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) flush(); });
