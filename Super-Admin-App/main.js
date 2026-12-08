@@ -1,7 +1,7 @@
 const { app, BrowserWindow, Menu, shell } = require('electron');
 const path = require('path');
 
-/* Crest Super Admin - Windows desktop app. Runs fully on this PC (no website needed).
+/* Security Management System Super Admin - Windows desktop app. Runs fully on this PC (no website needed).
    Data is kept in this app's own storage on this computer. */
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -9,7 +9,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 900, minHeight: 600,
-    title: 'Crest Super Admin',
+    title: 'Security Management System - Super Admin',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     backgroundColor: '#edf1f5',
