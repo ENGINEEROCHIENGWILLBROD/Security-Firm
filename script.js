@@ -140,7 +140,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   clearance: { title: 'Clearance', sub: 'Resigned, deserter / absentee, terminated and contract ended.', icon: '✓' },
   assignments: { title: 'Assignments', sub: 'Every client assignment with the Security Officers and shifts on it.', icon: '☷' },
   cases: { title: 'Cases', sub: 'Active cases by forum, as plaintiff or defendant.', icon: '⚖' },
-  panel: { title: 'Panel Hearing', sub: 'Statement form, invitation to disciplinary hearing and hearing attendance register.', icon: '⚖' },
+  panel: { title: 'Hearing Panel', sub: 'Statement form, invitation to disciplinary hearing and hearing attendance register.', icon: '⚖' },
   cof: { title: 'Client Confirmation of Order Form', sub: 'Fill the client order confirmation or print a blank form.', icon: '☰' },
   ops: { title: 'Management Client & Risk Assessment Form', sub: 'Site visits, security risks, client feedback, action items and field feedback.', icon: '◈' },
   areas: { title: 'Area', sub: 'Areas supervisors can cover.', icon: '⌖' },
@@ -333,7 +333,7 @@ function dash(extra) {
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
-    + (allowed('panel') ? btn('PANEL HEARING' + (invHR() && invWaiting() ? ' (' + invWaiting() + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
+    + (allowed('panel') ? btn('HEARING PANEL' + (invHR() && invWaiting() ? ' (' + invWaiting() + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
@@ -3283,7 +3283,7 @@ function panelPage() {
   const hr = invHR(), keys = hr ? ['inv', 'att'] : Object.keys(PANEL_T), v = hr ? (state.phv === 'att' ? 'att' : 'inv') : (PANEL_T[state.phv] ? state.phv : 'home'), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const body = v === 'stmt' ? `<div class="dsh-btns op-tabs ph-sub">${bt('GENERATE FORM', 'data-stact="gen"')}${bt('SAVED FORMS', 'data-stact="saved"', state.phs === 'saved')}</div>` + (state.phs === 'saved' ? stmtSaved() : '')
     : v === 'inv' ? invPage() : v === 'att' ? attPage() : v === 'home' ? '' : `<div class="panel"><h3>${PANEL_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search, PDF and delete.</p></div>`;
-  return `<div class="dsh">${dshTop('PANEL HEARING')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+  return `<div class="dsh">${dshTop('HEARING PANEL')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
     `<div class="dsh-btns op-tabs">${keys.map(k => bt(PANEL_T[k], `data-phv="${k}"`, v === k)).join('')}</div>${body}</div>`;
 }
 /* Invitation to Disciplinary Hearing: Administration fills and approves, HR Manager gives the final approval */
