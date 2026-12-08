@@ -34,6 +34,10 @@ service cloud.firestore {
     match /staff/{id} {
       allow read: if isSuper() || isMember(resource.data.firmId);
       allow write: if isSuper();
+      // a person may only clear their own "mustChange" flag after creating their own password
+      allow update: if signedIn() && request.auth.uid == id &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']) &&
+        request.resource.data.mustChange == false;
     }
 
     // One record per sign-in account: which firm, role and department. A person may read their own

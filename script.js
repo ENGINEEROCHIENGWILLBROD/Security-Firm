@@ -3,9 +3,9 @@
 var CREST_LH_ALL = false;
 var CREST_LH = { url: 'data:image/jpeg;base64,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', w: 602, h: 116 };
 (function () { var i = document.getElementById('printLetterhead'); if (!i) { i = document.createElement('img'); i.id = 'printLetterhead'; i.className = 'print-letterhead'; i.alt = 'Security Management System'; var m = document.querySelector('.main-area'); if (m) m.insertBefore(i, m.firstChild); } i.src = CREST_LH.url; })();
-/* SECURITY MANAGEMENT SYSTEM - Phase 2 (local mode)
-   Data lives in this browser's localStorage. All reads/writes go through
-   load(), save() and the db object, so Firebase can replace them later. */
+/* SECURITY MANAGEMENT SYSTEM
+   Each security firm's records live online in Firebase (Firestore), under that firm only.
+   All reads/writes go through the db object and save() (see Online data below). */
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,16 +15,8 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const nowT = () => new Date().toTimeString().slice(0, 5);
 const KEY = 'csms_phase2';
 
-/* ---------- Demo accounts (replace with Firebase Auth) ---------- */
-const USERS = [
-  { email: 'admin@crest.demo', pass: 'admin123', name: 'Admin Demo', role: 'admin', dept: 'Administration' },
-  { email: 'supervisor@crest.demo', pass: 'super123', name: 'Supervisor Demo', role: 'supervisor', dept: 'Area Supervisor' },
-  { email: 'hr@crest.demo', pass: 'hr12345', name: 'HR Demo', role: 'supervisor', dept: 'HR Manager' },
-  { email: 'store@crest.demo', pass: 'store123', name: 'Store Demo', role: 'staff', dept: 'Store officer' },
-  { email: 'field@crest.demo', pass: 'field123', name: 'Field Demo', role: 'supervisor', dept: 'Field officer' },
-  { email: 'accounts@crest.demo', pass: 'acc12345', name: 'Accounts Demo', role: 'staff', dept: 'Accounts and Finance' },
-  { email: 'ops@crest.demo', pass: 'ops12345', name: 'Operations Demo', role: 'supervisor', dept: 'Operation manager' }
-];
+/* Sign-in is handled by Firebase Authentication (see Sign in / out below). */
+const USERS = [];
 /* ---------- Departments (Management portal) ---------- */
 const DEPTS = ['Area Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager'];
 /* Old designations on saved accounts are renamed to the new ones when the app loads */
@@ -39,7 +31,7 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -179,11 +171,92 @@ function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = 
   db.clients.forEach(c => { if (Array.isArray(c.dayGuardIds)) return; const sh = gid => { const d = db.deployment.find(x => x.guardId === gid && x.assignType !== 'Reliever'); return d && d.shift === 'Night' ? 'Night' : 'Day'; };
     c.dayGuardIds = (c.guardIds || []).filter(x => sh(x) === 'Day'); c.nightGuardIds = (c.guardIds || []).filter(x => sh(x) === 'Night'); });
   db.gassign.forEach(r => { if (!r.shift) { const c = db.clients.find(x => x.id === r.clientId); r.shift = c && (c.nightGuardIds || []).includes(r.guardId) ? 'Night' : 'Day'; } }); }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { toast('Could not save: browser storage is blocked or full'); return false; } }
-function load() {
-  try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
-  if (!db || typeof db !== 'object') { db = seed(); save(); }
-  normalize(); save();
+/* ---------- Online data (Firebase) ----------
+   Records are kept as one Firestore document per record: firms/{firmId}/records/{collection}__{id}
+   with the record stored as JSON text. Departments and management staff are owned by the Super Admin
+   (top-level "departments" and "staff" collections) and are merged into db when the firm signs in. */
+const SA_OWNED = ['departments'];
+const SA_STAFF_KEYS = ['salutation', 'name', 'idno', 'mno', 'phone', 'designation', 'email', 'startDate', 'deptId', 'status', 'resignDate', 'mustChange'];
+let FB = null, firmId = '', synced = new Map(), dirty = false, flushT = null, flushing = false, unsubs = [], saDepts = [], saStaff = [], remoteT = null, saReady = false;
+const recKey = (c, i) => encodeURIComponent(c) + '__' + encodeURIComponent(i);
+function setNet() { const t = document.querySelector('.topbar .tag'); if (t) t.textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE - will sync'; }
+window.addEventListener('online', () => { setNet(); if (dirty) save(); }); window.addEventListener('offline', setNet);
+function save() { dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
+async function flush() {
+  if (!FB || !firmId || !dirty) return;
+  if (flushing) { flushT = setTimeout(flush, 500); return; }
+  dirty = false; flushing = true;
+  try {
+    const cur = new Map();
+    Object.keys(db).forEach(c => {
+      if (SA_OWNED.includes(c)) return; const v = db[c];
+      if (Array.isArray(v)) v.forEach(r => { if (!r || typeof r !== 'object') return; if (!r.id) r.id = uid(); cur.set(recKey(c, r.id), { c, i: String(r.id), j: JSON.stringify(r) }); });
+      else if (v && typeof v === 'object') cur.set(recKey('_meta', c), { c: '_meta', i: c, j: JSON.stringify(v) });
+    });
+    const ops = [], tooBig = [];
+    cur.forEach((o, k) => { if (synced.get(k) !== o.j) { if (o.j.length > 900000) tooBig.push(o.c); else ops.push(['set', k, o]); } });
+    synced.forEach((j, k) => { if (!cur.has(k)) ops.push(['del', k]); });
+    if (tooBig.length) toast('One record is too large to save online (' + tooBig[0] + '). Remove its big photo or file.');
+    for (let n = 0; n < ops.length; n += 400) {
+      const part = ops.slice(n, n + 400), b = FB.writeBatch(FB.fdb), prev = new Map();
+      part.forEach(o => { const ref = FB.doc(FB.fdb, 'firms', firmId, 'records', o[1]); if (o[0] === 'set') { b.set(ref, { c: o[2].c, i: o[2].i, j: o[2].j, by: user ? user.staffId : '', at: FB.serverTimestamp() }); prev.set(o[1], synced.get(o[1])); synced.set(o[1], o[2].j); } else b.delete(ref); });
+      try { await b.commit(); } catch (err) { prev.forEach((v, k) => { if (v === undefined) synced.delete(k); else synced.set(k, v); }); throw err; }
+      part.forEach(o => { if (o[0] === 'del') synced.delete(o[1]); });
+    }
+  } catch (e) { console.error(e); dirty = true; toast(e && e.code === 'permission-denied' ? 'Not allowed to save: ask the Super Admin to check your account.' : 'Could not save online yet. Will retry.'); setTimeout(() => { if (dirty) save(); }, 8000); }
+  flushing = false;
+}
+/* Departments and management staff come from the Super Admin; merge them into db */
+function applySA() {
+  db.departments = saDepts.map(d => ({ id: d.id, name: d.name, active: d.active !== false, target: d.target || '', headId: d.headId || '', created: '' }));
+  db.staff = (db.staff || []).filter(r => !(saReady && r.sa) || saStaff.some(x => x.id === r.id));
+  saStaff.forEach(x => {
+    let r = db.staff.find(y => y.id === x.id); if (!r) { r = { id: x.id }; db.staff.push(r); }
+    SA_STAFF_KEYS.forEach(k => { if (x[k] === undefined || x[k] === null || x[k] === '') { if (k === 'resignDate') delete r[k]; else r[k] = k === 'mustChange' ? false : ''; } else r[k] = x[k]; });
+    r.sa = true; r.pass = '';
+  });
+}
+function putRemote(c, i, j) {
+  try {
+    const o = JSON.parse(j);
+    if (c === '_meta') { db[i] = o; return; }
+    if (!Array.isArray(db[c])) db[c] = [];
+    const k = db[c].findIndex(r => r.id === o.id); if (k >= 0) db[c][k] = o; else db[c].push(o);
+  } catch (e) { console.error(e); }
+}
+function remoteChanged() {
+  clearTimeout(remoteT);
+  remoteT = setTimeout(function again() {
+    if (!user) return;
+    const editing = ($('#modal') && !$('#modal').hidden) || ($('#sModal') && !$('#sModal').hidden) || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    if (editing) { remoteT = setTimeout(again, 4000); return; }
+    try { render(); } catch (e) { console.error(e); }
+  }, 600);
+}
+function stopFirm() { saReady = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
+async function loadFirm(fid) {
+  stopFirm(); firmId = fid; db = {}; COLS().forEach(c => db[c] = []);
+  const first = { rec: false, dep: false, stf: false }, ready = [];
+  const wait = key => new Promise((res, rej) => { first[key] = { res, rej }; });
+  const pr = [wait('rec'), wait('dep'), wait('stf')];
+  const once = (key, err) => { const f = first[key]; if (f && f.res) { if (err) f.rej(err); else f.res(); first[key] = true; } };
+  const q = n => FB.query(FB.collection(FB.fdb, n), FB.where('firmId', '==', fid));
+  unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'firms', fid, 'records'), snap => {
+    let remote = false;
+    snap.docChanges().forEach(ch => {
+      const d = ch.doc, x = d.data(), k = d.id;
+      if (ch.type === 'removed') { if (d.metadata.hasPendingWrites) return; synced.delete(k); const c = x.c; if (c === '_meta') delete db[x.i]; else if (Array.isArray(db[c])) db[c] = db[c].filter(r => String(r.id) !== x.i); remote = true; return; }
+      if (d.metadata.hasPendingWrites) return;
+      if (synced.get(k) === x.j) return;
+      synced.set(k, x.j); putRemote(x.c, x.i, x.j); remote = true;
+    });
+    if (remote) { if (saReady) applySA(); if (first.rec === true) remoteChanged(); }
+    once('rec');
+  }, e => once('rec', e)));
+  unsubs.push(FB.onSnapshot(q('departments'), snap => { saDepts = snap.docs.map(d => ({ id: d.id, ...d.data() })); if (first.dep === true) { if (saReady) applySA(); remoteChanged(); } once('dep'); }, e => once('dep', e)));
+  unsubs.push(FB.onSnapshot(q('staff'), snap => { saStaff = snap.docs.map(d => ({ id: d.id, ...d.data() })); if (first.stf === true) { if (saReady) applySA(); remoteChanged(); } once('stf'); }, e => once('stf', e)));
+  await Promise.all(pr);
+  saReady = true; applySA(); normalize(); save();
 }
 function seed() {
   const d = today(), t = new Date().toISOString(), mk = o => Object.assign({ id: uid(), created: t, by: 'Sample' }, o);
@@ -241,7 +314,7 @@ function download(name, text, type) {
 }
 function csv(k) {
   const f = k === 'deployment' && isAdm() ? ADM_DEP_COLS : M[k].fields, rows = [f.map(x => x.tl || x.l)].concat(db[k].map(r => f.map(x => cell(x, r[x.k], 1, r))));
-  download(`crest-${k}-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
+  download(`${k}-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
 }
 const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p class="muted">${P[k].sub}</p></div><div class="head-actions">${extra || ''}</div></div>`;
 
@@ -392,8 +465,8 @@ function reports() {
 function settings() {
   return head('settings') + companySection() +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Backup and restore</h2></div><p class="muted">Download every record as one file, or restore from an earlier backup.</p><div class="head-actions" style="margin-top:12px"><button class="btn" data-act="backup">Download backup</button><label class="btn" style="display:inline-block;cursor:pointer">Restore from backup<input type="file" id="restore" accept=".json" hidden></label></div></section>` +
-    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Sample data</h2></div><p class="muted">The app starts with fictional sample records. Delete them before entering real company data.</p><div class="head-actions" style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete all records</button><button class="btn" data-act="reseed">Load sample data</button></div></section>` +
-    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Before real use</h2></div><p class="muted">Records are stored in this browser only, and the demo sign-in is not secure. Firebase Authentication and Firestore security rules come next, so staff can share one live database with proper roles.</p></section>`;
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Delete all records</h2></div><p class="muted">Deletes every record of this firm, online. Download a backup first. Departments and management accounts are kept; they are managed by the Super Admin.</p><div class="head-actions" style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete all records</button></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data. Uploaded officer documents and photos are still kept on the device they were added on.</p></section>`;
 }
 
 /* ---------- Company profile ---------- */
@@ -457,7 +530,7 @@ function staffDetails(s) {
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + (isSup(s) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !isSup(s) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
     (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : '') +
-    ((res || user.role !== 'admin') ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
+    ((res || user.role !== 'admin' || s.sa) ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
       `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button><button class="btn primary" type="submit">Save</button></div></form>`);
   $('#sModal').hidden = false; if (isSup(s)) gdocEnsurePhoto(s);
 }
@@ -710,7 +783,7 @@ function dpCsv() {
   const sel = rptSel(); if (!sel || !sel.length) return toast('Generate a report first');
   const y = today().slice(0, 4), rows = [['Department', 'Department status', 'Name', 'Designation', 'Head of department', 'ID No', 'M/No', 'Phone', 'Email', 'Start date', 'Resignation date', 'Status', 'Leave days ' + y]];
   sel.forEach(d => { const s = deptStats(d); s.all.forEach(e => rows.push([d.name, isActiveDept(d) ? 'Active' : 'Inactive', fullName(e), e.designation, s.head && s.head.id === e.id ? 'Yes' : 'No', e.idno, e.mno, e.phone, e.email, e.startDate || '', e.resignDate || '', staffStatus(e), s.leaves.filter(l => l.refId === e.id).reduce((n, l) => n + yrOverlap(l, y), 0)])); });
-  download(`crest-department-report-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
+  download(`department-report-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-dpt],[data-mv],[data-dpa]');
@@ -1596,7 +1669,7 @@ function contractDetails(id) {
 function ccsv() {
   const rows = [['Client', 'Contract no', 'Site', 'Commencement date', 'Expiry date', 'Renewal deadline', 'Security Officers assigned', 'Security Officers required', 'Status', 'Signed agreement', 'Times renewed', 'Assignment', 'Area', 'Phone', 'Email', 'Notes']]
     .concat(db.contracts.map(c => { const cl = db.clients.find(x => x.id === c.clientId) || {}; return [cl.name, c.number, cSiteLabel(c), c.startDate, c.endDate, c.renewalDeadline, cGuards(c).length, cNeed(c), cStatus(c), c.file ? c.file.name : '', c.renewals || 0, cl.assignment, cl.areaId ? areaName(cl.areaId) : '', cl.phone, cl.email, c.notes]; }));
-  download(`crest-contracts-${today()}.csv`, rows.map(r => r.map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
+  download(`contracts-${today()}.csv`, rows.map(r => r.map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-cact]'); if (!b || !user) return;
@@ -2495,9 +2568,8 @@ document.addEventListener('click', e => {
   else if (act === 'trPeriod') { const f = $('#trPeriod'), a = f.elements.trFrom.value, e2 = f.elements.trTo.value; if (!a && !e2) return toast('Pick a From date and a To date'); if (a && e2 && e2 < a) return toast('The To date must be on or after the From date'); state.trFrom = a; state.trTo = e2; drawRows('trainees'); }
   else if (act === 'trPeriodClear') { state.trFrom = ''; state.trTo = ''; render(); }
   else if (act === 'close') closeModal(); else if (act === 'csv') csv(k); else if (act === 'print') window.print();
-  else if (act === 'backup') download(`crest-backup-${today()}.json`, JSON.stringify(db, null, 1), 'application/json');
+  else if (act === 'backup') download(`backup-${today()}.json`, JSON.stringify(db, null, 1), 'application/json');
   else if (act === 'wipe' && confirm('Delete ALL records? Download a backup first if unsure.')) { const keep = db.staff, ka = db.areas, kd = db.departments, kc = db.company; db = {}; COLS().forEach(x => db[x] = []); if (kc) db.company = kc; db.staff = keep || []; db.areas = ka || []; db.departments = kd || []; save(); render(); toast('All records deleted'); }
-  else if (act === 'reseed' && confirm('Replace all records with sample data?')) { const keep = db.staff, ka = db.areas, kd = db.departments, kc = db.company; db = seed(); if (kc) db.company = kc; db.staff = keep || []; db.areas = ka || []; db.departments = kd || []; normalize(); save(); render(); toast('Sample data loaded'); }
 });
 function dSearch() { const i = $('#dq'), k = isTrain() ? 'trainees' : 'guards'; state.q[k] = i ? i.value.trim() : ''; location.hash = k; }
 document.addEventListener('change', e => { if (e.target.id === 'regDate' && e.target.value) { state.regDate = e.target.value; render(); } });
@@ -2511,7 +2583,7 @@ document.addEventListener('change', e => {
       const o = JSON.parse(rd.result);
       if (!o || typeof o !== 'object' || !Object.keys(M).some(k => Array.isArray(o[k]))) throw 0;
       if (!confirm('Replace all current records with this backup?')) return;
-      db = o; normalize(); save(); render(); toast('Backup restored');
+      db = o; applySA(); normalize(); save(); render(); toast('Backup restored');
     } catch (x) { toast('That file is not a valid backup'); }
   };
   rd.readAsText(e.target.files[0]);
@@ -2953,7 +3025,7 @@ document.addEventListener('click', e => {
   } else if (a === 'csv') {
     const rows = [['Date', 'Name', 'ID No', 'Training session', 'Item', 'Issued', 'Returned', 'Date returned']];
     db.uniformIssues.forEach(r => r.items.forEach(it => rows.push([r.date, r.name, r.idno, r.sessionLabel || NO_SESSION, it.name, it.qty, it.ret || 0, it.retDate || ''])));
-    download('crest-uniform-' + today() + '.csv', rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
+    download('uniform-' + today() + '.csv', rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
   }
 });
 document.addEventListener('input', e => { if (e.target.id === 'uq') { state.uq = e.target.value; drawUResults(); } else if (e.target.id === 'urq') { state.urq = e.target.value; drawURows(); } });
@@ -3161,7 +3233,7 @@ function discPdf(id) {
   if (!cs.length) return toast('There are no cases to put in a PDF');
   try {
     const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h); cs.forEach((c, i) => { if (i) doc.pageBreak(); discPdfCase(doc, c); });
-    download(id ? 'crest-disciplinary-' + cs[0].caseNo + '.pdf' : 'crest-disciplinary-all-' + today() + '.pdf', doc.build(), 'application/pdf'); toast('PDF generated');
+    download(id ? 'disciplinary-' + cs[0].caseNo + '.pdf' : 'disciplinary-all-' + today() + '.pdf', doc.build(), 'application/pdf'); toast('PDF generated');
   } catch (err) { toast('Could not generate the PDF: ' + err.message); }
 }
 document.addEventListener('click', e => {
@@ -3404,17 +3476,17 @@ function opsPackPdf(p) {
   return { name: 'client-risk-assessment-' + p.key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') + '-' + today() + '.pdf', blob: doc.build() };
 }
 let opsOut = null, opsDelIds = null, opsDelCol = 'opsRec';
-const opsPwOk = pw => { const em = String(user && user.email || '').toLowerCase(); return !!em && (USERS.some(x => x.email === em && x.pass === pw) || db.staff.some(x => String(x.email).toLowerCase() === em && x.pass === pw)); };
+const opsPwOk = async pw => { try { await FB.reauthenticateWithCredential(FB.auth.currentUser, FB.EmailAuthProvider.credential(FB.auth.currentUser.email, pw)); return true; } catch (e) { return false; } };
 function opsAskDelete(ids, what, col) {
   if (!ids.length) return toast('Nothing to delete');
   opsDelIds = ids; opsDelCol = col || 'opsRec';
   $('#sCard').innerHTML = `<h2>Delete ${esc(what)}?</h2><p class="muted">This cannot be undone. Type your login password to confirm.</p><form id="opPwForm" autocomplete="off"><label>Your login password<input type="password" name="pw" autocomplete="current-password" required></label><p class="err" id="opPwErr" role="alert"></p><div class="form-acts"><button type="button" class="btn" data-sact="close">Cancel</button><button type="submit" class="btn danger">Delete</button></div></form>`;
   $('#sModal').hidden = false; const i = $('#opPwForm input'); if (i) i.focus();
 }
-document.addEventListener('submit', e => {
+document.addEventListener('submit', async e => {
   if (e.target.id !== 'opPwForm') return; e.preventDefault();
   const pw = String(new FormData(e.target).get('pw') || '');
-  if (!opsPwOk(pw)) { $('#opPwErr').textContent = 'Wrong password. Nothing was deleted.'; return; }
+  if (!(await opsPwOk(pw))) { $('#opPwErr').textContent = 'Wrong password. Nothing was deleted.'; return; }
   const ids = opsDelIds || [], col = opsDelCol; opsDelIds = null; opsDelCol = 'opsRec'; db[col] = db[col].filter(r => !ids.includes(r.id)); save();
   $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else if (col === 'stmtRec') drawStmt(); else if (col === 'invRec') drawInv(); else if (col === 'attRec') drawAtt(); else if (col === 'lvForms') drawLvForms(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
 });
@@ -4178,54 +4250,90 @@ document.addEventListener('submit', e => {
   save(); state.sw = null; render(); toast(send ? 'Sent to Operation Manager for approval' : 'Saved, not yet sent');
 });
 
-/* ---------- Sign in / out ---------- */
-let dept = 'Administration', pending = null;
-function drawDepts() { $('#deptPick').innerHTML = LOGIN_DEPTS.map(d => `<button type="button" class="chip${d === dept ? ' on' : ''}" data-dept="${esc(d)}" aria-pressed="${d === dept}">${esc(d)}</button>`).join(''); }
-document.addEventListener('click', e => { const c = e.target.closest('[data-dept]'); if (!c) return; dept = c.dataset.dept; $('#loginErr').textContent = ''; drawDepts(); });
-function loginView(pw) { ['#loginForm', '#deptPick', '#demoBox'].forEach(s => $(s).hidden = pw); $('#pwForm').hidden = !pw; $('#loginSub').textContent = pw ? 'First sign-in' : 'Select your department, then sign in'; }
+/* ---------- Sign in / out (Firebase Authentication) ---------- */
+let pending = null;
+function loginView(pw) { ['#loginForm'].forEach(q => $(q).hidden = pw); $('#pwForm').hidden = !pw; $('#loginSub').textContent = pw ? 'First sign-in' : 'Sign in with your email and password'; }
 function signIn(u) {
-  user = u; try { sessionStorage.setItem('csms_user', u.email); } catch (e) { }
+  user = u;
   $('#login').hidden = true; $('#app').hidden = false;
   $('#uName').textContent = fullName(u); $('#uRole').textContent = u.dept || u.role; $('#avatar').textContent = u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('');
-  route();
+  setNet(); applyBrand(); route();
 }
-$('#loginForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const f = new FormData(e.target), em = String(f.get('email')).trim().toLowerCase(), pw = f.get('password'), err = m => { $('#loginErr').textContent = m; };
-  let u = USERS.find(x => x.email === em && x.pass === pw), st = null;
-  if (!u) { st = db.staff.find(s => s.email === em && s.pass === pw); if (st) u = toUser(st); }
-  if (!u) return err('Email or password is incorrect.');
-  if (st && st.status === 'Resigned') return err('This account is closed. Please contact the administrator.');
-  if (u.dept !== dept) return err('This account is in ' + u.dept + '. Choose that department above.');
-  $('#loginErr').textContent = '';
-  if (st && st.mustChange) { pending = st; $('#pwWho').textContent = fullName(st); e.target.reset(); loginView(true); $('#pwForm').querySelector('input').focus(); return; }
-  e.target.reset(); signIn(u);
+let signingIn = false, entering = false;
+const loginErr = m => { $('#loginErr').textContent = m || ''; };
+function busy(on) { const b = $('#loginForm button[type=submit]'); if (b) { b.disabled = on; b.textContent = on ? 'Signing in…' : 'Sign in'; } }
+/* After Firebase accepts the password: find the person's firm, check they and the firm are active */
+async function enter(fu) {
+  if (entering) return; entering = true;
+  try { await enterInner(fu); } finally { entering = false; }
+}
+async function enterInner(fu) {
+  try {
+    const ud = await FB.getDoc(FB.doc(FB.fdb, 'users', fu.uid));
+    if (!ud.exists()) { await FB.signOut(FB.auth); loginErr('This account is not linked to a security firm. Please contact the Super Admin.'); return; }
+    const u = ud.data();
+    if (u.status === 'Resigned') { await FB.signOut(FB.auth); loginErr('This account is closed. Please contact the administrator.'); return; }
+    const fm = await FB.getDoc(FB.doc(FB.fdb, 'firms', u.firmId));
+    const fd = fm.exists() ? fm.data() : null;
+    if (!fd || fd.status !== 'Active') { await FB.signOut(FB.auth); loginErr(fd ? 'Access for ' + fd.name + ' is ' + String(fd.status).toLowerCase() + '. Please contact the Super Admin.' : 'This firm is no longer registered.'); return; }
+    if (u.mustChange) { pending = { fu, u, fd }; $('#pwWho').textContent = fullName(u); $('#loginForm').reset(); loginView(true); $('#pwForm').querySelector('input').focus(); return; }
+    await startFirm(fu, u, fd);
+  } catch (e) {
+    console.error(e); try { await FB.signOut(FB.auth); } catch (x) { }
+    loginErr(e && e.code === 'unavailable' ? 'No internet connection. Please connect and try again.' : e && e.code === 'permission-denied' ? 'Access denied. Please contact the Super Admin.' : 'Could not sign in: ' + ((e && e.message) || e));
+  }
+}
+async function startFirm(fu, u, fd) {
+  await loadFirm(u.firmId);
+  if (!db.company || !db.company.name) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
+  signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, staffId: fu.uid, firmId: u.firmId });
+}
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); if (!FB) return loginErr('Still connecting. Please wait a moment and try again.');
+  const f = new FormData(e.target), em = String(f.get('email')).trim().toLowerCase(), pw = String(f.get('password'));
+  loginErr(''); busy(true); signingIn = true;
+  try { const c = await FB.signInWithEmailAndPassword(FB.auth, em, pw); e.target.reset(); await enter(c.user); }
+  catch (x) { const c = x && x.code; loginErr(c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email' ? 'Email or password is incorrect.' : c === 'auth/network-request-failed' ? 'No internet connection. Please connect and try again.' : c === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes and try again.' : c === 'auth/user-disabled' ? 'This account is closed. Please contact the administrator.' : 'Sign in failed: ' + (c || (x && x.message))); }
+  signingIn = false; busy(false);
 });
-$('#pwForm').addEventListener('submit', e => {
+$('#pwForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f = new FormData(e.target), p1 = String(f.get('p1')), p2 = String(f.get('p2')), err = m => { $('#pwErr').textContent = m; };
   if (!pending) return loginView(false);
   if (p1.length < 8) return err('Use at least 8 characters.');
   if (p1 !== p2) return err('The two passwords do not match.');
-  if (p1 === pending.pass) return err('Choose a password different from the temporary one.');
-  const st = db.staff.find(s => s.id === pending.id); if (!st) { pending = null; loginView(false); return; }
-  st.pass = p1; st.mustChange = false; st.pwSetAt = new Date().toISOString(); save();
-  $('#pwErr').textContent = ''; e.target.reset(); pending = null; loginView(false); signIn(toUser(st)); toast('Password created. Welcome!');
+  try {
+    await FB.updatePassword(pending.fu, p1);
+    const b = FB.writeBatch(FB.fdb); b.update(FB.doc(FB.fdb, 'users', pending.fu.uid), { mustChange: false }); b.update(FB.doc(FB.fdb, 'staff', pending.fu.uid), { mustChange: false }); await b.commit();
+  } catch (x) { return err(x && x.code === 'auth/weak-password' ? 'That password is too weak. Use at least 8 characters.' : x && x.code === 'auth/requires-recent-login' ? 'Please go back and sign in again.' : 'Could not save the password: ' + ((x && x.code) || (x && x.message))); }
+  const pd = pending; pending = null; $('#pwErr').textContent = ''; e.target.reset(); loginView(false);
+  pd.u.mustChange = false; await startFirm(pd.fu, pd.u, pd.fd); toast('Password created. Welcome!');
 });
-$('#pwCancel').addEventListener('click', () => { pending = null; $('#pwForm').reset(); $('#pwErr').textContent = ''; loginView(false); });
-$('#logout').addEventListener('click', () => {
-  user = null; try { sessionStorage.removeItem('csms_user'); } catch (e) { }
-  location.hash = ''; closeMenu(); $('#app').hidden = true; $('#login').hidden = false;
+$('#pwCancel').addEventListener('click', async () => { pending = null; $('#pwForm').reset(); $('#pwErr').textContent = ''; loginView(false); try { await FB.signOut(FB.auth); } catch (e) { } });
+$('#logout').addEventListener('click', async () => {
+  try { if (dirty) await flush(); } catch (e) { }
+  user = null; stopFirm(); db = {}; COLS().forEach(c => db[c] = []);
+  try { await FB.signOut(FB.auth); } catch (e) { }
+  location.hash = ''; closeMenu(); $('#app').hidden = true; $('#login').hidden = false; loginView(false);
 });
 
-load();
+document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) flush(); });
+window.addEventListener('pagehide', () => { if (dirty) flush(); });
+db = {}; COLS().forEach(c => db[c] = []);
 applyBrand();
 (() => { const f = document.querySelector('.footer span:last-child'); if (f) f.textContent = 'Security Management System · build 2026-12-08'; })();
-drawDepts();
-let saved = null; try { saved = sessionStorage.getItem('csms_user'); } catch (e) { }
-const su = USERS.find(u => u.email === saved) || (() => { const s = db.staff.find(x => x.email === saved && !x.mustChange && x.status !== 'Resigned'); return s ? toUser(s) : null; })();
-if (su) signIn(su);
+loginView(false);
+/* Wait for the Firebase module (loaded in index.html), then restore the signed-in session if there is one */
+(function connect() {
+  let tried = false;
+  const go = () => {
+    FB = window.FB; if (tried) return; tried = true;
+    FB.onAuthStateChanged(FB.auth, fu => { if (user || pending || signingIn) return; if (fu) { loginErr(''); enter(fu); } });
+  };
+  if (window.FB) go(); else window.addEventListener('fb-ready', go, { once: true });
+  setTimeout(() => { if (!window.FB) loginErr('Could not reach the online service. Check your internet connection and reload.'); }, 10000);
+})();
 
 /* ---------- App updates: banner, Update button, three-dot "Updating" screen ---------- */
 const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number here */

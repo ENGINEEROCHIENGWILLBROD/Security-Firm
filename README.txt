@@ -1,4 +1,7 @@
-SECURITY MANAGEMENT SYSTEM - PHASE 2 (LOCAL MODE)
+SECURITY MANAGEMENT SYSTEM - ONLINE (FIREBASE)
+
+SIGN-IN: Firebase Authentication, by email. Each firm, its departments and its management staff are
+registered in the Super Admin app. The demo logins listed further down no longer exist.
 
 OPEN IN ACODE
 1. Extract the ZIP. 2. Open the folder in Acode. 3. Open index.html and tap Preview.
