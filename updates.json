@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "key": "main-admin",
+    "title": "Main Admin: view-only access to every department",
+    "notes": "Main Admin signs in once, picks any department and views how it is running. View only, nothing can be added or changed.",
+    "depts": [
+      "Main Admin"
+    ]
+  }
+]

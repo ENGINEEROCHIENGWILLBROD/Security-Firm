@@ -4259,6 +4259,7 @@ function maPick() {
   $('#login').hidden = true; $('#app').hidden = true; closeMenu();
   let el = document.getElementById('maPick');
   if (!el) { el = document.createElement('div'); el.className = 'login'; el.id = 'maPick'; document.body.appendChild(el); }
+  if (!feat('main-admin')) { el.innerHTML = `<div class="login-card"><h1>MAIN ADMIN</h1><p class="muted">The Main Admin view is not switched on for your account yet. If an update banner appears, press Update, then sign in again.</p><button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`; el.hidden = false; return; }
   el.innerHTML = `<div class="login-card ma-card"><h1>${esc((db.company && db.company.name) || 'SECURITY MANAGEMENT SYSTEM')}</h1><p class="muted">Main Admin: ${esc(fullName(user))}. Choose a department to view how it is running. View only.</p><div class="ma-grid">${LOGIN_DEPTS.map(d => `<button class="btn primary" type="button" data-ma="${esc(d)}">${esc(d.toUpperCase())}</button>`).join('')}</div><button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`;
   el.hidden = false;
 }
@@ -4442,7 +4443,7 @@ function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))
 function relWatch() {
   relDocs = []; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); if (window.csmsUpdateCheck) window.csmsUpdateCheck(); }, () => { })); } catch (e) { }
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); if (window.csmsUpdateCheck) window.csmsUpdateCheck(); if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }
 
 /* ---------- App updates: banner, Update button, three-dot "Updating" screen ---------- */
