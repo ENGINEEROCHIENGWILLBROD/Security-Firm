@@ -4271,7 +4271,7 @@ function maOpen(d) {
   $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
     + '<button class="nav-item" data-ma="__back"><span class="nav-icon">⌂</span><span>All departments</span></button>';
   setNet(); const tg = document.querySelector('.topbar .tag'); if (tg) tg.textContent = 'VIEW ONLY';
-  if (!document.getElementById('maOut')) document.body.insertAdjacentHTML('beforeend', '<button type="button" class="btn ma-out" id="maOut" data-ma="__back">LOG OUT FROM DEPARTMENT</button>');
+  if (!document.getElementById('maOut')) $('#menuToggle').insertAdjacentHTML('afterend', '<button type="button" class="btn ma-out" id="maOut" data-ma="__back">LOG OUT FROM DEPARTMENT</button>');
   location.hash = 'overview'; route(); maLock();
 }
 function maLock() {
