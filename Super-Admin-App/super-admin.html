@@ -21,6 +21,13 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;bor
 .badge.suspended{background:#fbe5e7;color:#a51f2d}.badge.pending{background:#fff6df;color:#614b13}
 nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
 #message{margin:10px 0;color:#17613e;font-weight:bold}#message.err{color:#a51f2d}.portal{border:1px solid var(--line);padding:14px;border-radius:7px}
+#updBar{position:fixed;left:0;right:0;bottom:0;z-index:200;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#fff6df;border-top:2px solid var(--red);color:#26364b;font-weight:bold}
+#updBar[hidden],#updScreen[hidden]{display:none}#updBar span{flex:1 1 320px}
+#updScreen{position:fixed;inset:0;z-index:300;background:#edf1f5f2;display:grid;place-items:center;color:#26364b}
+.upd-box{text-align:center;padding:20px}.upd-count{font-size:30px;font-weight:bold;margin-bottom:8px}.upd-box strong{font-size:26px;letter-spacing:.5px;text-transform:uppercase;color:var(--red)}
+.upd-dots{display:flex;gap:12px;justify-content:center;margin:20px 0}.upd-dots i{width:16px;height:16px;border-radius:50%;background:var(--navy);animation:updb 1.2s infinite ease-in-out both}
+.upd-dots i:nth-child(2){animation-delay:.2s}.upd-dots i:nth-child(3){animation-delay:.4s}
+@keyframes updb{0%,80%,100%{transform:scale(.4);opacity:.4}40%{transform:scale(1);opacity:1}}
 @media(max-width:600px){header{padding:15px}td,th{font-size:12px;padding:7px}}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
@@ -194,4 +201,52 @@ window.approveUpdate = async i => {
 };
 window.rejectUpdate = async i => { const n = PORTALS[i], p = portals[n] || {}; try { await savePortal(n, { status: 'Ready', draft: '' }); await log('Update rejected', n + ': ' + (p.draft || '')); msg(n + ' update rejected.'); } catch (e) { fail(e); } };
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
-</script></body></html>
+</script><script>
+/* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
+const APP_VERSION = 'dev';
+(function appUpdater() {
+  if (APP_VERSION === 'dev' || !/^https?:$/.test(location.protocol)) return;
+  let shown = false, busy = false;
+  const bar = document.createElement('div'); bar.id = 'updBar'; bar.hidden = true; bar.setAttribute('role', 'status');
+  bar.innerHTML = '<span>A new version is available. The update takes about 30 seconds. Your data is kept.</span><button class="primary" id="updNow" type="button">Update</button><button id="updLater" type="button">Later</button>';
+  const ov = document.createElement('div'); ov.id = 'updScreen'; ov.hidden = true;
+  ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><div class="upd-count"></div><p>Please wait. Do not close the app.</p><button id="updRetry" type="button" hidden>Try again</button></div>';
+  document.body.append(bar, ov);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const get = async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error(f); return r.text(); };
+  async function check() {
+    if (shown || busy) return;
+    try { const j = JSON.parse(await get('version.json?t=' + Date.now())); if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; } } catch (e) { /* offline: try again later */ }
+  }
+  /* Download the new build. Returns its number only when the whole page has arrived. */
+  async function download() {
+    try {
+      const v = JSON.parse(await get('version.json?t=' + Date.now())).v;
+      const h = await get('index.html?t=' + Date.now());
+      return h.includes("APP_VERSION = '" + v + "'") ? v : '';
+    } catch (e) { return ''; }
+  }
+  async function applyUpdate() {
+    if (busy) return; busy = true; bar.hidden = true; ov.hidden = false;
+    const num = ov.querySelector('.upd-count'), msg = ov.querySelector('p'), retry = ov.querySelector('#updRetry');
+    retry.hidden = true; msg.textContent = 'Please wait. Do not close the app.';
+    let left = 30, v = ''; num.textContent = left + ' seconds';
+    const tick = setInterval(() => { left = Math.max(0, left - 1); num.textContent = left ? left + ' seconds' : 'Finishing…'; }, 1000);
+    const end = Date.now() + 180000;
+    (async () => { while (!v && Date.now() < end) { v = await download(); if (!v) await wait(3000); } })();
+    await wait(30000);
+    while (!v && Date.now() < end) await wait(1000);
+    clearInterval(tick);
+    if (!v) { busy = false; num.textContent = ''; msg.textContent = 'The update could not finish. Check your internet and try again.'; retry.hidden = false; return; }
+    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
+    location.replace(location.pathname + '?v=' + v);
+  }
+  document.addEventListener('click', e => {
+    if (e.target.id === 'updNow' || e.target.id === 'updRetry') applyUpdate();
+    else if (e.target.id === 'updLater') { bar.hidden = true; setTimeout(() => { shown = false; }, 10 * 60 * 1000); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  setTimeout(check, 4000); setInterval(check, 60000);
+})();
+</script>
+</body></html>
