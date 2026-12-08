@@ -1208,6 +1208,74 @@ document.addEventListener('click', e => {
   else if (a === 'pdf') { try { const o = soJdPdf(); cofShowPdf(o, 'PDF ready', 'The Security Officer job description and company code of conduct are ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
 });
 
+/* ---------- Employee Personal Details Form: filled when deploying, printed from Details, editable with Update ---------- */
+const PD_KIDS = [1, 2, 3, 4, 5, 6, 7].map(i => ['child' + i, 'Name of child ' + i]);
+const PD_SECS = [
+  ['Personal details', [['sur', 'Surname'], ['fore', 'Forename(s)'], ['sex', 'Male/Female', 'sel', ['Male', 'Female']], ['marital', 'Relationship status', 'sel', ['Single', 'Married', 'Divorced']], ['dob', 'Date of Birth', 'date'], ['home', 'Home Address'], ['postal', 'Postal Address'], ['postcode', 'Postcode'], ['mobile', 'Mobile Number']]],
+  ['Emergency Contact Details', [['ecName', 'Name'], ['ecRel', 'Relationship to employee'], ['ecMobile', 'Mobile no'], ['ecHome', 'Home Address']]],
+  ['Next of Kin', [['nkName', 'Name'], ['nkRel', 'Relationship'], ['nkMobile', 'Mobile no'], ['nkHome', 'Home address']]],
+  ['Medical', [['medical', 'Any medical conditions we should know about in the case of an emergency?', 'sel', ['No', 'Yes']], ['medDetails', 'If yes, write details']]],
+  ['Family Details (if applicable)', [['spouse', 'Name of Spouse(s) if any'], ['spouseMobile', 'Mobile Number'], ['father', 'Name of Father'], ['mother', 'Name of Mother'], ['resAddr', 'Residential Address'], ['nChildren', 'Number of Children (if any)']].concat(PD_KIDS)],
+  ['Declaration: I declare that the above information is true', [['desig', 'Designation'], ['declDate', 'Date', 'date']]]
+];
+function pdFormHtml(pd, pre, wrapNg) {
+  pd = pd || {}; const e = k => esc(pd[k] || '');
+  const body = PD_SECS.map(([t, fs]) => `<div class="aud-title">${esc(t.toUpperCase())}</div><div class="op-form">` + fs.map(([k, l, ty, opts]) =>
+    ty === 'date' ? calField(l, pre + k, pd[k] || '', {})
+      : ty === 'sel' ? `<label>${esc(l)}<span class="selbox"><select name="${pre + k}"><option value=""></option>${opts.map(o => `<option${pd[k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label>`
+        : `<label>${esc(l)}<input name="${pre + k}" value="${e(k)}" autocomplete="off"></label>`).join('') + `</div>`).join('');
+  return `<div class="gdocs-sec"${wrapNg ? ' data-ng="1"' : ''}><h3>Employee Personal Details Form</h3><small class="muted">All optional. Fill it now or press Update on the officer's Details later. It prints as a PDF to be signed by hand.</small>${body}</div>`;
+}
+const pdCollect = (o, pre) => { const pd = {}; Object.keys(o).forEach(n => { if (n.indexOf(pre) === 0 && o[n]) pd[n.slice(pre.length)] = o[n]; }); return pd; };
+function pdPdf(g) {
+  const pd = g.pd || {}, doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  const v = k => String(pd[k] || '').trim() || '-', d = k => pd[k] ? fmtD(pd[k]) : '-', tb = (h, rows) => { doc.table([h, ''], rows, [200, 311]); doc.text('', { gap: 6 }); };
+  doc.rule(); doc.text('EMPLOYEE PERSONAL DETAILS FORM', { size: 13, bold: true, gap: 3 });
+  doc.text('Please ensure all information is completed in full. (To be returned to the Administration Officer once completed)', { size: 9, gap: 3 });
+  doc.text('Security Officer No: ' + (g.idno || '-') + '     Name: ' + (g.name || '-'), { size: 9, bold: true, gap: 6 });
+  tb('Personal details', [['Surname', v('sur')], ['Forename(s)', v('fore')], ['Male/Female', v('sex')], ['Relationship status (single, Married, Divorced)', v('marital')], ['Date of Birth', d('dob')], ['Home Address', v('home')], ['Postal Address / postcode', (pd.postal || '-') + (pd.postcode ? '   postcode: ' + pd.postcode : '')], ['Mobile Number', v('mobile')]]);
+  tb('Emergency Contact Details', [['Name', v('ecName')], ['Relationship to employee', v('ecRel')], ['Mobile no', v('ecMobile')], ['Home Address', v('ecHome')]]);
+  tb('Next of Kin', [['Name', v('nkName')], ['Relationship', v('nkRel')], ['Mobile no', v('nkMobile')], ['Home address', v('nkHome')]]);
+  doc.text('Are there any medical conditions we should know about in the case of an emergency? Yes/No* (Delete as appropriate). If yes write details.', { size: 9, gap: 2 });
+  doc.text((pd.medical ? pd.medical : 'Yes / No') + (pd.medDetails ? ': ' + pd.medDetails : ''), { size: 9, bold: true, gap: 6 });
+  doc.pageBreak();
+  tb('Family Details (if applicable)', [['Name of Spouse(s) if any', v('spouse')], ['Mobile Number', v('spouseMobile')], ['Name of Father', v('father')], ['Name of Mother', v('mother')], ['Residential Address', v('resAddr')], ['Number of Children (if any)', v('nChildren')]].concat([1, 2, 3, 4, 5, 6, 7].map(i => ['Name of child ' + i, v('child' + i)])));
+  doc.text('Declaration:', { size: 10, bold: true, gap: 2 }); doc.text('I declare that the above information is true.', { size: 9, gap: 6 });
+  doc.table(['Signature', 'Designation', 'Date'], [['\n\n', v('desig') + '\n\n', d('declDate') + '\n\n']], [200, 171, 140]);
+  return { name: 'personal-details-form-' + String(g.name || g.idno).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
+}
+const GUPD_FIELDS = () => M.guards.fields.filter(f => !['siteId', 'idno'].includes(f.k));
+function guardUpdateForm(id) {
+  const g = db.guards.find(x => x.id === id); if (!g || !can('edit')) return;
+  const fh = f => f.type === 'date' ? `<div>${calField(f.l, f.k, g[f.k] || '', { minFrom: f.minFrom })}</div>` : `<label>${f.l}${f.req ? ' *' : ''}${input(f, f.k === 'gtype' ? guardKind(g) : (g[f.k] || ''))}</label>`;
+  $('#sCard').innerHTML = `<form id="gUpdForm" data-id="${g.id}" autocomplete="off"><h2>Update: ${esc(g.name)} (${esc(g.idno)})</h2><p class="muted">Change anything below, then press Update. The Security Officer number cannot be changed here.</p>` +
+    `<div class="op-form">${GUPD_FIELDS().map(fh).join('')}</div>${pdFormHtml(g.pd, 'pd_', false)}` +
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="back" data-id="${g.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
+  $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gpd]'); if (!b || !user) return; const g = db.guards.find(x => x.id === b.dataset.id); if (!g) return; const a = b.dataset.gpd;
+  if (a === 'pdf') { try { cofShowPdf(pdPdf(g), 'PDF ready', 'The Employee Personal Details Form for ' + g.name + ' is ready to print, sign by hand, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
+  else if (a === 'upd') guardUpdateForm(g.id);
+  else if (a === 'back' || a === 'view') guardDetails(g.id);
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'gUpdForm') return; e.preventDefault(); if (!user || !can('edit')) return;
+  const g = db.guards.find(x => x.id === e.target.dataset.id); if (!g) return;
+  const o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
+  if (!o.name) return toast('Enter the full name');
+  if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
+  if (o.cExt && o.cEnd && o.cExt < o.cEnd) return toast('The extension must run past the end of the contract');
+  GUPD_FIELDS().forEach(f => { g[f.k] = o[f.k] || ''; });
+  const pd = pdCollect(o, 'pd_'); if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
+  g.updated = new Date().toISOString(); g.updatedBy = user.name;
+  if (!save()) return; render();
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-id"><h2>File updated</h2><div class="muted">The changes have been saved.</div></div></div>` +
+    `<div class="dlist"><div class="drow"><span>Security Officer No</span><strong>${esc(g.idno)}</strong></div><div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="view" data-id="${g.id}">View details</button><button type="button" class="btn primary" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false; toast('Security Officer No. ' + g.idno + ' (' + g.name + ') file updated');
+});
+
 /* ---------- Clients: contracts, agreements, renewals, contacts ---------- */
 const RENEW_WARN = 30, RENEW_LIST = 90, MAX_FILE = 2200000;
 const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
@@ -1420,7 +1488,7 @@ function guardDetails(id) {
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
     gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
-    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">Personal details form (PDF)</button>${can('edit') ? `<button type="button" class="btn" data-gpd="upd" data-id="${g.id}">Update</button>` : ''}<button type="button" class="btn" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false; gdocEnsurePhoto(g);
 }
 function guardHistPanels(rows) {
@@ -1863,7 +1931,7 @@ function openForm(k, id) {
   };
   const gFld = f => { const g = Object.assign({}, f, { k: 'g_' + f.k }), mf = f.minFrom ? 'g_' + f.minFrom : ''; return f.type === 'date' ? `<div data-ng="1">${calField(f.l, g.k, '', { minFrom: mf })}</div>` : `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(g, f.k === 'idno' ? nextOfficerNo() : undefined)}</label>`; };
   const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => !['siteId', 'enlisted', 'cExt', 'gtype'].includes(f.k)).map(gFld).join('')
-    : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) + gdocsFormHtml() : '';
+    : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) + gdocsFormHtml() + pdFormHtml({}, 'pd_', true) : '';
   $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.filter(f => !(k === 'deployment' && isAdm() && f.k === 'siteId')).map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
   $('#modal').hidden = false;
@@ -2047,10 +2115,11 @@ $('#modalForm').addEventListener('submit', e => {
     if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
     newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : (o.siteId || ''), status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
     if (isAdm()) { M.guards.fields.filter(f => !['name', 'idno', 'phone', 'siteId', 'status'].includes(f.k)).forEach(f => { newG[f.k] = o['g_' + f.k] || ''; }); newG.gtype = o.assignType === 'Reliever' ? 'Reliever' : 'Regular'; }
+    { const pd = pdCollect(o, 'pd_'); if (Object.keys(pd).length) newG.pd = pd; }
     db.guards.push(newG); o.guardId = newG.id; newDocs = state.pendDocs || {};
   }
   if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
-  Object.keys(o).forEach(n => { if (n.indexOf('g_') === 0) delete o[n]; });
+  Object.keys(o).forEach(n => { if (n.indexOf('g_') === 0 || n.indexOf('pd_') === 0) delete o[n]; });
   let rec, old = null;
   if (id) { rec = db[k].find(x => x.id === id); old = Object.assign({}, rec); Object.assign(rec, o, { updated: new Date().toISOString() }); }
   else { rec = Object.assign({ id: uid() }, o, { created: new Date().toISOString(), by: user.name }); db[k].push(rec); }
