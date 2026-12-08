@@ -264,13 +264,16 @@ function allUpdates() {
 }
 function renderUpdates() {
   const keep = {}; document.querySelectorAll('#updatesTable select[data-key]').forEach(x => { keep[x.dataset.key] = x.value; });
-  const L = allUpdates();
-  $('updatesTable').innerHTML = L.length ? `<table><tr><th>Update</th><th>Built for</th><th>Status</th><th>Publish</th></tr>${L.map((u, i) => {
-    const r = releases[u.key] || {}, live = r.status === 'Live';
-    const st = live ? '<span class="badge">LIVE</span> ' + esc(deptLabel(r.depts)) : r.status === 'Withdrawn' ? '<span class="badge pending">WITHDRAWN</span>' : '<span class="badge pending">IN DEMO ONLY</span>';
-    const opts = ['<option value="planned">As planned (' + esc(u.depts.length ? deptLabel(u.depts) : 'Whole system') + ')</option>', '<option value="all">Whole system (every department)</option>'].concat(DEPT_NAMES.map(d => '<option value="' + esc(d) + '">Only ' + esc(d) + '</option>')).join('');
-    return `<tr><td><b>${esc(u.title)}</b><br><small>${esc(u.notes)}</small></td><td>${esc(u.depts.length ? deptLabel(u.depts) : 'Whole system')}</td><td>${st}</td><td><div class="rowacts"><select id="to-${i}" data-key="${esc(u.key)}">${opts}</select><button class="primary" onclick="publishUpdate(${i})">${live ? 'Publish again' : 'Publish live'}</button>${live ? `<button class="danger" onclick="withdrawUpdate(${i})">Withdraw</button>` : ''}</div></td></tr>`;
-  }).join('')}</table>` : '<div class="note">No updates are waiting. When an update is built, it appears here after it has been added to the demo.</div>';
+  const L = allUpdates(), isLive = u => (releases[u.key] || {}).status === 'Live';
+  const waiting = L.map((u, i) => ({ u, i })).filter(x => !isLive(x.u)), live = L.map((u, i) => ({ u, i })).filter(x => isLive(x.u));
+  const tab = document.querySelector('.tab[data-tab="updates"]'); if (tab) tab.textContent = waiting.length ? 'Demo and updates (' + waiting.length + ')' : 'Demo and updates';
+  const opts = u => ['<option value="planned">As planned (' + esc(u.depts.length ? deptLabel(u.depts) : 'Whole system') + ')</option>', '<option value="all">Whole system (every department)</option>'].concat(DEPT_NAMES.map(d => '<option value="' + esc(d) + '">Only ' + esc(d) + '</option>')).join('');
+  const row = (x, n, isL) => { const u = x.u, i = x.i, r = releases[u.key] || {};
+    const st = isL ? '<span class="badge">LIVE</span> ' + esc(deptLabel(r.depts)) : r.status === 'Withdrawn' ? '<span class="badge pending">WITHDRAWN</span>' : '<span class="badge pending">WAITING</span>';
+    return `<tr><td><b>${n}</b></td><td><b>${esc(u.title)}</b><br><small>${esc(u.notes)}</small></td><td>${esc(u.depts.length ? deptLabel(u.depts) : 'Whole system')}</td><td>${st}</td><td><div class="rowacts"><select id="to-${i}" data-key="${esc(u.key)}">${opts(u)}</select><button class="primary" onclick="publishUpdate(${i})">${isL ? 'Publish again' : 'Publish live'}</button>${isL ? `<button class="danger" onclick="withdrawUpdate(${i})">Withdraw</button>` : ''}</div></td></tr>`; };
+  const head = '<tr><th>No.</th><th>Update</th><th>Built for</th><th>Status</th><th>Publish</th></tr>';
+  $('updatesTable').innerHTML = (waiting.length ? `<div class="note"><b>${waiting.length} update${waiting.length > 1 ? 's' : ''} waiting</b></div><table>${head}${waiting.map((x, k) => row(x, k + 1, false)).join('')}</table>` : '<div class="note">No updates are waiting. When an update is built, it appears here after it has been added to the demo.</div>')
+    + (live.length ? `<details style="margin-top:12px"><summary><b>Published updates (${live.length})</b></summary><table>${head}${live.map((x, k) => row(x, k + 1, true)).join('')}</table></details>` : '');
   document.querySelectorAll('#updatesTable select[data-key]').forEach(x => { if (keep[x.dataset.key]) x.value = keep[x.dataset.key]; });
 }
 async function loadPlanned() {
