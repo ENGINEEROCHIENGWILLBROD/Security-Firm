@@ -499,7 +499,8 @@ document.addEventListener('change', e => { if (e.target.name === 'supId' && e.ta
 function supervisorPortal() {
   const adm = user.role === 'admin', act = db.staff.filter(s => isSup(s) && s.status !== 'Resigned');
   return `<div class="page-head"><div><h1>SUPERVISOR PORTAL</h1><p class="muted">Add each new Area Supervisor here with their details, documents, area and shift.</p></div></div>` +
-    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">ADD NEW SUPERVISOR</button>' : ''}<span class="muted" id="scount"></span></div>` +
+    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">ADD NEW SUPERVISOR</button>' : ''}<button class="btn" data-supjd="toggle">JOB DESCRIPTION</button><span class="muted" id="scount"></span></div>` +
+    (state.supJd ? supJdPanel() : '') +
     (adm ? indFormHtml(act) : '') +
     staffTbl(true) + `</div><div style="height:22px"></div>`;
 }
@@ -1095,6 +1096,45 @@ document.addEventListener('submit', e => {
   const saved = id ? db.lvForms.find(x => x.id === id) : db.lvForms[db.lvForms.length - 1];
   state.lfEdit = null; lfPerson = null; render(); toast('Leave form saved');
   try { cofShowPdf(lvFormPdf(saved), 'Leave form saved', 'The leave application for ' + saved.name + ' is ready to print, save or share as a PDF.'); } catch (err) { toast('Form saved, but the PDF failed: ' + err.message); }
+});
+
+/* ---------- Supervisor job description: view, save as PDF, print or share ---------- */
+const SUP_JD = {
+  position: 'Supervisor', reporting: 'Area Commander & Operations Superintendent/Manager.',
+  purpose: ['The job purpose of this position is to oversee and manage the overall operations within the allocated division/region/area. Coordinating all guards in the division. Planning and coordinating activities and putting measures in place to ensure smooth flow of work in the guard force.',
+    'The holder of this position is expected to work closely and in consultation with the area commander and head of operations as well as the control room.'],
+  duties: ['You are expected to report on duty at the specified time, smartly dressed in ironed company uniform.',
+    'You will book your taking over of duties in the office occurrence book and your area commander will brief you where necessary.',
+    'You will collect your checklist for recording security officers on duty, on off-duty, sick, absent etc within your division.',
+    'After briefing from the office, you will proceed to your area division.',
+    'Day shift supervision is set to commence from 0600HRS to 1800HRS, night shift supervision begins from 1800HRS to 0600HRS.',
+    'You must ensure that when checking your guards you check their overall turn-out, status of their uniform i.e. clean, ironed, torn, dressed in full uniform etc to ensure that the guards are clean and presentable.',
+    'Ensure they are well groomed, clean, well shaved, polished boots and that they have their company ID/Name tags on all the time.',
+    'Field supervisor should ensure that all guards report on duty in time, handing over and taking over of duties is well booked in the assignment Occurrence book clearly indicating the date, time and name of guards.',
+    'Check any abnormalities in the guard force i.e. drunk guards, sick guards or guards who may be unfit for one reason or the other.']
+};
+function supJdPanel() {
+  return `<div class="panel sup-jd"><div class="toolbar"><h3 style="margin:0;flex:1">JOB DESCRIPTION: ${esc(SUP_JD.position.toUpperCase())}</h3><button type="button" class="btn primary" data-supjd="pdf">PDF (print / save / share)</button><button type="button" class="btn" data-supjd="close">Close</button></div>` +
+    `<p><b>POSITION:</b> ${esc(SUP_JD.position)}</p><p><b>REPORTING TO:</b> ${esc(SUP_JD.reporting)}</p>` +
+    `<p><b><u>JOB PURPOSE:</u></b></p>${SUP_JD.purpose.map(t => `<p>${esc(t)}</p>`).join('')}` +
+    `<p><b><u>DUTIES AND RESPONSIBILITIES.</u></b></p><ul>${SUP_JD.duties.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+}
+function supJdPdf() {
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  doc.rule(); doc.text('JOB DESCRIPTION', { size: 13, bold: true, gap: 6 });
+  doc.text('POSITION: ' + SUP_JD.position, { size: 10, bold: true, gap: 3 }); doc.text('REPORTING TO: ' + SUP_JD.reporting, { size: 10, bold: true, gap: 8 });
+  doc.text('JOB PURPOSE:', { size: 10, bold: true, gap: 3 }); SUP_JD.purpose.forEach(t => doc.text(t, { size: 10, gap: 6 }));
+  doc.text('DUTIES AND RESPONSIBILITIES.', { size: 10, bold: true, gap: 3 }); SUP_JD.duties.forEach(t => doc.text('-  ' + t, { size: 10, gap: 5 }));
+  doc.ensure(90); doc.text('', { gap: 16 });
+  doc.table(['Acknowledged by (Supervisor)', 'Sign', 'Date'], [['Name:\n\n', '\n\n', '\n\n']], [230, 171, 110]);
+  return { name: 'supervisor-job-description.pdf', blob: doc.build() };
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-supjd]'); if (!b || !user) return;
+  const a = b.dataset.supjd;
+  if (a === 'toggle') { state.supJd = !state.supJd; render(); }
+  else if (a === 'close') { state.supJd = false; render(); }
+  else if (a === 'pdf') { try { cofShowPdf(supJdPdf(), 'PDF ready', 'The Supervisor job description is ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
 });
 
 /* ---------- Clients: contracts, agreements, renewals, contacts ---------- */

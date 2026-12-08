@@ -645,3 +645,4 @@ canvas.sig{display:block;width:100%;max-width:320px;height:90px;border:1px dashe
 .clr-who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;margin-top:6px;border:1px solid #aab1aa;background:#eef1ee;width:fit-content;max-width:100%}
 
 #indForm .ind-title{grid-column:1/-1;margin:0;font-size:14px;letter-spacing:.5px;color:#3f5a82}
+.sup-jd{margin:12px 0}.sup-jd p{margin:6px 0;line-height:1.5}.sup-jd ul{margin:6px 0 6px 20px;padding:0}.sup-jd li{margin:5px 0;line-height:1.5}
