@@ -2025,42 +2025,74 @@ function trReports() {
     `<div class="grid2">${box('Competency levels', tally(db.trSkills, x => x.level))}${box('Security Officers trained by programme', tally(db.trAttendance.filter(a => a.status !== 'Absent'), a => nameOf('trProgrammes', a.programmeId)))}</div>`;
 }
 
-/* ---- Minutes: Administration writes them, HR Manager gives final approval ---- */
+/* ---- Minutes of disciplinary hearing: Administration writes, HR Manager approves, both sign the printed copy ---- */
 const mnList = () => db.minutes || (db.minutes = []);
 const mnStatus = { d: 'Draft', w: 'Waiting for HR approval', r: 'Returned for correction', a: 'Approved by HR' };
-const mnFields = [['title', 'Meeting title', 'text'], ['date', 'Date', 'date'], ['time', 'Time', 'time'], ['venue', 'Venue', 'text'], ['chair', 'Chaired by', 'text'], ['present', 'Members present', 'area'], ['apologies', 'Absent with apologies', 'area'], ['agenda', 'Agenda', 'area'], ['body', 'Minutes of the meeting', 'area'], ['actions', 'Action points', 'area']];
 const mnCount = () => mnList().filter(r => invHR() ? r.status === 'w' : r.status === 'r').length;
+const MN_SEATS = [['Human Resource and Administration Manager', 'Chairman'], ['Operations Manager', 'Member'], ['Field Officer', 'Member'], ['Field Officer', 'Member'], ['Crew Commander', 'Chief Shop Steward'], ['Secretary (Taking Minutes)', 'Member'], ['', 'Member'], ['', 'Member']];
+const MN_NEW = {
+  venue: 'THE BOARD ROOM', attend: 'PRESENT',
+  intro: "The Human Resource Manager took all members through the accused guard's file and the following was of great significance:-\ni. His/her contract began on ______.\nii. He/she had signed the contract, which signified familiarity with the assigned duties and the company's rules and regulations.\niii. He/she is currently on a ______ contract which is scheduled to end on ______.\niv. The accused guard was called in, introduced himself/herself before the Panel and requested the deliberations to be done in ______.\nv. The Human Resource Manager asked the accused guard if he/she had any witnesses. The accused guard confirmed ______.\nvi. The main agenda was then introduced by ______ where it was reported that ______.",
+  proceed: 'The Human Resource Manager asked the accused guard to explain to the panel what transpired.\n\nWhile responding the accused guard stated that ______.\n\nThere being no further questions the accused guard was asked to wait outside for the Panel to deliberate.',
+  delib: 'The Panel agreed that the accused guard ______.'
+};
+const mnHeading = r => 'MINUTES OF DISCIPLINARY HEARING HELD ON ' + (r.date ? fmtD(r.date).toUpperCase() : '______') + ' AT ' + String(r.venue || '______').toUpperCase();
+const mnFacts = r => [['Staff Accused:', (r.accused || '-').toUpperCase() + ' - ' + (r.attend || 'PRESENT')], ['Designation:', (r.desig || '-').toUpperCase()], ['Alleged Misconduct:', (r.misconduct || '-').toUpperCase()]];
+const mnMembers = r => (r.members || []).filter(m => m.n).map((m, i) => [(i + 1) + '. ' + m.n, m.t, m.r]).concat([[((r.members || []).filter(m => m.n).length + 1) + '. ' + (r.accused || ''), 'Accused Staff', '']]);
+const mnSections = r => [['MIN 1: INTRODUCTION', r.intro], ['MIN 2: PROCEEDINGS', r.proceed || r.body], ['DELIBERATIONS', r.delib]];
+const mnSigners = r => (r.members || []).filter(m => m.n && !/secretary/i.test(m.t));
 function minutesPage() {
   const adm = isAdm(), r = state.mnId === 'new' ? {} : mnList().find(x => x.id === state.mnId);
   const btn = (a, label, extra) => `<button type="button" class="btn ${extra || ''}" data-mn="${a}">${label}</button>`;
   let body;
   if (r && adm && (!r.status || r.status === 'd' || r.status === 'r')) {
-    body = `<form id="mnForm" class="mn-form">${r.note ? `<p><b>HR comment:</b> ${esc(r.note)}</p>` : ''}` + mnFields.map(([k, l, t]) => `<label>${l}${t === 'area' ? `<textarea name="${k}" rows="${k === 'body' ? 10 : 3}">${esc(r[k] || '')}</textarea>` : `<input name="${k}" type="${t}" value="${esc(r[k] || '')}">`}</label>`).join('') +
+    const v = r.id ? r : MN_NEW;
+    const inp = (k, l, type) => `<label>${l}<input name="${k}" type="${type || 'text'}" value="${esc(v[k] || '')}"></label>`;
+    const area = (k, l, n) => `<label>${l}<textarea name="${k}" rows="${n}">${esc(v[k] || '')}</textarea></label>`;
+    body = `<form id="mnForm" class="mn-form">${r.note ? `<p><b>HR comment:</b> ${esc(r.note)}</p>` : ''}` + inp('date', 'Date of hearing', 'date') + inp('venue', 'Held at') + inp('accused', 'Staff accused') +
+      `<label>Accused attendance<select name="attend">${['PRESENT', 'ABSENT'].map(x => `<option${v.attend === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` + inp('desig', 'Designation') + area('misconduct', 'Alleged misconduct', 2) +
+      '<h3>Members present</h3><p class="muted">Leave the name empty for a seat not used. The accused is added by the system.</p>' +
+      MN_SEATS.map(([t, role], i) => { const m = r.id ? (r.members || [])[i] || {} : { t, r: role }; return `<fieldset><legend>${i + 1}</legend><input name="mn${i}" placeholder="Name" aria-label="Name" value="${esc(m.n || '')}"><input name="mt${i}" placeholder="Title" aria-label="Title" value="${esc(m.t || '')}"><input name="mr${i}" placeholder="Role" aria-label="Role" value="${esc(m.r || '')}"></fieldset>`; }).join('') +
+      area('intro', 'MIN 1: Introduction', 12) + area('proceed', 'MIN 2: Proceedings (questions and answers)', 14) + area('delib', 'Deliberations', 4) +
       `<div class="toolbar"><button class="btn" value="d">Save draft</button><button class="btn primary" value="w">Send to HR for approval</button>${btn('list', 'Cancel')}${r.id ? btn('del', 'Delete') : ''}</div></form>`;
   } else if (r && r.id) {
-    body = `<p><b>${mnStatus[r.status]}</b></p>` + mnFields.map(([k, l, t]) => `<p><b>${l}</b><br><span class="mn-text">${esc((t === 'date' && r[k] ? fmtD(r[k]) : r[k]) || '-')}</span></p>`).join('') +
-      `<p>Written by ${esc(r.by)}${r.hrBy ? ` · Approved by ${esc(r.hrBy)} on ${fmtD(r.hrAt)}` : ''}</p>` +
-      (invHR() && r.status === 'w' ? `<label class="mn-form">Comment (needed if returning)<textarea id="mnNote" rows="3"></textarea></label>` : '') +
-      `<div class="toolbar">${invHR() && r.status === 'w' ? btn('approve', 'Give final approval', 'primary') + btn('return', 'Return for correction') : ''}${btn('pdf', 'PDF / Print')}${btn('list', 'Close')}</div>`;
+    body = `<p class="muted">${mnStatus[r.status]}${r.hrBy ? ' · ' + esc(r.hrBy) + ', ' + fmtD(r.hrAt) : ''}</p><h3><u>${esc(mnHeading(r))}</u></h3>` +
+      mnFacts(r).map(([a, b]) => `<p><b>${a}</b> ${esc(b)}</p>`).join('') + '<p><b><u>MEMBERS PRESENT</u></b></p>' + mnMembers(r).map(m => `<p>${esc(m.filter(Boolean).join(' - '))}</p>`).join('') +
+      mnSections(r).map(([h, t]) => `<p><b><u>${h}</u></b></p><p class="mn-text">${esc(t || '-')}</p>`).join('') +
+      (invHR() && r.status === 'w' ? `<label class="mn-form">Comment (only if returning)<textarea id="mnNote" rows="3"></textarea></label>` : '') +
+      `<div class="toolbar">${invHR() && r.status === 'w' ? btn('approve', 'Approve', 'primary') + btn('return', 'Return for correction') : ''}${btn('pdf', 'Download PDF')}${btn('list', 'Close')}</div>`;
   } else {
     const rows = mnList().filter(x => adm || x.status !== 'd').sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    body = (adm ? `<div class="toolbar">${btn('new', '+ Write minutes', 'primary')}</div>` : '') + (rows.length ? rows.map(x => `<button type="button" class="btn mn-row" data-mn="open" data-id="${x.id}">${esc(x.title)} · ${x.date ? fmtD(x.date) : 'No date'}<br><small>${mnStatus[x.status]}</small></button>`).join('') : `<p class="muted">${adm ? 'No minutes yet.' : 'No minutes have been sent to you yet.'}</p>`);
+    body = (adm ? `<div class="toolbar">${btn('new', '+ Write minutes', 'primary')}</div>` : '') + (rows.length ? rows.map(x => `<button type="button" class="btn mn-row" data-mn="open" data-id="${x.id}">${esc(x.accused || x.title || 'Minutes')} · ${x.date ? fmtD(x.date) : 'No date'}<br><small>${mnStatus[x.status]}</small></button>`).join('') : `<p class="muted">${adm ? 'No minutes yet.' : 'No minutes have been sent to you yet.'}</p>`);
   }
   return `<div class="panel"><h2>MINUTES</h2>${body}</div>`;
 }
 function mnPdf(r) {
-  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
-  doc.rule(); doc.text('MINUTES: ' + r.title.toUpperCase(), { size: 13, bold: true, gap: 4 });
-  mnFields.slice(1).forEach(([k, l, t]) => { doc.text(l.toUpperCase(), { size: 10, bold: true, gap: 2 }); doc.text(String((t === 'date' && r[k] ? fmtD(r[k]) : r[k]) || '-'), { size: 10, gap: 5 }); });
-  doc.ensure(70); doc.table(['Approval', 'Name', 'Date'], [['Written by (Administration)', r.by, r.sentAt ? fmtD(r.sentAt) : '-'], ['HR Manager (final approval)', r.hrBy || (r.status === 'a' ? '' : 'Not yet approved'), r.hrAt ? fmtD(r.hrAt) : '-']], [230, 171, 110]);
-  return { name: 'minutes-' + (r.date || today()) + '.pdf', blob: doc.build() };
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, true);
+  doc.heading(mnHeading(r));
+  mnFacts(r).forEach(f => doc.cols(f, [130, 381], true));
+  doc.text('', { gap: 0 }); doc.heading('MEMBERS PRESENT'); mnMembers(r).forEach(m => doc.cols(m, [160, 235, 116]));
+  mnSections(r).forEach(([h, t]) => { doc.text('', { gap: 0 }); doc.ensure(60); doc.heading(h); doc.text(t || '-', { size: 11, gap: 4 }); });
+  const who = mnSigners(r);
+  if (who.length) doc.table(['No', 'Name', 'Signature'], who.map((m, i) => [(i + 1) + '.', m.n.toUpperCase() + '\n ', '']), [40, 250, 221]);
+  const dots = '.'.repeat(50);
+  doc.ensure(190); doc.text('', { gap: 10 });
+  doc.text('I' + dots + ' have read and understood the above minutes and I hereby confirm that they are a true reflection of what was discussed, deliberated and agreed.', { size: 10, bold: true, gap: 22 });
+  doc.text('Sign' + dots, { bold: true, gap: 10 }); doc.text('Witnessed by: ' + dots, { bold: true, gap: 22 });
+  doc.text('Minutes Prepared', { bold: true, gap: 6 });
+  doc.cols(['By: ' + '.'.repeat(55), 'Sign: ' + '.'.repeat(50)], [270, 241], true); doc.cols(['Designation: ' + '.'.repeat(40), 'Date: ' + '.'.repeat(50)], [270, 241], true);
+  return { name: 'minutes-' + String(r.accused || 'hearing').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + (r.date || today()) + '.pdf', blob: doc.build() };
 }
 const mnDone = msg => { if (!save()) return; state.mnId = null; render(); window.scrollTo(0, 0); toast(msg); };
 document.addEventListener('submit', e => {
   if (e.target.id !== 'mnForm') return; e.preventDefault(); if (!isAdm()) return;
   const status = e.submitter && e.submitter.value === 'w' ? 'w' : 'd', data = Object.fromEntries(new FormData(e.target));
-  if (!data.title.trim()) return toast('Enter the meeting title');
-  if (status === 'w' && (!data.date || !data.body.trim())) return toast('Enter the date and the minutes before sending');
+  data.members = MN_SEATS.map((x, i) => { const m = { n: data['mn' + i].trim(), t: data['mt' + i].trim(), r: data['mr' + i].trim() }; delete data['mn' + i]; delete data['mt' + i]; delete data['mr' + i]; return m; });
+  if (!data.accused.trim()) return toast('Enter the name of the staff accused');
+  if (status === 'w') {
+    if (!data.date || !data.members.some(m => m.n)) return toast('Enter the date and the members present before sending');
+    if (['intro', 'proceed', 'delib'].some(k => data[k].includes('______'))) return toast('Fill in or remove the blanks (______) before sending');
+  }
   let r = mnList().find(x => x.id === state.mnId);
   if (!r) mnList().push(r = { id: 'mn' + Date.now() });
   Object.assign(r, data, { status, by: user.name, sentAt: status === 'w' ? today() : '' });
@@ -3046,14 +3078,14 @@ function discImg(cid, fid) {
 }
 /* Minimal PDF writer: standard fonts and JPEG images, no external library, works offline */
 function PdfDoc(land) {
-  const W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, M = 42, pages = [], imgs = []; let cur, y, head = null;
+  const W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, M = 42, pages = [], imgs = []; let cur, y, head = null, repeat = false;
   const cx = document.createElement('canvas').getContext('2d');
   const wid = (t, size, bold) => { cx.font = (bold ? 'bold ' : '') + size + 'px Helvetica, Arial, sans-serif'; return cx.measureText(t).width; };
   const clean = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[•·]/g, '*').replace(/×/g, 'x').replace(/→/g, '->').replace(/✓/g, 'v');
   const hex = s => { let h = ''; for (const ch of clean(s)) { const c = ch.charCodeAt(0); h += (c > 255 ? 63 : c).toString(16).padStart(2, '0'); } return h; };
   const putHead = p => { p.imgs.push(head.id); p.ops.push(`q ${head.w.toFixed(2)} 0 0 ${head.h.toFixed(2)} ${head.x.toFixed(2)} ${(H - 26 - head.h).toFixed(2)} cm /Im${head.id} Do Q`); return H - 26 - head.h - 14; };
   const maxImgH = () => Math.min(500, H - 2 * M - 40 - (head && CREST_LH_ALL ? head.h : 0));
-  const np = () => { cur = { ops: [], imgs: [] }; pages.push(cur); y = head && CREST_LH_ALL ? putHead(cur) : H - M; }; np();
+  const np = () => { cur = { ops: [], imgs: [] }; pages.push(cur); y = head && (CREST_LH_ALL || repeat) ? putHead(cur) : H - M; }; np();
   const need = h => { if (y - h < M + 14) np(); };
   const wrap = (t, size, bold, maxW) => { const out = []; clean(t).split('\n').forEach(par => { let line = ''; par.split(' ').forEach(w => { const test = line ? line + ' ' + w : w; if (!line || wid(test, size, bold) <= maxW * 0.96) line = test; else { out.push(line); line = w; } }); out.push(line); }); return out; };
   const d = {
@@ -3083,8 +3115,10 @@ function PdfDoc(land) {
       };
       draw(head, true, true); rows.forEach(r => draw(r, false));
     },
-    letterhead(url, iw, ih) {
-      if (head) return; const w = W - 2 * M, id = imgs.length; imgs.push({ url, iw, ih });
+    heading(t) { wrap(t, 11, true, W - 2 * M).forEach(l => { need(18); y -= 15; cur.ops.push(`BT /F2 11 Tf ${M} ${y.toFixed(2)} Td <${hex(l)}> Tj ET 0.7 w ${M} ${(y - 2).toFixed(2)} m ${(M + wid(l, 11, true)).toFixed(2)} ${(y - 2).toFixed(2)} l S`); }); y -= 8; },
+    cols(cells, widths, bold) { const c = cells.map((t, i) => wrap(t, 10, bold && !i, widths[i] - 6)), n = Math.max(...c.map(x => x.length)); need(n * 14 + 4); let x = M; c.forEach((ls, i) => { ls.forEach((l, j) => cur.ops.push(`BT /${bold && !i ? 'F2' : 'F1'} 10 Tf ${x} ${(y - (j + 1) * 14).toFixed(2)} Td <${hex(l)}> Tj ET`)); x += widths[i]; }); y -= n * 14 + 4; },
+    letterhead(url, iw, ih, every) {
+      if (head) return; repeat = !!every; const w = W - 2 * M, id = imgs.length; imgs.push({ url, iw, ih });
       head = { id, w, h: w * ih / iw, x: M };
       if (pages.length === 1 && !cur.ops.length) y = putHead(cur);
     },

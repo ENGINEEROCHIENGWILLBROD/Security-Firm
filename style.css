@@ -518,7 +518,8 @@ td.acts{text-align:center}
 #updBar span{flex:1 1 320px}
 #updScreen{position:fixed;inset:0;z-index:300;background:#CED4CEf2;display:grid;place-items:center;color:#2F3B4C}
 .mn-form label,label.mn-form{display:block;font-weight:700;margin-bottom:10px}
-.mn-form input,.mn-form textarea{display:block;width:100%;box-sizing:border-box;font:inherit;padding:8px;margin-top:4px}
+.mn-form fieldset{margin:0 0 8px;min-width:0}
+.mn-form input,.mn-form select,.mn-form textarea{display:block;width:100%;box-sizing:border-box;font:inherit;padding:8px;margin-top:4px}
 .mn-row{display:block;width:100%;text-align:left;margin-top:8px}
 .mn-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .upd-box{text-align:center}
