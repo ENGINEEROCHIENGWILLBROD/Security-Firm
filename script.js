@@ -818,7 +818,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'clq') { state.q.clr = e.target.value.trim(); drawClearance(); } });
 
 /* ---------- Leave ---------- */
-const LEAVE_TYPES = ['Annual leave', 'Sick leave', 'Maternity leave', 'Paternity leave', 'Compassionate leave', 'Study leave', 'Emergency leave', 'Unpaid leave'];
+const LEAVE_TYPES = ['Annual leave', 'Maternity leave', 'Paternity leave', 'Compassionate leave', 'Study leave', 'Emergency leave'];
 const leaveStatus = l => { const t = today(); return t < l.start ? 'Upcoming' : t > l.end ? 'Completed' : 'On leave'; };
 const leaveDays = l => Math.round((new Date(l.end + 'T00:00:00') - new Date(l.start + 'T00:00:00')) / 864e5) + 1;
 const leaveCount = () => { const k = new Set(db.guards.filter(g => g.status === 'On leave').map(g => 'Guard' + g.id)); db.leaves.filter(l => leaveStatus(l) === 'On leave').forEach(l => k.add(l.kind + l.refId)); return k.size; };
@@ -997,7 +997,7 @@ function lvFormPanel() {
   const tx = (k, l, ty, x) => `<label>${l}<input type="${ty || 'text'}" name="${k}" value="${e(k)}"${x || ''}></label>`;
   const T = t => `<div class="aud-title">${t}</div>`, G = h => `<div class="op-form">${h}</div>`;
   const ck = (k, l) => `<label class="ck"><input type="checkbox" name="${k}"${r[k] ? ' checked' : ''}> ${l}</label>`;
-  const types = LEAVE_TYPES.concat('Other').map(t => `<option${r.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const types = LEAVE_TYPES.concat('Other', r.type && !LEAVE_TYPES.concat('Other').includes(r.type) ? [r.type] : []).map(t => `<option${r.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const sel = (k, l, opts) => `<label>${l}<span class="selbox"><select name="${k}"><option value=""></option>${opts.map(o => `<option${r[k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label>`;
   return `<div class="dsh-sec">EMPLOYEE LEAVE APPLICATION FORM</div><p class="muted">Fill the form, save it, and print or save it as a PDF in the company layout. Part 1 is completed by the applicant, Part I by the HOD or Line Manager and Part II by HR. You can save now and press Edit later to complete the next part.</p>` +
     `<div class="panel"><form id="lvAppForm" autocomplete="off" data-id="${esc(r.id || '')}">` +
@@ -1059,7 +1059,7 @@ function lvForm2Panel() {
   const r = state.lf2Edit ? (db.lvForms.find(x => x.id === state.lf2Edit) || {}) : {}, e = k => esc(r[k] || '');
   const tx = (k, l, ty, x) => `<label>${l}<input type="${ty || 'text'}" name="${k}" value="${e(k)}"${x || ''}></label>`;
   const T = t => `<div class="aud-title">${t}</div>`, G = h => `<div class="op-form">${h}</div>`;
-  const types = LEAVE_TYPES.concat('Other').map(t => `<option${r.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const types = LEAVE_TYPES.concat('Other', r.type && !LEAVE_TYPES.concat('Other').includes(r.type) ? [r.type] : []).map(t => `<option${r.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const sel = (k, l, opts) => `<label>${l}<span class="selbox"><select name="${k}"><option value=""></option>${opts.map(o => `<option${r[k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label>`;
   return `<p class="muted">Fill the leave application form, save it, then print or save it as a PDF to sign by hand. Part 1 is for the applicant, Part I for the HOD or Line Manager and Part II for HR. Save now and press Edit later to complete the next part.</p>` +
     `<div class="panel"><form id="lvForm2" autocomplete="off" data-id="${esc(r.id || '')}">` +
@@ -2283,11 +2283,31 @@ function hrxPanel(id) {
     (next.length ? `<p class="dsh-note">Next contract${next.length === 1 ? '' : 's'} already placed: ${next.map(x => fmtD(x.start) + ' to ' + fmtD(x.end)).join('; ')}. It takes over when the current one elapses.</p>` : '') + `</div>` +
     `<div class="hrx-two"><section class="hrx-box"><h3>Extend contract</h3>` + (canExt ? `<p class="muted">The new contract starts ${fmtD(addDays(last.end, 1))}, the day after the last contract ends.</p>${calField('Extend contract to', 'x_to', '', { min: addDays(last.end, 2) })}<button type="button" class="btn primary" data-hrx="extend">Extend contract</button>` : '<p class="muted">Set the contract start and end dates first.</p>') + `</section>` +
     `<section class="hrx-box hrx-term"><h3>Terminate contract</h3>` + (canTerm ? `<p class="muted">Ends the running contract on the date you choose and cancels any contract placed after it.</p>${calField('Terminate on', 't_on', '', { min: c.start, max: c.end })}<button type="button" class="btn danger" data-hrx="terminate">Terminate contract</button>` : '<p class="muted">There is no running contract to terminate.</p>') + `</section></div>` +
+    `<section class="hrx-box hrx-ctype" style="margin-top:12px"><h3>Contract type</h3><p class="muted">Record what is happening to this contract: sick leave, unpaid leave, summary dismissal, non-renewal notice, suspension or resignation.${g.cType ? ' <b>Current: ' + esc(g.cType) + (g.cTypeFrom ? ' (from ' + fmtD(g.cTypeFrom) + (g.cTypeTo ? ' to ' + fmtD(g.cTypeTo) : '') + ')' : '') + '</b>' : ''}</p>` +
+    `<div class="op-form"><label>Contract type<span class="selbox"><select name="ct_type"><option value=""></option>${CONTRACT_TYPES.map(t => `<option>${t}</option>`).join('')}</select></span></label>` +
+    `<label id="ctResBox" hidden>Type of resignation<span class="selbox"><select name="ct_res"><option value=""></option>${RESIGN_TYPES.map(t => `<option>${t}</option>`).join('')}</select></span></label>` +
+    `${calField('From / effective date *', 'ct_from', '', {})}${calField('To (if it ends on a date)', 'ct_to', '', { minFrom: 'ct_from' })}</div>` +
+    `<button type="button" class="btn primary" data-hrx="ctype">Record contract type</button>` +
+    ((g.cLog || []).filter(x => x.ct).length ? `<div class="dlist" style="margin-top:10px">${g.cLog.filter(x => x.ct).slice().reverse().map(x => `<div class="drow"><span>${esc(x.type)}</span><strong>${fmtD(x.from)}${x.to && x.to !== x.from ? ' to ' + fmtD(x.to) : ''}<br><small class="muted">${esc(x.by || '')}</small></strong></div>`).join('')}</div>` : '') + `</section>` +
     `<div class="form-acts"><button type="button" class="btn" data-hrx="back">Back to search</button><button type="button" class="btn" data-act="close">Close</button></div></div>`;
   $('#modal').hidden = false;
 }
+const CONTRACT_TYPES = ['Sick leave', 'Unpaid leave', 'Summary dismissal', 'Non-renewal notice', 'Suspended', 'Resignation'], RESIGN_TYPES = ['Resigned with notice', 'Instant resignation'];
+function hrxType(g, f) {
+  const type = f.elements.ct_type.value, res = f.elements.ct_res.value, from = f.elements.ct_from.value, to = f.elements.ct_to.value;
+  if (!type) return toast('Choose the contract type');
+  if (type === 'Resignation' && !res) return toast('Choose resigned with notice or instant resignation');
+  if (!from) return toast('Pick the effective date from the calendar');
+  if (to && to < from) return toast('The end date cannot be before the start date');
+  const label = type === 'Resignation' ? 'Resignation: ' + res : type, st = { 'Summary dismissal': 'Terminated', 'Suspended': 'Suspended', 'Resignation': 'Resigned' }[type];
+  if (st && !confirm('Record "' + label + '" for ' + g.name + ' from ' + fmtD(from) + '? The Security Officer\'s status will change to ' + st + '.')) return;
+  const at = new Date().toISOString(); g.cLog = g.cLog || [];
+  g.cLog.push({ type: label, from, to: to || '', at, by: user.name, ct: 1 }); g.cType = label; g.cTypeFrom = from; g.cTypeTo = to || ''; if (st) g.status = st; g.updated = at;
+  save(); render(); hrxPanel(g.id); toast(label + ' recorded for ' + g.name);
+}
 function hrxDo(kind) {
   const f = $('#modalForm'), g = state.edit && state.edit.k === 'hrExtend' && db.guards.find(x => x.id === state.edit.id); if (!g) return;
+  if (kind === 'ctype') return hrxType(g, f);
   const c = effContract(g), ps = c.ps, last = ps[ps.length - 1], by = user.name, at = new Date().toISOString(); g.cLog = g.cLog || [];
   if (!Array.isArray(g.cExts) || !g.cExts.length) g.cExts = ps.filter(x => x.ext).map(x => ({ id: uid(), from: x.start, to: x.end }));
   if (kind === 'extend') {
@@ -2307,9 +2327,10 @@ function hrxDo(kind) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-hrx]'); if (!b || !user || user.role !== 'admin') return; const a = b.dataset.hrx;
-  if (a === 'open' || a === 'back') hrxSearch(); else if (a === 'pick') hrxPanel(b.dataset.id); else if (a === 'extend' || a === 'terminate') hrxDo(a);
+  if (a === 'open' || a === 'back') hrxSearch(); else if (a === 'pick') hrxPanel(b.dataset.id); else if (a === 'extend' || a === 'terminate' || a === 'ctype') hrxDo(a);
 });
 document.addEventListener('input', e => { if (e.target.id === 'hrxq') hrxList(); });
+document.addEventListener('change', e => { if (e.target.name === 'ct_type') { const b = $('#ctResBox'); if (b) b.hidden = e.target.value !== 'Resignation'; } });
 function hrBody() {
   const emps = hrEmps(), tdy = today(), att = db.attendance.filter(a => a.date === tdy && emps.some(g => g.id === a.guardId));
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`, box = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
