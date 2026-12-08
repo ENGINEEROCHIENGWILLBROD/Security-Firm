@@ -677,3 +677,13 @@ body.pd-open{overflow:hidden}
 .pd-mem{display:grid;grid-template-columns:2fr 1.4fr 1.4fr auto;gap:8px;margin-bottom:8px}
 @media (max-width:600px){.pd-mem{grid-template-columns:1fr 1fr}}
 @media print{.pd-screen{display:none!important}}
+
+/* Clearance: record form and name suggestions */
+.clr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;padding:12px;align-items:end}
+.clr-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700}
+.clr-form input[type=text],.clr-form input:not([type]),.clr-form select{width:100%}
+.clr-form .clr-wide{grid-column:1/-1}
+.clr-form [hidden]{display:none!important}
+button.clr-pick{cursor:pointer;text-align:left;font:inherit;color:inherit}
+button.clr-pick:hover,button.clr-pick:focus{background:#dfe8df;outline:2px solid #6f8f6f}
+#clInfo{display:flex;flex-direction:column;align-items:flex-start}

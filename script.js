@@ -150,7 +150,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -219,7 +219,7 @@ function seed() {
 
 /* ---------- Helpers ---------- */
 const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); return r ? r.name : '—'; };
-const tone = v => ({ Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Regular: 'info', Resigned: 'danger', 'Deserter / Absentee': 'danger', 'Contract ended': 'warning', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
+const tone = v => ({ Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Regular: 'info', Resigned: 'danger', 'Deserter / Absentee': 'danger', 'Contract ended': 'warning', 'Sickness/illness': 'warning', 'Requested unpaid days off': 'warning', 'Summary dismissal': 'danger', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
 const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
 function cell(f, v, plain, r) {
   if (f.get && r) { const t = f.get(r); return plain ? t : esc(t); }
@@ -752,8 +752,9 @@ document.addEventListener('submit', e => {
   save(); render(); toast('Department added');
 });
 
-/* ---------- Clearance: resigned, deserter / absentee, terminated, contract ended ---------- */
-const CLR_TYPES = ['Resigned', 'Deserter / Absentee', 'Terminated', 'Contract ended'], CLR_DAYS = 14;
+/* ---------- Clearance: resigned, deserter / absentee, terminated, contract ended, sickness, unpaid days off, summary dismissal, suspended ---------- */
+const CLR_TYPES = ['Resigned', 'Deserter / Absentee', 'Terminated', 'Contract ended', 'Sickness/illness', 'Requested unpaid days off', 'Summary dismissal', 'Suspended'], CLR_DAYS = 14;
+const CLR_FORM_TYPES = ['Resigned', 'Sickness/illness', 'Requested unpaid days off', 'Summary dismissal', 'Suspended'], CLR_RES_KINDS = ['Resigned with notice', 'Instant resignation'];
 function clrAbsentRuns() {
   const by = {}; db.attendance.forEach(a => { if (a.status === 'Absent' && a.guardId && a.date) (by[a.guardId] = by[a.guardId] || new Set()).add(String(a.date).slice(0, 10)); });
   const out = [];
@@ -765,12 +766,22 @@ function clrAbsentRuns() {
   });
   return out;
 }
+/* every Security Officer and every management / supervisor staff member, for the clearance search and the record form */
+function clrPeople() {
+  const gSite = g => { const r = curRec(g.id); return r ? r.assignment : (g.siteId ? nameOf('sites', g.siteId) : ''); };
+  const ppl = db.guards.map(g => ({ pid: g.id, kind: 'guard', name: g.name || '', idno: g.idno || '', job: g.jobNo || '', phone: g.phone || '', cat: 'Security Officer', site: gSite(g) }));
+  db.staff.forEach(s => ppl.push({ pid: s.id, kind: 'staff', name: fullName(s), idno: s.idno || '', job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '' }));
+  return ppl.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+const clrLabel = p => p.name + (p.idno ? ' (' + p.idno + ')' : '');
 function clrRows() {
   const rows = [], gSite = g => { const r = curRec(g.id); return r ? r.assignment : (g.siteId ? nameOf('sites', g.siteId) : ''); };
+  const recs = db.clrRecs || [], has = (gid, ...types) => recs.some(r => r.pid === gid && types.includes(r.type));
   const base = (g, type, date, detail) => ({ gid: g.id, name: g.name, idno: g.idno, job: g.jobNo || '', phone: g.phone || '', cat: 'Security Officer', site: gSite(g), type, date: date || '', detail });
   db.guards.forEach(g => {
-    if (g.status === 'Resigned') rows.push(base(g, 'Resigned', String(g.updated || g.created || '').slice(0, 10), 'Marked as resigned'));
-    if (g.status === 'Terminated') rows.push(base(g, 'Terminated', g.cTerm || String(g.updated || g.created || '').slice(0, 10), 'Marked as terminated'));
+    if (g.status === 'Resigned' && !has(g.id, 'Resigned')) rows.push(base(g, 'Resigned', String(g.updated || g.created || '').slice(0, 10), 'Marked as resigned'));
+    if (g.status === 'Terminated' && !has(g.id, 'Summary dismissal')) rows.push(base(g, 'Terminated', g.cTerm || String(g.updated || g.created || '').slice(0, 10), 'Marked as terminated'));
+    if (g.status === 'Suspended' && !has(g.id, 'Suspended')) rows.push(base(g, 'Suspended', String(g.updated || g.created || '').slice(0, 10), 'Marked as suspended'));
     if (!['Terminated', 'Resigned'].includes(g.status)) { const c = effContract(g); if (c.end && c.end < today() && !(g.cTerm && g.cTerm === c.end)) rows.push(base(g, 'Contract ended', c.end, 'Contract expired ' + (dayDiff(c.end, today())) + ' day' + (dayDiff(c.end, today()) === 1 ? '' : 's') + ' ago')); }
   });
   clrAbsentRuns().forEach(r => {
@@ -778,17 +789,32 @@ function clrRows() {
     const back = db.attendance.some(a => a.guardId === r.gid && a.date > r.to && (a.status === 'Present' || a.status === 'Late'));
     rows.push(base(g, 'Deserter / Absentee', r.from, 'Marked absent for ' + r.days + ' days: ' + fmtD(r.from) + ' to ' + fmtD(r.to) + (back ? ' (later reported back)' : ' (no attendance since)')));
   });
-  db.staff.forEach(s => { if (s.status === 'Resigned') rows.push({ gid: s.id, name: fullName(s), idno: s.idno, job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '', type: 'Resigned', date: s.resignDate || '', detail: 'Resignation date ' + fmtD(s.resignDate) }); });
+  db.staff.forEach(s => { if (s.status === 'Resigned' && !has(s.id, 'Resigned')) rows.push({ gid: s.id, name: fullName(s), idno: s.idno, job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '', type: 'Resigned', date: s.resignDate || '', detail: 'Resignation date ' + fmtD(s.resignDate) }); });
+  recs.forEach(r => {
+    const bits = [r.resKind, r.from && r.to && r.to !== r.from ? fmtD(r.from) + ' to ' + fmtD(r.to) : '', r.notes].filter(Boolean);
+    rows.push({ gid: r.pid, name: r.name, idno: r.idno, job: r.job || '', phone: r.phone || '', cat: r.cat || '', site: r.site || '', type: r.type, date: r.from || '', detail: bits.join(' · ') || 'Recorded', rec: r.id, file: !!r.file });
+  });
   return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+function clrForm() {
+  const people = clrPeople();
+  return `<div class="dsh-sec">RECORD CLEARANCE</div><div class="panel"><div id="clrRec" class="clr-form"><datalist id="clrNames">${people.map(p => `<option value="${esc(clrLabel(p))}">${esc(p.cat)}</option>`).join('')}</datalist>` +
+    `<label>Security Officer / Supervisor<input id="clrPerson" list="clrNames" autocomplete="off" placeholder="Type a name or ID number"></label>` +
+    `<label>Clearance type<span class="selbox"><select id="clrType2"><option value="">Select…</option>${CLR_FORM_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
+    `<label id="clrResBox" hidden>Type of resignation<span class="selbox"><select id="clrResKind"><option value="">Select…</option>${CLR_RES_KINDS.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
+    `<label id="clrFileBox" hidden>Resignation notice file (PDF, Word or photo) *<input id="clrFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="clrFileName">No file chosen</small></label>` +
+    calField('Effective date *', 'clrFrom', '', {}) + calField('To (if it ends on a date)', 'clrTo', '', { minFrom: 'clrFrom' }) +
+    `<label class="clr-wide">Notes<input id="clrNotes" type="text" maxlength="200" autocomplete="off" placeholder="Optional"></label>` +
+    `<div class="clr-wide"><button type="button" class="dsh-btn" data-clact="save">SAVE CLEARANCE</button></div></div></div>`;
 }
 function clearancePage() {
   const all = clrRows(), n = t => all.filter(r => r.type === t).length, card = (l, v) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${v}</div></div>`;
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">CLEARANCE DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-page="overview">‹ BACK TO DASHBOARD</button></div>` +
     `<div class="dsh-cards lv4">${CLR_TYPES.map(t => card(t.toUpperCase(), n(t))).join('')}</div>` +
-    `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
+    `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER / SUPERVISOR NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
     `<label class="clr-box" for="clType">CLEARANCE TYPE <select id="clType"></select></label></div>` +
-    `<div id="clInfo"></div><div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
+    `<div id="clInfo"></div>` + clrForm() + `<div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
     `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th><th>SITE / AREA</th><th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
 }
 function drawClearance() {
@@ -801,19 +827,75 @@ function drawClearance() {
   const info = $('#clInfo');
   if (info) {
     if (!q) info.innerHTML = '';
-    else if (!found.length) info.innerHTML = `<p class="lv-msg">No clearance record found for “${esc(state.q.clr)}”.</p>`;
-    else { const ppl = {}; found.forEach(r => { (ppl[r.gid] = ppl[r.gid] || { r, t: [] }).t.push(r.type); });
-      info.innerHTML = Object.values(ppl).slice(0, 8).map(p => `<div class="clr-who"><strong>${esc(p.r.name)}</strong> <small class="muted">${esc(p.r.idno || '')}</small> ${Array.from(new Set(p.t)).map(t => `<span class="pill ${tone(t)}">${esc(t)}</span>`).join(' ')}</div>`).join(''); }
+    else {
+      /* suggestions: every Security Officer / supervisor whose name, ID, job no or phone matches what is typed, with or without a clearance record */
+      const ppl = clrPeople().filter(p => [p.name, p.idno, p.job, p.phone].some(v => String(v || '').toLowerCase().includes(q)));
+      if (!ppl.length && !found.length) info.innerHTML = `<p class="lv-msg">No Security Officer, supervisor or clearance record found for “${esc(state.q.clr)}”.</p>`;
+      else info.innerHTML = ppl.slice(0, 12).map(p => { const t = Array.from(new Set(all.filter(r => r.gid === p.pid).map(r => r.type)));
+        return `<button type="button" class="clr-who clr-pick" data-clact="pick" data-pid="${esc(p.pid)}"><strong>${esc(p.name)}</strong> <small class="muted">${esc(p.idno || '')} · ${esc(p.cat)}</small> ${t.length ? t.map(x => `<span class="pill ${tone(x)}">${esc(x)}</span>`).join(' ') : '<small class="muted">No clearance record</small>'}</button>`; }).join('') + (ppl.length > 12 ? `<p class="muted">Showing 12 of ${ppl.length} matches. Keep typing to narrow the list.</p>` : '');
+    }
   }
-  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td><td>${esc(r.site || '—')}</td><td><span class="pill ${tone(r.type)}">${esc(r.type)}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td><td>${esc(r.site || '—')}</td><td><span class="pill ${tone(r.type)}">${esc(r.type)}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
     : `<tr><td colspan="9" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
 }
+function clrOpenFile(id, dl) {
+  const r = (db.clrRecs || []).find(x => x.id === id); if (!r || !r.file) return toast('No notice file uploaded for this record');
+  try {
+    const u = URL.createObjectURL(dataBlob(r.file.data));
+    if (dl) { const a = document.createElement('a'); a.href = u; a.download = r.file.name; document.body.appendChild(a); a.click(); a.remove(); }
+    else if (!window.open(u, '_blank')) toast('Your browser blocked the new tab.');
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch (x) { toast('Could not open the notice file'); }
+}
+function clrSave() {
+  if (!user || !allowed('clearance')) return;
+  const v = id => { const e = $(id); return e ? String(e.value || '').trim() : ''; }, f = n => { const e = $('#clrRec [name=' + n + ']'); return e ? e.value : ''; };
+  const pv = v('#clrPerson').toLowerCase(), type = v('#clrType2'), resKind = v('#clrResKind'), from = f('clrFrom'), to = f('clrTo'), notes = v('#clrNotes');
+  const ppl = clrPeople(), p = ppl.find(x => clrLabel(x).toLowerCase() === pv) || ppl.find(x => pv && (x.idno.toLowerCase() === pv || x.name.toLowerCase() === pv));
+  if (!p) return toast('Pick a Security Officer or supervisor from the list');
+  if (!type) return toast('Choose the clearance type');
+  if (type === 'Resigned' && !resKind) return toast('Choose resigned with notice or instant resignation');
+  if (type === 'Resigned' && resKind === 'Resigned with notice' && !state.clrFile) return toast('Upload the resignation notice file');
+  if (!from) return toast('Pick the effective date from the calendar');
+  if (to && to < from) return toast('The end date cannot be before the start date');
+  const g = p.kind === 'guard' ? db.guards.find(x => x.id === p.pid) : null, s = p.kind === 'staff' ? db.staff.find(x => x.id === p.pid) : null;
+  const st = g ? { 'Resigned': 'Resigned', 'Summary dismissal': 'Terminated', 'Suspended': 'Suspended' }[type] : (s && type === 'Resigned' ? 'Resigned' : '');
+  if (st && !confirm('Record "' + type + '" for ' + p.name + ' from ' + fmtD(from) + '? Their status will change to ' + st + '.')) return;
+  const at = new Date().toISOString();
+  db.clrRecs.push({ id: uid(), pid: p.pid, kind: p.kind, name: p.name, idno: p.idno, job: p.job, phone: p.phone, cat: p.cat, site: p.site, type, resKind: type === 'Resigned' ? resKind : '', from, to: to || '', notes, file: type === 'Resigned' && resKind === 'Resigned with notice' ? state.clrFile : null, at, by: user.name });
+  if (g && st) { g.status = st; g.updated = at; }
+  if (s && st) { s.status = 'Resigned'; s.resignDate = from; db.departments.forEach(x => { if (x.headId === s.id) x.headId = null; }); }
+  state.clrFile = null; state.q.clr = ''; state.clrType = '';
+  if (save()) { render(); toast('Clearance recorded for ' + p.name); }
+}
 document.addEventListener('input', e => { if (e.target.id === 'clq') { state.q.clr = e.target.value; drawClearance(); } });
-document.addEventListener('change', e => { if (e.target.id === 'clType') { state.clrType = e.target.value; drawClearance(); } });
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if (id === 'clType') { state.clrType = e.target.value; drawClearance(); }
+  else if (id === 'clrType2' || id === 'clrResKind') {
+    const t = $('#clrType2').value, k = $('#clrResKind').value, rb = $('#clrResBox'), fb = $('#clrFileBox');
+    if (rb) rb.hidden = t !== 'Resigned';
+    if (fb) fb.hidden = !(t === 'Resigned' && k === 'Resigned with notice');
+    if (!(t === 'Resigned' && k === 'Resigned with notice')) { state.clrFile = null; const fi = $('#clrFile'), fn = $('#clrFileName'); if (fi) fi.value = ''; if (fn) fn.textContent = 'No file chosen'; }
+  } else if (id === 'clrFile') {
+    const file = e.target.files && e.target.files[0], fn = $('#clrFileName'); state.clrFile = null; if (fn) fn.textContent = 'No file chosen'; if (!file) return;
+    readAgreement(file, d => { state.clrFile = d; if (fn) fn.textContent = d.name; });
+  }
+});
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-clact]'); if (!b) return;
-  if (b.dataset.clact === 'search') { const i = $('#clq'); state.q.clr = i ? i.value.trim() : ''; drawClearance(); }
-  else if (b.dataset.clact === 'clear') { state.q.clr = ''; state.clrType = ''; const i = $('#clq'); if (i) { i.value = ''; i.focus(); } drawClearance(); }
+  const b = e.target.closest('[data-clact]'); if (!b) return; const a = b.dataset.clact;
+  if (a === 'search') { const i = $('#clq'); state.q.clr = i ? i.value.trim() : ''; drawClearance(); }
+  else if (a === 'clear') { state.q.clr = ''; state.clrType = ''; const i = $('#clq'); if (i) { i.value = ''; i.focus(); } drawClearance(); }
+  else if (a === 'pick') {
+    const p = clrPeople().find(x => x.pid === b.dataset.pid); if (!p) return;
+    state.q.clr = p.name; const i = $('#clq'); if (i) i.value = p.name; const pe = $('#clrPerson'); if (pe) pe.value = clrLabel(p); drawClearance();
+  }
+  else if (a === 'file') clrOpenFile(b.dataset.id);
+  else if (a === 'del') {
+    if (!confirm('Remove this clearance record? The person\'s status is not changed.')) return;
+    db.clrRecs = (db.clrRecs || []).filter(x => x.id !== b.dataset.id); save(); drawClearance(); toast('Clearance record removed');
+  }
+  else if (a === 'save') clrSave();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'clq') { state.q.clr = e.target.value.trim(); drawClearance(); } });
 
