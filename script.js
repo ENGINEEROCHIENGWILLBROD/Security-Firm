@@ -350,8 +350,8 @@ function dash(extra) {
 const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
 function list(k) {
   const m = M[k];
-  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !(k === 'guards' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '')) +
-    `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
+  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !(k === 'guards' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '')) +
+    (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
     `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? ADM_DEP_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
 }
@@ -1135,6 +1135,77 @@ document.addEventListener('click', e => {
   if (a === 'toggle') { state.supJd = !state.supJd; render(); }
   else if (a === 'close') { state.supJd = false; render(); }
   else if (a === 'pdf') { try { cofShowPdf(supJdPdf(), 'PDF ready', 'The Supervisor job description is ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
+});
+
+/* ---------- Security Officer job description + company code of conduct (Deployment page) ---------- */
+const SO_JD = {
+  position: 'Security Officer.', reporting: 'Incharge, Supervisor & Field Officer.',
+  purpose: ['The job purpose of this position is to ensure that the operation within the assigned assignment is carried out well to ensure the life and the property of a client is safe.',
+    'The holder of this position works closely with the Incharge, Supervisor and Field Officer.'],
+  duties: ['You are expected to report on duty at the specified time, smartly dressed in ironed company uniform.',
+    'You are expected at all times to have your shirt, trouser, belt, beret, lanyard, whistle, boots, reflector and helmet (where applicable).',
+    'You will book your taking and handing over duties in the assignment Occurrences book.',
+    'You are expected to patrol around the assignment with your fellow guard before taking and handing over of duties.',
+    'You are expected to report any unusual occurrence at your assignment to your Incharge or Supervisor.',
+    'You are expected to book in and out any visitors arriving and leaving the assignment in visitors register book clearly indicating the date, time and Telephone number.',
+    'Inspecting all Vehicles entering and leaving the client premises by making proper booking.',
+    'You are expected to be always alert and vigilant all the times.',
+    'You are expected to maintain discipline avoid being rude to any visitors or clients.',
+    'Maintain being polite and firm when dealing with the client; in event a client instructs you to carry out unreasonable duties, kindly seek permission from the office.',
+    'You are expected to abide by the company policies and procedures all the times. Ensure you consult on sensitive and delicate matters for clarification and way forward.',
+    'Ensure proper searching of staffs entering and leaving your assignment.',
+    'Ensure Alarm button are pressed at the right time to reflect at the Control room.',
+    'Incase of any emergence at your assignment press the Alarm button to alert the Control room so that they can dispatch the Alarm response vehicle to come for a rescue.',
+    'Ensure that any vehicle & personnel carrying products or items from the client premises avails gate pass before leaving the assignment to avoid complain.',
+    'Ensure you sign the checklist from your immediate Incharge or Supervisor clearly indicating your Employment number, Name, Time in & out and your signature.',
+    'You may be assigned other duties not listed in here from time to time as Security and operations department is vast.'],
+  qual: ['National Identity Card', 'Must be between 25 and 45 years', 'KCSE or KCPE Certificate holder', 'Must not have criminal records', 'Must be 5ft, 8 inches tall or above.', 'Must be holder of a valid Certificate of Good Conduct', 'Excellent Verbal and written communication']
+};
+const SO_CODE = {
+  title: 'THE COMPANY CODE OF CONDUCT/RULES AND REGULATIONS OF THE COMPANY.',
+  grossIntro: 'This is a section of the company code of conduct that when breached (violet) any act will lead to summary dismissal.',
+  gross: ['Absenteeism without leave or lawful cause.', 'Intoxication use drugs or reporting on duty in influence of alcohol.', 'Negligence and unwilling perform his duties well.', 'Use of abusive or insulting language to other employees.', 'Disobedience.', 'Lawful arrested with a cognizable offence and imprisoned within four days.', 'Having committed a crime or suspected without reasonable doubt.', 'Desertions.'],
+  misIntro: 'This is a section of the company code of conduct that when breached any act will lead to warning order.',
+  mis: ['Procures employment with the company by means of false pretence or by the provision of misleading information.', 'Makes or signs any false statement or document.', 'Makes or joins in making any anonymous complaint.', 'Makes or joins in making false accusations against another employee of the company or an employee of the client.', 'Solicits employment from any client of the company.', 'Refuses or neglects to make or submit any written or verbal report which it is his duty to make or submit.', "Discloses or convey any information concerning the company or the company's clients without authority.", 'Solicits or exact money or a personal loan or any reward whatsoever from client or any person employed by the clients.', 'Engages without authority in any other employment.', 'Behaves in an irrational manner.', 'Creates a disturbance in any area under the protection of the company.', 'Sleeps while on duty.', 'Fails to report for duty or for other purpose, at the appointed time.', 'Leaves his place of duty without authority or valid reason or before he has been regularly relieved.', 'Smokes while on duty.', 'Appears on duty untidy, unshaven or dirty in his person, uniform or equipment.', 'Behaves in a slovenly, inattentive, uncivil or quarrelsome manner.', 'Malingers or feigns any disease or sickness.', 'Allows any unauthorized person to enter any area or building which he is guarding.', 'Loses or damages by neglect or for want of proper care any property committed to his charge.', 'Fails to report the loss of, or any damage to, any item of uniform, equipment or any property committed to his charge.', 'Wears any item of uniform controversial of company dress regulation.', 'Fails to wear his uniform in accordance with company dress regulation.', 'Drives a company vehicle without authority or without being in personal possession of valid driving license.']
+};
+const soJdVals = () => ({ name: ($('#soName') || {}).value || '', no: ($('#soNo') || {}).value || '', date: ($('#soDate') || {}).value || '' });
+function soJdPanel() {
+  const ol = a => `<ol>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`, ul = a => `<ul>${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  return `<div class="panel sup-jd"><div class="toolbar"><h3 style="margin:0;flex:1">JOB DESCRIPTION: SECURITY OFFICER</h3><button type="button" class="btn primary" data-sojd="pdf">PDF (print / save / share)</button><button type="button" class="btn" data-sojd="close">Close</button></div>` +
+    `<p class="muted">Fill in the officer's details below. They are printed on the signature lines of both documents. Leave the signature blank to sign by hand on the printed copy.</p>` +
+    `<div class="op-form"><label>Security Officer No (fills the name)<input id="soNo" autocomplete="off"></label><label>Name<input id="soName" autocomplete="off"></label><label>Date<input id="soDate" type="date" value="${today()}"></label></div>` +
+    `<p><b>POSITION:</b> ${esc(SO_JD.position)}</p><p><b>REPORTING TO:</b> ${esc(SO_JD.reporting)}</p>${SO_JD.purpose.map(t => `<p>${esc(t)}</p>`).join('')}` +
+    `<p><b><u>DUTIES AND RESPONSIBILITIES</u></b></p>${ul(SO_JD.duties)}<p><b><u>QUALIFICATION</u></b></p>${ul(SO_JD.qual)}` +
+    `<hr><p><b><u>${esc(SO_CODE.title)}</u></b></p><p><b><u>GROSS MISCONDUCT.</u></b></p><p>${esc(SO_CODE.grossIntro)}</p>${ol(SO_CODE.gross)}` +
+    `<p><b><u>MISCONDUCT.</u></b></p><p>${esc(SO_CODE.misIntro)}</p><p>Any employee who:</p>${ol(SO_CODE.mis)}` +
+    `<p>I have read and understood which I ______________________ I will comply to the company code of conduct.</p></div>`;
+}
+function soJdPdf() {
+  const v = soJdVals(), nm = v.name.trim(), dt = v.date ? fmtD(v.date) : '', doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  const P = (t, o) => doc.text(t, Object.assign({ size: 8.5, gap: 3 }, o || {})), L = a => a.forEach(t => P('-  ' + t, { gap: 1.5 })), N = a => a.forEach((t, i) => P((i + 1) + '.  ' + t, { gap: 1.5 }));
+  doc.rule(); P('JOB DESCRIPTION', { size: 12, bold: true, gap: 4 });
+  P('POSITION: ' + SO_JD.position, { size: 9.5, bold: true, gap: 2 }); P('REPORTING TO: ' + SO_JD.reporting, { size: 9.5, bold: true, gap: 5 });
+  SO_JD.purpose.forEach(t => P(t, { gap: 4 }));
+  P('DUTIES AND RESPONSIBILITIES', { size: 9.5, bold: true, gap: 2 }); L(SO_JD.duties);
+  doc.ensure(120); P('QUALIFICATION', { size: 9.5, bold: true, gap: 2 }); L(SO_JD.qual);
+  doc.ensure(90); doc.text('', { gap: 8 });
+  doc.table(['Name', 'Sign', 'Date'], [[nm + (v.no.trim() ? '  (No ' + v.no.trim() + ')' : '') + '\n\n', '\n\n', dt + '\n\n']], [230, 171, 110]);
+  doc.pageBreak(); doc.rule(); P(SO_CODE.title, { size: 11, bold: true, gap: 4 });
+  P('GROSS MISCONDUCT.', { size: 9.5, bold: true, gap: 2 }); P('-  ' + SO_CODE.grossIntro); N(SO_CODE.gross);
+  P('MISCONDUCT.', { size: 9.5, bold: true, gap: 2 }); P('-  ' + SO_CODE.misIntro); P('-  Any employee who:'); N(SO_CODE.mis);
+  doc.ensure(110); doc.text('', { gap: 8 });
+  P('I have read and understood which I ' + (nm ? nm : '______________________') + ' I will comply to the company code of conduct.', { size: 10, gap: 8 });
+  doc.table(['Signature', 'Date'], [['\n\n', dt + '\n\n']], [340, 171]);
+  return { name: 'security-officer-job-description-' + (nm ? nm.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'form') + '.pdf', blob: doc.build() };
+}
+document.addEventListener('input', e => {
+  if (e.target.id !== 'soNo') return; const p = findPerson(e.target.value); if (p && !p.resigned) $('#soName').value = p.name;
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sojd]'); if (!b || !user) return; const a = b.dataset.sojd;
+  if (a === 'toggle') { state.soJd = !state.soJd; render(); }
+  else if (a === 'close') { state.soJd = false; render(); }
+  else if (a === 'pdf') { try { const o = soJdPdf(); cofShowPdf(o, 'PDF ready', 'The Security Officer job description and company code of conduct are ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
 });
 
 /* ---------- Clients: contracts, agreements, renewals, contacts ---------- */
