@@ -331,8 +331,8 @@ function dash(extra) {
     `<tr><td>${esc(nameOf('guards', r.guardId))}</td><td>${esc(nameOf('sites', r.siteId))}</td><td>${esc(r.assignType || '')}</td><td>${esc(r.startDate || '')}</td><td>${esc(r.endDate || 'None')}</td><td>${days(r.startDate)}</td></tr>`).join('') || '<tr><td colspan="6">No deployments yet</td></tr>';
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
-    .filter(q => allowed(q[0]) && can('add') && !(isAdm() && ADM_HIDE.includes(q[0]))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
     + (allowed('panel') ? btn('PANEL HEARING' + (invHR() && invWaiting() ? ' (' + invWaiting() + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
@@ -352,7 +352,7 @@ function dash(extra) {
 const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
 function list(k) {
   const m = M[k];
-  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !(k === 'guards' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '')) +
+  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '')) +
     (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
     `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? ADM_DEP_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
@@ -364,7 +364,7 @@ function drawRows(k) {
   if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
     $('#periodNote').textContent = f || e ? `Sessions from ${f || 'the beginning'} to ${e || 'today onwards'}: ${ss.length ? ss.map(x => nameOf('trProgrammes', x.programmeId) + ' (' + x.startDate + ' to ' + x.endDate + ')').join('; ') : 'none'}. Only trainees on those sessions are listed.` : 'Pick a From date and a To date to list only the trainees who were on a session in that period. All trainees are shown until you search.'; }
   if (k === 'guards' && $('#ghist')) $('#ghist').innerHTML = q && rows.length && rows.length <= 5 ? guardHistPanels(rows) : '';
-  const rowHtml = r => `<tr>${cols.map(f => `<td>${cell(f, r[f.k], 0, r)}</td>`).join('')}<td class="acts">${k === 'deployment' ? `<button class="btn sm" data-act="hist" data-id="${r.id}">History</button> ` : ''}${k === 'guards' ? `<button class="btn sm" data-cact="gdet" data-id="${r.id}">Details</button> ` + (can('edit') && !isAdm() ? `<button class="btn sm" data-cact="ghr" data-id="${r.id}">HR details</button> ` : '') : can('edit') ? `<button class="btn sm" data-act="edit" data-k="${k}" data-id="${r.id}">Edit</button> ` : ''}${can('delete') ? `<button class="btn sm danger" data-act="del" data-k="${k}" data-id="${r.id}">Delete</button>` : ''}</td></tr>`;
+  const rowHtml = r => `<tr>${cols.map(f => `<td>${cell(f, r[f.k], 0, r)}</td>`).join('')}<td class="acts">${k === 'deployment' ? `<button class="btn sm" data-act="hist" data-id="${r.id}">History</button> ` : ''}${k === 'guards' ? `<button class="btn sm" data-cact="gdet" data-id="${r.id}">Details</button> ` + (can('edit') && !isAdm() ? `<button class="btn sm" data-cact="ghr" data-id="${r.id}">HR details</button> ` : '') : can('edit') && !(k === 'attendance' && isAdm()) ? `<button class="btn sm" data-act="edit" data-k="${k}" data-id="${r.id}">Edit</button> ` : ''}${can('delete') && !(k === 'attendance' && isAdm()) ? `<button class="btn sm danger" data-act="del" data-k="${k}" data-id="${r.id}">Delete</button>` : ''}</td></tr>`;
   const emptyRow = `<tr><td class="empty" colspan="${cols.length + 1}">${db[k].length ? 'No matches for your search.' : 'No ' + m.title.toLowerCase() + ' yet.' + (can('add') ? ' Use “Add ' + m.noun.toLowerCase() + '” to create the first one.' : '')}</td></tr>`;
   const fill = (sel, arr) => { $(sel).innerHTML = arr.length ? arr.map(rowHtml).join('') : emptyRow; };
   if (k === 'guards' && $('#rowsV')) {
@@ -500,8 +500,8 @@ function indReset() {
 document.addEventListener('change', e => { if (e.target.name === 'supId' && e.target.form && e.target.form.id === 'indForm') indSync(); });
 function supervisorPortal() {
   const adm = user.role === 'admin', act = db.staff.filter(s => isSup(s) && s.status !== 'Resigned');
-  return `<div class="page-head"><div><h1>SUPERVISOR PORTAL</h1><p class="muted">Add each new Area Supervisor here with their details, documents, area and shift.</p></div></div>` +
-    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">ADD NEW SUPERVISOR</button>' : ''}<button class="btn" data-supjd="toggle">JOB DESCRIPTION</button><span class="muted" id="scount"></span></div>` +
+  return `<div class="page-head"><div><h1>SUPERVISOR PORTAL</h1><p class="muted">Add each new Area Supervisor here with their details, documents, area and shift. Attendance recorded by supervisors can be viewed here (view only).</p></div></div>` +
+    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">ADD NEW SUPERVISOR</button><button class="btn" data-page="attendance">VIEW ATTENDANCE (RECORDED BY SUPERVISORS)</button>' : ''}<button class="btn" data-supjd="toggle">JOB DESCRIPTION</button><span class="muted" id="scount"></span></div>` +
     (state.supJd ? supJdPanel() : '') +
     (adm ? indFormHtml(act) : '') +
     staffTbl(true) + `</div><div style="height:22px"></div>`;
@@ -956,17 +956,16 @@ function lvExtForm() {
 function leavePage() {
   const v = state.lv || 'home', t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
   const sec = x => `<div class="dsh-sec">${x}</div>`;
-  const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${{ on: 'ON LEAVE', up: 'UPCOMING LEAVE', ext: 'EXTEND LEAVE', back: 'BACK FROM LEAVE', setup: 'SET UP LEAVE', form: 'LEAVE FORM' }[v] || 'LEAVE'} DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
-  if (v === 'home' || !['on', 'up', 'ext', 'back', 'setup', 'form'].includes(v)) {
+  const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${{ on: 'ON LEAVE', up: 'UPCOMING LEAVE', ext: 'EXTEND LEAVE', back: 'BACK FROM LEAVE', form: 'LEAVE FORM' }[v] || 'LEAVE'} DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
+  if (v === 'home' || !['on', 'up', 'ext', 'back', 'form'].includes(v)) {
     const card = (l, n, extra) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}</div>`;
     const btn = (k, l) => `<button type="button" class="dsh-btn" data-lv="${k}">${l}</button>`;
     return `<div class="dsh">${head}<div class="dsh-cards lv4">${card('ON LEAVE', on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>` +
-      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('setup', 'SET UP LEAVE')}${btn('form', 'LEAVE FORM')}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
+      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('form', 'LEAVE FORM')}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
   }
   const back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
   let body;
-  if (v === 'setup') body = sec('SET UP LEAVE') + leaveSetup();
-  else if (v === 'form') body = sec('LEAVE APPLICATION FORM') + lvForm2Panel();
+  if (v === 'form') body = sec('LEAVE APPLICATION FORM') + lvForm2Panel();
   else {
     const title = v === 'on' ? 'ON LEAVE (' + on.length + ')' : v === 'up' ? 'UPCOMING LEAVE: STARTING WITHIN 1 MONTH (' + up.length + ')' : v === 'back' ? 'BACK FROM LEAVE (' + bk.length + ')' : 'EXTEND LEAVE';
     const alert = v === 'up' && up.length ? `<p class="lv-alert">${up.length} leave${up.length === 1 ? '' : 's'} starting within the next month${soon ? ', ' + soon + ' within ' + LV_SOON + ' days' : ''}. Plan cover for these Security Officers.</p>` : '';
@@ -2079,6 +2078,7 @@ function input(f, v) {
   return `<input ${a} type="${f.type || 'text'}"${f.type === 'number' ? ' min="0"' : ''} value="${esc(val)}">`;
 }
 function openForm(k, id) {
+  if (k === 'attendance' && isAdm()) return toast('Administration can only view attendance recorded by supervisors');
   if (k === 'clients') return clientForm(id);
   const m = M[k], r = id ? db[k].find(x => x.id === id) : null;
   if ((!r && !can('add')) || (r && !can('edit'))) return;
