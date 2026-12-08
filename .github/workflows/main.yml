@@ -11,6 +11,7 @@ on:
       - 'index.html'
       - 'style.css'
       - 'script.js'
+      - 'letterhead.js'
       - 'sw.js'
       - 'main.js'
       - 'manifest.json'
@@ -38,7 +39,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  WEB_FILES: index.html style.css script.js sw.js manifest.json logo.png shield.png icon-192.png icon-512.png
+  WEB_FILES: index.html style.css script.js letterhead.js sw.js manifest.json logo.png shield.png icon-192.png icon-512.png
 
 jobs:
   # 1. Stop broken code before it is published or built
@@ -104,6 +105,9 @@ jobs:
           sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$V';/" _site/script.js
           grep -q "APP_VERSION = '$V'" _site/script.js || { echo "::error::Could not stamp the version"; exit 1; }
           echo "{\"v\":\"$V\"}" > _site/version.json
+          # New file addresses for every build, so no device keeps an old copy
+          sed -i -E "s/(style\.css|letterhead\.js|script\.js)\"/\1?v=$V\"/g" _site/index.html
+          grep -q "script.js?v=$V" _site/index.html || { echo "::error::Could not stamp index.html"; exit 1; }
 
       - uses: actions/upload-pages-artifact@v3
         with:
