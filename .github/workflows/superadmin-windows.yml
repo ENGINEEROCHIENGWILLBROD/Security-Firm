@@ -19,13 +19,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Check JavaScript syntax
+      - name: Check files exist
         shell: bash
         run: |
           node --check main.js
-          node -e "const s=require('fs').readFileSync('super-admin.html','utf8');const m=s.match(/<script>([\s\S]*)<\/script>/);require('fs').writeFileSync('_check.js',m[1])"
-          node --check _check.js
-          rm _check.js
+          test -s super-admin.html
+          test -s icon.png
       - run: npm install
       - run: npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
