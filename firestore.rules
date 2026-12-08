@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Paste your Super Admin's UID here (Firebase console > Authentication > Users > User UID) ----
+    function isSuper() {
+      return request.auth != null && request.auth.uid == 'PASTE_SUPER_ADMIN_UID_HERE';
+    }
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function firmIsActive(firmId) { return get(/databases/$(database)/documents/firms/$(firmId)).data.status == 'Active'; }
+    // A signed-in person who belongs to the firm, is not resigned, and whose firm is Active
+    function isMember(firmId) {
+      return hasUser() && userDoc().firmId == firmId && userDoc().status == 'Active' && firmIsActive(firmId);
+    }
+
+    // Security firms: Super Admin manages them; a firm's own people can read their firm (to see its status)
+    match /firms/{firmId} {
+      allow read: if isSuper() || (hasUser() && userDoc().firmId == firmId);
+      allow write: if isSuper();
+    }
+
+    // Each firm's working data (used by the main app in the next update)
+    match /firms/{firmId}/{document=**} {
+      allow read, write: if isSuper() || isMember(firmId);
+    }
+
+    // Departments and management staff are registered by the Super Admin; the firm can read its own
+    match /departments/{id} {
+      allow read: if isSuper() || isMember(resource.data.firmId);
+      allow write: if isSuper();
+    }
+    match /staff/{id} {
+      allow read: if isSuper() || isMember(resource.data.firmId);
+      allow write: if isSuper();
+    }
+
+    // One record per sign-in account: which firm, role and department. A person may read their own
+    // and may only switch "mustChange" to false (after creating their own password).
+    match /users/{uid} {
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow create, delete: if isSuper();
+      allow update: if isSuper() || (
+        signedIn() && request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']) &&
+        request.resource.data.mustChange == false
+      );
+    }
+
+    match /portals/{id} { allow read, write: if isSuper(); }
+    match /audit/{id}   { allow read, create: if isSuper(); }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
