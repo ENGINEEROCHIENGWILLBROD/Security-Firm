@@ -14,6 +14,7 @@ on:
       - 'letterhead.js'
       - 'sw.js'
       - 'main.js'
+      - 'Super-Admin-App/super-admin.html'
       - 'manifest.json'
       - 'package.json'
       - '*.png'
@@ -105,6 +106,13 @@ jobs:
           sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$V';/" _site/script.js
           grep -q "APP_VERSION = '$V'" _site/script.js || { echo "::error::Could not stamp the version"; exit 1; }
           echo "{\"v\":\"$V\"}" > _site/version.json
+          # Super Admin page (the Windows Super Admin app opens this address)
+          mkdir _site/super-admin
+          cp Super-Admin-App/super-admin.html _site/super-admin/index.html
+          cp shield.png _site/super-admin/
+          sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$V';/" _site/super-admin/index.html
+          grep -q "APP_VERSION = '$V'" _site/super-admin/index.html || { echo "::error::Could not stamp the Super Admin page"; exit 1; }
+          echo "{\"v\":\"$V\"}" > _site/super-admin/version.json
           # New file addresses for every build, so no device keeps an old copy
           sed -i -E "s/(style\.css|letterhead\.js|script\.js)\"/\1?v=$V\"/g" _site/index.html
           grep -q "script.js?v=$V" _site/index.html || { echo "::error::Could not stamp index.html"; exit 1; }
