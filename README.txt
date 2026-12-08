@@ -1,7 +1,7 @@
 SECURITY MANAGEMENT SYSTEM - ONLINE (FIREBASE)
 
 SIGN-IN: Firebase Authentication, by email. Each firm, its departments and its management staff are
-registered in the Super Admin app. The demo logins listed further down no longer exist.
+registered in the Super Admin app.
 
 OPEN IN ACODE
 1. Extract the ZIP. 2. Open the folder in Acode. 3. Open index.html and tap Preview.
@@ -13,10 +13,14 @@ script.js   Login, roles, all modules, dashboard, reports, backup
 logo.png    Default logo (login screen, printed reports)
 shield.png  Shield only (browser tab icon)
 
-DEMO LOGINS
-admin@crest.demo / admin123        everything, including Settings and Delete
-supervisor@crest.demo / super123   add and edit, no delete, no Settings
-guard@crest.demo / guard123        dashboard, attendance, occurrence book, incidents (add only)
+STARTING A NEW FIRM (EVERYTHING STARTS AT ZERO)
+- A new security firm has no records at all: no sample guards, sites, clients, cases, uniforms or trainees. Everything is
+  added by the firm itself.
+- The Super Admin registers the firm, then its departments and management staff, and gives each person their email and a
+  TEMPORARY password.
+- The person picks their department on the login page and signs in with the temporary password. The app then asks them to
+  create their own password (8+ characters) before they can continue. That is a one-time step; after it they sign in with
+  their own password. Until then their status shows "Awaiting first login".
 
 WHAT WORKS
 - Menu > Management (administrator only) opens the DEPARTMENT PORTAL: search, "+ Add new", and a
@@ -56,12 +60,10 @@ WHAT WORKS
   open incidents, active sites), action button row, guard search, guards-by-site table and
   recent deployments table, all calculated from your records
 - Reports with print option, CSV export per module
-- Backup download and restore, delete sample data
+- Backup download and restore
 
 IMPORTANT
 - Data is saved in this browser only (localStorage). Different phones will not share data.
-- The demo logins are written in script.js and are NOT secure. Do not use for real staff.
-- Sample records are fictional. Use Settings > Delete all records before real use.
 
 NEXT PHASE
 Firebase Authentication + Firestore with security rules so all staff share one
@@ -72,7 +74,6 @@ SUPERVISOR PORTAL AND AREAS
 - Menu > Area (administrator only): list the areas (Eastern, Western, ...). An area in use cannot be deleted.
 - Menu > Supervisors is the SUPERVISOR PORTAL. "Indicate" (administrator) searches a supervisor, picks an
   Area (from the Area list) and a Shift (Day or Night). Area and shift show on the list and in Details.
-- The older sample supervisor records (no login) are no longer shown.
 
 LEAVE
 - On the Dashboard the ON LEAVE box is clickable and opens the LEAVE DASHBOARD.
@@ -113,7 +114,6 @@ CLIENTS (Menu > Clients) - CONTRACTS, AGREEMENTS AND RENEWALS
   downloads the signed agreement. Edit can replace or remove the agreement.
 - Clients list: see ADD CLIENT below. A client with contracts or sites cannot be deleted. Search covers contracts,
   clients, assignments, areas and guard names. Export CSV and Reports include contracts.
-- Existing records: contracts start empty. Register them, or use Settings > Load sample data (replaces all records).
 
 ADD CLIENT, AREAS AND GUARD ASSIGNMENTS
 - Menu > Clients > "+ Add client": Client name (press "+ Add another client" for more than one name on the same
@@ -170,7 +170,7 @@ TRAINING MANAGER DASHBOARD UPDATE (v16)
 - RECENT TRAINEES RECRUITED table (replaces Recent deployments): the 8 latest recruits with days in training.
 - ATTENDANCE opens the Trainee Attendance register. Pick a date, mark each trainee Present, Late or Absent (or "Mark all present"), then Save register. The register lists every trainee recruited from the Training Manager's start date (from the start date on his Management record) up to the chosen date. Withdrawn trainees are left off. Past registers are listed underneath and can be reopened.
 - Menu (Training Manager): new Trainees and Trainee Attendance pages. The older Training Attendance page (guards per programme) is unchanged.
-- An ID No can only belong to one trainee. Sample trainees load only with the sample data; they are included in Backup and Restore.
+- An ID No can only belong to one trainee. Trainees are included in Backup and Restore.
 
 SESSIONS, TRAINEE DATES AND PERIOD SEARCH (v17)
 - Training Schedule > "Add session": Programme (drop-down, now includes "Recurring Training"), Start date, End date (digital

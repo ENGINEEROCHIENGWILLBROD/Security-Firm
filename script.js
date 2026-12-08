@@ -154,8 +154,25 @@ function syncSessions() {
   return ch;
 }
 function ensureRecurring() {
-  if (db.trProgrammes.some(p => String(p.name).trim().toLowerCase() === 'recurring training')) return false;
-  db.trProgrammes.unshift({ id: uid(), name: 'Recurring Training', category: 'Other', hours: '', trainer: '', status: 'Ongoing', notes: 'Training that repeats. Pick it when you add a session.', created: new Date().toISOString(), by: 'System' }); return true;
+  const i = db.trProgrammes.findIndex(p => p.by === 'System' && String(p.name).trim().toLowerCase() === 'recurring training'); if (i < 0) return false;
+  const id = db.trProgrammes[i].id; if (db.trSchedule.some(x => x.programmeId === id) || db.trainees.some(x => x.programmeId === id)) return false;
+  db.trProgrammes.splice(i, 1); return true;
+}
+/* A new firm starts with no records at all. Remove any demo/sample records left by earlier versions. */
+function purgeDemo() {
+  let ch = false;
+  if (db.empDemo.length) { db.empDemo = []; ch = true; }
+  if (db.shiftDemo.length) { db.shiftDemo = []; ch = true; }
+  if (db.caseDemoOff.length) { db.caseDemoOff = []; ch = true; }
+  const a = db.storeTrainees.length, b = db.uniformIssues.length;
+  db.storeTrainees = db.storeTrainees.filter(x => !x.demo); db.uniformIssues = db.uniformIssues.filter(x => !x.demo);
+  if (a !== db.storeTrainees.length || b !== db.uniformIssues.length) ch = true;
+  Object.entries(db.uniformDemoStock || {}).forEach(([n, q]) => { const x = db.uniformStock.find(y => uKey(y.name) === uKey(n)); if (x) x.received = Math.max(0, (Number(x.received) || 0) - q); ch = true; });
+  if (db.uniformDemoStock && Object.keys(db.uniformDemoStock).length) db.uniformDemoStock = {};
+  ['guards', 'sites', 'clients', 'contracts', 'attendance', 'deployment', 'supervisors', 'incidents', 'occurrence', 'patrols', 'trainees', 'depHistory', 'gassign'].forEach(k => {
+    const n = (db[k] || []).length; db[k] = (db[k] || []).filter(r => !(r && r.by === 'Sample')); if (db[k].length !== n) ch = true;
+  });
+  return ch;
 }
 const trDates = t => { const x = db.trSchedule.find(y => y.id === t.sessionId); return { startDate: x ? x.startDate : (t.startDate || ''), endDate: x ? x.endDate : (t.endDate || '') }; };
 const sessLabel = x => nameOf('trProgrammes', x.programmeId) + ' · ' + (x.startDate || '') + ' to ' + (x.endDate || '') + ' · ' + x.status;
@@ -164,7 +181,7 @@ function inPeriod(t) {
   const d = trDates(t); if (!d.startDate && !d.endDate) return false;
   const a = d.startDate || d.endDate, b = d.endDate || d.startDate; return (!e || a <= e) && (!f || b >= f);
 }
-function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); db.staff.forEach(s => { if (DESIG_RENAME[s.designation]) s.designation = DESIG_RENAME[s.designation]; }); ensureRecurring(); ensureUniformStock(); syncSessions();
+function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); db.staff.forEach(s => { if (DESIG_RENAME[s.designation]) s.designation = DESIG_RENAME[s.designation]; }); ensureRecurring(); purgeDemo(); ensureUniformStock(); syncSessions();
   db.clients.forEach(c => { if (Array.isArray(c.guardIds)) return; const ss = db.sites.filter(x => x.clientId === c.id); c.names = c.names || [c.name]; c.assignment = c.assignment || (ss[0] ? ss[0].name : ''); c.areaId = c.areaId || '';
     c.guardIds = db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status) && ss.some(x => x.id === g.siteId)).map(g => g.id);
     c.guardIds.forEach(gid => { if (!db.gassign.some(r => r.guardId === gid && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', from: String((db.guards.find(g => g.id === gid) || {}).created || '').slice(0, 10) || today(), to: '', by: 'System' }); }); }); db.deployment.forEach(d => { if (!d.assignType || d.assignType === 'Permanent') d.assignType = 'Regular'; }); db.depHistory.forEach(h => { if (h.assignType === 'Permanent') h.assignType = 'Regular'; });
@@ -258,40 +275,7 @@ async function loadFirm(fid) {
   await Promise.all(pr);
   saReady = true; applySA(); normalize(); save();
 }
-function seed() {
-  const d = today(), t = new Date().toISOString(), mk = o => Object.assign({ id: uid(), created: t, by: 'Sample' }, o);
-  const cinfo = [['Sunrise Properties', 'Ann Karanja', '0700 000 101', 'ann@sunrise.example', 'Town centre'], ['Metro Logistics', 'Tom Mbugua', '0700 000 102', 'tom@metro.example', 'Industrial area'], ['Greenview Estates', 'Rose Wekesa', '0700 000 103', 'rose@greenview.example', 'Suburb'], ['Apex Retail', 'Paul Ndungu', '0700 000 104', 'paul@apex.example', 'Mall road']];
-  const clients = cinfo.map(c => mk({ name: c[0], names: [c[0]], assignment: '', areaId: '', guardIds: [], phone: c[2], email: c[3], address: c[4] }));
-  const sites = [['Office Complex', 'Town centre', 4], ['Warehouse', 'Industrial area', 3], ['Residential Estate', 'Suburb', 3], ['Retail Centre', 'Mall road', 3]]
-    .map((s, i) => mk({ name: s[0], clientId: clients[i].id, location: s[1], need: s[2], status: 'Active' }));
-  const names = ['Peter Otieno', 'Mary Wanjiku', 'James Kiptoo', 'Grace Achieng', 'Samuel Mutua', 'Faith Njeri', 'David Kamau', 'Esther Atieno', 'Joseph Mwangi', 'Lucy Chebet', 'Brian Omondi', 'Agnes Wairimu'];
-  const guards = names.map((n, i) => mk({ name: n, idno: 'CS-' + String(i + 1).padStart(3, '0'), phone: '0700 100 0' + String(10 + i), siteId: i === 11 ? '' : sites[i % 4].id, status: 'Active',
-    gtype: i === 11 ? 'Reliever' : 'Regular', designation: i === 11 ? 'Reliever Security Officer' : i === 0 ? 'Senior Security Officer' : 'Security Officer', nssf: String(2010000 + i * 137), shif: 'SHIF-' + (5000 + i), kra: 'A' + String(123456000 + i * 1111) + 'K',
-    enlisted: addDays(d, -(60 + i * 190)), cEnd: addDays(d, [200, 12, 120, 300, 25, 220, 90, -5, 340, 60, 150, 45][i]), cStart: addDays(d, [200, 12, 120, 300, 25, 220, 90, -5, 340, 60, 150, 45][i] - 365), conduct: i === 5 || i === 9 ? 'Inactive' : 'Active' }));
-  const gassign = [];
-  clients.forEach((c, i) => { c.assignment = sites[i].name + ' guarding'; c.guardIds = guards.filter(g => g.siteId === sites[i].id).map(g => g.id); const nt = gid => { const x = guards.findIndex(g => g.id === gid); return x < 11 && x % 3 === 2; }; c.nightGuardIds = c.guardIds.filter(nt); c.dayGuardIds = c.guardIds.filter(x => !nt(x)); c.guardIds.forEach(gid => gassign.push(mk({ guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', shift: nt(gid) ? 'Night' : 'Day', from: addDays(d, -30), to: '' }))); });
-  gassign.push(mk({ guardId: guards[0].id, clientId: clients[1].id, clientName: clients[1].name, assignment: 'Warehouse guarding', areaName: '—', shift: 'Day', from: addDays(d, -120), to: addDays(d, -31) }));
-  const attendance = guards.slice(0, 10).map((g, i) => mk({ date: d, guardId: g.id, siteId: g.siteId, timeIn: i === 9 ? '' : (i === 3 ? '06:20' : '06:00'), timeOut: '', status: i === 9 ? 'Absent' : (i === 3 ? 'Late' : 'Present') }));
-  const deployment = guards.slice(0, 11).map((g, i) => mk({ guardId: g.id, siteId: g.siteId, assignType: 'Regular', shift: i % 3 === 2 ? 'Night' : 'Day', startDate: d }));
-  const e = new Date(); e.setDate(e.getDate() + 2); const end = e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0');
-  const rel = mk({ guardId: guards[11].id, siteId: guards[0].siteId, assignType: 'Reliever', shift: 'Day', reliefReason: 'Sick leave', replacesId: guards[0].id, startDate: d, endDate: end, availability: 'Deployed' });
-  deployment.push(rel);
-  const depHistory = [{ id: uid(), at: t, by: 'Sample', action: 'Assigned', depId: rel.id, guardId: rel.guardId, guardName: guards[11].name, siteName: sites[0].name, assignType: 'Reliever', shift: 'Day', reason: 'Sick leave', replacesName: guards[0].name, start: d, end, availability: 'Deployed', changes: '' }];
-  const cdates = [[-335, 30], [-200, 165], [-400, 330], [10, 375]];
-  const contracts = sites.map((st, i) => mk({ clientId: clients[i].id, number: 'CSC-2026-00' + (i + 1), siteId: st.id, startDate: addDays(d, cdates[i][0]), endDate: addDays(d, cdates[i][1]), renewalDeadline: addDays(d, cdates[i][1] - (i === 0 ? 10 : 30)), notes: '', history: [], renewals: 0 }));
-  const supervisors = [mk({ name: 'Supervisor One', area: 'Town centre and suburb', status: 'Active' }), mk({ name: 'Supervisor Two', area: 'Industrial area and mall road', status: 'Active' })];
-  const incidents = [
-    mk({ title: 'Attempted entry at loading bay', date: d, time: '05:40', siteId: sites[1].id, guardId: guards[1].id, severity: 'High', status: 'Open', description: 'Unknown person seen at the rear gate and left when challenged.', action: 'Gate secured, supervisor informed.' }),
-    mk({ title: 'Broken gate lock', date: d, time: '04:10', siteId: sites[2].id, guardId: guards[2].id, severity: 'Low', status: 'Closed', description: 'Pedestrian gate lock found broken at start of shift.', action: 'Client notified, lock replaced.' })];
-  const occurrence = [
-    mk({ date: d, time: '06:05', siteId: sites[0].id, guardId: guards[0].id, type: 'Handover', details: 'Night Security Officer handed over keys and radio. All in order.' }),
-    mk({ date: d, time: '07:30', siteId: sites[3].id, guardId: guards[3].id, type: 'Vehicle', details: 'Delivery van KXX 000A entered through service gate and was logged.' }),
-    mk({ date: d, time: '08:15', siteId: sites[0].id, guardId: guards[4].id, type: 'Routine patrol', details: 'Perimeter patrol complete. Nothing to report.' })];
-  const patrols = [mk({ date: d, siteId: sites[0].id, guardId: guards[4].id, start: '08:00', end: '08:40', checks: 8, notes: 'All checkpoints clear.' })];
-  const trainees = [['Kevin Maina', 'TR-001', -9], ['Beatrice Auma', 'TR-002', -6], ['Hassan Ali', 'TR-003', -4], ['Joyce Muthoni', 'TR-004', -2], ['Daniel Rono', 'TR-005', 0]].map(x => mk({ name: x[0], idno: x[1], phone: '', recruited: addDays(d, x[2]), programmeId: '', status: 'In training' }));
-  const uniformStock = [['Trousers', 60], ['Boots', 50], ['Belts', 50], ['Reflective jacket', 15]].map(x => mk({ name: x[0], received: x[1] }));
-  return { clients, contracts, gassign, sites, guards, attendance, deployment, supervisors, incidents, occurrence, patrols, depHistory, trainees, uniformStock };
-}
+
 
 /* ---------- Helpers ---------- */
 const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); return r ? r.name : '—'; };
@@ -2963,7 +2947,7 @@ function storeExtra() {
 }
 function uniformPage() {
   const st = uStats(), stat = (l, n, a) => `<div class="stat${a ? ' alert' : ''}"><b>${n}</b><strong>${l}</strong></div>`;
-  return head('uniform', '<button class="btn" data-page="overview">Back to dashboard</button><button class="btn" data-uact="csv">Export CSV</button>' + (db.storeTrainees.some(x => x.demo) || db.uniformIssues.some(x => x.demo) ? '<button class="btn danger" data-uact="undemo">Remove demo Security Officers</button>' : '<button class="btn primary" data-uact="demo">Load demo Security Officers</button>')) +
+  return head('uniform', '<button class="btn" data-page="overview">Back to dashboard</button><button class="btn" data-uact="csv">Export CSV</button>') +
     `<div class="stats">${stat('Currently issued', st.held)}${stat('Returned', st.returned)}${stat('In stock', st.inStock)}${stat('Out of stock (items)', st.out, st.out > 0)}</div>` +
     `<section class="panel"><div class="panel-head"><h2>Issue uniform to a Security Officer</h2></div><div class="toolbar"><input class="search" id="uq" type="search" autocomplete="off" placeholder="Search any Security Officer by name, ID or phone" aria-label="Search Security Officer" value="${esc(state.uq || '')}"></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>ID No</th><th>Phone</th><th>Training session</th><th>Uniform held</th><th></th></tr></thead><tbody id="uRes"></tbody></table></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Stock</h2></div>${uStockTable(st)}<datalist id="uniNames">${db.uniformStock.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
@@ -2990,32 +2974,6 @@ function uniformBlock(idno) {
   const head3 = `<h3 style="font-size:14px;margin-top:6px">Uniform ${rs.length ? (h ? '<span class="pill warning">Holding ' + h + '</span>' : '<span class="pill success">All returned</span>') : ''}</h3>`;
   if (!rs.length) return head3 + '<p class="muted">No uniform issued.</p>';
   return head3 + `<div class="dlist">${rs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(r => `<div class="drow"><span>${uItemsText(r)}<br><small>${esc(r.sessionLabel || 'Existing Security Officer')}</small></span><strong>${fmtD(r.date)}<br>${uStatus(r)}</strong></div>`).join('')}</div>`;
-}
-function uDemo(on) {
-  if (!uOK()) return;
-  const STD = { Trousers: 30, Boots: 30, Belts: 30 };
-  if (!on) {
-    if (!confirm('Remove all demo Security Officers, their uniform records and the demo stock?')) return;
-    db.storeTrainees = db.storeTrainees.filter(x => !x.demo); db.uniformIssues = db.uniformIssues.filter(x => !x.demo);
-    Object.entries(db.uniformDemoStock || {}).forEach(([n, q]) => { const x = db.uniformStock.find(y => uKey(y.name) === uKey(n)); if (x) x.received = Math.max(0, (Number(x.received) || 0) - q); });
-    db.uniformDemoStock = {}; save(); render(); return toast('Demo Security Officers removed');
-  }
-  if (db.storeTrainees.some(x => x.demo)) return toast('Demo Security Officers are already loaded');
-  ensureUniformStock(); const d = today(), t = new Date().toISOString(), A = db.uniformStock;
-  Object.entries(STD).forEach(([n, q]) => { const x = A.find(y => uKey(y.name) === uKey(n)); if (x) x.received = (Number(x.received) || 0) + q; });
-  db.uniformDemoStock = STD;
-  const ses = [['Induction', addDays(d, -45), addDays(d, -30)], ['Fire safety', addDays(d, -20), addDays(d, -8)]];
-  const people = [['Kevin Maina', 'DEMO-01', '0722 000 001', 0], ['Beatrice Auma', 'DEMO-02', '0722 000 002', 0], ['Hassan Ali', 'DEMO-03', '0722 000 003', 0], ['Joyce Muthoni', 'DEMO-04', '0722 000 004', 1], ['Daniel Rono', 'DEMO-05', '0722 000 005', 1], ['Mercy Chebet', 'DEMO-06', '0722 000 006', 1]];
-  const label = i => ses[i][0] + ' (' + fmtD(ses[i][1]) + ' to ' + fmtD(ses[i][2]) + ')';
-  const made = people.map(x => { const r = { id: uid(), sourceId: 'demo', sessionId: 'demo-s' + x[3], name: x[0], idno: x[1], phone: x[2], recruited: addDays(d, -50), programme: ses[x[3]][0], sessionStart: ses[x[3]][1], sessionEnd: ses[x[3]][2], daysPresent: 12, status: 'Completed', transferredOn: addDays(ses[x[3]][2], 1), by: 'Demo', created: t, demo: true }; db.storeTrainees.push(r); return r; });
-  const issue = (r, items, date) => db.uniformIssues.push({ id: uid(), pk: uKey(r.idno), name: r.name, idno: r.idno, phone: r.phone, sessionId: r.sessionId, sessionLabel: label(r.sessionId === 'demo-s0' ? 0 : 1), date, items, by: 'Demo', created: t, demo: true });
-  issue(made[0], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Boots', qty: 1, ret: 0 }, { name: 'Belts', qty: 1, ret: 0 }], addDays(d, -28));
-  issue(made[1], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Boots', qty: 1, ret: 0 }], addDays(d, -28));
-  issue(made[2], [{ name: 'Trousers', qty: 2, ret: 2, retDate: addDays(d, -5) }, { name: 'Boots', qty: 1, ret: 1, retDate: addDays(d, -5) }, { name: 'Belts', qty: 1, ret: 1, retDate: addDays(d, -5) }], addDays(d, -28));
-  issue(made[3], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Belts', qty: 1, ret: 0 }], addDays(d, -6));
-  issue(made[4], [{ name: 'Trousers', qty: 1, ret: 0 }, { name: 'Boots', qty: 1, ret: 1, retDate: addDays(d, -2) }], addDays(d, -6));
-  const g = db.guards[0]; if (g) db.uniformIssues.push({ id: uid(), pk: uKey(g.idno), name: g.name, idno: g.idno, phone: g.phone || '', sessionId: '', sessionLabel: '', date: addDays(d, -3), items: [{ name: 'Belts', qty: 1, ret: 0 }], by: 'Demo', created: t, demo: true });
-  save(); render(); toast('Demo Security Officers loaded. Try Issue uniform and Clearance.');
 }
 function uIssueForm(key) {
   const p = uPeople().find(x => x.key === key); if (!p || !uOK()) return;
@@ -3067,8 +3025,7 @@ function saveUReturn(form) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-uact]'); if (!b || !uOK()) return; const a = b.dataset.uact;
-  if (a === 'demo') uDemo(true); else if (a === 'undemo') uDemo(false);
-  else if (a === 'issue') uIssueForm(b.dataset.key);
+  if (a === 'issue') uIssueForm(b.dataset.key);
   else if (a === 'return') uReturnForm(b.dataset.pk);
   else if (a === 'retall') document.querySelectorAll('#modalForm input[data-max]').forEach(i => { i.value = i.dataset.max; });
   else if (a === 'addstock') {
@@ -3305,11 +3262,9 @@ document.addEventListener('input', e => { if (e.target.id === 'dq') { state.dq =
 
 
 /* ---------- Employee Search page ---------- */
-const empRows = () => hrEmps().map(g => ({ name: g.name, no: g.idno || '', phone: g.phone || '', nssf: g.nssf || '', shif: g.shif || '', kra: g.kra || '', des: g.designation || 'Security Officer', demo: false }))
-  .concat(db.empDemo.map(x => Object.assign({ demo: true }, x))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const empRows = () => hrEmps().map(g => ({ name: g.name, no: g.idno || '', phone: g.phone || '', nssf: g.nssf || '', shif: g.shif || '', kra: g.kra || '', des: g.designation || 'Security Officer', demo: false })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 function employeesPage() {
-  const hasDemo = db.empDemo.length > 0;
-  return head('employees', '<button class="btn" data-page="overview">Back to dashboard</button>' + (hasDemo ? '<button class="btn danger" data-eact="undemo">Remove demo names</button>' : '<button class="btn primary" data-eact="demo">Load demo names</button>')) +
+  return head('employees', '<button class="btn" data-page="overview">Back to dashboard</button>') +
     `<div class="panel"><div class="toolbar"><input class="search" id="eq" type="search" autocomplete="off" placeholder="Search by name, employee no, mobile, NSSF, SHIF, KRA PIN or designation" aria-label="Search employees" value="${esc(state.eq || '')}"><span class="muted" id="ecount"></span></div>` +
     `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Employee no</th><th>Mobile</th><th>NSSF no</th><th>SHIF no</th><th>KRA PIN</th><th>Designation</th></tr></thead><tbody id="eRows"></tbody></table></div></div>`;
 }
@@ -3321,12 +3276,6 @@ function drawEmp() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-eact]'); if (!b || !user || !(user.role === 'admin' || isHR())) return;
-  if (b.dataset.eact === 'demo') {
-    if (db.empDemo.length) return;
-    db.empDemo = [['Moses Odhiambo', 'DEMO-001', '0712 345 601', '2011001', 'SHIF-7001', 'A112233441B', 'Senior Security Officer'], ['Lydia Wanjala', 'DEMO-002', '0723 456 702', '2011002', 'SHIF-7002', 'A112233442C', 'Security Officer'], ['Ibrahim Hassan', 'DEMO-003', '0734 567 803', '2011003', 'SHIF-7003', 'A112233443D', 'Security Officer supervisor'], ['Naomi Kiprop', 'DEMO-004', '0745 678 904', '2011004', 'SHIF-7004', 'A112233444E', 'Dog handler'], ['Stephen Oloo', 'DEMO-005', '0756 789 005', '2011005', 'SHIF-7005', 'A112233445F', 'Reliever Security Officer'], ['Faith Wambui', 'DEMO-006', '0767 890 106', '2011006', 'SHIF-7006', 'A112233446G', 'Control room operator'], ['Brian Kimani', 'DEMO-007', '0778 901 207', '2011007', 'SHIF-7007', 'A112233447H', 'Night patrol Security Officer'], ['Agnes Nyambura', 'DEMO-008', '0789 012 308', '2011008', 'SHIF-7008', 'A112233448J', 'Field officer']]
-      .map(x => ({ id: uid(), name: x[0], no: x[1], phone: x[2], nssf: x[3], shif: x[4], kra: x[5], des: x[6] }));
-    save(); render(); toast('Demo names loaded');
-  } else if (b.dataset.eact === 'undemo') { db.empDemo = []; save(); render(); toast('Demo names removed'); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'eq') { state.eq = e.target.value; drawEmp(); } });
 
@@ -3339,9 +3288,9 @@ function dshTop(title) {
   return `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(title)}</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
 }
 function shiftDash() {
-  const v = state.shv === 'types' ? 'types' : 'changes', bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`, ed = can('edit'), demo = db.shiftDemo.length > 0;
+  const v = state.shv === 'types' ? 'types' : 'changes', bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`, ed = can('edit');
   const searchRow = `<div class="dsh-search"><label for="shq">SEARCH SECURITY OFFICER:</label><input id="shq" type="search" autocomplete="off" placeholder="Name, number, assignment or reason" value="${esc(state.q.shifts || '')}"><span class="muted" id="shcount"></span>` +
-    (ed ? bt('CHANGE SHIFT', 'data-shact="open"') : '') + (demo ? bt('REMOVE DEMO LIST', 'data-shdemo="off"') : bt('LOAD DEMO LIST', 'data-shdemo="on"')) + `</div>`;
+    (ed ? bt('CHANGE SHIFT', 'data-shact="open"') : '') + `</div>`;
   let body;
   if (v === 'types') {
     const gs = shiftGuards();
@@ -3376,14 +3325,8 @@ function drawShifts() {
   $('#shcount').textContent = q ? shown + ' of ' + total + ' Security Officers' : total + ' Security Officers';
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-shv],[data-shdemo]'); if (!b || !user) return;
+  const b = e.target.closest('[data-shv]'); if (!b || !user) return;
   if (b.dataset.shv) { state.shv = b.dataset.shv; render(); return; }
-  if (b.dataset.shdemo === 'on') {
-    if (db.shiftDemo.length) return; const d = today();
-    db.shiftDemo = [['Collins Otieno', 'DEMO-D21', 'Office Complex guarding', 'Day', -40], ['Susan Akinyi', 'DEMO-D22', 'Warehouse guarding', 'Day', -33], ['Paul Njoroge', 'DEMO-D23', 'Residential Estate guarding', 'Day', -21], ['Mercy Wairimu', 'DEMO-D24', 'Retail Centre guarding', 'Day', -14], ['Samson Kiplagat', 'DEMO-N31', 'Office Complex guarding', 'Night', -28], ['Dorcas Achieng', 'DEMO-N32', 'Warehouse guarding', 'Night', -17], ['Victor Mutua', 'DEMO-N33', 'Residential Estate guarding', 'Night', -9]]
-      .map(x => ({ id: uid(), name: x[0], no: x[1], assign: x[2], shift: x[3], since: addDays(d, x[4]) }));
-    save(); render(); toast('Demo shift list loaded');
-  } else { db.shiftDemo = []; save(); render(); toast('Demo shift list removed'); }
 });
 document.addEventListener('change', e => {
   const t = e.target; if (!t.dataset || !t.dataset.sty || !can('edit')) return;
@@ -4009,16 +3952,11 @@ function assignmentsPage() {
 /* ---------- Cases (HR) ---------- */
 const CASE_FORUMS = ['KPSWU', 'County Labour Office', 'High Court', 'Employment & Labour Relations Court'], CASE_SIDES = ['Plaintiff', 'Defendant'], CASE_ST = ['Open', 'In progress', 'Closed'];
 const SIDE_LBL = { Plaintiff: 'Plaintiff (complainant)', Defendant: 'Defendant (accused)' };
-const CASE_DEMO = [['Moses Odhiambo', 'DEMO-001', '0712 345 601', '2011001', 'SHIF-7001', 'A112233441B', 'Senior Security Officer', 'Current employee'], ['Lydia Wanjala', 'DEMO-002', '0723 456 702', '2011002', 'SHIF-7002', 'A112233442C', 'Security Officer', 'Current employee'],
-  ['Ibrahim Hassan', 'DEMO-003', '0734 567 803', '2011003', 'SHIF-7003', 'A112233443D', 'Security Officer supervisor', 'Current employee'], ['Naomi Kiprop', 'DEMO-004', '0745 678 904', '2011004', 'SHIF-7004', 'A112233445F', 'Reliever Security Officer', 'Former employee'],
-  ['Faith Wambui', 'DEMO-005', '0756 789 005', '2011005', 'SHIF-7005', 'A112233446G', 'Night patrol Security Officer', 'Former employee'], ['Agnes Nyambura', 'DEMO-006', '0767 890 106', '2011006', 'SHIF-7006', 'A112233447H', 'Control room operator', 'Former employee'],
-  ['Peter Kamau', 'DEMO-007', '0778 901 207', '2011007', 'SHIF-7007', 'A112233448J', 'Accounts clerk', 'Former employee']];
 const caseN = (f, s) => db.caseFiles.filter(c => (!f || c.forum === f) && (!s || c.side === s) && c.status !== 'Closed').length;
 const caseEmps = () => {
   const r = [], ci = { 'Current employee': 'success', 'Former employee': 'warning' };
   db.guards.forEach(g => r.push({ name: g.name, no: g.idno, phone: g.phone, nssf: g.nssf, shif: g.shif, kra: g.kra, des: g.designation || 'Security Officer', idt: ['Terminated', 'Resigned'].includes(g.status) ? 'Former employee' : 'Current employee' }));
   db.staff.forEach(s => r.push({ name: fullName(s), no: s.mno || s.idno, phone: s.phone, nssf: s.nssf, shif: s.shif, kra: s.kra, des: s.designation, idt: s.status === 'Resigned' ? 'Former employee' : 'Current employee', on: s.status === 'Resigned' ? s.resignDate : '' }));
-  if (!db.caseDemoOff.length) CASE_DEMO.forEach(x => r.push({ name: x[0], no: x[1], phone: x[2], nssf: x[3], shif: x[4], kra: x[5], des: x[6], idt: x[7], demo: true }));
   return r.map(x => Object.assign(x, { tone: ci[x.idt] })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 };
 const idName = v => v === 'Resigned ' + 'employee' ? 'Former employee' : v;
@@ -4037,10 +3975,10 @@ function casesPage() {
   else if (v === 'forum') body = `<div class="dsh-btns">${CASE_SIDES.map(x => bt(SIDE_LBL[x].toUpperCase() + ' (' + caseN(f, x) + ')', `data-csv="list" data-csf="${fi}" data-css="${x}"`)).join('')}</div>`;
   else if (state.cfo) body = caseForm();
   else {
-    const lbl = SIDE_LBL[sd].toUpperCase(), demoOn = !db.caseDemoOff.length;
+    const lbl = SIDE_LBL[sd].toUpperCase();
     const tfld = (k, l, req) => `<label>${l}<input name="${k}"${req ? ' required' : ''}></label>`;
     const tform = state.tpAdd ? `<div class="panel"><form id="tpForm" autocomplete="off"><div class="op-form op-h">${tfld('name', 'Name', 1)}${tfld('idno', 'ID no.', 1)}${tfld('phone', 'Mobile')}${tfld('company', 'Company name (if any)')}</div><div class="op-acts"><button type="button" class="btn" data-csact="tpcancel">Cancel</button><button class="btn primary" type="submit">Done</button></div></form></div>` : '';
-    body = repPanel(lbl) + `<p class="dsh-note">Search a name below and click it to open the case file.</p><div class="dsh-sec">${lbl}: EMPLOYEES</div><div class="dsh-search"><label for="cseq">SEARCH:</label><input id="cseq" type="search" autocomplete="off" placeholder="Name, employee no, mobile, NSSF, SHIF, KRA PIN, designation or identity" value="${esc(state.q.cse || '')}"><span class="muted" id="csecount"></span>${bt(demoOn ? 'REMOVE DEMO NAMES' : 'LOAD DEMO NAMES', 'data-csact="demo"')}</div>` +
+    body = repPanel(lbl) + `<p class="dsh-note">Search a name below and click it to open the case file.</p><div class="dsh-sec">${lbl}: EMPLOYEES</div><div class="dsh-search"><label for="cseq">SEARCH:</label><input id="cseq" type="search" autocomplete="off" placeholder="Name, employee no, mobile, NSSF, SHIF, KRA PIN, designation or identity" value="${esc(state.q.cse || '')}"><span class="muted" id="csecount"></span></div>` +
       `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>EMPLOYEE NO</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th><th>DESIGNATION</th><th>IDENTITY</th></tr></thead><tbody id="cseb"></tbody></table></div>` +
       `<div class="dsh-sec">${lbl}: THIRD PARTIES</div><div class="dsh-search"><label for="cstq">SEARCH:</label><input id="cstq" type="search" autocomplete="off" placeholder="Name, ID no, mobile or company" value="${esc(state.q.cst || '')}"><span class="muted" id="cstcount"></span>${bt(state.tpAdd ? 'CLOSE FORM' : '+ ADD', 'data-csact="' + (state.tpAdd ? 'tpcancel' : 'tpadd') + '"')}</div>${tform}` +
       `<div class="dsh-tbl tall wide"><table><thead><tr><th>NAME</th><th>ID NO.</th><th>MOBILE</th><th>COMPANY NAME</th>${can('delete') ? '<th></th>' : ''}</tr></thead><tbody id="cstb"></tbody></table></div>` +
@@ -4135,8 +4073,7 @@ document.addEventListener('click', e => {
     else { const t = db.thirdParty.find(r => r.id === a); if (t) p = { kind: 'Third party', name: t.name, no: t.idno, phone: t.phone || '', des: t.company || '', idt: 'Third party' }; }
     if (p) { const old = db.caseFiles.filter(c => c.forum === state.cf && c.side === state.cs && c.party.kind === p.kind && c.party.name === p.name && String(c.party.no || '') === String(p.no || '')).sort((a, b) => String(b.updated).localeCompare(String(a.updated)))[0]; state.cfo = old ? { id: old.id } : { party: p }; render(); window.scrollTo(0, 0); } return;
   }
-  if (d.csact === 'demo') { db.caseDemoOff = db.caseDemoOff.length ? [] : [1]; save(); render(); }
-  else if (d.csact === 'tpadd') { state.tpAdd = true; render(); } else if (d.csact === 'tpcancel') { state.tpAdd = false; render(); }
+  if (d.csact === 'tpadd') { state.tpAdd = true; render(); } else if (d.csact === 'tpcancel') { state.tpAdd = false; render(); }
   else if (d.tpdel && can('delete') && confirm('Delete this third party?')) { db.thirdParty = db.thirdParty.filter(t => t.id !== d.tpdel); save(); drawCases(); toast('Third party deleted'); }
   else if (d.csdel && can('delete') && confirm('Delete this case file?')) { db.caseFiles = db.caseFiles.filter(c => c.id !== d.csdel); save(); drawCases(); toast('Case file deleted'); }
 });
