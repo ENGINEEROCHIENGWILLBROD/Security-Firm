@@ -518,6 +518,7 @@ td.acts{text-align:center}
 #updBar span{flex:1 1 320px}
 #updScreen{position:fixed;inset:0;z-index:300;background:#CED4CEf2;display:grid;place-items:center;color:#2F3B4C}
 .upd-box{text-align:center}
+.upd-count{font-size:30px;font-weight:700;margin-bottom:8px}
 .upd-box strong{font-size:26px;letter-spacing:.5px;text-transform:uppercase;color:#9B2F33}
 .upd-dots{display:flex;gap:12px;justify-content:center;margin:20px 0}
 .upd-dots i{width:16px;height:16px;border-radius:50%;background:#3F5A82;animation:updb 1.2s infinite ease-in-out both}

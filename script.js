@@ -3976,7 +3976,7 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
   bar.innerHTML = '<span>A new version is available. The update takes about 30 seconds and you will be signed out; your data is kept.</span><button class="btn" id="updNow" type="button">Update</button><button class="btn" id="updLater" type="button">Later</button>';
   const ov = document.createElement('div');
   ov.id = 'updScreen'; ov.hidden = true;
-  ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><p>Please wait. Do not close the app.</p></div>';
+  ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><div class="upd-count"></div><p>Please wait. Do not close the app.</p><button class="btn" id="updRetry" type="button" hidden>Try again</button></div>';
   document.body.append(bar, ov);
   async function check() {
     if (shown) return;
@@ -3986,17 +3986,39 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
       if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; }
     } catch (e) { /* offline: try again later */ }
   }
+  let busy = false;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const get = async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error(f); return r.text(); };
+  /* Download the whole new build. Returns its number only when every file has arrived. */
+  async function download() {
+    try {
+      const v = JSON.parse(await get('version.json?t=' + Date.now())).v;
+      if (!(await get('index.html?t=' + Date.now())).includes('script.js?v=' + v)) return '';
+      const [js] = await Promise.all(['script.js', 'style.css', 'letterhead.js'].map(f => get(f + '?v=' + v)).concat(['sw.js', 'manifest.json'].map(get)));
+      return js.includes("APP_VERSION = '" + v + "'") ? v : '';
+    } catch (e) { return ''; }
+  }
   async function applyUpdate() {
+    if (busy) return; busy = true;
     bar.hidden = true; ov.hidden = false;
-    const t0 = Date.now();
+    const num = ov.querySelector('.upd-count'), msg = ov.querySelector('p'), retry = ov.querySelector('#updRetry');
+    retry.hidden = true; msg.textContent = 'Please wait. Do not close the app.';
+    let left = 30, v = '';
+    num.textContent = left + ' seconds';
+    const tick = setInterval(() => { left = Math.max(0, left - 1); num.textContent = left ? left + ' seconds' : 'Finishing…'; }, 1000);
+    const end = Date.now() + 180000;
+    (async () => { while (!v && Date.now() < end) { v = await download(); if (!v) await wait(3000); } })();
+    await wait(30000);
+    while (!v && Date.now() < end) await wait(1000);
+    clearInterval(tick);
+    if (!v) { busy = false; num.textContent = ''; msg.textContent = 'The update could not finish. Check your internet and try again.'; retry.hidden = false; return; }
     try { sessionStorage.removeItem('csms_user'); } catch (e) { } /* sign out only; records in localStorage are untouched */
     try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); } catch (e) { }
     try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
-    await Promise.all(['./', 'index.html', 'style.css', 'script.js', 'sw.js', 'manifest.json'].map(f => fetch(f, { cache: 'reload' }).catch(() => { })));
-    setTimeout(() => { location.href = location.pathname; }, Math.max(0, 4000 - (Date.now() - t0)));
+    location.replace(location.pathname + '?v=' + v);
   }
   document.addEventListener('click', e => {
-    if (e.target.id === 'updNow') applyUpdate();
+    if (e.target.id === 'updNow' || e.target.id === 'updRetry') applyUpdate();
     else if (e.target.id === 'updLater') { bar.hidden = true; setTimeout(() => { shown = false; }, 10 * 60 * 1000); }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
