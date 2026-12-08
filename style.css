@@ -696,4 +696,4 @@ button.clr-pick:hover,button.clr-pick:focus{background:#dfe8df;outline:2px solid
 .back-bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .back-bar .dsh-btn{flex:none;max-width:none}
 
-.ma-card{max-width:1100px;width:96vw}.ma-grid{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:16px}.ma-grid .btn{flex:0 0 auto;padding:14px 18px;font-weight:700;white-space:nowrap}.ma-out{margin-right:10px;font-weight:700;white-space:nowrap;background:#9B2F33;color:#fff;border-color:#9B2F33}
+.ma-card{max-width:1100px;width:96vw}.ma-grid{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:16px}.ma-grid .btn{flex:0 0 auto;padding:14px 18px;font-weight:700;white-space:nowrap}.ma-out{position:fixed;top:10px;right:12px;z-index:900;box-shadow:0 2px 8px #0003;margin-right:0;font-weight:700;white-space:nowrap;background:#9B2F33;color:#fff;border-color:#9B2F33}
