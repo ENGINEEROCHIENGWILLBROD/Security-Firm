@@ -15,6 +15,8 @@ on:
       - 'sw.js'
       - 'main.js'
       - 'Super-Admin-App/super-admin.html'
+      - 'demo.js'
+      - 'updates.json'
       - 'manifest.json'
       - 'package.json'
       - '*.png'
@@ -56,13 +58,13 @@ jobs:
 
       - name: Required files exist
         run: |
-          for f in $WEB_FILES main.js package.json; do
+          for f in $WEB_FILES main.js package.json demo.js updates.json; do
             test -f "$f" || { echo "::error::Missing file: $f"; exit 1; }
           done
 
       - name: JavaScript syntax
         run: |
-          for f in script.js sw.js main.js; do
+          for f in script.js sw.js main.js demo.js; do
             node --check "$f"
           done
 
@@ -70,6 +72,7 @@ jobs:
         run: |
           node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
           node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('updates.json','utf8'))"
 
       - name: Service worker caches every file it lists
         run: |
@@ -113,6 +116,15 @@ jobs:
           sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$V';/" _site/super-admin/index.html
           grep -q "APP_VERSION = '$V'" _site/super-admin/index.html || { echo "::error::Could not stamp the Super Admin page"; exit 1; }
           echo "{\"v\":\"$V\"}" > _site/super-admin/version.json
+          # Project demo: the same app with made-up sample data, at its own address (never touches real data)
+          mkdir _site/demo
+          cp $WEB_FILES demo.js _site/demo/
+          sed -i "s|<script src=\"script.js\"></script>|<script>window.CSMS_DEMO=true;</script><script src=\"script.js?v=$V\"></script><script src=\"demo.js?v=$V\"></script>|" _site/demo/index.html
+          sed -i -E "s/(style\.css|letterhead\.js)\"/\1?v=$V\"/g" _site/demo/index.html
+          grep -q "CSMS_DEMO=true" _site/demo/index.html || { echo "::error::Could not set up the demo"; exit 1; }
+          grep -q "demo.js?v=$V" _site/demo/index.html || { echo "::error::Could not stamp the demo"; exit 1; }
+          # Updates waiting to be published (the Super Admin app reads this list)
+          cp updates.json _site/updates.json
           # New file addresses for every build, so no device keeps an old copy
           sed -i -E "s/(style\.css|letterhead\.js|script\.js)\"/\1?v=$V\"/g" _site/index.html
           grep -q "script.js?v=$V" _site/index.html || { echo "::error::Could not stamp index.html"; exit 1; }
