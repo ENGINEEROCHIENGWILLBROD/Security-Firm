@@ -71,10 +71,12 @@ const M = {
     { k: 'startDate', l: 'Start date', type: 'date', def: '@today', req: 1 }, { k: 'endDate', l: 'End date (relief)', type: 'date', rel: 1, req: 1 },
     { k: 'availability', l: 'Reliever availability', type: 'sel', opts: ['Available', 'Deployed', 'Unavailable'], def: 'Deployed', rel: 1, pill: 1 },
     { k: 'notes', l: 'Notes', type: 'area', nl: 1 }] },
-  attendance: { title: 'Attendance', sub: 'Daily clock-in and clock-out records.', icon: '◷', noun: 'Record', fields: [
+  attendance: { title: 'Attendance', sub: 'Daily attendance with supervisor round 1 and round 2 visits and off days. Records marked by supervisors show here for administration.', icon: '◷', noun: 'Record', fields: [
     { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'guardId', l: 'Security Officer', type: 'ref', ref: 'guards', req: 1 },
-    { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'timeIn', l: 'Time in', type: 'time', def: '@now' }, { k: 'timeOut', l: 'Time out', type: 'time' },
-    { k: 'status', l: 'Status', type: 'sel', opts: ['Present', 'Late', 'Absent', 'Off duty'], pill: 1 }] },
+    { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'timeIn', l: 'Supervisor round 1 visit', type: 'time', def: '@now' }, { k: 'timeOut', l: 'Supervisor round 2 visit', type: 'time' },
+    { k: 'offDays', l: 'Off days', type: 'text' },
+    { k: 'status', l: 'Status', type: 'sel', opts: ['Present', 'Late', 'Absent', 'Off duty'], pill: 1 },
+    { k: '_by', l: 'Marked by', nf: 1, get: r => r.by || '—' }] },
   occurrence: { title: 'Occurrence Book', sub: 'Daily site log and shift handovers.', icon: '▣', noun: 'Entry', fields: [
     { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'time', l: 'Time', type: 'time', def: '@now' },
     { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'guardId', l: 'Recorded by', type: 'ref', ref: 'guards' },
@@ -2091,7 +2093,7 @@ function openForm(k, id) {
   const gFld = f => { const g = Object.assign({}, f, { k: 'g_' + f.k }), mf = f.minFrom ? 'g_' + f.minFrom : ''; return f.type === 'date' ? `<div data-ng="1">${calField(f.l, g.k, '', { minFrom: mf })}</div>` : `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(g, f.k === 'idno' ? nextOfficerNo() : undefined)}</label>`; };
   const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => !['siteId', 'enlisted', 'cExt', 'gtype'].includes(f.k)).map(gFld).join('')
     : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) + gdocsFormHtml() + pdFormHtml({}, 'pd_', true) : '';
-  $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.filter(f => !(k === 'deployment' && isAdm() && f.k === 'siteId')).map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
+  $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.filter(f => !f.nf && !(k === 'deployment' && isAdm() && f.k === 'siteId')).map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
   $('#modal').hidden = false;
   if (k === 'deployment') syncDep();
