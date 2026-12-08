@@ -4,7 +4,7 @@ const { app, BrowserWindow, Menu, shell } = require('electron');
 const SITE = 'https://wambuapeter6161-lab.github.io/Security-Firm/';
 const OFFLINE = 'data:text/html;charset=utf-8,' + encodeURIComponent(
   '<body style="font-family:Arial;background:#CED4CE;color:#2F3B4C;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center">' +
-  '<h2 style="color:#9B2F33">CREST CSMS</h2><p>Connect to the internet for the first start.<br>After that the app also opens offline.</p>' +
+  '<h2 style="color:#9B2F33">SECURITY MANAGEMENT SYSTEM</h2><p>Connect to the internet for the first start.<br>After that the app also opens offline.</p>' +
   '<button onclick="location.href=\'' + SITE + '\'" style="padding:10px 22px;font-weight:700">TRY AGAIN</button></div></body>');
 
 if (!app.requestSingleInstanceLock()) app.quit();

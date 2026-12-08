@@ -1,13 +1,13 @@
-CREST SECURITY MANAGEMENT SYSTEM (CSMS) - PHASE 2 (LOCAL MODE)
+SECURITY MANAGEMENT SYSTEM - PHASE 2 (LOCAL MODE)
 
 OPEN IN ACODE
 1. Extract the ZIP. 2. Open the folder in Acode. 3. Open index.html and tap Preview.
 
 FILES
 index.html  App shell, login screen, form popup
-style.css   Crest branding (navy + red from the logo), responsive, print styles
+style.css   Branding (navy + red), per-firm logo comes from Settings, responsive, print styles
 script.js   Login, roles, all modules, dashboard, reports, backup
-logo.png    Full Crest logo (login screen, printed reports)
+logo.png    Default logo (login screen, printed reports)
 shield.png  Shield only (browser tab icon)
 
 DEMO LOGINS
