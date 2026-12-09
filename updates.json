@@ -6,5 +6,13 @@
     "depts": [
       "Main Admin"
     ]
+  },
+  {
+    "key": "hr-remove-buttons",
+    "title": "HR Manager: Record Attendance, Occurrence Book and Client Confirmation of Order Form removed",
+    "notes": "These three buttons are removed from the HR Manager account only.",
+    "depts": [
+      "HR Manager"
+    ]
   }
 ]
