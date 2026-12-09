@@ -122,7 +122,17 @@ const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(t, bad) { const m = $('message'); m.textContent = t; m.classList.toggle('err', !!bad); }
 function fail(e) { console.error(e); msg(e && e.code === 'permission-denied' ? 'Not allowed: this account has no access.' : 'Something went wrong: ' + ((e && e.message) || e), true); }
-async function log(action, detail) { try { await addDoc(collection(db, 'audit'), { time: serverTimestamp(), action, detail: String(detail || ''), by: me ? me.email : '' }); } catch (e) { console.error(e); } }
+const AUD_Q = 'sa_audit_pending';
+function audPend() { try { return JSON.parse(localStorage.getItem(AUD_Q) || '[]'); } catch (e) { return []; } }
+function audStore(a) { try { localStorage.setItem(AUD_Q, JSON.stringify(a.slice(-200))); } catch (e) { } }
+function audWrite(r) { return addDoc(collection(db, 'audit'), { time: serverTimestamp(), action: r.action, detail: r.detail, by: r.by, byUid: r.byUid, category: r.category, clientTime: r.clientTime }); }
+async function audFlush() { const p = audPend(); if (!p.length || !me) return; const left = []; for (const r of p) { try { await audWrite(r); } catch (e) { left.push(r); } } audStore(left); }
+async function log(action, detail) {
+  const r = { action, detail: String(detail || ''), by: me ? me.email : '', byUid: me ? me.uid : '', category: audCat({ action }), clientTime: new Date().toISOString() };
+  try { await audWrite(r); }
+  catch (e) { console.error(e); audStore(audPend().concat([r])); msg('Done, but the audit entry could not be saved yet. It will be saved automatically when the connection returns.', true); }
+}
+window.addEventListener('online', audFlush);
 const fmtTime = t => t && t.toDate ? t.toDate().toLocaleString() : '…';
 
 function render() {
@@ -170,6 +180,7 @@ document.addEventListener('click', e => {
 });
 
 function start() {
+  audFlush();
   const onErr = e => { fail(e); if (e && e.code === 'permission-denied') { stop(); signOut(auth); } };
   unsubs = [
     onSnapshot(query(collection(db, 'firms'), orderBy('createdAt')), s => { firms = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
@@ -195,10 +206,10 @@ onAuthStateChanged(auth, user => {
 
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); const f = new FormData(e.target);
-  try { await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password')); e.target.reset(); msg('Signed in.'); }
+  try { const c = await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password')); me = c.user; await log('Super Admin signed in', c.user.email); e.target.reset(); msg('Signed in.'); }
   catch (err) { msg(err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' ? 'Email or password is incorrect.' : err.code === 'auth/network-request-failed' ? 'No internet connection. Please connect and try again.' : err.code === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes and try again.' : 'Sign in failed: ' + (err.code || err.message), true); }
 });
-$('logout').addEventListener('click', async () => { await signOut(auth); msg('Signed out.'); });
+$('logout').addEventListener('click', async () => { await log('Super Admin signed out', me ? me.email : ''); await signOut(auth); msg('Signed out.'); });
 
 $('firmForm').addEventListener('submit', async e => {
   e.preventDefault(); const f = new FormData(e.target), name = f.get('name').trim();
@@ -477,9 +488,11 @@ $('attCsv').addEventListener('click', () => {
 });
 setInterval(() => { renderRuns(); renderLive(); renderAlerts(); renderAttendance(); }, 30000);
 /* ---------- Administrative audit log ---------- */
-const AUD_CATS = ['Account created', 'Account deleted', 'Password reset', 'Permission change', 'Firm and department', 'System'];
+const AUD_CATS = ['Account created', 'Account deleted', 'Password reset', 'Permission change', 'Firm and department', 'Sign-in and sign-out', 'System'];
 function audCat(a) {
+  if (a.category && AUD_CATS.includes(a.category)) return a.category;
   const t = String(a.action || '');
+  if (/^Super Admin signed/.test(t)) return 'Sign-in and sign-out';
   if (/^Management registered/.test(t)) return 'Account created';
   if (/^(Account deleted|Firm removed)/.test(t)) return 'Account deleted';
   if (/^Password reset/.test(t)) return 'Password reset';
