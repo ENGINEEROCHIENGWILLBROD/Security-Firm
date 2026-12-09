@@ -36,7 +36,7 @@ const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occ
 /* ---------- Modules ---------- */
 const M = {
   guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
-    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1 }, { k: 'jobNo', l: 'Job no', nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
+    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1 }, { k: '_idnum', l: 'ID Number', nf: 1, get: r => natId(r) || '—' }, { k: 'jobNo', l: 'Job no', nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
@@ -1437,7 +1437,7 @@ function pdPdf(g) {
   doc.table(['Signature', 'Designation', 'Date'], [['\n\n', v('desig') + '\n\n', d('declDate') + '\n\n']], [200, 171, 140]);
   return { name: 'personal-details-form-' + String(g.name || g.idno).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
 }
-const GUPD_FIELDS = () => M.guards.fields.filter(f => !['siteId', 'idno'].includes(f.k));
+const GUPD_FIELDS = () => M.guards.fields.filter(f => !f.nf && !['siteId', 'idno'].includes(f.k));
 function guardUpdateForm(id) {
   const g = db.guards.find(x => x.id === id); if (!g || !can('edit')) return;
   const fh = f => f.type === 'date' ? `<div>${calField(f.l, f.k, g[f.k] || '', { minFrom: f.minFrom })}</div>` : `<label>${f.l}${f.req ? ' *' : ''}${input(f, f.k === 'gtype' ? guardKind(g) : (g[f.k] || ''))}</label>`;
@@ -1464,7 +1464,7 @@ document.addEventListener('submit', e => {
   g.updated = new Date().toISOString(); g.updatedBy = user.name;
   if (!save()) return; render();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-id"><h2>File updated</h2><div class="muted">The changes have been saved.</div></div></div>` +
-    `<div class="dlist"><div class="drow"><span>Security Officer No</span><strong>${esc(g.idno)}</strong></div><div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
+    `<div class="dlist"><div class="drow"><span>Security Officer No</span><strong>${esc(g.idno)}</strong></div><div class="drow"><span>ID Number</span><strong>${esc(natId(g) || '—')}</strong></div><div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="view" data-id="${g.id}">View details</button><button type="button" class="btn primary" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false; toast('Security Officer No. ' + g.idno + ' (' + g.name + ') file updated');
 });
@@ -2460,7 +2460,7 @@ function openForm(k, id) {
     return `<div${f.rel ? ' data-rel="1"' : ''}>${calField(f.l + (f.req ? ' *' : ''), f.k, val, { minFrom: f.minFrom, ro: !!(f.eff && r && r.sessionId && db.trSchedule.some(x => x.id === r.sessionId)) })}</div>`;
   };
   const gFld = f => { const g = Object.assign({}, f, { k: 'g_' + f.k }), mf = f.minFrom ? 'g_' + f.minFrom : ''; return f.type === 'date' ? `<div data-ng="1">${calField(f.l, g.k, '', { minFrom: mf })}</div>` : `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(g, f.k === 'idno' ? nextOfficerNo() : undefined)}</label>`; };
-  const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => !['siteId', 'enlisted', 'cExt', 'gtype'].includes(f.k)).map(gFld).join('')
+  const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => !f.nf && !['siteId', 'enlisted', 'cExt', 'gtype'].includes(f.k)).map(gFld).join('')
     : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) + gdocsFormHtml() + pdFormHtml({}, 'pd_', true) : '';
   $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.filter(f => !f.nf && !(k === 'deployment' && isAdm() && f.k === 'siteId')).map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
@@ -2704,7 +2704,7 @@ $('#modalForm').addEventListener('submit', e => {
     if (!o.g_name || !o.g_idno) { toast('Enter the new Security Officer\'s name and Security Officer number'); return; }
     if (db.guards.some(g => String(g.idno).toLowerCase() === o.g_idno.toLowerCase())) { toast('Security Officer number ' + o.g_idno + ' is already in use'); return; }
     newG = { id: uid(), name: o.g_name, idno: o.g_idno, phone: o.g_phone || '', siteId: o.assignType === 'Reliever' ? '' : (o.siteId || ''), status: o.g_status || 'Active', created: new Date().toISOString(), by: user.name };
-    if (isAdm()) { M.guards.fields.filter(f => !['name', 'idno', 'phone', 'siteId', 'status'].includes(f.k)).forEach(f => { newG[f.k] = o['g_' + f.k] || ''; }); newG.gtype = o.assignType === 'Reliever' ? 'Reliever' : 'Regular'; }
+    if (isAdm()) { M.guards.fields.filter(f => !f.nf && !['name', 'idno', 'phone', 'siteId', 'status'].includes(f.k)).forEach(f => { newG[f.k] = o['g_' + f.k] || ''; }); newG.gtype = o.assignType === 'Reliever' ? 'Reliever' : 'Regular'; }
     { const pd = pdCollect(o, 'pd_'); if (Object.keys(pd).length) newG.pd = pd; }
     db.guards.push(newG); o.guardId = newG.id; newDocs = state.pendDocs || {};
   }
