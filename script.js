@@ -223,6 +223,7 @@ async function flush() {
       try { await b.commit(); } catch (err) { prev.forEach((v, k) => { if (v === undefined) synced.delete(k); else synced.set(k, v); }); throw err; }
       part.forEach(o => { if (o[0] === 'del') synced.delete(o[1]); });
     }
+    if (ops.length) { try { logAct('save', ops.length + ' record' + (ops.length === 1 ? '' : 's') + ' saved' + (presPage() ? ' (' + presPage() + ')' : '')); } catch (x) { } }
   } catch (e) { console.error(e); dirty = true; toast(e && e.code === 'permission-denied' ? 'Not allowed to save: ask the Super Admin to check your account.' : 'Could not save online yet. Will retry.'); setTimeout(() => { if (dirty) save(); }, 8000); }
   flushing = false;
 }
@@ -2434,6 +2435,7 @@ function route() {
   state.page = k;
   document.querySelectorAll('#nav .nav-item').forEach(b => { const on = b.dataset.page === k; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#crumb').textContent = P[k].title; closeMenu(); render(); window.scrollTo(0, 0);
+  try { logAct('page', 'Opened ' + P[k].title); } catch (x) { }
 }
 function closeMenu() { $('#menuDrop').hidden = true; $('#menuToggle').setAttribute('aria-expanded', 'false'); }
 
@@ -4581,6 +4583,15 @@ async function presenceStop() {
     await FB.addDoc(FB.collection(FB.fdb, 'presenceLog'), Object.assign(presBase(), { event: 'logout', time: FB.serverTimestamp() }));
   })();
   try { await Promise.race([job, new Promise(r => setTimeout(r, 4000))]); } catch (e) { }
+}
+/* ---------- Live activity feed (feeds Super Admin > Live activity) ----------
+   Besides sign-in / sign-out (presenceLog), each page a person opens and each save they make is written here. */
+let actLast = {};
+function logAct(type, detail) {
+  if (!presOn || !user || !FB || !FB.addDoc || window.CSMS_DEMO || user.viewer) return;
+  const key = type + '|' + detail, now = Date.now(), gap = type === 'save' ? 60000 : 4000;
+  if (actLast[key] && now - actLast[key] < gap) return; actLast[key] = now;
+  try { FB.addDoc(FB.collection(FB.fdb, 'activityLog'), Object.assign(presBase(), { event: type, detail: String(detail || '').slice(0, 200), time: FB.serverTimestamp() })).catch(() => { }); } catch (e) { }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) presBeat(); });
 window.addEventListener('hashchange', () => { if (presOn) presBeat(); });

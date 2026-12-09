@@ -67,6 +67,12 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.event in ['login', 'logout'];
     }
 
+    // Live activity feed (Super Admin > Live activity): pages opened and saves, written by the person themselves; only the Super Admin reads
+    match /activityLog/{id} {
+      allow read: if isSuper();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.event in ['page', 'save'];
+    }
+
     match /portals/{id} { allow read, write: if isSuper(); }
     match /audit/{id}   { allow read, create: if isSuper(); }
 
