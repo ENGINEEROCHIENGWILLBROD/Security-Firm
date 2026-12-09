@@ -49,7 +49,7 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <div id="workspace" class="hidden">
 <section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms and departments, see the project demo, and publish updates to the departments you choose. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
 <div class="grid"><button type="button" class="stat" data-stat="firms">Registered firms<b id="firmCount">0</b></button><button type="button" class="stat" data-stat="depts">Departments<b id="deptCount">0</b></button><button type="button" class="stat" data-stat="staff">Management staff<b id="staffCount">0</b></button><button type="button" class="stat" data-stat="live">Live updates<b id="liveCount">0</b></button><button type="button" class="stat" data-stat="active">Active now<b id="onlineCount">0</b></button></div><div id="statDetail" class="hidden" style="margin-top:14px"></div></section>
-<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Activity log</button></nav>
+<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
 <section id="firms" class="panel tabpage"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div></section>
 <section id="attendance" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Department attendance performance</h2><p>Attendance percentage and the present, late and absent personnel in each department. A person counts as <b>Present</b> when their first sign-in of the day is on time, <b>Late</b> when it is after the late time, and <b>Absent</b> when they have not signed in by the absent time. Sundays are not counted. The late and absent times are the ones set under Alerts &gt; Alert settings. For more than one day the figures are person-days.</p></div><span class="badge" id="attBadge">0%</span></div>
 <div class="grid" style="margin:10px 0"><label>Show firm<select id="attFirm"></select></label><label>Period<select id="attPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
@@ -89,11 +89,15 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <h2 style="margin-top:22px">Updates</h2><p>An update waits here after it has been built in the demo. Publish it to its department, to a different department, or to the whole system. Only people in the chosen departments see the Update button, and they receive it when they press it.</p>
 <div class="actions" style="align-items:center"><span id="updStatus" class="badge pending">Loading the list…</span><button id="updRefresh" type="button">Refresh list</button><button id="verBtn" type="button">Check for app update</button></div>
 <div id="updatesTable"></div></section>
-<section id="audit" class="panel tabpage hidden"><h2>Activity log</h2><div id="auditTable"></div></section>
+<section id="audit" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Administrative audit log</h2><p>Every administrative action is recorded the moment it happens: who did it, what was done, to whom and when. This covers account creation and deletion, password resets, permission and access changes, firms, departments, updates and backups. Entries cannot be edited or deleted.</p></div><span class="badge" id="audBadge">0 ENTRIES</span></div>
+<div class="grid" id="audStats"></div>
+<div class="grid" style="margin:10px 0"><label>Category<select id="audCat"></select></label><label>From<input type="date" id="audFrom"></label><label>To<input type="date" id="audTo"></label><label>Search<input id="audQ" placeholder="Person, firm, department or admin"></label></div>
+<div class="actions"><button type="button" id="audClear">Clear filters</button><button type="button" id="audCsv">Export CSV</button></div>
+<div id="auditTable" style="margin-top:10px"></div></section>
 </div><div id="message" role="status"></div></main>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, deleteUser } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, deleteUser, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, getDocFromServer, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -137,9 +141,9 @@ function render() {
   dsel.innerHTML = '<option value="">Unassigned</option>' + fd.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
   if (dkeep && fd.some(d => d.id === dkeep)) dsel.value = dkeep;
   const rows = staff.filter(x => !flt.value || x.firmId === flt.value);
-  $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${esc(x.designation)}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td>${res ? '' : `<div class="rowacts"><input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button></div>`}</td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
+  $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${res ? esc(x.designation) : `<select aria-label="Designation for ${esc(fullName(x))}" onchange="setStaffDesig('${esc(x.id)}',this.value)">${Object.keys(ROLE_OF).map(r => `<option ${r === x.designation ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td><div class="rowacts">${res ? '' : `<input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button><button onclick="resetStaffPass('${esc(x.id)}')">Reset password</button>`}<button class="danger" onclick="removeStaff('${esc(x.id)}')">Delete account</button></div></td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
   renderUpdates(); renderRuns(); renderAlerts(); renderAttendance(); renderStatDetail();
-  $('auditTable').innerHTML = audit.length ? `<table><tr><th>Time</th><th>Action</th><th>Details</th><th>By</th></tr>${audit.map(a => `<tr><td>${esc(fmtTime(a.time))}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${esc(a.by)}</td></tr>`).join('')}</table>` : '<p>No activity recorded.</p>';
+  renderAudit();
 }
 
 
@@ -172,7 +176,7 @@ function start() {
     onSnapshot(query(collection(db, 'departments'), orderBy('createdAt')), s => { depts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(query(collection(db, 'staff'), orderBy('createdAt')), s => { staff = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'releases'), s => { releases = {}; s.docs.forEach(d => releases[d.id] = d.data()); render(); }, e => { console.error(e); msg('Updates are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
-    onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(100)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
+    onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(1000)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { plog = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.plog = true; renderRuns(); renderLive(); renderAlerts(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); }, e => console.error(e)),
@@ -210,7 +214,7 @@ $('deptForm').addEventListener('submit', async e => {
 window.setFirmStatus = async (id, v) => { const fm = firms.find(x => x.id === id); try { await updateDoc(doc(db, 'firms', id), { status: v }); await log('Firm status changed', (fm ? fm.name : id) + ' -> ' + v); msg((fm ? fm.name : 'Firm') + ' is now ' + v + '.'); } catch (e) { fail(e); } };
 window.removeFirm = async id => {
   const fm = firms.find(x => x.id === id); if (!fm || !confirm('Remove "' + fm.name + '", its departments and its management accounts?')) return;
-  try { const b = writeBatch(db); depts.filter(d => d.firmId === id).forEach(d => b.delete(doc(db, 'departments', d.id))); staff.filter(x => x.firmId === id).forEach(x => { b.delete(doc(db, 'staff', x.id)); b.delete(doc(db, 'users', x.id)); }); b.delete(doc(db, 'firms', id)); await b.commit(); await log('Firm removed', fm.name); msg('Firm removed.'); } catch (e) { fail(e); }
+  try { const gone = staff.filter(x => x.firmId === id).slice(); const b = writeBatch(db); depts.filter(d => d.firmId === id).forEach(d => b.delete(doc(db, 'departments', d.id))); staff.filter(x => x.firmId === id).forEach(x => { b.delete(doc(db, 'staff', x.id)); b.delete(doc(db, 'users', x.id)); }); b.delete(doc(db, 'firms', id)); await b.commit(); for (const x of gone) await log('Account deleted', fullName(x) + ' (' + x.designation + ') - ' + fm.name + ' (firm removed)'); await log('Firm removed', fm.name); msg('Firm removed.'); } catch (e) { fail(e); }
 };
 window.removeDept = async id => { const d = depts.find(x => x.id === id); if (!d || !confirm('Remove department "' + d.name + '"?')) return; try { await deleteDoc(doc(db, 'departments', id)); await log('Department removed', d.name); msg('Department removed.'); } catch (e) { fail(e); } };
 window.setDeptActive = async (id, v) => { const d = depts.find(x => x.id === id); try { await updateDoc(doc(db, 'departments', id), { active: v }); await log('Department ' + (v ? 'activated' : 'deactivated'), d ? d.name : id); msg((d ? d.name : 'Department') + (v ? ' is active.' : ' is inactive. Existing staff stay on record.')); } catch (e) { fail(e); } };
@@ -225,6 +229,27 @@ window.resignStaff = async id => {
   if (x.startDate && d < x.startDate) return msg('Resignation date cannot be before the start date.', true);
   if (!confirm('Mark ' + fullName(x) + ' as resigned? They will no longer be able to sign in.')) return;
   try { const b = writeBatch(db); b.update(doc(db, 'staff', id), { status: 'Resigned', resignDate: d }); b.update(doc(db, 'users', id), { status: 'Resigned' }); depts.filter(y => y.headId === id).forEach(y => b.update(doc(db, 'departments', y.id), { headId: '' })); await b.commit(); await log('Staff resigned', fullName(x) + ' (' + d + ')'); msg(fullName(x) + ' marked as resigned.'); } catch (e) { fail(e); }
+};
+window.setStaffDesig = async (id, desig) => {
+  const x = staff.find(y => y.id === id); if (!x || !ROLE_OF[desig] || desig === x.designation) return render();
+  if (!confirm('Change ' + fullName(x) + ' from ' + x.designation + ' to ' + desig + '? Their access to the system will change.')) return render();
+  try {
+    const b = writeBatch(db); b.update(doc(db, 'staff', id), { designation: desig }); b.update(doc(db, 'users', id), { designation: desig, dept: desig, role: ROLE_OF[desig] }); await b.commit();
+    await log('Permission changed', fullName(x) + ': ' + x.designation + ' (' + ROLE_OF[x.designation] + ') -> ' + desig + ' (' + ROLE_OF[desig] + ') - ' + firmName(x.firmId)); msg(fullName(x) + ' is now ' + desig + '.');
+  } catch (e) { fail(e); render(); }
+};
+window.resetStaffPass = async id => {
+  const x = staff.find(y => y.id === id); if (!x) return;
+  if (!confirm('Send a password reset email to ' + fullName(x) + ' (' + x.email + ')?')) return;
+  try { await sendPasswordResetEmail(auth, x.email); await log('Password reset', 'Reset email sent to ' + fullName(x) + ' (' + x.email + ') - ' + firmName(x.firmId)); msg('Password reset email sent to ' + x.email + '.'); } catch (e) { fail(e); }
+};
+window.removeStaff = async id => {
+  const x = staff.find(y => y.id === id); if (!x) return;
+  if (!confirm('Delete the account of ' + fullName(x) + ' (' + x.designation + ')? They will no longer be able to use the system. This cannot be undone.')) return;
+  try {
+    const b = writeBatch(db); b.delete(doc(db, 'staff', id)); b.delete(doc(db, 'users', id)); depts.filter(d => d.headId === id).forEach(d => b.update(doc(db, 'departments', d.id), { headId: '' })); await b.commit();
+    await log('Account deleted', fullName(x) + ' (' + x.designation + ', ' + x.email + ') - ' + firmName(x.firmId)); msg('Account deleted.');
+  } catch (e) { fail(e); }
 };
 let secApp = null;
 function secAuth() { if (!secApp) secApp = initializeApp(firebaseConfig, 'secondary'); return getAuth(secApp); }
@@ -451,6 +476,48 @@ $('attCsv').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'department-attendance-' + per + '-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
 setInterval(() => { renderRuns(); renderLive(); renderAlerts(); renderAttendance(); }, 30000);
+/* ---------- Administrative audit log ---------- */
+const AUD_CATS = ['Account created', 'Account deleted', 'Password reset', 'Permission change', 'Firm and department', 'System'];
+function audCat(a) {
+  const t = String(a.action || '');
+  if (/^Management registered/.test(t)) return 'Account created';
+  if (/^(Account deleted|Firm removed)/.test(t)) return 'Account deleted';
+  if (/^Password reset/.test(t)) return 'Password reset';
+  if (/^(Permission changed|Staff department changed|Staff resigned|Firm status changed|Department head set|Department (activated|deactivated))/.test(t)) return 'Permission change';
+  if (/^(Firm registered|Department created|Department removed)/.test(t)) return 'Firm and department';
+  return 'System';
+}
+const audKind = c => ({ 'Account created': 'on', 'Account deleted': 'bad', 'Password reset': 'warn', 'Permission change': 'warn' }[c] || 'none');
+const audDate = a => a.time && a.time.toDate ? a.time.toDate() : null;
+function audRows() {
+  const c = $('audCat').value, q = $('audQ').value.trim().toLowerCase(), f = $('audFrom').value, t = $('audTo').value;
+  return audit.filter(a => {
+    if (c && audCat(a) !== c) return false;
+    const d = audDate(a), ds = d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
+    if (f && (!ds || ds < f)) return false;
+    if (t && (!ds || ds > t)) return false;
+    return !q || (String(a.action) + ' ' + String(a.detail) + ' ' + String(a.by)).toLowerCase().includes(q);
+  });
+}
+function renderAudit() {
+  const sel = $('audCat'), keep = sel.value;
+  if (!sel.options.length) sel.innerHTML = '<option value="">All categories</option>' + AUD_CATS.map(c => '<option>' + c + '</option>').join('');
+  sel.value = keep;
+  const cnt = {}; audit.forEach(a => { const c = audCat(a); cnt[c] = (cnt[c] || 0) + 1; });
+  $('audStats').innerHTML = ['Account created', 'Account deleted', 'Password reset', 'Permission change'].map(c => '<button type="button" class="stat' + (sel.value === c ? ' sel' : '') + '" data-aud="' + c + '">' + { 'Account created': 'Accounts created', 'Account deleted': 'Accounts deleted', 'Password reset': 'Password resets', 'Permission change': 'Permission changes' }[c] + '<b>' + (cnt[c] || 0) + '</b></button>').join('');
+  const rows = audRows();
+  $('audBadge').textContent = audit.length + ' ENTRIES';
+  $('auditTable').innerHTML = rows.length ? '<p>Showing ' + rows.length + ' of ' + audit.length + ' recent entries.</p><table><tr><th>Time</th><th>Category</th><th>Action</th><th>Details</th><th>Done by</th></tr>' + rows.map(a => '<tr><td>' + esc(fmtTime(a.time)) + '</td><td>' + hPill(audKind(audCat(a)), audCat(a)) + '</td><td>' + esc(a.action) + '</td><td>' + esc(a.detail) + '</td><td>' + esc(a.by) + '</td></tr>').join('') + '</table>' : '<p>' + (audit.length ? 'No entries match these filters.' : 'No activity recorded.') + '</p>';
+}
+$('audStats').addEventListener('click', e => { const b = e.target.closest('[data-aud]'); if (!b) return; $('audCat').value = $('audCat').value === b.dataset.aud ? '' : b.dataset.aud; renderAudit(); });
+['audCat', 'audFrom', 'audTo'].forEach(i => $(i).addEventListener('change', renderAudit)); $('audQ').addEventListener('input', renderAudit);
+$('audClear').addEventListener('click', () => { $('audCat').value = ''; $('audFrom').value = ''; $('audTo').value = ''; $('audQ').value = ''; renderAudit(); });
+$('audCsv').addEventListener('click', () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"', rows = audRows();
+  if (!rows.length) return msg('Nothing to export.', true);
+  const lines = [['Time', 'Category', 'Action', 'Details', 'Done by'].map(q).join(',')].concat(rows.map(a => [fmtTime(a.time), audCat(a), a.action, a.detail, a.by].map(q).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'admin-audit-log-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
 /* ---------- System health monitoring ---------- */
 const HH_KEY = 'sa_health_hist', BK_KEY = 'sa_last_backup', SESSION_START = Date.now();
 let hHist = [], hNow = null, hBusy = false, hBackupBusy = false;
@@ -463,7 +530,7 @@ async function runHealth() {
   try {
     const net = navigator.onLine;
     const server = await timed(async () => { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); });
-    const database = await timed(() => getDocFromServer(doc(db, 'releases', '_health')));
+    const database = await timed(async () => { try { await getDocFromServer(doc(db, 'systemHealth', 'ping')); } catch (e) { if (!e || e.code !== 'permission-denied') throw e; } });
     const login = await timed(() => auth.currentUser.getIdToken());
     const status = !net || !database.ok ? 'down' : (!server.ok || !login.ok || server.ms > 3000 || database.ms > 3000 ? 'degraded' : 'healthy');
     hNow = { t: Date.now(), net, server, database, login, status };
