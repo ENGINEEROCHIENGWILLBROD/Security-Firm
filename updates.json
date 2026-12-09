@@ -22,5 +22,13 @@
     "depts": [
       "Store officer"
     ]
+  },
+  {
+    "key": "import-flex",
+    "title": "Administration: Excel import accepts lists with missing columns",
+    "notes": "Deployment import now accepts the Excel list as it is. Columns the sheet does not have are filled with a dash, to complete by hand.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
