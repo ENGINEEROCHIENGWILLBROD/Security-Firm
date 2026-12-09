@@ -26,7 +26,7 @@
   {
     "key": "import-flex",
     "title": "Administration: Excel import accepts lists with missing columns",
-    "notes": "Deployment import now accepts the Excel list as it is. Columns the sheet does not have are filled with a dash, to complete by hand.",
+    "notes": "Deployment import accepts the Excel list as it is. Missing columns are filled with a dash. Leave and Back from leave dates go to the Leave register, and any other column is kept in the officer's notes.",
     "depts": [
       "Administration"
     ]

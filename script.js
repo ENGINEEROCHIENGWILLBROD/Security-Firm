@@ -2247,10 +2247,14 @@ const IMP = {
       'NSSF no': ['NSSF', 'NSSF number'], 'SHIF no': ['SHIF', 'SHA', 'SHA no'], 'KRA PIN': ['KRA', 'PIN', 'KRA pin no'],
       'Date employed': ['Date emp', 'DATE.EMP', 'DOE', 'Date of employment', 'Employment date', 'Enlisted'],
       'Contract start date': ['Current', 'Contract start', 'Current contract', 'Start of contract'],
-      'Contract end date': ['End. Cont', 'End contract', 'Contract end', 'End of contract', 'Contract expiry', 'Expiry']
+      'Contract end date': ['End. Cont', 'End contract', 'Contract end', 'End of contract', 'Contract expiry', 'Expiry'],
+      'Leave start date': ['Leave', 'Leave date', 'Leave from', 'Leave start', 'Start of leave', 'On leave', 'Proceeded on leave', 'Date of leave'],
+      'Leave end date': ['Leave to', 'Leave end', 'Leave ends', 'End of leave'],
+      'Back from leave': ['Back', 'Return from leave', 'Returned from leave', 'Return date', 'Date back', 'Resumed', 'Resume date', 'Back to work'],
+      'Leave type': ['Type of leave'], 'Remarks': ['Remark', 'Notes', 'Comments', 'Comment']
     },
-    cols: ['Full name', 'Security Officer number', 'Phone', 'Client', 'Site', 'Shift', 'Assignment type', 'Start date', 'Job no', 'Age', 'Designation', 'NSSF no', 'SHIF no', 'KRA PIN', 'Date employed', 'Contract start date', 'Contract end date'],
-    row(g) {
+    cols: ['Full name', 'Security Officer number', 'Phone', 'Client', 'Site', 'Shift', 'Assignment type', 'Start date', 'Job no', 'Age', 'Designation', 'NSSF no', 'SHIF no', 'KRA PIN', 'Date employed', 'Contract start date', 'Contract end date', 'Leave type', 'Leave start date', 'Leave end date', 'Back from leave', 'Remarks'],
+    row(g, extra) {
       const flex = impFlex(), name = g('Full name'), idno = g('Security Officer number') || (flex ? '-' : ''); if (!name || !idno) return flex ? 'Name missing' : 'Name or officer number missing';
       const dates = ['Start date', 'Date employed', 'Contract start date', 'Contract end date'].map(k => flex ? (impDate(g(k)) || '') : impDate(g(k))); if (dates.includes(null)) return 'Date not understood'; /* with the flexible import, missing or unreadable dates are left empty, to fill by hand */
       const [start, enlisted, cStart, cEnd] = dates; if (cStart && cEnd && cEnd < cStart) return 'Contract ends before it starts';
@@ -2269,8 +2273,16 @@ const IMP = {
         if (!c[list].includes(guard.id)) c[list].push(guard.id);
         if (!db.gassign.some(r => r.guardId === guard.id && !r.to)) db.gassign.push({ id: uid(), guardId: guard.id, clientId: c.id, clientName: c.name, assignment: c.assignment || g('Site'), areaName: '—', from: start || today(), to: '', by: user.name });
       }
-      const rec = impStamp({ guardId: guard.id, assignType: 'Regular', siteId, shift, startDate: start || today(), reliefReason: '', replacesId: '', endDate: '', availability: '', notes: 'Imported' });
+      const rec = impStamp({ guardId: guard.id, assignType: 'Regular', siteId, shift, startDate: start || today(), reliefReason: '', replacesId: '', endDate: '', availability: '', notes: ['Imported', flex && g('Remarks'), ...Object.entries(flex ? (extra || {}) : {}).map(([k, v]) => k + ': ' + v)].filter(Boolean).join('; ') });
       db.deployment.push(rec); logDep('Assigned', rec);
+      /* Leave details on the sheet go to the Leave register */
+      if (flex) {
+        const ls = impDate(g('Leave start date')), lbk = impDate(g('Back from leave')), le = impDate(g('Leave end date')) || (lbk ? lvIso(lbk, -1) : '');
+        if (ls && le && le >= ls && !db.leaves.some(l => l.kind === 'Guard' && l.refId === guard.id && !(le < l.start || ls > l.end))) {
+          const lt = impPick(g('Leave type'), LEAVE_TYPES, LEAVE_TYPES[0]) || LEAVE_TYPES[0];
+          db.leaves.push(impStamp({ type: lt, kind: 'Guard', refId: guard.id, name: guard.name, number: guard.idno, idno: guard.idno, phone: guard.phone && guard.phone !== '-' ? guard.phone : '', site: siteId ? nameOf('sites', siteId) : '', designation: 'Security Officer', email: '', start: ls, end: le }));
+        }
+      }
     }
   },
   supervisors: {
@@ -2343,13 +2355,15 @@ document.addEventListener('change', async e => {
   const aliasTo = {}; Object.entries(impFlex() ? (spec.alias || {}) : {}).forEach(([col, list]) => list.forEach(a => { aliasTo[impNorm(a)] = impNorm(col); }));
   const canon = r => r.map(c => { const n = impNorm(c); return aliasTo[n] || n; });
   let hi = impFlex() ? rows.findIndex((r, i) => i < 15 && canon(r).includes(impNorm(spec.cols[0]))) : 0; if (hi < 0) hi = 0;
-  rows = rows.slice(hi); const head = canon(rows.shift() || []), missing = (spec.loose && impFlex() ? spec.cols.slice(0, 1) : spec.cols.slice(0, 2)).filter(c => !head.includes(impNorm(c)));
+  rows = rows.slice(hi); const rawHead = (rows[0] || []).map(x => String(x || '').trim()), head = canon(rows.shift() || []), missing = (spec.loose && impFlex() ? spec.cols.slice(0, 1) : spec.cols.slice(0, 2)).filter(c => !head.includes(impNorm(c)));
   if (missing.length) return alert('The sheet needs a column for: ' + missing.join(', ') + (spec.loose && impFlex() ? '\n(Other columns are optional; empty ones are filled with a dash.)' : '\nThe first row must have these column names:\n' + spec.cols.join(', ')));
   /* Try the import on a copy first, so nothing changes unless it is confirmed */
   const before = JSON.stringify(db), skipped = []; let done = 0;
   rows.forEach((r, i) => {
     if (!r.some(x => String(x).trim())) return;
-    const why = spec.row(name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(r[n] || '').trim(); });
+    const known = new Set(spec.cols.map(impNorm).concat(['', 'no', 'sno', 'sn', 'slno', 'serialno', 'period'])), extra = {};
+    if (impFlex() && spec.loose) head.forEach((h, n) => { if (!known.has(h) && String(r[n] || '').trim() && rawHead[n]) extra[rawHead[n]] = String(r[n]).trim(); });
+    const why = spec.row(name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(r[n] || '').trim(); }, extra);
     if (why) skipped.push('Row ' + (i + 2 + hi) + ': ' + why); else done++;
   });
   const note = skipped.length ? '\n\nSkipped ' + skipped.length + ':\n' + skipped.slice(0, 8).join('\n') + (skipped.length > 8 ? '\n…' : '') : '';
