@@ -54,5 +54,13 @@
     "depts": [
       "Store officer"
     ]
+  },
+  {
+    "key": "admin-years-idno",
+    "title": "Administration: date pickers start from 1900 and ID Number added to the Deploy form",
+    "notes": "Every date selection now lists years from 1900 onwards. The Employee Personal Details Form in the Deploy form has a new ID Number field, kept with the officer and printed on the PDF.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

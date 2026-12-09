@@ -4596,7 +4596,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && dir
 window.addEventListener('pagehide', () => { if (dirty) flush(); });
 db = {}; COLS().forEach(c => db[c] = []);
 applyBrand();
-(() => { const f = document.querySelector('.footer span:last-child'); if (f) f.textContent = 'Security Management System · build 2026-12-08'; })();
+(() => { const f = document.querySelector('.footer span:last-child'); if (f) f.textContent = 'Security Management System · build 2026-12-09'; })();
 loginView(false);
 /* Wait for the Firebase module (loaded in index.html), then restore the signed-in session if there is one */
 (function connect() {
