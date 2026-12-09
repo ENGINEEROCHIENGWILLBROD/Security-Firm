@@ -62,5 +62,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-idno-parents",
+    "title": "Administration: ID Number shows in the profile and every list, and mobile numbers for father and mother",
+    "notes": "The ID Number saved in an officer's personal details now shows in the profile and in the ID NO column of the Deployment, Leave and Clearance lists. Family Details now has a Mobile Number for the father and for the mother, shown in the profile and on the printed form.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

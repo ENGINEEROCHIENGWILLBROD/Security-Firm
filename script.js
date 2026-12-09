@@ -306,6 +306,8 @@ function csv(k) {
 const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p class="muted">${P[k].sub}</p></div><div class="head-actions">${extra || ''}</div></div>`;
 
 /* ---------- Deployment: relievers and history ---------- */
+const natId = g => (g && g.pd && g.pd.idNumber) || '';
+const liveId = (pid, fb) => natId(db.guards.find(x => x.id === pid)) || fb;
 const permDep = id => db.deployment.find(d => d.guardId === id && d.assignType !== 'Reliever');
 /* Administration view of Deployment: one row per officer with contract details */
 function periodText(a, b) {
@@ -320,7 +322,7 @@ function periodText(a, b) {
 const depG = r => db.guards.find(x => x.id === r.guardId) || {};
 const depArea = r => { const c = curRec(r.guardId), cl = c ? db.clients.find(x => x.id === c.clientId) : (() => { const st = db.sites.find(x => x.id === r.siteId); return st ? db.clients.find(x => x.id === st.clientId) : null; })(); return cl && cl.areaId ? cl.areaId : ''; };
 const ADM_DEP_COLS = [
-  { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_idno', l: 'ID NO', get: r => depG(r).idno || '—' },
+  { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_idno', l: 'ID NO', get: r => natId(depG(r)) || depG(r).idno || '—' },
   { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Regular' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
@@ -832,7 +834,7 @@ function clrAbsentRuns() {
 /* every Security Officer and every management / supervisor staff member, for the clearance search and the record form */
 function clrPeople() {
   const gSite = g => { const r = curRec(g.id); return r ? r.assignment : (g.siteId ? nameOf('sites', g.siteId) : ''); };
-  const ppl = db.guards.map(g => ({ pid: g.id, kind: 'guard', name: g.name || '', idno: g.idno || '', job: g.jobNo || '', phone: g.phone || '', cat: 'Security Officer', site: gSite(g) }));
+  const ppl = db.guards.map(g => ({ pid: g.id, kind: 'guard', name: g.name || '', idno: natId(g) || g.idno || '', job: g.jobNo || '', phone: g.phone || '', cat: 'Security Officer', site: gSite(g) }));
   db.staff.forEach(s => ppl.push({ pid: s.id, kind: 'staff', name: fullName(s), idno: s.idno || '', job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '' }));
   return ppl.sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
@@ -840,7 +842,7 @@ const clrLabel = p => p.name + (p.idno ? ' (' + p.idno + ')' : '');
 function clrRows() {
   const rows = [], gSite = g => { const r = curRec(g.id); return r ? r.assignment : (g.siteId ? nameOf('sites', g.siteId) : ''); };
   const recs = db.clrRecs || [], has = (gid, ...types) => recs.some(r => r.pid === gid && types.includes(r.type));
-  const base = (g, type, date, detail) => ({ gid: g.id, name: g.name, idno: g.idno, job: g.jobNo || '', phone: g.phone || '', cat: 'Security Officer', site: gSite(g), type, date: date || '', detail });
+  const base = (g, type, date, detail) => ({ gid: g.id, name: g.name, idno: natId(g) || g.idno, job: g.jobNo || '', phone: g.phone || '', cat: 'Security Officer', site: gSite(g), type, date: date || '', detail });
   db.guards.forEach(g => {
     if (g.status === 'Resigned' && !has(g.id, 'Resigned')) rows.push(base(g, 'Resigned', String(g.updated || g.created || '').slice(0, 10), 'Marked as resigned'));
     if (g.status === 'Terminated' && !has(g.id, 'Summary dismissal')) rows.push(base(g, 'Terminated', g.cTerm || String(g.updated || g.created || '').slice(0, 10), 'Marked as terminated'));
@@ -855,7 +857,7 @@ function clrRows() {
   db.staff.forEach(s => { if (s.status === 'Resigned' && !has(s.id, 'Resigned')) rows.push({ gid: s.id, name: fullName(s), idno: s.idno, job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '', type: 'Resigned', date: s.resignDate || '', detail: 'Resignation date ' + fmtD(s.resignDate) }); });
   recs.forEach(r => {
     const bits = [r.resKind, r.from && r.to && r.to !== r.from ? fmtD(r.from) + ' to ' + fmtD(r.to) : '', r.notes].filter(Boolean);
-    rows.push({ gid: r.pid, name: r.name, idno: r.idno, job: r.job || '', phone: r.phone || '', cat: r.cat || '', site: r.site || '', type: r.type, date: r.from || '', detail: bits.join(' · ') || 'Recorded', rec: r.id, file: !!r.file });
+    rows.push({ gid: r.pid, name: r.name, idno: liveId(r.pid, r.idno), job: r.job || '', phone: r.phone || '', cat: r.cat || '', site: r.site || '', type: r.type, date: r.from || '', detail: bits.join(' · ') || 'Recorded', rec: r.id, file: !!r.file });
   });
   return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
@@ -970,7 +972,7 @@ const leaveCount = () => { const k = new Set(db.guards.filter(g => g.status === 
 function findPerson(no) {
   const n = String(no || '').trim().toLowerCase(); if (!n) return null;
   const g = db.guards.find(x => String(x.idno || '').toLowerCase() === n);
-  if (g) return { kind: 'Guard', refId: g.id, name: g.name, number: g.idno, idno: g.idno, phone: g.phone || '', site: g.siteId ? nameOf('sites', g.siteId) : '', designation: 'Security Officer', status: g.status || '' };
+  if (g) return { kind: 'Guard', refId: g.id, name: g.name, number: g.idno, idno: natId(g) || g.idno, phone: g.phone || '', site: g.siteId ? nameOf('sites', g.siteId) : '', designation: 'Security Officer', status: g.status || '' };
   const s = db.staff.find(x => String(x.mno || '').toLowerCase() === n);
   if (s) return s.status === 'Resigned' ? { resigned: true, name: fullName(s) } : { kind: 'Management', refId: s.id, name: fullName(s), number: s.mno, idno: s.idno, phone: s.phone || '', site: '', designation: s.designation, status: staffStatus(s), email: s.email };
   return null;
@@ -988,7 +990,7 @@ const lvUpSoon = () => lvUp().filter(l => dayDiff(today(), l.start) <= LV_MONTH)
 const lvExtended = () => db.leaves.filter(l => l.extDays).sort((a, b) => String(b.end).localeCompare(String(a.end)));
 function lvCols(v) {
   const t = today(), c = [
-    { h: 'NAME', g: l => l.name }, { h: 'NO.', g: l => l.number }, { h: 'ID NO', g: l => l.idno }, { h: 'PHONE', g: l => l.phone },
+    { h: 'NAME', g: l => l.name }, { h: 'NO.', g: l => l.number }, { h: 'ID NO', g: l => liveId(l.refId, l.idno) }, { h: 'PHONE', g: l => l.phone },
     { h: 'CATEGORY', g: l => kindLbl(l.kind) }, { h: 'SITE / DESIGNATION', g: l => l.site || l.designation }, { h: 'TYPE', g: l => l.type },
     { h: 'START', g: l => fmtD(l.start) }, { h: 'END', g: l => fmtD(l.end) }, { h: 'DAYS', g: l => leaveDays(l) }, { h: 'EXTENDED (DAYS)', g: l => l.extDays || 0 }];
   if (v === 'on') c.push({ h: 'DAYS LEFT', g: l => dayDiff(t, l.end) + 1 }, { h: 'BACK ON', g: l => fmtD(lvIso(l.end, 1)) });
@@ -1054,7 +1056,7 @@ function drawLeaves() {
   const q = (state.q.leave || '').toLowerCase(), all = db.leaves;
   const rows = all.filter(l => !q || [l.type, l.name, l.number, l.idno, l.phone, l.kind, l.site, l.designation, l.start, l.end, fmtD(l.start), fmtD(l.end), leaveStatus(l)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.start).localeCompare(String(a.start)));
   $('#lcount').textContent = rows.length + ' of ' + all.length;
-  $('#lrows').innerHTML = rows.length ? rows.map(l => `<tr><td>${esc(l.type)}</td><td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(l.idno)}</td><td>${esc(l.phone)}</td><td>${esc(kindLbl(l.kind))}</td><td>${esc(l.site || l.designation || '')}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${pill(leaveStatus(l))}</td></tr>`).join('')
+  $('#lrows').innerHTML = rows.length ? rows.map(l => `<tr><td>${esc(l.type)}</td><td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(liveId(l.refId, l.idno))}</td><td>${esc(l.phone)}</td><td>${esc(kindLbl(l.kind))}</td><td>${esc(l.site || l.designation || '')}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${pill(leaveStatus(l))}</td></tr>`).join('')
     : `<tr><td class="empty" colspan="11">${all.length ? 'No matches for your search.' : 'No leave recorded yet.'}</td></tr>`;
 }
 let lvPerson = null;
@@ -1406,7 +1408,7 @@ const PD_SECS = [
   ['Emergency Contact Details', [['ecName', 'Name'], ['ecRel', 'Relationship to employee'], ['ecMobile', 'Mobile no'], ['ecHome', 'Home Address']]],
   ['Next of Kin', [['nkName', 'Name'], ['nkRel', 'Relationship'], ['nkMobile', 'Mobile no'], ['nkHome', 'Home address']]],
   ['Medical', [['medical', 'Any medical conditions we should know about in the case of an emergency?', 'sel', ['No', 'Yes']], ['medDetails', 'If yes, write details']]],
-  ['Family Details (if applicable)', [['spouse', 'Name of Spouse(s) if any'], ['spouseMobile', 'Mobile Number'], ['father', 'Name of Father'], ['mother', 'Name of Mother'], ['resAddr', 'Residential Address'], ['nChildren', 'Number of Children (if any)']].concat(PD_KIDS)],
+  ['Family Details (if applicable)', [['spouse', 'Name of Spouse(s) if any'], ['spouseMobile', 'Mobile Number'], ['father', 'Name of Father'], ['fatherMobile', 'Father\'s Mobile Number'], ['mother', 'Name of Mother'], ['motherMobile', 'Mother\'s Mobile Number'], ['resAddr', 'Residential Address'], ['nChildren', 'Number of Children (if any)']].concat(PD_KIDS)],
   ['Declaration: I declare that the above information is true', [['desig', 'Designation'], ['declDate', 'Date', 'date']]]
 ];
 function pdFormHtml(pd, pre, wrapNg) {
@@ -1430,7 +1432,7 @@ function pdPdf(g) {
   doc.text('Are there any medical conditions we should know about in the case of an emergency? Yes/No* (Delete as appropriate). If yes write details.', { size: 9, gap: 2 });
   doc.text((pd.medical ? pd.medical : 'Yes / No') + (pd.medDetails ? ': ' + pd.medDetails : ''), { size: 9, bold: true, gap: 6 });
   doc.pageBreak();
-  tb('Family Details (if applicable)', [['Name of Spouse(s) if any', v('spouse')], ['Mobile Number', v('spouseMobile')], ['Name of Father', v('father')], ['Name of Mother', v('mother')], ['Residential Address', v('resAddr')], ['Number of Children (if any)', v('nChildren')]].concat([1, 2, 3, 4, 5, 6, 7].map(i => ['Name of child ' + i, v('child' + i)])).concat((pd.members || []).map((m, i) => ['Family member ' + (i + 1), [m.name, m.rel, m.mobile].filter(Boolean).join(' · ') || '-'])));
+  tb('Family Details (if applicable)', [['Name of Spouse(s) if any', v('spouse')], ['Mobile Number', v('spouseMobile')], ['Name of Father', v('father')], ["Father's Mobile Number", v('fatherMobile')], ['Name of Mother', v('mother')], ["Mother's Mobile Number", v('motherMobile')], ['Residential Address', v('resAddr')], ['Number of Children (if any)', v('nChildren')]].concat([1, 2, 3, 4, 5, 6, 7].map(i => ['Name of child ' + i, v('child' + i)])).concat((pd.members || []).map((m, i) => ['Family member ' + (i + 1), [m.name, m.rel, m.mobile].filter(Boolean).join(' · ') || '-'])));
   doc.text('Declaration:', { size: 10, bold: true, gap: 2 }); doc.text('I declare that the above information is true.', { size: 9, gap: 6 });
   doc.table(['Signature', 'Designation', 'Date'], [['\n\n', v('desig') + '\n\n', d('declDate') + '\n\n']], [200, 171, 140]);
   return { name: 'personal-details-form-' + String(g.name || g.idno).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
@@ -1471,9 +1473,9 @@ document.addEventListener('submit', e => {
 function pdBox(g) {
   const pd = g.pd || {}, has = Object.keys(pd).length, kids = [1, 2, 3, 4, 5, 6, 7].map(i => pd['child' + i]).filter(Boolean);
   const j = a => a.filter(Boolean).join(' · '), row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? esc(v) : '—'}</strong></div>`;
-  const body = has ? row('Name', j([pd.sur, pd.fore])) + row('Male/Female', pd.sex) + row('Relationship status', pd.marital) + row('Date of birth', pd.dob ? fmtD(pd.dob) : '') + row('Mobile number', pd.mobile) + row('Home address', pd.home) + row('Postal address', j([pd.postal, pd.postcode])) +
+  const body = has ? row('Name', j([pd.sur, pd.fore])) + row('ID Number', pd.idNumber) + row('Male/Female', pd.sex) + row('Relationship status', pd.marital) + row('Date of birth', pd.dob ? fmtD(pd.dob) : '') + row('Mobile number', pd.mobile) + row('Home address', pd.home) + row('Postal address', j([pd.postal, pd.postcode])) +
     row('Emergency contact', j([pd.ecName, pd.ecRel, pd.ecMobile, pd.ecHome])) + row('Next of kin', j([pd.nkName, pd.nkRel, pd.nkMobile, pd.nkHome])) + row('Medical conditions', j([pd.medical, pd.medDetails])) +
-    row('Spouse', j([pd.spouse, pd.spouseMobile])) + row('Father', pd.father) + row('Mother', pd.mother) + row('Residential address', pd.resAddr) + row('Children', j([pd.nChildren && 'Number: ' + pd.nChildren, kids.join(', ')])) + (pd.members || []).map((m, i) => row('Family member ' + (i + 1), j([m.name, m.rel, m.mobile]))).join('') :
+    row('Spouse', j([pd.spouse, pd.spouseMobile])) + row('Father', j([pd.father, pd.fatherMobile])) + row('Mother', j([pd.mother, pd.motherMobile])) + row('Residential address', pd.resAddr) + row('Children', j([pd.nChildren && 'Number: ' + pd.nChildren, kids.join(', ')])) + (pd.members || []).map((m, i) => row('Family member ' + (i + 1), j([m.name, m.rel, m.mobile]))).join('') :
     '<p class="muted" style="grid-column:1/-1">The form has not been filled in yet. Press Update to fill it in, or print it blank to complete by hand.</p>';
   return `<section class="gp-card" style="grid-column:1/-1"><h3>Employee personal details form</h3><div class="dlist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:22px">${body}</div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">PDF (print / save / share)</button>${can('edit') ? `<button type="button" class="btn primary" data-gpd="pdupd" data-id="${g.id}">Update</button>` : ''}</div></section>`;
@@ -1704,7 +1706,7 @@ function guardDetails(id) {
   const ini = String(g.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${g.photo ? `<img src="${g.photo}" alt="${esc(g.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(g.name)}</h2><div class="muted">${esc(g.idno)} · ${esc(g.designation || 'Security Officer')} · ${esc(guardKind(g))}</div></div><div class="gp-pills">${pill(g.status)}${g.conduct ? ` <span class="pill ${g.conduct === 'Active' ? 'success' : 'danger'}">Conduct: ${esc(g.conduct)}</span>` : ''}</div></div>` +
     `<div class="gp-grid">` +
-    card('Personal and statutory', row('Security Officer number', esc(g.idno)) + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
+    card('Personal and statutory', row('Security Officer number', esc(g.idno)) + row('ID Number', esc(natId(g))) + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
     pdBox(g) + jdBox(g, 'g') + gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
