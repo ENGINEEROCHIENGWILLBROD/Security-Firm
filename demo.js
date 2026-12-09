@@ -41,7 +41,7 @@
 
   function demoExtras() {
     const d = today(), t = new Date().toISOString(), mk = o => Object.assign({ id: uid(), created: t, by: 'Demo' }, o);
-    db.company = { name: 'Demo Security Services Ltd' };
+    db.company = { name: 'Demo Security Services Ltd', website: 'www.demosecurity.example' };
     /* Management staff and departments (normally registered by the Super Admin) */
     const people = [['Administration', 'Wanjiru Kamau', 'M-001'], ['Operation manager', 'Peter Njoroge', 'M-002'], ['HR Manager', 'Grace Mwende', 'M-003'], ['Accounts and Finance', 'John Barasa', 'M-004'], ['Store officer', 'Mary Atieno', 'M-005'], ['Training Manager', 'Samuel Kiprono', 'M-006'], ['Control Room', 'Lucy Wangari', 'M-007'], ['Area Supervisor', 'David Mutiso', 'M-008'], ['Field officer', 'Esther Naliaka', 'M-009']];
     db.staff = people.map((x, i) => mk({ salutation: i % 2 ? 'Mr' : 'Mrs', name: x[1], idno: x[2], mno: 'M' + (100 + i), phone: '0711 000 ' + String(100 + i), designation: x[0], email: x[1].split(' ')[0].toLowerCase() + '@demo.example', startDate: addDays(d, -300 + i * 20), deptId: '', status: 'Active' }));

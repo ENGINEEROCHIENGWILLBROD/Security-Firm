@@ -46,5 +46,13 @@
     "depts": [
       "Store officer"
     ]
+  },
+  {
+    "key": "store-qty",
+    "title": "Store Officer: New and Old quantities on the Stores form, cleaner PDF with the company website at the bottom",
+    "notes": "Each item on the Stores Items & Equipments form can now have both New and Old, each with its own number. The PDF shows only what was issued (New, Old or both) and prints the company website from Settings at the bottom instead of the browser link.",
+    "depts": [
+      "Store officer"
+    ]
   }
 ]
