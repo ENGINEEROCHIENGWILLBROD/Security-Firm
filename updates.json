@@ -70,5 +70,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-job-no",
+    "title": "Administration: JOB/NO shows in All Security Officers and updates from the profile",
+    "notes": "In All Security Officers (and Relievers) the Security Officer number column is renamed JOB/NO and shows the JOB/NO saved in the officer's profile (Details > Update). If no JOB/NO has been saved yet it shows the officer number until you update it. The JOB/NO also shows in the profile details, and search still finds officers by either number.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
