@@ -2237,20 +2237,31 @@ function impSite(name, clientId) {
 const IMP = {
   deployment: {
     who: () => isAdm(),
+    loose: true,
+    alias: {
+      'Full name': ['Name', 'Names', 'Officer name', 'Guard name', 'Employee name', 'Security officer name'],
+      'Security Officer number': ['ID. NO.', 'ID No', 'ID Number', 'Officer no', 'Officer number', 'Service no', 'Security officer no', 'Payroll no'],
+      'Phone': ['Tel', 'Telephone', 'Mobile', 'Phone no', 'Contact'], 'Client': ['Client name', 'Station', 'Customer'], 'Site': ['Location', 'Post', 'Deployment', 'Assignment'],
+      'Shift': ['Shifts', 'Duty'], 'Assignment type': ['Type'], 'Job no': ['Job number', 'Job'], 'Designation': ['Rank', 'Position', 'Title'],
+      'NSSF no': ['NSSF', 'NSSF number'], 'SHIF no': ['SHIF', 'SHA', 'SHA no'], 'KRA PIN': ['KRA', 'PIN', 'KRA pin no'],
+      'Date employed': ['Date emp', 'DATE.EMP', 'DOE', 'Date of employment', 'Employment date', 'Enlisted'],
+      'Contract start date': ['Current', 'Contract start', 'Current contract', 'Start of contract'],
+      'Contract end date': ['End. Cont', 'End contract', 'Contract end', 'End of contract', 'Contract expiry', 'Expiry']
+    },
     cols: ['Full name', 'Security Officer number', 'Phone', 'Client', 'Site', 'Shift', 'Assignment type', 'Start date', 'Job no', 'Age', 'Designation', 'NSSF no', 'SHIF no', 'KRA PIN', 'Date employed', 'Contract start date', 'Contract end date'],
     row(g) {
-      const name = g('Full name'), idno = g('Security Officer number'); if (!name || !idno) return 'Name or officer number missing';
-      const dates = ['Start date', 'Date employed', 'Contract start date', 'Contract end date'].map(k => impDate(g(k))); if (dates.includes(null)) return 'Date not understood';
+      const name = g('Full name'), idno = g('Security Officer number') || '-'; if (!name) return 'Name missing';
+      const dates = ['Start date', 'Date employed', 'Contract start date', 'Contract end date'].map(k => impDate(g(k)) || ''); /* missing or unreadable dates are left empty, to fill by hand */
       const [start, enlisted, cStart, cEnd] = dates; if (cStart && cEnd && cEnd < cStart) return 'Contract ends before it starts';
-      const shift = impPick(g('Shift'), ['Day', 'Night'], 'Day'), type = impPick(g('Assignment type'), ['Regular', 'Reliever'], 'Regular');
-      if (!shift || !type) return 'Shift must be Day or Night; type Regular or Reliever';
+      const shift = impPick(g('Shift'), ['Day', 'Night'], '-') || '-', type = impPick(g('Assignment type'), ['Regular', 'Reliever'], 'Regular');
+      if (!type) return 'Type must be Regular or Reliever';
       if (type === 'Reliever') return 'Add relievers by hand (they need relief dates and who they replace)';
-      let guard = impGuard(idno); if (guard && db.deployment.some(x => x.guardId === guard.id && x.assignType !== 'Reliever')) return 'Already deployed';
+      let guard = idno === '-' ? db.guards.find(x => x.idno === '-' && impLow(x.name) === impLow(name)) : impGuard(idno); if (guard && db.deployment.some(x => x.guardId === guard.id && x.assignType !== 'Reliever')) return 'Already deployed';
       let c = null; const cname = g('Client');
       if (cname) { c = db.clients.find(x => impLow(x.name) === impLow(cname)); if (!c) db.clients.push(c = impStamp({ name: cname, names: [cname], assignment: g('Site'), areaId: '', guardIds: [], dayGuardIds: [], nightGuardIds: [] })); }
       const siteId = impSite(g('Site'), c && c.id);
       if (!guard) db.guards.push(guard = impStamp({ name, idno, status: 'Active', gtype: 'Regular' }));
-      Object.entries({ phone: g('Phone'), jobNo: g('Job no'), age: g('Age'), designation: g('Designation'), nssf: g('NSSF no'), shif: g('SHIF no'), kra: g('KRA PIN'), enlisted, cStart, cEnd, siteId }).forEach(([k, v]) => { if (v) guard[k] = v; });
+      Object.entries({ phone: g('Phone'), jobNo: g('Job no'), age: g('Age'), designation: g('Designation'), nssf: g('NSSF no'), shif: g('SHIF no'), kra: g('KRA PIN'), enlisted, cStart, cEnd, siteId }).forEach(([k, v]) => { if (v) guard[k] = v; else if (['phone', 'jobNo', 'age', 'designation', 'nssf', 'shif', 'kra'].includes(k) && !guard[k]) guard[k] = '-'; });
       if (c) {
         c.guardIds = c.guardIds || []; const list = shift === 'Night' ? 'nightGuardIds' : 'dayGuardIds'; c[list] = c[list] || [];
         if (!c.guardIds.includes(guard.id)) c.guardIds.push(guard.id);
@@ -2328,14 +2339,17 @@ document.addEventListener('change', async e => {
     if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
     rows = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer()) : impCsv(await file.text());
   } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
-  const head = (rows.shift() || []).map(impNorm), missing = spec.cols.slice(0, 2).filter(c => !head.includes(impNorm(c)));
-  if (missing.length) return alert('The first row must have these column names:\n' + spec.cols.join(', '));
+  const aliasTo = {}; Object.entries(spec.alias || {}).forEach(([col, list]) => list.forEach(a => { aliasTo[impNorm(a)] = impNorm(col); }));
+  const canon = r => r.map(c => { const n = impNorm(c); return aliasTo[n] || n; });
+  let hi = rows.findIndex((r, i) => i < 15 && canon(r).includes(impNorm(spec.cols[0]))); if (hi < 0) hi = 0;
+  rows = rows.slice(hi); const head = canon(rows.shift() || []), missing = (spec.loose ? spec.cols.slice(0, 1) : spec.cols.slice(0, 2)).filter(c => !head.includes(impNorm(c)));
+  if (missing.length) return alert('The sheet needs a column for: ' + missing.join(', ') + (spec.loose ? '\n(Other columns are optional; empty ones are filled with a dash.)' : '\nThe first row must have these column names:\n' + spec.cols.join(', ')));
   /* Try the import on a copy first, so nothing changes unless it is confirmed */
   const before = JSON.stringify(db), skipped = []; let done = 0;
   rows.forEach((r, i) => {
     if (!r.some(x => String(x).trim())) return;
     const why = spec.row(name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(r[n] || '').trim(); });
-    if (why) skipped.push('Row ' + (i + 2) + ': ' + why); else done++;
+    if (why) skipped.push('Row ' + (i + 2 + hi) + ': ' + why); else done++;
   });
   const note = skipped.length ? '\n\nSkipped ' + skipped.length + ':\n' + skipped.slice(0, 8).join('\n') + (skipped.length > 8 ? '\n…' : '') : '';
   if (!done || !confirm('Import ' + done + ' record(s)?' + note)) { db = JSON.parse(before); if (!done) alert('Nothing was imported.' + note); return; }
