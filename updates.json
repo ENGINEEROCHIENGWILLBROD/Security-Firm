@@ -14,5 +14,13 @@
     "depts": [
       "HR Manager"
     ]
+  },
+  {
+    "key": "store-buttons",
+    "title": "Store Officer: UNIFORMS and STATIONERIES buttons on the main dashboard",
+    "notes": "Adds UNIFORMS and STATIONERIES buttons. Stationeries records stationery stock received and issued.",
+    "depts": [
+      "Store officer"
+    ]
   }
 ]

@@ -31,7 +31,7 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -125,6 +125,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   hrContracts: { title: 'Contracts', sub: 'Contract dates, service history and contracts about to expire.', icon: '▤' },
   employees: { title: 'Employee Search', sub: 'Name, employee number, mobile, NSSF, SHIF, KRA PIN and designation.', icon: '⌕' },
   disciplinary: { title: 'Disciplinary', sub: 'Cases, scanned statements and reports, and PDF.', icon: '⚖' },
+  stationery: { title: 'Stationeries', sub: 'Stationery stock received and issued by the Store Officer.', icon: '✎' },
   uniform: { title: 'Uniform', sub: 'Issue uniform, record returns on clearance and track stock.', icon: '▦' },
   storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
   trRegister: { title: 'Trainee Attendance', sub: 'Mark the register for every trainee recruited since the Training Manager started.', icon: '◷' },
@@ -145,7 +146,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -392,7 +393,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '')
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
@@ -2368,7 +2369,7 @@ document.addEventListener('click', e => {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -4248,6 +4249,42 @@ document.addEventListener('submit', e => {
   save(); state.sw = null; render(); toast(send ? 'Sent to Operation Manager for approval' : 'Saved, not yet sent');
 });
 
+
+/* ---------- Store Officer: Stationeries (stock received and issued) ---------- */
+const stnKey = n => String(n || '').trim().toLowerCase();
+function stnStats() {
+  return (db.stationery || []).map(x => { const out = (db.stationeryIssues || []).filter(i => stnKey(i.name) === stnKey(x.name)).reduce((a, i) => a + (Number(i.qty) || 0), 0); return { name: x.name, received: Number(x.received) || 0, issued: out, left: (Number(x.received) || 0) - out }; });
+}
+function stationeryPage() {
+  const st = stnStats(), stat = (l, n, a) => `<div class="stat${a ? ' alert' : ''}"><b>${n}</b><strong>${l}</strong></div>`;
+  const issues = (db.stationeryIssues || []).slice().sort((a, b) => String(b.created || '').localeCompare(String(a.created || ''))).slice(0, 40);
+  return head('stationery', '<button class="btn" data-page="overview">Back to dashboard</button>') +
+    `<div class="stats">${stat('Items', st.length)}${stat('Total received', st.reduce((a, x) => a + x.received, 0))}${stat('Total issued', st.reduce((a, x) => a + x.issued, 0))}${stat('Out of stock (items)', st.filter(x => x.left <= 0).length, st.some(x => x.left <= 0))}</div>` +
+    `<section class="panel"><div class="panel-head"><h2>Stock</h2></div><div class="table-wrap"><table><thead><tr><th>Item</th><th>Received</th><th>Issued</th><th>In stock</th></tr></thead><tbody>${st.length ? st.map(x => `<tr><td>${esc(x.name)}</td><td>${x.received}</td><td>${x.issued}</td><td>${x.left <= 0 ? '<span class="pill danger">' + x.left + '</span>' : x.left}</td></tr>`).join('') : '<tr><td colspan="4">No stationery recorded yet</td></tr>'}</tbody></table></div>` +
+    `<datalist id="stnNames">${st.map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
+    `<div class="toolbar" style="margin-top:12px;flex-wrap:wrap;gap:10px"><input class="search" id="stnName" list="stnNames" autocomplete="off" placeholder="Item name (pick or type a new item)" style="max-width:280px"><input class="search" id="stnQty" type="number" min="1" placeholder="Quantity received" style="max-width:170px"><button class="btn primary" type="button" data-stnact="add">Add stock</button></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Issue stationery</h2></div><div class="toolbar" style="flex-wrap:wrap;gap:10px"><span class="selbox"><select id="stnItem"><option value="">Select item…</option>${st.map(x => `<option value="${esc(x.name)}">${esc(x.name)} (${x.left} in stock)</option>`).join('')}</select></span><input class="search" id="stnQty2" type="number" min="1" placeholder="Quantity" style="max-width:120px"><input class="search" id="stnTo" autocomplete="off" placeholder="Issued to (name or department)" style="max-width:280px"><button class="btn primary" type="button" data-stnact="issue">Issue</button></div></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Issued history</h2></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Item</th><th>Quantity</th><th>Issued to</th><th>By</th></tr></thead><tbody>${issues.length ? issues.map(i => `<tr><td>${esc(fmtD(i.date))}</td><td>${esc(i.name)}</td><td>${esc(i.qty)}</td><td>${esc(i.to)}</td><td>${esc(i.by)}</td></tr>`).join('') : '<tr><td colspan="5">Nothing issued yet</td></tr>'}</tbody></table></div></section>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-stnact]'); if (!b || !user || !isStore() || isViewer()) return;
+  const a = b.dataset.stnact, now = new Date().toISOString();
+  if (!db.stationery) db.stationery = []; if (!db.stationeryIssues) db.stationeryIssues = [];
+  if (a === 'add') {
+    const name = $('#stnName').value.trim(), qty = Math.floor(Number($('#stnQty').value));
+    if (!name) return toast('Enter the item name'); if (!(qty > 0)) return toast('Enter a quantity');
+    const x = db.stationery.find(y => stnKey(y.name) === stnKey(name));
+    if (x) x.received = (Number(x.received) || 0) + qty; else db.stationery.push({ id: uid(), name, received: qty, created: now, by: user.name });
+    save(); render(); toast(qty + ' ' + name + ' added to stock');
+  } else if (a === 'issue') {
+    const name = $('#stnItem').value, qty = Math.floor(Number($('#stnQty2').value)), to = $('#stnTo').value.trim();
+    if (!name) return toast('Choose the item'); if (!(qty > 0)) return toast('Enter a quantity'); if (!to) return toast('Enter who it is issued to');
+    const s = stnStats().find(y => stnKey(y.name) === stnKey(name));
+    if (!s || qty > s.left) return toast('Only ' + (s ? s.left : 0) + ' in stock');
+    db.stationeryIssues.push({ id: uid(), date: today(), name, qty, to, by: user.name, created: now });
+    save(); render(); toast(qty + ' ' + name + ' issued to ' + to);
+  }
+});
 
 /* ---------- Main Admin: view-only access to every department ---------- */
 const MAIN_ADMIN = 'Main Admin';
