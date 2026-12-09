@@ -4316,14 +4316,14 @@ function seForm() {
   $('#modalForm').innerHTML = `<h2>Stores Items &amp; Equipments</h2>` + calField('Date', 'date', today()) +
     `<label class="fld"><span class="flbl">ID No</span><input name="idno" required autocomplete="off"></label><label class="fld"><span class="flbl">Tel No</span><input name="tel" autocomplete="off"></label><label class="fld"><span class="flbl">Resd (residence)</span><input name="resd" autocomplete="off"></label><label class="fld"><span class="flbl">Full name of the Security Officer</span><input name="name" required autocomplete="off"></label>` +
     `<p class="muted" style="margin:10px 0 4px">Tick Old and/or New for each item received on loan, and the quantity.</p>` +
-    SE_ITEMS.map((n, i) => `<div class="uni-row" style="margin:4px 0"><span style="flex:1;font-weight:600">${esc(n.toUpperCase())}</span><label style="flex:0 0 auto"><input type="checkbox" name="so_${i}"> Old</label><input type="number" name="sqo_${i}" min="1" value="1" disabled aria-label="${esc(n)} old quantity"><label style="flex:0 0 auto"><input type="checkbox" name="sn_${i}"> New</label><input type="number" name="sqn_${i}" min="1" value="1" disabled aria-label="${esc(n)} new quantity"></div>`).join('') +
+    `<div class="se-grid">${SE_ITEMS.map((n, i) => `<div class="se-item"><div class="se-top"><strong>${esc(n.toUpperCase())}</strong><select name="sq_${i}" disabled aria-label="${esc(n)} quantity">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(q => `<option>${q}</option>`).join('')}</select></div><div class="se-pick"><label class="se-box"><input type="checkbox" name="sn_${i}"><span>New</span></label><label class="se-box"><input type="checkbox" name="so_${i}"><span>Old</span></label></div></div>`).join('')}</div>` +
     `<label class="uni-row" style="margin-top:10px"><input type="checkbox" name="signed"> Recipient has signed</label>` +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save form</button></div>`;
   $('#modal').hidden = false;
 }
 function saveSE(form) {
   const f = new FormData(form), items = [];
-  SE_ITEMS.forEach((n, i) => { const o = f.get('so_' + i) ? Math.max(1, parseInt(f.get('sqo_' + i), 10) || 1) : 0, w = f.get('sn_' + i) ? Math.max(1, parseInt(f.get('sqn_' + i), 10) || 1) : 0; if (o || w) items.push({ name: n, old: o, new: w }); });
+  SE_ITEMS.forEach((n, i) => { const q = Math.max(1, parseInt(f.get('sq_' + i), 10) || 1), o = f.get('so_' + i) ? q : 0, w = f.get('sn_' + i) ? q : 0; if (o || w) items.push({ name: n, old: o, new: w }); });
   const name = String(f.get('name') || '').trim(), idno = String(f.get('idno') || '').trim();
   if (!name || !idno) return toast('Enter the name and ID No');
   if (!items.length) return toast('Tick Old or New for at least one item');
@@ -4366,7 +4366,7 @@ document.addEventListener('click', e => {
     $('#modal').hidden = false;
   }
 });
-document.addEventListener('change', e => { const n = e.target.name || ''; const m = n.match(/^s([on])_(\d+)$/); if (m && e.target.closest('#modalForm')) { const q = e.target.closest('#modalForm').querySelector('[name="sq' + m[1] + '_' + m[2] + '"]'); if (q) q.disabled = !e.target.checked; } });
+document.addEventListener('change', e => { const m = (e.target.name || '').match(/^s([on])_(\d+)$/); if (m && e.target.closest('#modalForm')) { const f = e.target.closest('#modalForm'), q = f.querySelector('[name="sq_' + m[2] + '"]'); if (q) q.disabled = !(f.querySelector('[name="sn_' + m[2] + '"]').checked || f.querySelector('[name="so_' + m[2] + '"]').checked); } });
 
 /* ---------- Main Admin: view-only access to every department ---------- */
 const MAIN_ADMIN = 'Main Admin';
