@@ -39,6 +39,7 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin:8px 0}.legend span:before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
 .chart-wrap{overflow-x:auto}
 .c-abs{background:#c9505c}.pct{display:inline-block;font-weight:bold;padding:4px 10px;border-radius:12px;white-space:nowrap}.pct.hi{background:#e6f3ec;color:#17613e}.pct.mid{background:#fff1d6;color:#8a5b00}.pct.lo{background:#fbe5e7;color:#a51f2d}.pct.na{background:#e9edf2;color:#4c5b6e}
+.pill.bad{background:#fbe5e7;color:#a51f2d}.pill.warn{background:#fff1d6;color:#8a5b00}
 .stat.abs b{color:#a51f2d}.att-sel{cursor:pointer}.att-sel:hover{background:#f3f7fb}tr.att-on td{background:#eaf0f7}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
@@ -48,7 +49,7 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <div id="workspace" class="hidden">
 <section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms and departments, see the project demo, and publish updates to the departments you choose. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
 <div class="grid"><button type="button" class="stat" data-stat="firms">Registered firms<b id="firmCount">0</b></button><button type="button" class="stat" data-stat="depts">Departments<b id="deptCount">0</b></button><button type="button" class="stat" data-stat="staff">Management staff<b id="staffCount">0</b></button><button type="button" class="stat" data-stat="live">Live updates<b id="liveCount">0</b></button><button type="button" class="stat" data-stat="active">Active now<b id="onlineCount">0</b></button></div><div id="statDetail" class="hidden" style="margin-top:14px"></div></section>
-<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Activity log</button></nav>
+<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Activity log</button></nav>
 <section id="firms" class="panel tabpage"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div></section>
 <section id="attendance" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Department attendance performance</h2><p>Attendance percentage and the present, late and absent personnel in each department. A person counts as <b>Present</b> when their first sign-in of the day is on time, <b>Late</b> when it is after the late time, and <b>Absent</b> when they have not signed in by the absent time. Sundays are not counted. The late and absent times are the ones set under Alerts &gt; Alert settings. For more than one day the figures are person-days.</p></div><span class="badge" id="attBadge">0%</span></div>
 <div class="grid" style="margin:10px 0"><label>Show firm<select id="attFirm"></select></label><label>Period<select id="attPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
@@ -65,6 +66,14 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <h2>Department status</h2><div class="legend"><span style="--c:#2e9e6b">Active now</span><span style="--c:#e0a526">Signed in today, now inactive</span><span style="--c:#aab5c3">Did not log in today</span></div><div id="runsDepts"></div>
 <h2 style="margin-top:22px">People</h2><div id="runsPeople"></div>
 <h2 style="margin-top:22px">Sign-in and sign-out feed</h2><div id="runsFeed"></div></section>
+<section id="health" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>System health monitoring</h2><p>Server status, database connection, system uptime and data backups. The system is checked every minute while this window is open. Uptime and availability are measured from these checks.</p></div><span class="badge" id="hBadge">CHECKING…</span></div>
+<div class="grid" id="hStats"></div>
+<div class="actions"><button type="button" id="hRecheck">Check now</button></div>
+<h2 style="margin-top:22px">Server and database status</h2><div id="hComponents"></div>
+<h2 style="margin-top:22px">System uptime</h2><div class="grid" id="hUptime"></div><div id="hIncidents" style="margin-top:10px"></div>
+<h2 style="margin-top:22px">Data backups</h2><p>A backup is one file holding every firm, department, management account, published update, the activity log and all the firms' records. Keep it safe, and back up at least once a week.</p>
+<div class="grid" id="hBackupStats"></div>
+<div class="actions"><button type="button" class="primary" id="backupBtn">Back up all data now</button></div><p id="backupStatus"></p></section>
 <section id="live" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Live activity monitoring</h2><p>Real-time sign-ins, sign-outs and other system activity (pages opened, records saved) across the firms. New activity appears at the top as it happens.</p></div><span class="badge" id="liveBadge">LIVE</span></div>
 <div class="grid" style="margin-bottom:10px"><label>Show firm<select id="liveFirm"></select></label><label>Activity<select id="liveType"><option value="">All activity</option><option value="login">Sign-ins</option><option value="logout">Sign-outs</option><option value="page">Pages opened</option><option value="save">Saves</option></select></label><label>Search<input id="liveQ" placeholder="Name, department or page"></label></div>
 <div class="grid" id="liveStats"></div><div class="actions"><button type="button" id="livePause">Pause feed</button></div><div id="liveFeed" style="margin-top:10px"></div></section>
@@ -85,7 +94,7 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, deleteUser } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, getDocFromServer, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAfZuKRG5W_ptbVsPnVhLatAw-05XdBtS4",
@@ -442,6 +451,98 @@ $('attCsv').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'department-attendance-' + per + '-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
 setInterval(() => { renderRuns(); renderLive(); renderAlerts(); renderAttendance(); }, 30000);
+/* ---------- System health monitoring ---------- */
+const HH_KEY = 'sa_health_hist', BK_KEY = 'sa_last_backup', SESSION_START = Date.now();
+let hHist = [], hNow = null, hBusy = false, hBackupBusy = false;
+try { hHist = JSON.parse(localStorage.getItem(HH_KEY) || '[]'); if (!Array.isArray(hHist)) hHist = []; } catch (e) { hHist = []; }
+const fmtDur = ms => { const t = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60); return (d ? d + 'd ' : '') + (d || h ? h + 'h ' : '') + m + 'm ' + (t % 60) + 's'; };
+const hPill = (kind, txt) => '<span class="pill ' + kind + '">' + esc(txt) + '</span>';
+async function timed(fn) { const t = performance.now(); try { await fn(); return { ok: true, ms: Math.round(performance.now() - t) }; } catch (e) { console.error(e); return { ok: false, ms: Math.round(performance.now() - t), err: e }; } }
+async function runHealth() {
+  if (hBusy || !me) return; hBusy = true;
+  try {
+    const net = navigator.onLine;
+    const server = await timed(async () => { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); });
+    const database = await timed(() => getDocFromServer(doc(db, 'releases', '_health')));
+    const login = await timed(() => auth.currentUser.getIdToken());
+    const status = !net || !database.ok ? 'down' : (!server.ok || !login.ok || server.ms > 3000 || database.ms > 3000 ? 'degraded' : 'healthy');
+    hNow = { t: Date.now(), net, server, database, login, status };
+    hHist.push({ t: hNow.t, ok: net && server.ok && database.ok });
+    const cut = Date.now() - 7 * 86400000; hHist = hHist.filter(x => x.t >= cut).slice(-3000);
+    try { localStorage.setItem(HH_KEY, JSON.stringify(hHist)); } catch (e) { }
+  } finally { hBusy = false; }
+  renderHealth();
+}
+function hAvail(ms) { const a = hHist.filter(x => x.t >= Date.now() - ms); return a.length ? Math.round(1000 * a.filter(x => x.ok).length / a.length) / 10 : null; }
+function hIncidents() {
+  const out = []; let cur = null;
+  hHist.forEach((x, i) => { if (!x.ok && !cur) cur = { from: x.t, to: null }; if (x.ok && cur) { cur.to = x.t; out.push(cur); cur = null; } });
+  if (cur) out.push(cur);
+  return out.reverse().slice(0, 10);
+}
+const lastBackup = () => { try { return JSON.parse(localStorage.getItem(BK_KEY) || 'null'); } catch (e) { return null; } };
+function renderHealth() {
+  const n = hNow, bk = lastBackup(), age = bk ? Date.now() - bk.t : null;
+  const label = !n ? 'CHECKING…' : n.status === 'healthy' ? 'ALL SYSTEMS OK' : n.status === 'degraded' ? 'DEGRADED' : 'DOWN';
+  const b = $('hBadge'); b.textContent = label; b.className = 'badge' + (n && n.status === 'down' ? ' suspended' : n && n.status === 'degraded' ? ' pending' : '');
+  const tab = $('healthTab'); if (tab) tab.textContent = n && n.status !== 'healthy' ? 'System health ⚠' : 'System health';
+  const rt = c => !c ? '—' : c.ok ? c.ms + ' ms' : 'No response';
+  const state = (c, slow = 3000) => !c ? hPill('none', 'Checking') : !c.ok ? hPill('bad', 'Offline') : c.ms > slow ? hPill('warn', 'Slow') : hPill('on', 'Online');
+  const a24 = hAvail(86400000), a7 = hAvail(7 * 86400000), bkState = !bk ? hPill('bad', 'Never backed up') : age > 7 * 86400000 ? hPill('warn', 'Overdue') : hPill('on', 'Up to date');
+  $('hStats').innerHTML =
+    '<div class="stat">Overall status<b>' + (!n ? '…' : esc(label)) + '</b></div>' +
+    '<div class="stat">Server<b>' + (n ? (n.server.ok ? 'Online' : 'Offline') : '…') + '</b></div>' +
+    '<div class="stat">Database<b>' + (n ? (n.database.ok ? 'Connected' : 'Disconnected') : '…') + '</b></div>' +
+    '<div class="stat">Availability (24h)<b>' + (a24 === null ? '—' : a24 + '%') + '</b></div>' +
+    '<div class="stat">Last backup<b>' + (bk ? esc(fmtDur(age).split(' ').slice(0, 2).join(' ')) + ' ago' : 'Never') + '</b></div>';
+  $('hComponents').innerHTML = '<table><tr><th>Component</th><th>Status</th><th>Response</th><th>Last checked</th></tr>' + [
+    ['Internet connection', n ? (n.net ? hPill('on', 'Online') : hPill('bad', 'Offline')) : hPill('none', 'Checking'), '—'],
+    ['Server (web hosting)', state(n && n.server), rt(n && n.server)],
+    ['Database (Cloud Firestore)', n ? (n.database.ok ? (n.database.ms > 3000 ? hPill('warn', 'Slow') : hPill('on', 'Connected')) : hPill('bad', 'Disconnected')) : hPill('none', 'Checking'), rt(n && n.database)],
+    ['Sign-in service (Firebase Authentication)', state(n && n.login), rt(n && n.login)]
+  ].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + (n ? new Date(n.t).toLocaleTimeString() : '…') + '</td></tr>').join('') + '</table>';
+  $('hUptime').innerHTML =
+    '<div class="stat">This session has been running<b id="hUp">' + esc(fmtDur(Date.now() - SESSION_START)) + '</b></div>' +
+    '<div class="stat">Availability (24 hours)<b>' + (a24 === null ? '—' : a24 + '%') + '</b></div>' +
+    '<div class="stat">Availability (7 days)<b>' + (a7 === null ? '—' : a7 + '%') + '</b></div>' +
+    '<div class="stat">Monitored since<b style="font-size:16px">' + (hHist.length ? esc(new Date(hHist[0].t).toLocaleString()) : '—') + '</b></div>';
+  const inc = hIncidents();
+  $('hIncidents').innerHTML = inc.length ? '<table><tr><th>Outage started</th><th>Back online</th><th>Duration</th></tr>' + inc.map(x => '<tr><td>' + esc(new Date(x.from).toLocaleString()) + '</td><td>' + (x.to ? esc(new Date(x.to).toLocaleString()) : hPill('bad', 'Still down')) + '</td><td>' + esc(fmtDur((x.to || Date.now()) - x.from)) + '</td></tr>').join('') + '</table>' : '<p>No outages recorded in the last 7 days.</p>';
+  $('hBackupStats').innerHTML =
+    '<div class="stat">Backup status<b style="font-size:18px">' + bkState + '</b></div>' +
+    '<div class="stat">Last backup<b style="font-size:16px">' + (bk ? esc(new Date(bk.t).toLocaleString()) : 'Never') + '</b></div>' +
+    '<div class="stat">Records in last backup<b>' + (bk ? esc(bk.records) : '—') + '</b></div>';
+}
+async function runBackup() {
+  if (hBackupBusy || !me) return; hBackupBusy = true;
+  const btn = $('backupBtn'), st = $('backupStatus'); btn.disabled = true;
+  try {
+    const out = { app: 'Security Management System', created: new Date().toISOString(), by: me.email, data: {}, records: {} };
+    let total = 0;
+    for (const c of ['firms', 'departments', 'staff', 'releases', 'audit']) {
+      st.textContent = 'Reading ' + c + '…';
+      out.data[c] = (await getDocs(collection(db, c))).docs.map(d => ({ id: d.id, ...d.data() })); total += out.data[c].length;
+    }
+    for (const f of out.data.firms) {
+      st.textContent = 'Reading the records of ' + (f.name || f.id) + '…';
+      out.records[f.id] = (await getDocs(collection(db, 'firms', f.id, 'records'))).docs.map(d => ({ id: d.id, ...d.data() })); total += out.records[f.id].length;
+    }
+    st.textContent = 'Saving the file…';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+    a.download = 'security-system-backup-' + todayStr() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    try { localStorage.setItem(BK_KEY, JSON.stringify({ t: Date.now(), records: total })); } catch (e) { }
+    await log('Backup downloaded', total + ' records');
+    st.textContent = 'Backup saved (' + total + ' records).'; msg('Backup saved.');
+  } catch (e) { st.textContent = ''; fail(e); }
+  finally { hBackupBusy = false; btn.disabled = false; renderHealth(); }
+}
+$('hRecheck').addEventListener('click', runHealth);
+$('backupBtn').addEventListener('click', runBackup);
+document.querySelector('.tab[data-tab="health"]').addEventListener('click', () => { renderHealth(); runHealth(); });
+window.addEventListener('online', runHealth); window.addEventListener('offline', runHealth);
+setInterval(runHealth, 60000); setTimeout(runHealth, 4000);
+setInterval(() => { const u = $('hUp'); if (u && !$('health').classList.contains('hidden')) u.textContent = fmtDur(Date.now() - SESSION_START); }, 1000);
+renderHealth();
 /* ---------- Project demo and department updates ---------- */
 const DEPT_NAMES = Object.keys(ROLE_OF).filter(d => d !== 'Main Admin');
 const deptLabel = a => (a || []).map(x => x === 'all' ? 'Whole system' : x).join(', ');
