@@ -36,7 +36,7 @@ const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occ
 /* ---------- Modules ---------- */
 const M = {
   guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
-    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1 }, { k: '_idnum', l: 'ID Number', nf: 1, get: r => natId(r) || '—' }, { k: 'jobNo', l: 'Job no', nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
+    { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1 }, { k: '_idnum', l: 'ID Number', nf: 1, get nl() { return !feat('admin-idno-parents'); }, get: r => natId(r) || '—' }, { k: 'jobNo', l: 'Job no', nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
@@ -306,7 +306,7 @@ function csv(k) {
 const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p class="muted">${P[k].sub}</p></div><div class="head-actions">${extra || ''}</div></div>`;
 
 /* ---------- Deployment: relievers and history ---------- */
-const natId = g => (g && g.pd && g.pd.idNumber) || '';
+const natId = g => feat('admin-idno-parents') ? ((g && g.pd && g.pd.idNumber) || '') : '';
 const liveId = (pid, fb) => natId(db.guards.find(x => x.id === pid)) || fb;
 const permDep = id => db.deployment.find(d => d.guardId === id && d.assignType !== 'Reliever');
 /* Administration view of Deployment: one row per officer with contract details */
@@ -1411,9 +1411,12 @@ const PD_SECS = [
   ['Family Details (if applicable)', [['spouse', 'Name of Spouse(s) if any'], ['spouseMobile', 'Mobile Number'], ['father', 'Name of Father'], ['fatherMobile', 'Father\'s Mobile Number'], ['mother', 'Name of Mother'], ['motherMobile', 'Mother\'s Mobile Number'], ['resAddr', 'Residential Address'], ['nChildren', 'Number of Children (if any)']].concat(PD_KIDS)],
   ['Declaration: I declare that the above information is true', [['desig', 'Designation'], ['declDate', 'Date', 'date']]]
 ];
+const PD_GATE = { idNumber: 'admin-years-idno', fatherMobile: 'admin-idno-parents', motherMobile: 'admin-idno-parents' };
+/* a saved value of a feature that is not switched on yet is kept, not lost */
+const pdKeep = (g, pd) => { Object.keys(PD_GATE).forEach(k => { if (!feat(PD_GATE[k]) && g.pd && g.pd[k]) pd[k] = g.pd[k]; }); };
 function pdFormHtml(pd, pre, wrapNg) {
   pd = pd || {}; const e = k => esc(pd[k] || '');
-  const body = PD_SECS.map(([t, fs]) => `<div class="aud-title">${esc(t.toUpperCase())}</div><div class="op-form">` + fs.map(([k, l, ty, opts]) =>
+  const body = PD_SECS.map(([t, fs]) => `<div class="aud-title">${esc(t.toUpperCase())}</div><div class="op-form">` + fs.filter(([k]) => !PD_GATE[k] || feat(PD_GATE[k])).map(([k, l, ty, opts]) =>
     ty === 'date' ? calField(l, pre + k, pd[k] || '', {})
       : ty === 'sel' ? `<label>${esc(l)}<span class="selbox"><select name="${pre + k}"><option value=""></option>${opts.map(o => `<option${pd[k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label>`
         : `<label>${esc(l)}<input name="${pre + k}" value="${e(k)}" autocomplete="off"></label>`).join('') + `</div>`).join('');
@@ -1426,13 +1429,13 @@ function pdPdf(g) {
   doc.rule(); doc.text('EMPLOYEE PERSONAL DETAILS FORM', { size: 13, bold: true, gap: 3 });
   doc.text('Please ensure all information is completed in full. (To be returned to the Administration Officer once completed)', { size: 9, gap: 3 });
   doc.text('Security Officer No: ' + (g.idno || '-') + '     Name: ' + (g.name || '-'), { size: 9, bold: true, gap: 6 });
-  tb('Personal details', [['Surname', v('sur')], ['Forename(s)', v('fore')], ['ID Number', v('idNumber')], ['Male/Female', v('sex')], ['Relationship status (single, Married, Divorced)', v('marital')], ['Date of Birth', d('dob')], ['Home Address', v('home')], ['Postal Address / postcode', (pd.postal || '-') + (pd.postcode ? '   postcode: ' + pd.postcode : '')], ['Mobile Number', v('mobile')]]);
+  tb('Personal details', [['Surname', v('sur')], ['Forename(s)', v('fore')], ...(feat('admin-years-idno') ? [['ID Number', v('idNumber')]] : []), ['Male/Female', v('sex')], ['Relationship status (single, Married, Divorced)', v('marital')], ['Date of Birth', d('dob')], ['Home Address', v('home')], ['Postal Address / postcode', (pd.postal || '-') + (pd.postcode ? '   postcode: ' + pd.postcode : '')], ['Mobile Number', v('mobile')]]);
   tb('Emergency Contact Details', [['Name', v('ecName')], ['Relationship to employee', v('ecRel')], ['Mobile no', v('ecMobile')], ['Home Address', v('ecHome')]]);
   tb('Next of Kin', [['Name', v('nkName')], ['Relationship', v('nkRel')], ['Mobile no', v('nkMobile')], ['Home address', v('nkHome')]]);
   doc.text('Are there any medical conditions we should know about in the case of an emergency? Yes/No* (Delete as appropriate). If yes write details.', { size: 9, gap: 2 });
   doc.text((pd.medical ? pd.medical : 'Yes / No') + (pd.medDetails ? ': ' + pd.medDetails : ''), { size: 9, bold: true, gap: 6 });
   doc.pageBreak();
-  tb('Family Details (if applicable)', [['Name of Spouse(s) if any', v('spouse')], ['Mobile Number', v('spouseMobile')], ['Name of Father', v('father')], ["Father's Mobile Number", v('fatherMobile')], ['Name of Mother', v('mother')], ["Mother's Mobile Number", v('motherMobile')], ['Residential Address', v('resAddr')], ['Number of Children (if any)', v('nChildren')]].concat([1, 2, 3, 4, 5, 6, 7].map(i => ['Name of child ' + i, v('child' + i)])).concat((pd.members || []).map((m, i) => ['Family member ' + (i + 1), [m.name, m.rel, m.mobile].filter(Boolean).join(' · ') || '-'])));
+  tb('Family Details (if applicable)', [['Name of Spouse(s) if any', v('spouse')], ['Mobile Number', v('spouseMobile')], ['Name of Father', v('father')], ...(feat('admin-idno-parents') ? [["Father's Mobile Number", v('fatherMobile')]] : []), ['Name of Mother', v('mother')], ...(feat('admin-idno-parents') ? [["Mother's Mobile Number", v('motherMobile')]] : []), ['Residential Address', v('resAddr')], ['Number of Children (if any)', v('nChildren')]].concat([1, 2, 3, 4, 5, 6, 7].map(i => ['Name of child ' + i, v('child' + i)])).concat((pd.members || []).map((m, i) => ['Family member ' + (i + 1), [m.name, m.rel, m.mobile].filter(Boolean).join(' · ') || '-'])));
   doc.text('Declaration:', { size: 10, bold: true, gap: 2 }); doc.text('I declare that the above information is true.', { size: 9, gap: 6 });
   doc.table(['Signature', 'Designation', 'Date'], [['\n\n', v('desig') + '\n\n', d('declDate') + '\n\n']], [200, 171, 140]);
   return { name: 'personal-details-form-' + String(g.name || g.idno).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
@@ -1460,11 +1463,11 @@ document.addEventListener('submit', e => {
   if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
   if (o.cExt && o.cEnd && o.cExt < o.cEnd) return toast('The extension must run past the end of the contract');
   GUPD_FIELDS().forEach(f => { g[f.k] = o[f.k] || ''; });
-  const pd = pdCollect(o, 'pd_'); if (g.pd && g.pd.members) pd.members = g.pd.members; if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
+  const pd = pdCollect(o, 'pd_'); pdKeep(g, pd); if (g.pd && g.pd.members) pd.members = g.pd.members; if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
   g.updated = new Date().toISOString(); g.updatedBy = user.name;
   if (!save()) return; render();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-id"><h2>File updated</h2><div class="muted">The changes have been saved.</div></div></div>` +
-    `<div class="dlist"><div class="drow"><span>Security Officer No</span><strong>${esc(g.idno)}</strong></div><div class="drow"><span>ID Number</span><strong>${esc(natId(g) || '—')}</strong></div><div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
+    `<div class="dlist"><div class="drow"><span>Security Officer No</span><strong>${esc(g.idno)}</strong></div>${feat('admin-idno-parents') ? '<div class="drow"><span>ID Number</span><strong>' + esc(natId(g) || '—') + '</strong></div>' : ''}<div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="view" data-id="${g.id}">View details</button><button type="button" class="btn primary" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false; toast('Security Officer No. ' + g.idno + ' (' + g.name + ') file updated');
 });
@@ -1473,9 +1476,9 @@ document.addEventListener('submit', e => {
 function pdBox(g) {
   const pd = g.pd || {}, has = Object.keys(pd).length, kids = [1, 2, 3, 4, 5, 6, 7].map(i => pd['child' + i]).filter(Boolean);
   const j = a => a.filter(Boolean).join(' · '), row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? esc(v) : '—'}</strong></div>`;
-  const body = has ? row('Name', j([pd.sur, pd.fore])) + row('ID Number', pd.idNumber) + row('Male/Female', pd.sex) + row('Relationship status', pd.marital) + row('Date of birth', pd.dob ? fmtD(pd.dob) : '') + row('Mobile number', pd.mobile) + row('Home address', pd.home) + row('Postal address', j([pd.postal, pd.postcode])) +
+  const body = has ? row('Name', j([pd.sur, pd.fore])) + (feat('admin-years-idno') ? row('ID Number', pd.idNumber) : '') + row('Male/Female', pd.sex) + row('Relationship status', pd.marital) + row('Date of birth', pd.dob ? fmtD(pd.dob) : '') + row('Mobile number', pd.mobile) + row('Home address', pd.home) + row('Postal address', j([pd.postal, pd.postcode])) +
     row('Emergency contact', j([pd.ecName, pd.ecRel, pd.ecMobile, pd.ecHome])) + row('Next of kin', j([pd.nkName, pd.nkRel, pd.nkMobile, pd.nkHome])) + row('Medical conditions', j([pd.medical, pd.medDetails])) +
-    row('Spouse', j([pd.spouse, pd.spouseMobile])) + row('Father', j([pd.father, pd.fatherMobile])) + row('Mother', j([pd.mother, pd.motherMobile])) + row('Residential address', pd.resAddr) + row('Children', j([pd.nChildren && 'Number: ' + pd.nChildren, kids.join(', ')])) + (pd.members || []).map((m, i) => row('Family member ' + (i + 1), j([m.name, m.rel, m.mobile]))).join('') :
+    row('Spouse', j([pd.spouse, pd.spouseMobile])) + row('Father', feat('admin-idno-parents') ? j([pd.father, pd.fatherMobile]) : pd.father) + row('Mother', feat('admin-idno-parents') ? j([pd.mother, pd.motherMobile]) : pd.mother) + row('Residential address', pd.resAddr) + row('Children', j([pd.nChildren && 'Number: ' + pd.nChildren, kids.join(', ')])) + (pd.members || []).map((m, i) => row('Family member ' + (i + 1), j([m.name, m.rel, m.mobile]))).join('') :
     '<p class="muted" style="grid-column:1/-1">The form has not been filled in yet. Press Update to fill it in, or print it blank to complete by hand.</p>';
   return `<section class="gp-card" style="grid-column:1/-1"><h3>Employee personal details form</h3><div class="dlist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:22px">${body}</div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">PDF (print / save / share)</button>${can('edit') ? `<button type="button" class="btn primary" data-gpd="pdupd" data-id="${g.id}">Update</button>` : ''}</div></section>`;
@@ -1706,7 +1709,7 @@ function guardDetails(id) {
   const ini = String(g.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${g.photo ? `<img src="${g.photo}" alt="${esc(g.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(g.name)}</h2><div class="muted">${esc(g.idno)} · ${esc(g.designation || 'Security Officer')} · ${esc(guardKind(g))}</div></div><div class="gp-pills">${pill(g.status)}${g.conduct ? ` <span class="pill ${g.conduct === 'Active' ? 'success' : 'danger'}">Conduct: ${esc(g.conduct)}</span>` : ''}</div></div>` +
     `<div class="gp-grid">` +
-    card('Personal and statutory', row('Security Officer number', esc(g.idno)) + row('ID Number', esc(natId(g))) + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
+    card('Personal and statutory', row('Security Officer number', esc(g.idno)) + (feat('admin-idno-parents') ? row('ID Number', esc(natId(g))) : '') + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', r ? esc(r.areaName) : '') + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
     pdBox(g) + jdBox(g, 'g') + gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
@@ -1931,7 +1934,7 @@ function calDraw(box, y, m) {
     const s = isoD(y, m, d), off = (min && s < min) || (max && s > max);
     cells += `<button type="button" class="cal-day${s === val ? ' sel' : ''}${s === t ? ' today' : ''}" data-cal="pick" data-d="${s}"${off ? ' disabled' : ''} aria-label="${esc(longD(s))}"${s === val ? ' aria-pressed="true"' : ''}>${d}</button>`;
   }
-  let y0 = Math.min(1900, y), y1 = Math.max(cy + 12, y), ys = ''; for (let i = y0; i <= y1; i++) ys += `<option${i === y ? ' selected' : ''}>${i}</option>`;
+  let y0 = Math.min(feat('admin-years-idno') ? 1900 : cy - 3, y), y1 = Math.max(cy + 12, y), ys = ''; for (let i = y0; i <= y1; i++) ys += `<option${i === y ? ' selected' : ''}>${i}</option>`;
   pop.innerHTML = `<div class="cal-head"><button type="button" class="cal-nav" data-cal="prev" aria-label="Previous month">‹</button>` +
     `<span class="selbox"><select data-cal="mon" aria-label="Month">${MONTHS.map((n, i) => `<option value="${i}"${i === m ? ' selected' : ''}>${n}</option>`).join('')}</select></span>` +
     `<span class="selbox"><select data-cal="yr" aria-label="Year">${ys}</select></span><button type="button" class="cal-nav" data-cal="next" aria-label="Next month">›</button></div>` +
@@ -4845,7 +4848,7 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
 
 /* ---------- Employee personal details: full wide (landscape) screen to update the form ---------- */
 (function () {
-  const secHtml = (t, fs, pd) => `<section class="pd-sec"><h3>${esc(t)}</h3><div class="pd-grid">` + fs.map(([k, l, ty, opts]) =>
+  const secHtml = (t, fs, pd) => `<section class="pd-sec"><h3>${esc(t)}</h3><div class="pd-grid">` + fs.filter(([k]) => !PD_GATE[k] || feat(PD_GATE[k])).map(([k, l, ty, opts]) =>
     ty === 'date' ? `<div>${calField(l, 'pd_' + k, pd[k] || '', {})}</div>`
       : ty === 'sel' ? `<label>${esc(l)}<span class="selbox"><select name="pd_${k}"><option value=""></option>${opts.map(o => `<option${pd[k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label>`
         : `<label>${esc(l)}<input name="pd_${k}" value="${esc(pd[k] || '')}" autocomplete="off"></label>`).join('') + `</div></section>`;
@@ -4878,7 +4881,7 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
     if (e.target.id !== 'pdUpdForm') return; e.preventDefault(); if (!user || !can('edit')) return;
     const g = db.guards.find(x => x.id === e.target.dataset.id); if (!g) return;
     const o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
-    const pd = pdCollect(o, 'pd_');
+    const pd = pdCollect(o, 'pd_'); pdKeep(g, pd);
     const mem = Array.from(e.target.querySelectorAll('.pd-mem')).map(r => ({ name: r.querySelector('[data-m=name]').value.trim(), rel: r.querySelector('[data-m=rel]').value.trim(), mobile: r.querySelector('[data-m=mobile]').value.trim() })).filter(m => m.name || m.rel || m.mobile);
     if (mem.length) pd.members = mem;
     if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
