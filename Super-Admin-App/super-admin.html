@@ -49,7 +49,7 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <div id="workspace" class="hidden">
 <section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms and departments, see the project demo, and publish updates to the departments you choose. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
 <div class="grid"><button type="button" class="stat" data-stat="firms">Registered firms<b id="firmCount">0</b></button><button type="button" class="stat" data-stat="depts">Departments<b id="deptCount">0</b></button><button type="button" class="stat" data-stat="staff">Management staff<b id="staffCount">0</b></button><button type="button" class="stat" data-stat="live">Live updates<b id="liveCount">0</b></button><button type="button" class="stat" data-stat="active">Active now<b id="onlineCount">0</b></button></div><div id="statDetail" class="hidden" style="margin-top:14px"></div></section>
-<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
+<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="duty">Duty monitoring</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
 <section id="firms" class="panel tabpage"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div></section>
 <section id="attendance" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Department attendance performance</h2><p>Attendance percentage and the present, late and absent personnel in each department. A person counts as <b>Present</b> when their first sign-in of the day is on time, <b>Late</b> when it is after the late time, and <b>Absent</b> when they have not signed in by the absent time. Sundays are not counted. The late and absent times are the ones set under Alerts &gt; Alert settings. For more than one day the figures are person-days.</p></div><span class="badge" id="attBadge">0%</span></div>
 <div class="grid" style="margin:10px 0"><label>Show firm<select id="attFirm"></select></label><label>Period<select id="attPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
@@ -66,6 +66,12 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <h2>Department status</h2><div class="legend"><span style="--c:#2e9e6b">Active now</span><span style="--c:#e0a526">Signed in today, now inactive</span><span style="--c:#aab5c3">Did not log in today</span></div><div id="runsDepts"></div>
 <h2 style="margin-top:22px">People</h2><div id="runsPeople"></div>
 <h2 style="margin-top:22px">Sign-in and sign-out feed</h2><div id="runsFeed"></div></section>
+<section id="duty" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Personnel duty monitoring</h2><p>Today's duty status of every person. <b>On duty</b> means signed in and active now. <b>Off duty</b> means they have reported and signed out, or are not expected today (Sunday, suspended or not yet started). <b>Expected to report</b> means they have not signed in yet but it is still before the absent time. <b>Not reported</b> means the absent time has passed with no sign-in. The late and absent times are the ones set under Alerts &gt; Alert settings. Resigned personnel are not listed. Updates live.</p></div><span class="badge" id="dutyBadge">0 ON DUTY</span></div>
+<div class="grid" id="dutyStats"></div>
+<div class="grid" style="margin:10px 0"><label>Firm<select id="dutyFirm"></select></label><label>Department<select id="dutyDept"></select></label><label>Status<select id="dutyStatus"><option value="">All statuses</option><option value="not">Not reported</option><option value="exp">Expected to report</option><option value="on">On duty</option><option value="off">Off duty</option></select></label><label>Search<input id="dutyQ" placeholder="Name, ID No or designation"></label></div>
+<div class="actions"><button type="button" id="dutyClear">Clear filters</button><button type="button" id="dutyCsv">Export CSV</button></div>
+<h3 style="margin:18px 0 6px">By department</h3><div id="dutyDepts"></div>
+<h3 style="margin:18px 0 6px">Personnel</h3><div id="dutyTable"></div></section>
 <section id="health" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>System health monitoring</h2><p>Server status, database connection, system uptime and data backups. The system is checked every minute while this window is open. Uptime and availability are measured from these checks.</p></div><span class="badge" id="hBadge">CHECKING…</span></div>
 <div class="grid" id="hStats"></div>
 <div class="actions"><button type="button" id="hRecheck">Check now</button></div>
@@ -152,7 +158,7 @@ function render() {
   if (dkeep && fd.some(d => d.id === dkeep)) dsel.value = dkeep;
   const rows = staff.filter(x => !flt.value || x.firmId === flt.value);
   $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${res ? esc(x.designation) : `<select aria-label="Designation for ${esc(fullName(x))}" onchange="setStaffDesig('${esc(x.id)}',this.value)">${Object.keys(ROLE_OF).map(r => `<option ${r === x.designation ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td><div class="rowacts">${res ? '' : `<input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button><button onclick="resetStaffPass('${esc(x.id)}')">Reset password</button>`}<button class="danger" onclick="removeStaff('${esc(x.id)}')">Delete account</button></div></td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
-  renderUpdates(); renderRuns(); renderAlerts(); renderAttendance(); renderStatDetail();
+  renderUpdates(); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); renderStatDetail();
   renderAudit();
 }
 
@@ -188,9 +194,9 @@ function start() {
     onSnapshot(query(collection(db, 'staff'), orderBy('createdAt')), s => { staff = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'releases'), s => { releases = {}; s.docs.forEach(d => releases[d.id] = d.data()); render(); }, e => { console.error(e); msg('Updates are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(1000)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
-    onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
-    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { plog = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.plog = true; renderRuns(); renderLive(); renderAlerts(); }, e => console.error(e)),
-    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); }, e => console.error(e)),
+    onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
+    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { plog = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.plog = true; renderDuty(); renderRuns(); renderLive(); renderAlerts(); }, e => console.error(e)),
+    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); renderDuty(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'activityLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { alog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderLive(); }, e => { console.error(e); msg('Live activity is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'loginAttempts'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { atts = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.att = true; renderAlerts(); }, e => { console.error(e); alertReady.att = true; msg('Alerts for sign-in attempts are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(collection(db, 'alertAck'), s => { acks = {}; s.docs.forEach(d => acks[d.id] = d.data()); alertReady.ack = true; renderAlerts(); }, e => { console.error(e); alertReady.ack = true; })
@@ -486,7 +492,58 @@ $('attCsv').addEventListener('click', () => {
   attCache.rows.filter(r => r.exp || r.x.status !== 'Resigned').forEach(r => lines.push([firmName(r.x.firmId), (depts.find(d => d.id === r.x.deptId) || {}).name || 'Unassigned', fullName(r.x), r.x.designation, r.P, r.L, r.A, r.exp ? pctOf(r.P + r.L, r.exp) : ''].map(q).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'department-attendance-' + per + '-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
-setInterval(() => { renderRuns(); renderLive(); renderAlerts(); renderAttendance(); }, 30000);
+setInterval(() => { renderRuns(); renderLive(); renderAlerts(); renderAttendance(); renderDuty(); }, 30000);
+/* ---------- Personnel duty monitoring ---------- */
+const DUTY = { not: ['Not reported', 'bad'], exp: ['Expected to report', 'warn'], on: ['On duty', 'on'], off: ['Off duty', 'none'] };
+const DUTY_ORDER = { not: 0, exp: 1, on: 2, off: 3 };
+let dutyRows = [];
+function dutyCompute(firm) {
+  const res = computeAttendance(firm, 'today'), t0 = dayStart(), src = plogAtt.length ? plogAtt : plog, first = {}, lastOut = {};
+  src.forEach(e => { const t = tms(e.time); if (!t || t < t0) return; if (e.event === 'login' && (first[e.uid] === undefined || t < first[e.uid])) first[e.uid] = t; if (e.event === 'logout' && (lastOut[e.uid] === undefined || t > lastOut[e.uid])) lastOut[e.uid] = t; });
+  return res.rows.filter(r => r.x.status !== 'Resigned').map(r => {
+    const x = r.x, p = pres[x.id], on = isOn(p);
+    let f = first[x.id]; if (f === undefined && p && tms(p.lastLogin) >= t0) f = tms(p.lastLogin);
+    let k, note = '';
+    if (r.today === 'P' || r.today === 'L') { k = on ? 'on' : 'off'; if (r.today === 'L') note = 'Late arrival'; if (!on) note += (note ? ' · ' : '') + (lastOut[x.id] ? 'Signed out ' + stamp(lastOut[x.id]) : 'Inactive since ' + stamp(tms(p && p.lastSeen))); }
+    else if (r.today === 'W') { k = 'exp'; note = 'Due by ' + res.cfg.absent; }
+    else if (r.today === 'A') { k = 'not'; note = 'No sign-in by ' + res.cfg.absent; }
+    else { k = 'off'; note = x.status === 'Suspended' ? 'Suspended' : new Date().getDay() === 0 ? 'Sunday - not rostered' : 'Not rostered today'; }
+    return { x, k, first: f, note, dept: (depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned' };
+  });
+}
+function dutyFiltered() {
+  const st = $('dutyStatus').value, dp = $('dutyDept').value, q = $('dutyQ').value.trim().toLowerCase();
+  return dutyRows.filter(r => (!st || r.k === st) && (!dp || (dp === '__none' ? (!r.x.deptId || !depts.some(d => d.id === r.x.deptId)) : r.x.deptId === dp)) && (!q || (fullName(r.x) + ' ' + (r.x.idno || '') + ' ' + (r.x.designation || '') + ' ' + r.dept).toLowerCase().includes(q)))
+    .sort((a, b) => DUTY_ORDER[a.k] - DUTY_ORDER[b.k] || fullName(a.x).localeCompare(fullName(b.x)));
+}
+function renderDuty() {
+  if (!me || !$('duty') || $('duty').classList.contains('hidden')) return;
+  const fs = $('dutyFirm'), fk = fs.value;
+  fs.innerHTML = '<option value="">All firms</option>' + firms.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join(''); fs.value = firms.some(f => f.id === fk) ? fk : '';
+  const firm = fs.value, ds = $('dutyDept'), dk = ds.value, dl = depts.filter(d => !firm || d.firmId === firm);
+  ds.innerHTML = '<option value="">All departments</option>' + dl.map(d => `<option value="${esc(d.id)}">${esc(d.name)}${firm ? '' : ' - ' + esc(firmName(d.firmId))}</option>`).join('') + '<option value="__none">Unassigned</option>';
+  ds.value = dk === '__none' || dl.some(d => d.id === dk) ? dk : '';
+  dutyRows = dutyCompute(firm);
+  const c = { not: 0, exp: 0, on: 0, off: 0 }; dutyRows.forEach(r => c[r.k]++);
+  $('dutyBadge').textContent = c.on + ' ON DUTY'; $('dutyBadge').className = 'badge' + (c.not ? ' suspended' : c.exp ? ' pending' : '');
+  const cur = $('dutyStatus').value, sub = { not: 'absent time has passed', exp: 'before the absent time', on: 'signed in and active', off: 'signed out or not rostered' };
+  $('dutyStats').innerHTML = ['on', 'off', 'exp', 'not'].map(k => `<button type="button" class="stat${cur === k ? ' sel' : ''}" data-duty="${k}">${DUTY[k][0]}<b>${c[k]}</b><small>${sub[k]}</small></button>`).join('') + `<div class="stat">Total personnel<b>${dutyRows.length}</b><small>excluding resigned</small></div>`;
+  const groups = dl.map(d => ({ id: d.id, name: d.name, firm: firmName(d.firmId), list: dutyRows.filter(r => r.x.deptId === d.id) }));
+  const un = dutyRows.filter(r => !r.x.deptId || !depts.some(d => d.id === r.x.deptId)); if (un.length) groups.push({ id: '__none', name: 'Unassigned', firm: firm ? firmName(firm) : '', list: un });
+  $('dutyDepts').innerHTML = groups.length ? `<table><tr><th>Department</th><th>Firm</th><th>Personnel</th><th>On duty</th><th>Off duty</th><th>Expected</th><th>Not reported</th></tr>${groups.map(g => { const n = k => g.list.filter(r => r.k === k).length; return `<tr><td><b>${esc(g.name)}</b></td><td>${esc(g.firm)}</td><td>${g.list.length}</td><td>${n('on')}</td><td>${n('off')}</td><td>${n('exp')}</td><td>${n('not') ? '<span class="pill bad">' + n('not') + '</span>' : 0}</td></tr>`; }).join('')}</table>` : '<p>No departments yet.</p>';
+  const rows = dutyFiltered();
+  $('dutyTable').innerHTML = rows.length ? `<p>Showing ${rows.length} of ${dutyRows.length} personnel.</p><table><tr><th>Person</th><th>Firm</th><th>Department</th><th>Duty status</th><th>First sign-in today</th><th>Notes</th></tr>${rows.map(r => `<tr><td>${esc(fullName(r.x))}<br><small>${esc(r.x.designation || '')}${r.x.idno ? ' · ' + esc(r.x.idno) : ''}</small></td><td>${esc(firmName(r.x.firmId))}</td><td>${esc(r.dept)}</td><td><span class="pill ${DUTY[r.k][1]}">${DUTY[r.k][0]}</span></td><td>${esc(r.first ? stamp(r.first) : '—')}</td><td>${esc(r.note)}</td></tr>`).join('')}</table>` : `<p>${dutyRows.length ? 'No personnel match these filters.' : 'No personnel registered yet.'}</p>`;
+}
+$('dutyStats').addEventListener('click', e => { const b = e.target.closest('[data-duty]'); if (!b) return; $('dutyStatus').value = $('dutyStatus').value === b.dataset.duty ? '' : b.dataset.duty; renderDuty(); });
+['dutyFirm', 'dutyDept', 'dutyStatus'].forEach(i => $(i).addEventListener('change', renderDuty)); $('dutyQ').addEventListener('input', renderDuty);
+$('dutyClear').addEventListener('click', () => { $('dutyFirm').value = ''; $('dutyDept').value = ''; $('dutyStatus').value = ''; $('dutyQ').value = ''; renderDuty(); });
+document.querySelector('.tab[data-tab="duty"]').addEventListener('click', () => setTimeout(renderDuty, 0));
+$('dutyCsv').addEventListener('click', () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"', rows = dutyFiltered();
+  if (!rows.length) return msg('Nothing to export.', true);
+  const lines = [['Person', 'ID No', 'Designation', 'Firm', 'Department', 'Duty status', 'First sign-in today', 'Notes'].map(q).join(',')].concat(rows.map(r => [fullName(r.x), r.x.idno, r.x.designation, firmName(r.x.firmId), r.dept, DUTY[r.k][0], r.first ? stamp(r.first) : '', r.note].map(q).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'duty-status-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
 /* ---------- Administrative audit log ---------- */
 const AUD_CATS = ['Account created', 'Account deleted', 'Password reset', 'Permission change', 'Firm and department', 'Sign-in and sign-out', 'System'];
 function audCat(a) {
