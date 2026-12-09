@@ -30,5 +30,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "store-forms",
+    "title": "Store Officer: STORES ITEMS & EQUIPMENTS form under Uniform",
+    "notes": "Adds the Stores Items & Equipments form with Old and New boxes for every item, a printable copy and return certification.",
+    "depts": [
+      "Store officer"
+    ]
   }
 ]

@@ -146,7 +146,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'emplo
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -2392,7 +2392,7 @@ function render() {
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
   if (k === 'clients') drawClients(); else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
-  if (k === 'uniform') { drawUResults(); drawURows(); }
+  if (k === 'uniform') { drawUResults(); drawURows(); drawSE(); }
   if (k === 'disciplinary') drawDisc();
   if (k === 'employees') drawEmp();
   if (k === 'clearance') drawClearance();
@@ -2665,6 +2665,8 @@ $('#modalForm').addEventListener('submit', e => {
   if (state.edit.k === 'guardsHR') return saveGuardHR(e.target);
   if (state.edit.k === 'uniformIssue') return saveUIssue(e.target);
   if (state.edit.k === 'uniformReturn') return saveUReturn(e.target);
+  if (state.edit.k === 'storeForm') return saveSE(e.target);
+  if (state.edit.k === 'storeFormClear') return saveSEClear(e.target);
   if (state.edit.k === 'discCase') return saveDiscCase(e.target);
   if (state.edit.k === 'discUpload') return saveDiscUpload(e.target);
   const { k, id } = state.edit, o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
@@ -4300,6 +4302,71 @@ document.addEventListener('click', e => {
     save(); render(); toast(qty + ' ' + name + ' issued to ' + to);
   }
 });
+
+/* ---------- Store Officer: Stores Items & Equipments form (Old / New per item) ---------- */
+const SE_ITEMS = ['Holder', 'Trouser', 'Shirts', 'Lenyard', 'Cap', 'Badge', 'Whistle', 'Batton', 'Belt', 'Dust coat', 'Boots', 'Rain coat', 'Reflector jackets', 'Sweater'];
+const seText = r => (r.items || []).map(i => i.name + ' (' + [i.old ? 'old ' + i.old : '', i.new ? 'new ' + i.new : ''].filter(Boolean).join(', ') + ')').join(', ') || '-';
+function drawSE() {
+  if (!isStore() || !feat('store-forms') || !$('#page .stats')) return;
+  const rows = (db.storeForms || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
+  $('#page .stats').insertAdjacentHTML('afterend', `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Stores Items &amp; Equipments</h2><button type="button" class="btn primary" data-seact="add">STORES ITEMS &amp; EQUIPMENTS</button></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Name</th><th>ID No</th><th>Items</th><th>Status</th><th></th></tr></thead><tbody>${rows.length ? rows.map(r => `<tr><td>${esc(fmtD(r.date))}</td><td>${esc(r.name)}</td><td>${esc(r.idno)}</td><td>${esc(seText(r))}</td><td>${r.cleared ? '<span class="pill success">Returned / paid ' + esc(fmtD(r.cleared.date)) + '</span>' : '<span class="pill warning">On loan</span>'}</td><td class="acts"><button type="button" class="btn sm" data-seact="print" data-id="${r.id}">Print</button> ${r.cleared ? '' : `<button type="button" class="btn sm" data-seact="confirm" data-id="${r.id}">Certify return</button> `}<button type="button" class="btn sm danger" data-seact="del" data-id="${r.id}">Delete</button></td></tr>`).join('') : '<tr><td colspan="6">No forms yet</td></tr>'}</tbody></table></div></section>`);
+}
+function seForm() {
+  state.edit = { k: 'storeForm' };
+  $('#modalForm').innerHTML = `<h2>Stores Items &amp; Equipments</h2>` + calField('Date', 'date', today()) +
+    `<label class="fld"><span class="flbl">ID No</span><input name="idno" required autocomplete="off"></label><label class="fld"><span class="flbl">Tel No</span><input name="tel" autocomplete="off"></label><label class="fld"><span class="flbl">Resd (residence)</span><input name="resd" autocomplete="off"></label><label class="fld"><span class="flbl">Full name of the Security Officer</span><input name="name" required autocomplete="off"></label>` +
+    `<p class="muted" style="margin:10px 0 4px">Tick Old and/or New for each item received on loan, and the quantity.</p>` +
+    SE_ITEMS.map((n, i) => `<div class="uni-row" style="margin:4px 0"><span style="flex:1;font-weight:600">${esc(n.toUpperCase())}</span><label style="flex:0 0 auto"><input type="checkbox" name="so_${i}"> Old</label><input type="number" name="sqo_${i}" min="1" value="1" disabled aria-label="${esc(n)} old quantity"><label style="flex:0 0 auto"><input type="checkbox" name="sn_${i}"> New</label><input type="number" name="sqn_${i}" min="1" value="1" disabled aria-label="${esc(n)} new quantity"></div>`).join('') +
+    `<label class="uni-row" style="margin-top:10px"><input type="checkbox" name="signed"> Recipient has signed</label>` +
+    `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save form</button></div>`;
+  $('#modal').hidden = false;
+}
+function saveSE(form) {
+  const f = new FormData(form), items = [];
+  SE_ITEMS.forEach((n, i) => { const o = f.get('so_' + i) ? Math.max(1, parseInt(f.get('sqo_' + i), 10) || 1) : 0, w = f.get('sn_' + i) ? Math.max(1, parseInt(f.get('sqn_' + i), 10) || 1) : 0; if (o || w) items.push({ name: n, old: o, new: w }); });
+  const name = String(f.get('name') || '').trim(), idno = String(f.get('idno') || '').trim();
+  if (!name || !idno) return toast('Enter the name and ID No');
+  if (!items.length) return toast('Tick Old or New for at least one item');
+  if (!db.storeForms) db.storeForms = [];
+  db.storeForms.push({ id: uid(), date: f.get('date') || today(), idno, tel: String(f.get('tel') || '').trim(), resd: String(f.get('resd') || '').trim(), name, items, signed: !!f.get('signed'), created: new Date().toISOString(), by: user.name });
+  save(); closeModal(); render(); toast('Form saved');
+}
+function saveSEClear(form) {
+  const r = (db.storeForms || []).find(x => x.id === state.edit.id); if (!r) return closeModal();
+  const f = new FormData(form);
+  r.cleared = { date: f.get('cdate') || today(), certifier: String(f.get('certifier') || '').trim(), storesSig: String(f.get('storesSig') || '').trim(), keeper: String(f.get('keeper') || '').trim(), signer: String(f.get('signer') || '').trim(), signDate: f.get('sdate') || today() };
+  save(); closeModal(); render(); toast('Return certified');
+}
+function sePrint(r) {
+  const c = co(), cl = r.cleared || {}, mark = n => { const i = (r.items || []).find(x => x.name === n); return i ? 'Old: ' + (i.old || '-') + ' &nbsp; New: ' + (i.new || '-') : '........'; };
+  const cell = n => `<td class="it">${esc(n.toUpperCase())}</td><td>${mark(n)}</td>`;
+  let grid = ''; for (let i = 0; i < SE_ITEMS.length; i += 2) grid += '<tr>' + cell(SE_ITEMS[i]) + (SE_ITEMS[i + 1] ? cell(SE_ITEMS[i + 1]) : '<td></td><td></td>') + '</tr>';
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Stores Items &amp; Equipments</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:34px;color:#111}h1{font-size:16px;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #222;padding-bottom:8px;margin-bottom:14px}table{width:100%;border-collapse:collapse}td{padding:7px 4px;vertical-align:bottom}td.it{font-weight:700;width:18%}.ln{border-bottom:1px dotted #333;padding:0 6px;font-weight:700}p{margin:10px 0}.sig{margin-top:22px}@media print{body{margin:14mm}}</style></head><body>` +
+    `<div class="top"><div><strong>${esc((c.name || '').toUpperCase())}</strong><br>${esc([c.box && (/^p\.?\s?o/i.test(c.box) ? c.box : 'P.O. Box ' + c.box), c.location, c.county].filter(Boolean).join(', '))}<br>${esc([c.tel && 'Tel: ' + c.tel, c.mobile && 'Mobile: ' + c.mobile].filter(Boolean).join(' | '))}</div><div>DATE: <span class="ln">${esc(fmtD(r.date))}</span></div></div><h1>STORES ITEMS &amp; EQUIPMENTS</h1>` +
+    `<p>ID.NO: <span class="ln">${esc(r.idno)}</span> &nbsp; TEL.NO: <span class="ln">${esc(r.tel || '')}</span> &nbsp; RESD: <span class="ln">${esc(r.resd || '')}</span></p>` +
+    `<p>I do hereby acknowledge receipt of the following items and equipments issued by the company on loan as I remain an employee of the company:-</p><table>${grid}</table>` +
+    `<p>I fully understand that if I do not attend duty for any one shift, should I leave the Company for any reasons whatsoever I must return all items and requirements in good order or make good whatsoever is missing or damaged before I can be paid my final dues.</p>` +
+    `<p>1. I <span class="ln">${esc(r.name)}</span> DO HEREBY WILLINGLY ACCEPT AND AGREE WITH ALL THE ABOVE TERMS AND CONDITIONS.</p><p class="sig">RECIPIENTS SIGNATURE: <span class="ln">${r.signed ? 'Signed' : '&nbsp;'.repeat(40)}</span></p>` +
+    `<p style="margin-top:26px">2. I <span class="ln">${esc(cl.certifier || '')}${cl.certifier ? '' : '&nbsp;'.repeat(40)}</span> DO HEREBY CERTIFY THAT I HAVE RETURN/PAID FOR ALL THE STORES ITEMS.</p>` +
+    `<p class="sig">STORES SIGNATURE: <span class="ln">${esc(cl.storesSig || '')}${cl.storesSig ? '' : '&nbsp;'.repeat(40)}</span></p><p>STORE KEEPER: <span class="ln">${esc(cl.keeper || '')}${cl.keeper ? '' : '&nbsp;'.repeat(40)}</span></p>` +
+    `<p style="margin-top:26px">3. I DO HEREBY CERTIFY THAT ARTICLE NO.2 HAS BEEN COMPLIED WITH.</p><p class="sig">SIGNATURE: <span class="ln">${esc(cl.signer || '')}${cl.signer ? '' : '&nbsp;'.repeat(40)}</span> &nbsp; DATE: <span class="ln">${cl.signer ? esc(fmtD(cl.signDate)) : '&nbsp;'.repeat(20)}</span></p><script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`;
+  const u = URL.createObjectURL(new Blob([html], { type: 'text/html' })); if (!window.open(u, '_blank')) toast('Your browser blocked the new tab.'); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-seact]'); if (!b || !user || !isStore() || !feat('store-forms')) return;
+  const a = b.dataset.seact, r = (db.storeForms || []).find(x => x.id === b.dataset.id);
+  if (a === 'add') seForm();
+  else if (a === 'print' && r) sePrint(r);
+  else if (a === 'del' && r) { if (!confirm('Delete this form?')) return; db.storeForms = db.storeForms.filter(x => x.id !== r.id); save(); render(); }
+  else if (a === 'confirm' && r) {
+    state.edit = { k: 'storeFormClear', id: r.id };
+    $('#modalForm').innerHTML = `<h2>Certify return</h2><p class="muted"><strong>${esc(r.name)}</strong> (${esc(r.idno)})</p>` + calField('Date', 'cdate', today()) +
+      `<label class="fld"><span class="flbl">2. I (name of the person certifying return/payment)</span><input name="certifier" value="${esc(r.name)}" autocomplete="off"></label><label class="fld"><span class="flbl">Stores signature</span><input name="storesSig" autocomplete="off"></label><label class="fld"><span class="flbl">Store keeper</span><input name="keeper" value="${esc(user.name)}" autocomplete="off"></label><label class="fld"><span class="flbl">3. Signature (Article No.2 complied with)</span><input name="signer" autocomplete="off"></label>` + calField('Signature date', 'sdate', today()) +
+      `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Certify</button></div>`;
+    $('#modal').hidden = false;
+  }
+});
+document.addEventListener('change', e => { const n = e.target.name || ''; const m = n.match(/^s([on])_(\d+)$/); if (m && e.target.closest('#modalForm')) { const q = e.target.closest('#modalForm').querySelector('[name="sq' + m[1] + '_' + m[2] + '"]'); if (q) q.disabled = !e.target.checked; } });
 
 /* ---------- Main Admin: view-only access to every department ---------- */
 const MAIN_ADMIN = 'Main Admin';
