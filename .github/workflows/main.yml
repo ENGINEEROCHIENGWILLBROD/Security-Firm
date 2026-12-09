@@ -74,6 +74,19 @@ jobs:
           node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
           node -e "JSON.parse(require('fs').readFileSync('updates.json','utf8'))"
 
+      - name: Every update built in the app is listed in updates.json
+        run: |
+          node -e "
+          const fs=require('fs');
+          const code=fs.readFileSync('script.js','utf8');
+          const keys=new Set();let m;const re=/\\bfeat\\('([a-z0-9][a-z0-9-]*)'\\)/g;
+          while((m=re.exec(code)))if(m[1]!=='key')keys.add(m[1]);
+          const listed=JSON.parse(fs.readFileSync('updates.json','utf8')).map(x=>x.key);
+          const missing=[...keys].filter(k=>!listed.includes(k));
+          if(missing.length){console.error('::error::script.js has updates that are not in updates.json (so the Super Admin could not publish them): '+missing.join(', '));process.exit(1);}
+          console.log('Updates checked: '+keys.size);
+          "
+
       - name: Service worker caches every file it lists
         run: |
           node -e "
