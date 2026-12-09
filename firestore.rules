@@ -73,6 +73,18 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.event in ['page', 'save'];
     }
 
+    // Failed / blocked sign-in attempts (Super Admin > Alerts): anyone may report an attempt (they are not signed in yet); only the Super Admin reads
+    match /loginAttempts/{id} {
+      allow read: if isSuper();
+      allow create: if request.resource.data.keys().hasOnly(['email', 'reason', 'device', 'time']) &&
+        request.resource.data.email is string && request.resource.data.email.size() < 200 &&
+        request.resource.data.device is string && request.resource.data.device.size() < 300 &&
+        request.resource.data.reason in ['failed', 'blocked', 'too-many-requests', 'other'] &&
+        request.resource.data.time == request.time;
+    }
+    // Alerts the Super Admin has acknowledged
+    match /alertAck/{id} { allow read, write: if isSuper(); }
+
     match /portals/{id} { allow read, write: if isSuper(); }
     match /audit/{id}   { allow read, create: if isSuper(); }
 

@@ -4488,6 +4488,10 @@ new MutationObserver(() => { if (isViewer()) maLock(); }).observe(document.body,
 
 /* ---------- Sign in / out (Firebase Authentication) ---------- */
 let pending = null;
+/* Failed and blocked sign-in attempts are recorded so the Super Admin can be alerted about suspicious activity */
+function logFail(email, reason) {
+  try { if (window.CSMS_DEMO || !FB || !FB.addDoc) return; FB.addDoc(FB.collection(FB.fdb, 'loginAttempts'), { email: String(email || '').slice(0, 190), reason, device: String(navigator.userAgent || '').slice(0, 250), time: FB.serverTimestamp() }).catch(() => { }); } catch (e) { }
+}
 function loginView(pw) { ['#loginForm'].forEach(q => $(q).hidden = pw); $('#pwForm').hidden = !pw; $('#loginSub').textContent = pw ? 'First sign-in' : 'Sign in with your email and password'; }
 function signIn(u) {
   user = u; if (u.role === 'viewer' || u.dept === MAIN_ADMIN) { u.viewer = true; u.dept = MAIN_ADMIN; u.role = 'viewer'; return maPick(); }
@@ -4507,12 +4511,12 @@ async function enter(fu) {
 async function enterInner(fu) {
   try {
     const ud = await FB.getDoc(FB.doc(FB.fdb, 'users', fu.uid));
-    if (!ud.exists()) { await FB.signOut(FB.auth); loginErr('This account is not linked to a security firm. Please contact the Super Admin.'); return; }
+    if (!ud.exists()) { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr('This account is not linked to a security firm. Please contact the Super Admin.'); return; }
     const u = ud.data();
-    if (u.status === 'Resigned') { await FB.signOut(FB.auth); loginErr('This account is closed. Please contact the administrator.'); return; }
+    if (u.status === 'Resigned') { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr('This account is closed. Please contact the administrator.'); return; }
     const fm = await FB.getDoc(FB.doc(FB.fdb, 'firms', u.firmId));
     const fd = fm.exists() ? fm.data() : null;
-    if (!fd || fd.status !== 'Active') { await FB.signOut(FB.auth); loginErr(fd ? 'Access for ' + fd.name + ' is ' + String(fd.status).toLowerCase() + '. Please contact the Super Admin.' : 'This firm is no longer registered.'); return; }
+    if (!fd || fd.status !== 'Active') { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr(fd ? 'Access for ' + fd.name + ' is ' + String(fd.status).toLowerCase() + '. Please contact the Super Admin.' : 'This firm is no longer registered.'); return; }
     if (u.mustChange) { pending = { fu, u, fd }; $('#pwWho').textContent = fullName(u); $('#loginForm').reset(); loginView(true); $('#pwForm').querySelector('input').focus(); return; }
     await startFirm(fu, u, fd);
   } catch (e) {
@@ -4531,7 +4535,7 @@ $('#loginForm').addEventListener('submit', async e => {
   const f = new FormData(e.target), em = String(f.get('email')).trim().toLowerCase(), pw = String(f.get('password'));
   loginErr(''); busy(true); signingIn = true;
   try { const c = await FB.signInWithEmailAndPassword(FB.auth, em, pw); e.target.reset(); await enter(c.user); }
-  catch (x) { const c = x && x.code; loginErr(c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email' ? 'Email or password is incorrect.' : c === 'auth/network-request-failed' ? 'No internet connection. Please connect and try again.' : c === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes and try again.' : c === 'auth/user-disabled' ? 'This account is closed. Please contact the administrator.' : 'Sign in failed: ' + (c || (x && x.message))); }
+  catch (x) { const c = x && x.code; if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email') logFail(em, 'failed'); else if (c === 'auth/too-many-requests') logFail(em, 'too-many-requests'); loginErr(c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email' ? 'Email or password is incorrect.' : c === 'auth/network-request-failed' ? 'No internet connection. Please connect and try again.' : c === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes and try again.' : c === 'auth/user-disabled' ? 'This account is closed. Please contact the administrator.' : 'Sign in failed: ' + (c || (x && x.message))); }
   signingIn = false; busy(false);
 });
 $('#pwForm').addEventListener('submit', async e => {
