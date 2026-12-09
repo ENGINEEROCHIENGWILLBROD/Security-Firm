@@ -58,9 +58,10 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <h2 style="margin-top:22px">People</h2><div id="runsPeople"></div>
 <h2 style="margin-top:22px">Sign-in and sign-out feed</h2><div id="runsFeed"></div></section>
 <section id="updates" class="panel tabpage hidden"><h2>Project demo</h2><p>The whole system filled with made-up sample data, so you can see how it looks and try every department. Nothing in it is real and nothing is saved. New features appear here first.</p>
-<div class="actions"><button id="demoToggle" type="button">Show the demo here</button><a class="btn" id="demoLink" target="_blank" rel="noopener" style="text-decoration:none">Open in its own window</a></div>
+<div class="actions"><button id="demoToggle" type="button">Show the demo here</button><button id="demoReload" type="button" class="hidden">Reload the demo</button><a class="btn" id="demoLink" target="_blank" rel="noopener" style="text-decoration:none">Open in its own window</a></div>
 <div id="demoBox" class="hidden"><iframe id="demoFrame" title="Project demo"></iframe></div>
 <h2 style="margin-top:22px">Updates</h2><p>An update waits here after it has been built in the demo. Publish it to its department, to a different department, or to the whole system. Only people in the chosen departments see the Update button, and they receive it when they press it.</p>
+<div class="actions" style="align-items:center"><span id="updStatus" class="badge pending">Loading the list…</span><button id="updRefresh" type="button">Refresh list</button><button id="verBtn" type="button">Check for app update</button></div>
 <div id="updatesTable"></div></section>
 <section id="audit" class="panel tabpage hidden"><h2>Activity log</h2><div id="auditTable"></div></section>
 </div><div id="message" role="status"></div></main>
@@ -280,27 +281,50 @@ setInterval(renderRuns, 30000);
 /* ---------- Project demo and department updates ---------- */
 const DEPT_NAMES = Object.keys(ROLE_OF).filter(d => d !== 'Main Admin');
 const deptLabel = a => (a || []).map(x => x === 'all' ? 'Whole system' : x).join(', ');
+/* The list of updates = updates.json PLUS every feature key found in the live script.js.
+   So a feature that was built in the demo always shows here with a Publish live button, even if it was forgotten in updates.json. */
+const niceKey = k => { const t = String(k).replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+let listInfo = { ok: false, at: '', fromCode: 0, err: '' };
 function allUpdates() {
-  const list = planned.map(x => ({ key: x.key, title: x.title || x.key, notes: x.notes || '', depts: Array.isArray(x.depts) ? x.depts : [] })).filter(x => x.key);
-  Object.keys(releases).forEach(k => { if (!list.some(x => x.key === k)) list.push({ key: k, title: releases[k].title || k, notes: releases[k].notes || '', depts: releases[k].depts || [] }); });
+  const list = planned.map(x => ({ key: x.key, title: x.title || niceKey(x.key), notes: x.notes || '', depts: Array.isArray(x.depts) ? x.depts : [] })).filter(x => x.key);
+  Object.keys(releases).forEach(k => { if (!list.some(x => x.key === k)) list.push({ key: k, title: releases[k].title || niceKey(k), notes: releases[k].notes || '', depts: releases[k].depts || [] }); });
   return list;
 }
 function renderUpdates() {
   const keep = {}; document.querySelectorAll('#updatesTable select[data-key]').forEach(x => { keep[x.dataset.key] = x.value; });
   const L = allUpdates(), isLive = u => (releases[u.key] || {}).status === 'Live';
-  const waiting = L.map((u, i) => ({ u, i })).filter(x => !isLive(x.u)), live = L.map((u, i) => ({ u, i })).filter(x => isLive(x.u));
-  const tab = document.querySelector('.tab[data-tab="updates"]'); if (tab) tab.textContent = waiting.length ? 'Demo and updates (' + waiting.length + ')' : 'Demo and updates';
+  const waitN = L.filter(u => !isLive(u)).length, liveN = L.length - waitN;
+  const tab = document.querySelector('.tab[data-tab="updates"]'); if (tab) tab.textContent = waitN ? 'Demo and updates (' + waitN + ')' : 'Demo and updates';
+  const st = $('updStatus');
+  if (st) { st.className = 'badge ' + (listInfo.ok ? '' : 'suspended'); st.textContent = listInfo.ok ? waitN + ' waiting · ' + liveN + ' live · checked ' + listInfo.at : 'Could not load the update list. ' + (listInfo.err || '') + ' Press Refresh list.'; }
   const opts = u => ['<option value="planned">As planned (' + esc(u.depts.length ? deptLabel(u.depts) : 'Whole system') + ')</option>', '<option value="all">Whole system (every department)</option>'].concat(DEPT_NAMES.map(d => '<option value="' + esc(d) + '">Only ' + esc(d) + '</option>')).join('');
-  const row = (x, n, isL) => { const u = x.u, i = x.i, r = releases[u.key] || {};
-    const st = isL ? '<span class="badge">LIVE</span> ' + esc(deptLabel(r.depts)) : r.status === 'Withdrawn' ? '<span class="badge pending">WITHDRAWN</span>' : '<span class="badge pending">WAITING</span>';
-    return `<tr><td><b>${n}</b></td><td><b>${esc(u.title)}</b><br><small>${esc(u.notes)}</small></td><td>${esc(u.depts.length ? deptLabel(u.depts) : 'Whole system')}</td><td>${st}</td><td><div class="rowacts"><select id="to-${i}" data-key="${esc(u.key)}">${opts(u)}</select><button class="primary" onclick="publishUpdate(${i})">${isL ? 'Publish again' : 'Publish live'}</button>${isL ? `<button class="danger" onclick="withdrawUpdate(${i})">Withdraw</button>` : ''}</div></td></tr>`; };
+  const row = (u, i) => { const r = releases[u.key] || {}, isL = r.status === 'Live';
+    const stt = isL ? '<span class="badge">LIVE</span> ' + esc(deptLabel(r.depts)) : r.status === 'Withdrawn' ? '<span class="badge pending">WITHDRAWN</span>' : '<span class="badge pending">WAITING</span>';
+    return `<tr><td><b>${i + 1}</b></td><td><b>${esc(u.title)}</b><br><small>${esc(u.notes)}</small></td><td>${esc(u.depts.length ? deptLabel(u.depts) : 'Whole system')}</td><td>${stt}</td><td><div class="rowacts"><select id="to-${i}" data-key="${esc(u.key)}">${opts(u)}</select><button class="primary" onclick="publishUpdate(${i})">${isL ? 'Publish again' : 'Publish live'}</button>${isL ? `<button class="danger" onclick="withdrawUpdate(${i})">Withdraw</button>` : ''}</div></td></tr>`; };
   const head = '<tr><th>No.</th><th>Update</th><th>Built for</th><th>Status</th><th>Publish</th></tr>';
-  $('updatesTable').innerHTML = (waiting.length ? `<div class="note"><b>${waiting.length} update${waiting.length > 1 ? 's' : ''} waiting</b></div><table>${head}${waiting.map((x, k) => row(x, k + 1, false)).join('')}</table>` : '<div class="note">No updates are waiting. When an update is built, it appears here after it has been added to the demo.</div>')
-    + (live.length ? `<details style="margin-top:12px"><summary><b>Published updates (${live.length})</b></summary><table>${head}${live.map((x, k) => row(x, k + 1, true)).join('')}</table></details>` : '');
+  const order = L.map((u, i) => ({ u, i })).sort((a, b) => (isLive(a.u) - isLive(b.u)) || (a.i - b.i));
+  $('updatesTable').innerHTML = (waitN ? `<div class="note"><b>${waitN} update${waitN > 1 ? 's' : ''} waiting to be published. Choose where it goes, then press Publish live.</b></div>` : '<div class="note">No updates are waiting. Everything built so far is already live (listed below).</div>')
+    + (L.length ? `<div style="overflow-x:auto"><table>${head}${order.map(x => row(x.u, x.i)).join('')}</table></div>` : '');
   document.querySelectorAll('#updatesTable select[data-key]').forEach(x => { if (keep[x.dataset.key]) x.value = keep[x.dataset.key]; });
 }
 async function loadPlanned() {
-  try { const r = await fetch('../updates.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); planned = Array.isArray(j) ? j : []; } } catch (e) { }
+  const stamp = Date.now(); let ok = false, err = '', fromCode = 0;
+  try {
+    const r = await fetch(new URL('../updates.json', location.href).href + '?t=' + stamp, { cache: 'no-store' });
+    if (!r.ok) throw new Error('updates.json answered ' + r.status);
+    const j = await r.json(); planned = Array.isArray(j) ? j : []; ok = true;
+  } catch (e) { err = (e && e.message) || ''; }
+  /* every feature gated in the app code must be in the list, so it always gets a Publish live button */
+  try {
+    const r = await fetch(new URL('../script.js', location.href).href + '?t=' + stamp, { cache: 'no-store' });
+    if (r.ok) {
+      const code = await r.text(), keys = new Set(); let m; const re = /\bfeat\('([a-z0-9][a-z0-9-]*)'\)/g;
+      while ((m = re.exec(code))) if (m[1] !== 'key') keys.add(m[1]);
+      keys.forEach(k => { if (!planned.some(x => x.key === k)) { planned.push({ key: k, title: niceKey(k), notes: 'Built in the demo. Not described in updates.json yet.', depts: [] }); fromCode++; } });
+      ok = true;
+    } else if (!ok) err += ' script.js answered ' + r.status + '.';
+  } catch (e) { if (!ok) err += ' ' + ((e && e.message) || ''); }
+  listInfo = { ok, at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), fromCode, err: err.trim() };
   renderUpdates();
 }
 window.publishUpdate = async i => {
@@ -317,11 +341,15 @@ window.withdrawUpdate = async i => {
   const u = allUpdates()[i]; if (!u || !confirm('Withdraw "' + u.title + '"? The feature switches off again for the departments that have it.')) return;
   try { await setDoc(doc(db, 'releases', u.key), { status: 'Withdrawn', withdrawnAt: serverTimestamp() }, { merge: true }); await log('Update withdrawn', u.title); msg('Update withdrawn.'); } catch (e) { fail(e); }
 };
+const demoUrl = () => new URL('../demo/', location.href).href + '?t=' + Date.now();
 $('demoToggle').addEventListener('click', () => {
   const box = $('demoBox'), fr = $('demoFrame'), open = box.classList.contains('hidden');
-  if (open && !fr.src) fr.src = new URL('../demo/', location.href).href;
-  box.classList.toggle('hidden', !open); $('demoToggle').textContent = open ? 'Hide the demo' : 'Show the demo here';
+  if (open) fr.src = demoUrl();
+  box.classList.toggle('hidden', !open); $('demoReload').classList.toggle('hidden', !open); $('demoToggle').textContent = open ? 'Hide the demo' : 'Show the demo here';
 });
+$('demoReload').addEventListener('click', () => { $('demoFrame').src = demoUrl(); });
+$('updRefresh').addEventListener('click', loadPlanned);
+$('demoLink').addEventListener('click', () => { $('demoLink').href = demoUrl(); });
 $('demoLink').href = new URL('../demo/', location.href).href;
 loadPlanned();
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
@@ -370,7 +398,18 @@ const APP_VERSION = 'dev';
     else if (e.target.id === 'updLater') { bar.hidden = true; setTimeout(() => { shown = false; }, 10 * 60 * 1000); }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  setTimeout(check, 4000); setInterval(check, 60000);
+  setTimeout(check, 3000); setInterval(check, 30000);
+  /* A button that is always there: shows the version and lets you update by hand if the banner did not appear */
+  const vb = document.getElementById('verBtn');
+  if (vb) vb.addEventListener('click', async () => {
+    vb.disabled = true; vb.textContent = 'Checking…';
+    try {
+      const j = JSON.parse(await get('version.json?t=' + Date.now()));
+      if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; vb.textContent = 'New version found. Press Update below'; }
+      else vb.textContent = 'You have the latest version';
+    } catch (e) { vb.textContent = 'Could not check. Try again'; }
+    setTimeout(() => { vb.disabled = false; vb.textContent = 'Check for app update'; }, 4000);
+  });
 })();
 </script>
 </body></html>
