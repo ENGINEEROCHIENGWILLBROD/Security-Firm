@@ -38,5 +38,13 @@
     "depts": [
       "Store officer"
     ]
+  },
+  {
+    "key": "store-list",
+    "title": "Store Officer: Security Officers list shows Items with Clearance and Edit, and the Stores form PDF has the Crest letterhead",
+    "notes": "The Stores Items & Equipments list is removed from the Uniform page; the button stays beside the search. The officer list shows the items each officer holds and the total, with Clearance and Edit buttons only. An officer appears there as soon as their Stores form is filled. The printed form now has the Crest letterhead on top.",
+    "depts": [
+      "Store officer"
+    ]
   }
 ]

@@ -65,6 +65,11 @@
     issue(made[0], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Boots', qty: 1, ret: 0 }, { name: 'Belts', qty: 1, ret: 0 }], addDays(d, -28));
     issue(made[1], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Boots', qty: 1, ret: 0 }], addDays(d, -28));
     issue(made[3], [{ name: 'Trousers', qty: 2, ret: 0 }, { name: 'Belts', qty: 1, ret: 0 }], addDays(d, -6));
+    /* Stores Items & Equipments forms: these officers appear in the Uniform search list with their items */
+    const sf = (r, items, date) => db.storeForms.push({ id: uid(), date, idno: r.idno, tel: r.phone, resd: 'Town centre', name: r.name, items, signed: true, created: t, by: 'Demo' });
+    sf(made[2], [{ name: 'Trouser', old: 0, new: 2 }, { name: 'Shirts', old: 0, new: 2 }, { name: 'Cap', old: 1, new: 0 }, { name: 'Boots', old: 0, new: 1 }], addDays(d, -5));
+    sf(made[4], [{ name: 'Holder', old: 0, new: 1 }, { name: 'Whistle', old: 0, new: 1 }, { name: 'Batton', old: 1, new: 0 }], addDays(d, -2));
+    sf({ idno: 'D-D21', phone: '0722 111 021', name: 'Collins Otieno' }, [{ name: 'Rain coat', old: 0, new: 1 }, { name: 'Reflector jackets', old: 0, new: 1 }], addDays(d, -1));
   }
 
   const DEPT_LIST = ['Administration', 'Area Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Main Admin'];
