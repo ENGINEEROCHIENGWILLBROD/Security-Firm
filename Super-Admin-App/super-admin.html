@@ -41,6 +41,8 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 .c-abs{background:#c9505c}.pct{display:inline-block;font-weight:bold;padding:4px 10px;border-radius:12px;white-space:nowrap}.pct.hi{background:#e6f3ec;color:#17613e}.pct.mid{background:#fff1d6;color:#8a5b00}.pct.lo{background:#fbe5e7;color:#a51f2d}.pct.na{background:#e9edf2;color:#4c5b6e}
 .pill.bad{background:#fbe5e7;color:#a51f2d}.pill.warn{background:#fff1d6;color:#8a5b00}
 .stat.abs b{color:#a51f2d}.att-sel{cursor:pointer}.att-sel:hover{background:#f3f7fb}tr.att-on td{background:#eaf0f7}
+.pill.med{background:#e3edf9;color:#1d4f91}.pill.on2{background:#e6f3ec;color:#17613e}
+textarea{padding:10px;border:1px solid #c6d0dc;border-radius:5px;width:100%;font:inherit;min-height:80px;resize:vertical}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -49,7 +51,7 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <div id="workspace" class="hidden">
 <section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms and departments, see the project demo, and publish updates to the departments you choose. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
 <div class="grid"><button type="button" class="stat" data-stat="firms">Registered firms<b id="firmCount">0</b></button><button type="button" class="stat" data-stat="depts">Departments<b id="deptCount">0</b></button><button type="button" class="stat" data-stat="staff">Management staff<b id="staffCount">0</b></button><button type="button" class="stat" data-stat="live">Live updates<b id="liveCount">0</b></button><button type="button" class="stat" data-stat="active">Active now<b id="onlineCount">0</b></button></div><div id="statDetail" class="hidden" style="margin-top:14px"></div></section>
-<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="duty">Duty monitoring</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
+<nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="incidents">Security incidents</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="duty">Duty monitoring</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
 <section id="firms" class="panel tabpage"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div></section>
 <section id="attendance" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Department attendance performance</h2><p>Attendance percentage and the present, late and absent personnel in each department. A person counts as <b>Present</b> when their first sign-in of the day is on time, <b>Late</b> when it is after the late time, and <b>Absent</b> when they have not signed in by the absent time. Sundays are not counted. The late and absent times are the ones set under Alerts &gt; Alert settings. For more than one day the figures are person-days.</p></div><span class="badge" id="attBadge">0%</span></div>
 <div class="grid" style="margin:10px 0"><label>Show firm<select id="attFirm"></select></label><label>Period<select id="attPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
@@ -89,6 +91,14 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 <div class="actions"><button type="button" id="alertAckAll">Acknowledge all shown</button><button type="button" id="alertCfgBtn">Alert settings</button></div>
 <form id="alertCfg" class="grid hidden" style="margin-top:10px"><label>Late if first sign-in is after<input type="time" name="late" value="08:30"></label><label>Absent if no sign-in by<input type="time" name="absent" value="10:00"></label><label>Odd-hours sign-in from (hour)<input type="number" name="oddFrom" min="0" max="23" value="22"></label><label>Odd-hours sign-in until (hour)<input type="number" name="oddTo" min="0" max="23" value="5"></label><label>Failed sign-ins before alert<input type="number" name="fails" min="2" max="20" value="3"></label><div class="actions"><button class="primary" type="submit">Save settings</button></div></form>
 <div id="alertList" style="margin-top:12px"></div></section>
+<section id="incidents" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Security incident reporting</h2><p>Incidents reported by the firms, with their severity, status and resolution. Record a new incident, update its status and how it was resolved, and follow each one until it is closed. Changes show in the firm's own Incident Reports straight away.</p></div><span class="badge" id="incBadge">0 OPEN</span></div>
+<div class="grid" id="incStats"></div>
+<div id="incSev" style="margin:12px 0"></div>
+<div class="grid" style="margin:10px 0"><label>Show firm<select id="incFirm"></select></label><label>Severity<select id="incSevF"><option value="">All severities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select></label><label>Status<select id="incStatus"><option value="">All statuses</option><option>Open</option><option>Under review</option><option>Closed</option></select></label><label>From<input type="date" id="incFrom"></label><label>To<input type="date" id="incTo"></label><label>Search<input id="incQ" placeholder="Incident, site, person or details"></label></div>
+<div class="actions"><button type="button" class="primary" id="incNew">Record new incident</button><button type="button" id="incClear">Clear filters</button><button type="button" id="incCsv">Export CSV</button></div>
+<form id="incForm" class="portal hidden" style="margin-top:12px"><h2>Record new incident</h2><div class="grid"><label>Security firm<select name="firm" id="incFFirm" required></select></label><label>Incident<input name="title" required></label><label>Date<input type="date" name="date" required></label><label>Time<input type="time" name="time"></label><label>Site<select name="siteId" id="incFSite"></select></label><label>Reported by (optional)<select name="guardId" id="incFGuard"></select></label><label>Severity<select name="severity"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></label><label>Status<select name="status"><option selected>Open</option><option>Under review</option><option>Closed</option></select></label></div><label>What happened<textarea name="description" required></textarea></label><label>Action taken / resolution<textarea name="action"></textarea></label><div class="actions"><button class="primary" type="submit">Save incident</button><button type="button" id="incFCancel">Cancel</button></div></form>
+<div id="incDetail" class="hidden"></div>
+<div id="incTable" style="margin-top:10px"></div></section>
 <section id="updates" class="panel tabpage hidden"><h2>Project demo</h2><p>The whole system filled with made-up sample data, so you can see how it looks and try every department. Nothing in it is real and nothing is saved. New features appear here first.</p>
 <div class="actions"><button id="demoToggle" type="button">Show the demo here</button><button id="demoReload" type="button" class="hidden">Reload the demo</button><a class="btn" id="demoLink" target="_blank" rel="noopener" style="text-decoration:none">Open in its own window</a></div>
 <div id="demoBox" class="hidden"><iframe id="demoFrame" title="Project demo"></iframe></div>
@@ -159,6 +169,7 @@ function render() {
   const rows = staff.filter(x => !flt.value || x.firmId === flt.value);
   $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${res ? esc(x.designation) : `<select aria-label="Designation for ${esc(fullName(x))}" onchange="setStaffDesig('${esc(x.id)}',this.value)">${Object.keys(ROLE_OF).map(r => `<option ${r === x.designation ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td><div class="rowacts">${res ? '' : `<input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button><button onclick="resetStaffPass('${esc(x.id)}')">Reset password</button>`}<button class="danger" onclick="removeStaff('${esc(x.id)}')">Delete account</button></div></td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
   renderUpdates(); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); renderStatDetail();
+  incWatch(); renderIncidents();
   renderAudit();
 }
 
@@ -202,7 +213,7 @@ function start() {
     onSnapshot(collection(db, 'alertAck'), s => { acks = {}; s.docs.forEach(d => acks[d.id] = d.data()); alertReady.ack = true; renderAlerts(); }, e => { console.error(e); alertReady.ack = true; })
   ];
 }
-function stop() { unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
+function stop() { incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
 
 onAuthStateChanged(auth, user => {
   show('loading', false); me = user;
@@ -545,7 +556,7 @@ $('dutyCsv').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'duty-status-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 });
 /* ---------- Administrative audit log ---------- */
-const AUD_CATS = ['Account created', 'Account deleted', 'Password reset', 'Permission change', 'Firm and department', 'Sign-in and sign-out', 'System'];
+const AUD_CATS = ['Account created', 'Account deleted', 'Password reset', 'Permission change', 'Firm and department', 'Security incident', 'Sign-in and sign-out', 'System'];
 function audCat(a) {
   if (a.category && AUD_CATS.includes(a.category)) return a.category;
   const t = String(a.action || '');
@@ -555,6 +566,7 @@ function audCat(a) {
   if (/^Password reset/.test(t)) return 'Password reset';
   if (/^(Permission changed|Staff department changed|Staff resigned|Firm status changed|Department head set|Department (activated|deactivated))/.test(t)) return 'Permission change';
   if (/^(Firm registered|Department created|Department removed)/.test(t)) return 'Firm and department';
+  if (/^Incident (recorded|updated)/.test(t)) return 'Security incident';
   return 'System';
 }
 const audKind = c => ({ 'Account created': 'on', 'Account deleted': 'bad', 'Password reset': 'warn', 'Permission change': 'warn' }[c] || 'none');
@@ -754,6 +766,116 @@ $('updRefresh').addEventListener('click', loadPlanned);
 $('demoLink').addEventListener('click', () => { $('demoLink').href = demoUrl(); });
 $('demoLink').href = new URL('../demo/', location.href).href;
 loadPlanned();
+/* ---------- Security incident reporting ---------- */
+let incUn = {}, incData = {}, incGuardsDone = {}, incOpen = null;
+function incStop() { Object.values(incUn).forEach(u => { try { u(); } catch (e) { } }); incUn = {}; incData = {}; incGuardsDone = {}; incOpen = null; }
+function incWatch() {
+  if (!me) return;
+  Object.keys(incUn).forEach(id => { if (!firms.some(f => f.id === id)) { try { incUn[id](); } catch (e) { } delete incUn[id]; delete incData[id]; delete incGuardsDone[id]; } });
+  firms.forEach(f => {
+    if (incUn[f.id]) return;
+    incData[f.id] = { inc: [], sites: {}, guards: {} };
+    incUn[f.id] = onSnapshot(query(collection(db, 'firms', f.id, 'records'), where('c', 'in', ['incidents', 'sites'])), s => {
+      const d = incData[f.id] || (incData[f.id] = { inc: [], sites: {}, guards: {} }); d.inc = []; d.sites = {};
+      s.docs.forEach(x => { const v = x.data(); let o = null; try { o = JSON.parse(v.j); } catch (e) { } if (!o) return; if (v.c === 'incidents') d.inc.push(Object.assign({}, o, { _doc: x.id })); else d.sites[o.id] = o.name; });
+      renderIncidents();
+    }, e => { console.error(e); msg('Security incidents could not be read for one firm. Publish the latest firestore.rules, then reload.', true); });
+  });
+}
+async function incLoadGuards() {
+  for (const f of firms) {
+    if (incGuardsDone[f.id]) continue; incGuardsDone[f.id] = true;
+    try { const s = await getDocs(query(collection(db, 'firms', f.id, 'records'), where('c', '==', 'guards'))); const g = {}; s.docs.forEach(x => { try { const o = JSON.parse(x.data().j); if (o && o.id) g[o.id] = o.name; } catch (e) { } }); (incData[f.id] || (incData[f.id] = { inc: [], sites: {}, guards: {} })).guards = g; }
+    catch (e) { console.error(e); incGuardsDone[f.id] = false; }
+  }
+  renderIncidents();
+}
+const incSevCls = s => ({ Critical: 'bad', High: 'warn', Medium: 'med', Low: 'on2' }[s] || 'none');
+const incStCls = s => ({ Open: 'bad', 'Under review': 'warn', Closed: 'on2' }[s] || 'none');
+function incAll(firm) {
+  const out = [];
+  firms.forEach(f => {
+    if (firm && f.id !== firm) return; const d = incData[f.id]; if (!d) return;
+    d.inc.forEach(i => out.push(Object.assign({}, i, { firmId: f.id, firmName: f.name, siteName: d.sites[i.siteId] || '—', byName: d.guards[i.guardId] || '' })));
+  });
+  return out;
+}
+function incRows() {
+  const sev = $('incSevF').value, st = $('incStatus').value, from = $('incFrom').value, to = $('incTo').value, q = $('incQ').value.trim().toLowerCase();
+  return incAll($('incFirm').value).filter(i => (!sev || i.severity === sev) && (!st || (i.status || 'Open') === st) && (!from || String(i.date || '') >= from) && (!to || String(i.date || '') <= to) &&
+    (!q || [i.title, i.siteName, i.byName, i.description, i.action, i.firmName, i.severity, i.status].some(v => String(v || '').toLowerCase().includes(q))))
+    .sort((a, b) => (String(b.date || '') + String(b.time || '')).localeCompare(String(a.date || '') + String(a.time || '')));
+}
+function incFillSelects() {
+  const f1 = $('incFirm'), k1 = f1.value, f2 = $('incFFirm'), k2 = f2.value;
+  f1.innerHTML = '<option value="">All firms</option>' + firms.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join(''); if (k1 && firms.some(f => f.id === k1)) f1.value = k1;
+  f2.innerHTML = firms.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('') || '<option value="">Register a firm first</option>'; if (k2 && firms.some(f => f.id === k2)) f2.value = k2;
+  const d = incData[f2.value] || { sites: {}, guards: {} }, s = $('incFSite'), g = $('incFGuard'), ks = s.value, kg = g.value;
+  s.innerHTML = '<option value="">No site</option>' + Object.keys(d.sites).map(id => `<option value="${esc(id)}">${esc(d.sites[id])}</option>`).join(''); if (ks && d.sites[ks]) s.value = ks;
+  g.innerHTML = '<option value="">Not stated</option>' + Object.keys(d.guards).map(id => `<option value="${esc(id)}">${esc(d.guards[id])}</option>`).join(''); if (kg && d.guards[kg]) g.value = kg;
+}
+function renderIncidents() {
+  if (!$('incTable')) return;
+  const ae = document.activeElement; if (!(ae && ae.closest && ae.closest('#incForm'))) incFillSelects();
+  const base = incAll($('incFirm').value), rows = incRows(), st = i => i.status || 'Open';
+  const open = base.filter(i => st(i) === 'Open').length, rev = base.filter(i => st(i) === 'Under review').length, closed = base.filter(i => st(i) === 'Closed').length;
+  const urgent = base.filter(i => st(i) !== 'Closed' && (i.severity === 'Critical' || i.severity === 'High')).length;
+  const allOpen = incAll('').filter(i => st(i) !== 'Closed').length;
+  $('incBadge').textContent = allOpen + ' UNRESOLVED'; $('incBadge').classList.toggle('pending', allOpen > 0);
+  const tab = document.querySelector('.tab[data-tab="incidents"]'); if (tab) tab.textContent = allOpen ? 'Security incidents (' + allOpen + ')' : 'Security incidents';
+  $('incStats').innerHTML = `<div class="stat">Total reported<b>${base.length}</b></div><div class="stat abs">Open<b>${open}</b></div><div class="stat out">Under review<b>${rev}</b></div><div class="stat on">Closed<b>${closed}</b></div><div class="stat abs">Critical / High, not closed<b>${urgent}</b></div>`;
+  const sv = ['Critical', 'High', 'Medium', 'Low'], col = { Critical: '#c9505c', High: '#e0a526', Medium: '#5b8fd1', Low: '#2e9e6b' }, n = s => base.filter(i => i.severity === s).length;
+  $('incSev').innerHTML = base.length ? `<div class="stack">${sv.map(s => n(s) ? `<i style="width:${n(s) / base.length * 100}%;background:${col[s]}" title="${s}: ${n(s)}"></i>` : '').join('')}</div><div class="legend">${sv.map(s => `<span style="--c:${col[s]}">${s} (${n(s)})</span>`).join('')}</div>` : '';
+  if (!firms.length) { $('incTable').innerHTML = '<p>Register a firm first.</p>'; return; }
+  $('incTable').innerHTML = rows.length ? `<div style="overflow-x:auto"><table><tr><th>Date</th><th>Firm</th><th>Incident</th><th>Site</th><th>Reported by</th><th>Severity</th><th>Status</th><th>Action</th></tr>${rows.map(i => `<tr><td>${esc(i.date)} ${esc(i.time || '')}</td><td>${esc(i.firmName)}</td><td>${esc(i.title)}</td><td>${esc(i.siteName)}</td><td>${esc(i.byName || '—')}</td><td><span class="pill ${incSevCls(i.severity)}">${esc(i.severity || '—')}</span></td><td><span class="pill ${incStCls(st(i))}">${esc(st(i))}</span></td><td><button type="button" data-inc="${esc(i.firmId)}|${esc(i._doc)}">View / update</button></td></tr>`).join('')}</table></div>` : '<p>No incidents match. When a firm reports one, or you record one here, it appears in this list.</p>';
+  if (incOpen && !base.some(i => i.firmId === incOpen.f && i._doc === incOpen.d)) { incOpen = null; show('incDetail', false); }
+}
+function incShow(f, d) {
+  const i = incAll('').find(x => x.firmId === f && x._doc === d); if (!i) return;
+  incOpen = { f, d };
+  const sel = (id, list, v) => `<select id="${id}">${list.map(o => `<option${o === v ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
+  $('incDetail').innerHTML = `<div class="portal" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">${esc(i.title)}</h2><button type="button" id="incDClose">Close</button></div>
+    <p><b>${esc(i.firmName)}</b> · ${esc(i.date)} ${esc(i.time || '')} · Site: ${esc(i.siteName)} · Reported by: ${esc(i.byName || '—')}${i.resolvedOn ? ' · Resolved on ' + esc(i.resolvedOn) : ''}</p>
+    <p style="color:#26364b;white-space:pre-wrap"><b>What happened:</b> ${esc(i.description || '—')}</p>
+    <div class="grid"><label>Severity${sel('incDSev', INC_SEV, i.severity)}</label><label>Status${sel('incDStatus', INC_ST, i.status || 'Open')}</label></div>
+    <label>Action taken / resolution<textarea id="incDAction">${esc(i.action || '')}</textarea></label>
+    <div class="actions"><button type="button" class="primary" id="incDSave">Save changes</button></div></div>`;
+  show('incDetail'); $('incDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+const INC_SEV = ['Low', 'Medium', 'High', 'Critical'], INC_ST = ['Open', 'Under review', 'Closed'];
+const incKey = id => encodeURIComponent('incidents') + '__' + encodeURIComponent(id);
+async function incPut(fid, rec, docId) { await setDoc(doc(db, 'firms', fid, 'records', docId), { c: 'incidents', i: String(rec.id), j: JSON.stringify(rec), by: 'Super Admin', at: serverTimestamp() }); }
+async function incSave() {
+  if (!incOpen) return; const i = incAll('').find(x => x.firmId === incOpen.f && x._doc === incOpen.d); if (!i) return;
+  const rec = Object.assign({}, i); ['_doc', 'firmId', 'firmName', 'siteName', 'byName'].forEach(k => delete rec[k]);
+  const was = (i.status || 'Open') + '/' + (i.severity || '-'), sev = $('incDSev').value, stt = $('incDStatus').value;
+  rec.severity = sev; rec.status = stt; rec.action = $('incDAction').value.trim(); rec.updated = new Date().toISOString(); rec.updatedBy = 'Super Admin';
+  if (stt === 'Closed') rec.resolvedOn = rec.resolvedOn || todayStr(); else delete rec.resolvedOn;
+  try { await incPut(incOpen.f, rec, incOpen.d); await log('Incident updated', i.title + ' - ' + i.firmName + ': ' + was + ' -> ' + stt + '/' + sev); msg('Incident updated.'); show('incDetail', false); incOpen = null; renderIncidents(); } catch (e) { fail(e); }
+}
+$('incTable').addEventListener('click', e => { const b = e.target.closest('[data-inc]'); if (!b) return; const p = b.dataset.inc.split('|'); incShow(p[0], p.slice(1).join('|')); });
+$('incDetail').addEventListener('click', e => { if (e.target.id === 'incDClose') { incOpen = null; show('incDetail', false); } else if (e.target.id === 'incDSave') incSave(); });
+['incFirm', 'incSevF', 'incStatus', 'incFrom', 'incTo'].forEach(id => $(id).addEventListener('change', renderIncidents)); $('incQ').addEventListener('input', renderIncidents);
+$('incClear').addEventListener('click', () => { ['incSevF', 'incStatus', 'incFrom', 'incTo', 'incQ'].forEach(id => $(id).value = ''); renderIncidents(); });
+$('incNew').addEventListener('click', () => { const f = $('incForm'); incFillSelects(); f.elements.date.value = todayStr(); f.elements.time.value = new Date().toTimeString().slice(0, 5); show('incForm', f.classList.contains('hidden')); incLoadGuards(); });
+$('incFCancel').addEventListener('click', () => show('incForm', false));
+$('incFFirm').addEventListener('change', incFillSelects);
+$('incForm').addEventListener('submit', async e => {
+  e.preventDefault(); const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), fid = g('firm'), fm = firms.find(x => x.id === fid);
+  if (!fm) return msg('Choose the firm.', true);
+  if (Object.keys((incData[fid] || { sites: {} }).sites).length && !g('siteId')) return msg('Choose the site where it happened.', true);
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const rec = { id, title: g('title'), date: g('date'), time: g('time'), siteId: g('siteId'), guardId: g('guardId'), severity: g('severity'), status: g('status'), description: g('description'), action: g('action'), created: new Date().toISOString(), by: 'Super Admin' };
+  if (rec.status === 'Closed') rec.resolvedOn = todayStr();
+  try { await incPut(fid, rec, incKey(id)); await log('Incident recorded', rec.title + ' - ' + fm.name + ' (' + rec.severity + ')'); e.target.reset(); show('incForm', false); msg('Incident recorded.'); } catch (err) { fail(err); }
+});
+$('incCsv').addEventListener('click', () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"', rows = incRows();
+  if (!rows.length) return msg('Nothing to export.', true);
+  const lines = [['Firm', 'Date', 'Time', 'Incident', 'Site', 'Reported by', 'Severity', 'Status', 'What happened', 'Action taken / resolution', 'Resolved on'].map(q).join(',')].concat(rows.map(i => [i.firmName, i.date, i.time, i.title, i.siteName, i.byName, i.severity, i.status || 'Open', i.description, i.action, i.resolvedOn].map(q).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'security-incidents-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+document.querySelector('.tab[data-tab="incidents"]').addEventListener('click', () => { incLoadGuards(); renderIncidents(); });
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
 </script><script>
 /* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
