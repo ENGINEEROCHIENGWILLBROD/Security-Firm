@@ -1402,7 +1402,7 @@ document.addEventListener('click', e => {
 /* ---------- Employee Personal Details Form: filled when deploying, printed from Details, editable with Update ---------- */
 const PD_KIDS = [1, 2, 3, 4, 5, 6, 7].map(i => ['child' + i, 'Name of child ' + i]);
 const PD_SECS = [
-  ['Personal details', [['sur', 'Surname'], ['fore', 'Forename(s)'], ['sex', 'Male/Female', 'sel', ['Male', 'Female']], ['marital', 'Relationship status', 'sel', ['Single', 'Married', 'Divorced']], ['dob', 'Date of Birth', 'date'], ['home', 'Home Address'], ['postal', 'Postal Address'], ['postcode', 'Postcode'], ['mobile', 'Mobile Number']]],
+  ['Personal details', [['sur', 'Surname'], ['fore', 'Forename(s)'], ['idNumber', 'ID Number'], ['sex', 'Male/Female', 'sel', ['Male', 'Female']], ['marital', 'Relationship status', 'sel', ['Single', 'Married', 'Divorced']], ['dob', 'Date of Birth', 'date'], ['home', 'Home Address'], ['postal', 'Postal Address'], ['postcode', 'Postcode'], ['mobile', 'Mobile Number']]],
   ['Emergency Contact Details', [['ecName', 'Name'], ['ecRel', 'Relationship to employee'], ['ecMobile', 'Mobile no'], ['ecHome', 'Home Address']]],
   ['Next of Kin', [['nkName', 'Name'], ['nkRel', 'Relationship'], ['nkMobile', 'Mobile no'], ['nkHome', 'Home address']]],
   ['Medical', [['medical', 'Any medical conditions we should know about in the case of an emergency?', 'sel', ['No', 'Yes']], ['medDetails', 'If yes, write details']]],
@@ -1424,7 +1424,7 @@ function pdPdf(g) {
   doc.rule(); doc.text('EMPLOYEE PERSONAL DETAILS FORM', { size: 13, bold: true, gap: 3 });
   doc.text('Please ensure all information is completed in full. (To be returned to the Administration Officer once completed)', { size: 9, gap: 3 });
   doc.text('Security Officer No: ' + (g.idno || '-') + '     Name: ' + (g.name || '-'), { size: 9, bold: true, gap: 6 });
-  tb('Personal details', [['Surname', v('sur')], ['Forename(s)', v('fore')], ['Male/Female', v('sex')], ['Relationship status (single, Married, Divorced)', v('marital')], ['Date of Birth', d('dob')], ['Home Address', v('home')], ['Postal Address / postcode', (pd.postal || '-') + (pd.postcode ? '   postcode: ' + pd.postcode : '')], ['Mobile Number', v('mobile')]]);
+  tb('Personal details', [['Surname', v('sur')], ['Forename(s)', v('fore')], ['ID Number', v('idNumber')], ['Male/Female', v('sex')], ['Relationship status (single, Married, Divorced)', v('marital')], ['Date of Birth', d('dob')], ['Home Address', v('home')], ['Postal Address / postcode', (pd.postal || '-') + (pd.postcode ? '   postcode: ' + pd.postcode : '')], ['Mobile Number', v('mobile')]]);
   tb('Emergency Contact Details', [['Name', v('ecName')], ['Relationship to employee', v('ecRel')], ['Mobile no', v('ecMobile')], ['Home Address', v('ecHome')]]);
   tb('Next of Kin', [['Name', v('nkName')], ['Relationship', v('nkRel')], ['Mobile no', v('nkMobile')], ['Home address', v('nkHome')]]);
   doc.text('Are there any medical conditions we should know about in the case of an emergency? Yes/No* (Delete as appropriate). If yes write details.', { size: 9, gap: 2 });
@@ -1929,7 +1929,7 @@ function calDraw(box, y, m) {
     const s = isoD(y, m, d), off = (min && s < min) || (max && s > max);
     cells += `<button type="button" class="cal-day${s === val ? ' sel' : ''}${s === t ? ' today' : ''}" data-cal="pick" data-d="${s}"${off ? ' disabled' : ''} aria-label="${esc(longD(s))}"${s === val ? ' aria-pressed="true"' : ''}>${d}</button>`;
   }
-  let y0 = Math.min(cy - 3, y), y1 = Math.max(cy + 12, y), ys = ''; for (let i = y0; i <= y1; i++) ys += `<option${i === y ? ' selected' : ''}>${i}</option>`;
+  let y0 = Math.min(1900, y), y1 = Math.max(cy + 12, y), ys = ''; for (let i = y0; i <= y1; i++) ys += `<option${i === y ? ' selected' : ''}>${i}</option>`;
   pop.innerHTML = `<div class="cal-head"><button type="button" class="cal-nav" data-cal="prev" aria-label="Previous month">‹</button>` +
     `<span class="selbox"><select data-cal="mon" aria-label="Month">${MONTHS.map((n, i) => `<option value="${i}"${i === m ? ' selected' : ''}>${n}</option>`).join('')}</select></span>` +
     `<span class="selbox"><select data-cal="yr" aria-label="Year">${ys}</select></span><button type="button" class="cal-nav" data-cal="next" aria-label="Next month">›</button></div>` +
