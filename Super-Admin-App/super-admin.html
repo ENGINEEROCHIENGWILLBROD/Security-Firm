@@ -306,6 +306,7 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 /* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
 const APP_VERSION = 'dev';
 (function appUpdater() {
+  return; /* Super Admin does not show the app-update banner */
   if (APP_VERSION === 'dev' || !/^https?:$/.test(location.protocol)) return;
   let shown = false, busy = false;
   const bar = document.createElement('div'); bar.id = 'updBar'; bar.hidden = true; bar.setAttribute('role', 'status');
