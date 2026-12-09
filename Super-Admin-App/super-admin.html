@@ -30,7 +30,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
 @keyframes updb{0%,80%,100%{transform:scale(.4);opacity:.4}40%{transform:scale(1);opacity:1}}
 @media(max-width:600px){header{padding:15px}td,th{font-size:12px;padding:7px}}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:14px 0}
-.stat.on b{color:#17613e}.stat.out b{color:#b27a0c}.stat.none b{color:#657386}
+button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%}button.stat:hover{background:#eaf0f7}button.stat.sel{outline:2px solid #1d4f91}.stat.on b{color:#17613e}.stat.out b{color:#b27a0c}.stat.none b{color:#657386}
 .pill{display:inline-block;font-size:11px;font-weight:bold;padding:4px 9px;border-radius:12px;white-space:nowrap}.pill.on{background:#e6f3ec;color:#17613e}.pill.out{background:#fff1d6;color:#8a5b00}.pill.none{background:#e9edf2;color:#4c5b6e}
 .pill.on:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e9e6b;margin-right:6px;animation:pulse 1.6s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
@@ -45,7 +45,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
 <section id="login" class="panel hidden"><h2>Super Admin sign in</h2><form id="loginForm"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">Sign in</button></form><p>Only the Super Admin account created in the Firebase console can use this app.</p></section>
 <div id="workspace" class="hidden">
 <section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms and departments, see the project demo, and publish updates to the departments you choose. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
-<div class="grid"><div class="stat">Registered firms<b id="firmCount">0</b></div><div class="stat">Departments<b id="deptCount">0</b></div><div class="stat">Management staff<b id="staffCount">0</b></div><div class="stat">Live updates<b id="liveCount">0</b></div><div class="stat">Active now<b id="onlineCount">0</b></div></div></section>
+<div class="grid"><button type="button" class="stat" data-stat="firms">Registered firms<b id="firmCount">0</b></button><button type="button" class="stat" data-stat="depts">Departments<b id="deptCount">0</b></button><button type="button" class="stat" data-stat="staff">Management staff<b id="staffCount">0</b></button><button type="button" class="stat" data-stat="live">Live updates<b id="liveCount">0</b></button><button type="button" class="stat" data-stat="active">Active now<b id="onlineCount">0</b></button></div><div id="statDetail" class="hidden" style="margin-top:14px"></div></section>
 <nav class="panel"><button class="tab active" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Activity log</button></nav>
 <section id="firms" class="panel tabpage"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div></section>
 <section id="departments" class="panel tabpage hidden"><h2>Create department</h2><form id="deptForm" class="grid"><label>Department name<input name="name" required></label><label>Security firm<select name="firm" id="firmSelect" required></select></label><label>Target employees (optional)<input name="target" type="number" min="1" max="9999" inputmode="numeric"></label><div class="actions"><button class="primary">Add department</button></div></form><h2 style="margin-top:22px">Departments</h2><div id="deptTable"></div></section>
@@ -111,9 +111,32 @@ function render() {
   if (dkeep && fd.some(d => d.id === dkeep)) dsel.value = dkeep;
   const rows = staff.filter(x => !flt.value || x.firmId === flt.value);
   $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${esc(x.designation)}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td>${res ? '' : `<div class="rowacts"><input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button></div>`}</td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
-  renderUpdates(); renderRuns();
+  renderUpdates(); renderRuns(); renderStatDetail();
   $('auditTable').innerHTML = audit.length ? `<table><tr><th>Time</th><th>Action</th><th>Details</th><th>By</th></tr>${audit.map(a => `<tr><td>${esc(fmtTime(a.time))}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td><td>${esc(a.by)}</td></tr>`).join('')}</table>` : '<p>No activity recorded.</p>';
 }
+
+
+/* ---------- Top cards: press one to see what is inside ---------- */
+let statOpen = '';
+function renderStatDetail() {
+  const box = $('statDetail'); if (!box) return;
+  document.querySelectorAll('button.stat').forEach(x => x.classList.toggle('sel', x.dataset.stat === statOpen));
+  if (!statOpen) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const T = (title, head, rows) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">${title} (${rows.length})</h3><button type="button" data-stat="close">Close</button></div>` + (rows.length ? `<div style="overflow-x:auto"><table><tr>${head.map(x => '<th>' + x + '</th>').join('')}</tr>${rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('')}</table></div>` : '<div class="note">Nothing to show yet.</div>');
+  const act = staff.filter(x => x.status !== 'Resigned'), dn = id => (depts.find(d => d.id === id) || {}).name || 'Unassigned';
+  const stf = x => [esc(fullName(x)), esc(x.designation), esc(firmName(x.firmId)), esc(dn(x.deptId))];
+  box.innerHTML = '<div class="panel">' + (statOpen === 'firms' ? T('Registered firms', ['Firm', 'Reference', 'Email', 'Status'], firms.map(f => [esc(f.name), esc(f.ref), esc(f.email), esc(f.status)]))
+    : statOpen === 'depts' ? T('Departments', ['Department', 'Firm', 'Head', 'Status'], depts.map(d => { const h = staff.find(s => s.id === d.headId); return [esc(d.name), esc(firmName(d.firmId)), h ? esc(fullName(h)) : 'Vacant', d.active === false ? 'Inactive' : 'Active']; }))
+    : statOpen === 'staff' ? T('Management staff', ['Name', 'Designation', 'Firm', 'Department'], act.map(stf))
+    : statOpen === 'live' ? T('Live updates', ['Update', 'Published to'], Object.keys(releases).filter(k => releases[k].status === 'Live').map(k => [esc(releases[k].title || k), esc(deptLabel(releases[k].depts))]))
+    : T('Active now', ['Name', 'Designation', 'Firm', 'Department'], act.filter(x => pState(x) === 'on').map(stf))) + '</div>';
+  box.classList.remove('hidden');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-stat]'); if (!b) return;
+  const k = b.dataset.stat; statOpen = (k === 'close' || k === statOpen) ? '' : k; renderStatDetail();
+  if (statOpen) $('statDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
 
 function start() {
   const onErr = e => { fail(e); if (e && e.code === 'permission-denied') { stop(); signOut(auth); } };
@@ -306,7 +329,6 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 /* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
 const APP_VERSION = 'dev';
 (function appUpdater() {
-  return; /* Super Admin does not show the app-update banner */
   if (APP_VERSION === 'dev' || !/^https?:$/.test(location.protocol)) return;
   let shown = false, busy = false;
   const bar = document.createElement('div'); bar.id = 'updBar'; bar.hidden = true; bar.setAttribute('role', 'status');
