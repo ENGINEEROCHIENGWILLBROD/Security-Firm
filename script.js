@@ -4288,6 +4288,7 @@ document.addEventListener('click', e => {
 
 /* ---------- Main Admin: view-only access to every department ---------- */
 const MAIN_ADMIN = 'Main Admin';
+const isViewer = () => !!(user && user.viewer);
 const MA_BLOCK = /^(add|cadd|del|cdel|cedit|edit|wipe|regsave|regall|backup|final|send|cfile|cnadd|cnrm|crenew|file|save|fill|gen|delcase|delfile|editcase|newcase|upload|areadel|indicate|confirm|do|transfer|addstock|issue|retall|return)$/;
 const maBlocked = el => Array.prototype.some.call(el.attributes, a => /^data-.*act$/.test(a.name) && MA_BLOCK.test(a.value));
 function maPick() {
