@@ -2466,6 +2466,9 @@ const IMPALL_ALIAS = {
   'Job no': ['M/No', 'Mno', 'Staff no', 'Staff number'], 'Good conduct': ['Conduct', 'Good conduct status', 'Certificate of good conduct'], 'Area': ['Area covered', 'Region', 'Zone']
 };
 const IMPALL_COLS = ['Category', 'Full name', 'Security Officer number', 'Job no', 'Phone', 'Designation', 'Age', 'Date employed', 'Contract start date', 'Contract end date', 'NSSF no', 'SHIF no', 'KRA PIN', 'Good conduct', 'Area', 'Shift', 'Client', 'Site'];
+/* Details the Excel does not have are saved as a dash, to be filled in later when updating the profile */
+const impDash = (r, keys) => keys.forEach(k => { if (!r[k]) r[k] = '-'; });
+const IMPALL_DASH = ['phone', 'jobNo', 'age', 'nssf', 'shif', 'kra', 'conduct'];
 const impFill = (r, o) => Object.entries(o).forEach(([k, v]) => { if (v && (!r[k] || r[k] === '-')) r[k] = v; });
 /* Find a person who is already on any list, so nobody is added twice: by ID number, then job number, then (when it is unique) the full name */
 function impPerson(idno, jobNo, name) {
@@ -2539,20 +2542,21 @@ function impAllRun(sheets) {
         }
         if (cat === 'officer') return skipped.push(at + ': ' + name + ' is already on the ' + impCatLbl(here) + ' list, kept there');
         let rec = found.rec;
-        if (found.kind === 'guard') rec = impMoveGuard(rec, cat, f);
+        if (found.kind === 'guard') { rec = impMoveGuard(rec, cat, f); }
         else if (rec.email || rec.pass) return skipped.push(at + ': ' + name + ' has a login account, not moved');
         else { if (cat === 'supervisor') { delete rec.cat; rec.designation = 'Area Supervisor'; } else { rec.cat = cat; rec.designation = CAT_META[cat].desig; } }
         impFill(rec, { phone: f.phone, age: f.age, nssf: f.nssf, shif: f.shif, kra: f.kra, conduct: f.conduct, jobNo, mno: jobNo, startDate: f.enlisted, cStart: f.cStart, cEnd: f.cEnd, shift, areaId: ar ? ar.id : '' });
+        if (found.kind === 'guard') { impDash(rec, IMPALL_DASH); rec.mno = rec.mno || '-'; }
         impLeaveRow(g, 'Management', rec); placed[id] = cat; tl.moved++; tl.movedFrom[here] = (tl.movedFrom[here] || 0) + 1; return;
       }
       if (cat === 'officer') {
-        const guard = impStamp({ name, idno: idno || '-', status: 'Active', gtype: 'Regular' }); db.guards.push(guard); impFill(guard, f); if (!f.jobNo) delete guard.jobNo;
+        const guard = impStamp({ name, idno: idno || '-', status: 'Active', gtype: 'Regular' }); db.guards.push(guard); impFill(guard, f); impDash(guard, IMPALL_DASH.concat('designation'));
         if (g('Client') || g('Site')) { const why = IMP.deployment.row(n => n === 'Security Officer number' ? guard.idno : g(n), {}); if (why && why !== 'Already deployed') skipped.push(at + ': ' + name + ' added, but not deployed (' + why + ')'); }
         impLeaveRow(g, 'Guard', guard); placed[guard.id] = cat; tl.added++; return;
       }
       const rec = impStamp({ name, idno: idno || '-', mno: jobNo, jobNo, phone: f.phone, designation: cat === 'supervisor' ? 'Area Supervisor' : CAT_META[cat].desig, empStatus: 'Active', nssf: f.nssf, shif: f.shif, kra: f.kra, cStart: f.cStart, cEnd: f.cEnd, age: f.age, conduct: f.conduct,
         email: '', pass: '', deptId: '', startDate: f.enlisted || f.cStart || today(), areaId: ar ? ar.id : '', shift, status: 'Active', mustChange: false });
-      if (cat !== 'supervisor') rec.cat = cat; db.staff.push(rec); impLeaveRow(g, 'Management', rec); placed[rec.id] = cat; tl.added++;
+      impDash(rec, IMPALL_DASH); rec.mno = rec.mno || '-'; if (cat !== 'supervisor') rec.cat = cat; db.staff.push(rec); impLeaveRow(g, 'Management', rec); placed[rec.id] = cat; tl.added++;
     });
   });
   return { tally, skipped };
