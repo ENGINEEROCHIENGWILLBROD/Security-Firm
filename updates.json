@@ -78,5 +78,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "staff-categories",
+    "title": "Administration: IN CHARGE, CREW, PERMANENT, CONTROL ROOM and DRIVERS added to the side menu",
+    "notes": "Adds five staff lists below Supervisors in the Administration side menu. Each list records name, ID no, job no, phone, date employed, status and notes (Drivers also has the driving licence no), with search, add, edit, delete and Export CSV.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
