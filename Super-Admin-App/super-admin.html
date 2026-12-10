@@ -21,7 +21,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;bor
 .badge.suspended{background:#fbe5e7;color:#a51f2d}.badge.pending{background:#fff6df;color:#614b13}
 nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
 #demoBox iframe{width:100%;height:72vh;border:1px solid var(--line);border-radius:7px;background:#fff;margin-top:12px}#message{margin:10px 0;color:#17613e;font-weight:bold}#message.err{color:#a51f2d}.portal{border:1px solid var(--line);padding:14px;border-radius:7px}
-#updBar{position:fixed;left:0;right:0;bottom:48px;z-index:200;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#fff6df;border-top:2px solid var(--red);color:#26364b;font-weight:bold}
+#updBar{position:fixed;left:0;right:0;bottom:0;z-index:200;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#fff6df;border-top:2px solid var(--red);color:#26364b;font-weight:bold}
 #updBar[hidden],#updScreen[hidden]{display:none}#updBar span{flex:1 1 320px}
 #updScreen{position:fixed;inset:0;z-index:300;background:#edf1f5f2;display:grid;place-items:center;color:#26364b}
 .upd-box{text-align:center;padding:20px}.upd-count{font-size:30px;font-weight:bold;margin-bottom:8px}.upd-box strong{font-size:26px;letter-spacing:.5px;text-transform:uppercase;color:var(--red)}
@@ -43,17 +43,14 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 .stat.abs b{color:#a51f2d}.att-sel{cursor:pointer}.att-sel:hover{background:#f3f7fb}tr.att-on td{background:#eaf0f7}
 .pill.med{background:#e3edf9;color:#1d4f91}.pill.on2{background:#e6f3ec;color:#17613e}
 textarea{padding:10px;border:1px solid #c6d0dc;border-radius:5px;width:100%;font:inherit;min-height:80px;resize:vertical}
-body{padding-bottom:60px}
-#sBar{position:fixed;left:0;right:0;bottom:0;z-index:250;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 18px;background:#14233b;color:#fff;font-size:12px;border-top:2px solid #2a3b57}
-#sBar .sName{letter-spacing:.08em;color:#9fb0c8}
-.sTrack{flex:1 1 220px;max-width:420px;height:12px;border-radius:7px;background:#2a3b57;overflow:hidden;position:relative}
-.sTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#14233b calc(25% - 2px) 25%);pointer-events:none}
-.sFill{position:relative;height:100%;width:0;border-radius:7px 0 0 7px;transition:width .8s,background .8s;overflow:hidden}
-.sFill:before{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sRun 1.4s linear infinite}
+.sTop{display:flex;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}
+.sLevel{min-width:110px;font-size:18px}
+.sTrack{flex:1 1 220px;height:14px;border-radius:8px;background:#e1e7ef;overflow:hidden;position:relative}
+.sTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#fff calc(25% - 2px) 25%);pointer-events:none}
+.sFill{position:relative;height:100%;width:0;border-radius:8px 0 0 8px;transition:width .8s,background .8s;overflow:hidden}
+.sFill:before{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:sRun 1.4s linear infinite}
 @keyframes sRun{from{left:-40%}to{left:100%}}
 @media(prefers-reduced-motion:reduce){.sFill:before{animation:none}}
-#sBar .sLevel{min-width:86px;font-size:13px}
-#sBar .sInfo{color:#c9d3e2;flex:1 1 300px}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -73,6 +70,14 @@ body{padding-bottom:60px}
 <section id="departments" class="panel tabpage hidden"><h2>Create department</h2><form id="deptForm" class="grid"><label>Department name<input name="name" required></label><label>Security firm<select name="firm" id="firmSelect" required></select></label><label>Target employees (optional)<input name="target" type="number" min="1" max="9999" inputmode="numeric"></label><div class="actions"><button class="primary">Add department</button></div></form><h2 style="margin-top:22px">Departments</h2><div id="deptTable"></div></section>
 <section id="management" class="panel tabpage hidden"><h2>Register management</h2><p>Create a management account for a firm. The person signs in with the email and temporary password, then creates their own password. Give them these details yourself.</p><div id="staffNotice"></div><form id="staffForm" class="grid"><label>Security firm<select name="firm" id="staffFirm" required></select></label><label>Title<select name="salutation" required><option value="">Select…</option><option>Mr</option><option>Mrs</option><option>Miss</option><option>Ms</option><option>Mx</option><option>Dr</option><option>Prof</option><option>Eng.</option><option>Hon.</option><option>Rev.</option><option>Pastor</option><option>Sheikh</option><option>Capt.</option><option>Maj.</option><option>Col.</option><option>Lt.</option><option>Gen.</option><option>Amb.</option><option>Adv.</option><option>Sir</option><option>Madam</option></select></label><label>Full name<input name="name" required autocomplete="off"></label><label>ID No<input name="idno" required autocomplete="off"></label><label>M/No<input name="mno" required autocomplete="off"></label><label>Phone<input name="phone" type="tel" required></label><label>Designation<select name="designation" required><option value="">Select…</option><option>Administration</option><option>Area Supervisor</option><option>Field officer</option><option>Operation manager</option><option>Store officer</option><option>Accounts and Finance</option><option>HR Manager</option><option>Control Room</option><option>Training Manager</option><option>Main Admin</option></select></label><label>Department<select name="deptId" id="staffDept"></select></label><label>Start date<input name="startDate" type="date" required></label><label>Email (their login)<input name="email" type="email" required autocomplete="off"></label><label>Temporary password<input name="pass" id="staffPass" required minlength="8" autocomplete="off"></label><div class="actions"><button class="primary" id="staffBtn">Create account</button></div></form><h2 style="margin-top:22px">Management staff</h2><label>Show firm<select id="staffFilter"></select></label><div id="staffTable"></div></section>
 <section id="runs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Runs — live system monitor</h2><p>Who is in the system right now. A person shows <b>Active</b> from the moment they sign in or open the system, and <b>Inactive</b> when they sign out or close it. A department is Active while at least one of its people is Active.</p></div><span class="badge">LIVE</span></div>
+<div class="portal" id="strPanel" style="margin:10px 0 18px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:0">System strength</h2><p style="margin:4px 0 0">Live strength of the internet, the database, the Super Admin server and the management system. It is checked every 5 seconds while this window is open.</p></div><label style="margin:0;display:flex;flex-direction:row;align-items:center;gap:8px">Graph<select id="sRange" style="width:auto"><option value="900000">Last 15 minutes</option><option value="3600000" selected>Last hour</option><option value="7200000">Last 2 hours</option></select></label></div>
+<div class="sTop"><strong id="sLevel" class="sLevel">CHECKING…</strong><div class="sTrack" aria-hidden="true"><div class="sFill" id="sFill"></div></div></div>
+<p id="sInfo" style="margin:6px 0 10px">Connecting to the management system…</p>
+<div class="grid" id="sStats"></div>
+<h3 style="margin:16px 0 6px">Response time and strength</h3><div class="chart-wrap" id="sGraph"></div>
+<div class="legend"><span style="--c:#2fbf84">Strong</span><span style="--c:#4aa3ff">Good</span><span style="--c:#f0a030">Weak</span><span style="--c:#e5484d">Very weak</span><span style="--c:#1d4f91">Response time</span></div>
+<h3 style="margin:16px 0 6px">Parts of the system</h3><div id="sComps"></div>
+<h3 style="margin:16px 0 6px">Strength issues</h3><div id="sIssues"></div></div>
 <label style="max-width:320px">Show firm<select id="runsFirm"></select></label>
 <div class="grid" id="runsStats"></div>
 <div class="grid2"><div class="portal"><h2>Departments right now</h2><div id="runsDonut"></div></div><div class="portal"><h2>Sign-ins by hour (today)</h2><div id="runsHours" class="chart-wrap"></div></div></div>
@@ -122,7 +127,6 @@ body{padding-bottom:60px}
 <div class="actions"><button type="button" id="audClear">Clear filters</button><button type="button" id="audCsv">Export CSV</button></div>
 <div id="auditTable" style="margin-top:10px"></div></section>
 </div><div id="message" role="status"></div></main>
-<div id="sBar" role="status" aria-live="polite"><strong class="sName">SYSTEM STRENGTH</strong><div class="sTrack" aria-hidden="true"><div class="sFill" id="sFill"></div></div><strong id="sLevel" class="sLevel">CHECKING…</strong><span id="sInfo" class="sInfo">Connecting to the management system…</span></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, deleteUser, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -888,9 +892,13 @@ $('incCsv').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'security-incidents-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 });
 document.querySelector('.tab[data-tab="incidents"]').addEventListener('click', () => { incLoadGuards(); renderIncidents(); });
-/* ---------- System strength bar (runs all the time, signed in or not) ---------- */
-const SS = { hist: [], last: null, busy: false };
-const SS_LV = [{ n: 'VERY WEAK', c: '#e5484d', w: 25 }, { n: 'WEAK', c: '#f0a030', w: 50 }, { n: 'GOOD', c: '#4aa3ff', w: 75 }, { n: 'STRONG', c: '#2fbf84', w: 100 }];
+/* ---------- System strength (inside Runs): live bar, graph and issues. It keeps measuring while the app is open ---------- */
+const SS_KEY = 'sa_strength_v1', SS_KEEP = 2 * 3600000, SS_STEP = 5000;
+const SS = { samples: [], issues: [], open: null, hist: [], last: null, busy: false };
+const SS_LV = [{ n: 'VERY WEAK', c: '#e5484d', t: '#b3262f', w: 25 }, { n: 'WEAK', c: '#f0a030', t: '#8a5400', w: 50 }, { n: 'GOOD', c: '#4aa3ff', t: '#1d5fb0', w: 75 }, { n: 'STRONG', c: '#2fbf84', t: '#17714a', w: 100 }];
+try { const j = JSON.parse(localStorage.getItem(SS_KEY) || 'null'); if (j) { SS.samples = Array.isArray(j.samples) ? j.samples : []; SS.issues = Array.isArray(j.issues) ? j.issues : []; } } catch (e) { }
+(function () { const cut = Date.now() - SS_KEEP; SS.samples = SS.samples.filter(x => x.t >= cut); const last = SS.samples.length ? SS.samples[SS.samples.length - 1].t : Date.now(); SS.issues.forEach(i => { if (!i.to) i.to = last; }); })();
+function ssSave() { try { localStorage.setItem(SS_KEY, JSON.stringify({ samples: SS.samples.slice(-1500), issues: SS.issues.slice(0, 40) })); } catch (e) { } }
 const ssTmo = (fn, ms) => timed(() => Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]));
 async function ssProbe() {
   if (SS.busy) return; SS.busy = true;
@@ -903,22 +911,60 @@ async function ssProbe() {
         ssTmo(async () => { const r = await fetch('../version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); }, 8000)
       ]);
     }
-    let lv = 0;
-    if (net && database.ok) { const ms = Math.max(database.ms, server.ok ? server.ms : 0); lv = ms < 600 ? 3 : ms < 1500 ? 2 : ms < 3500 ? 1 : 0; if (!server.ok || !mgmt.ok) lv = Math.min(lv, 1); }
+    let lv = 0, ms = 0;
+    if (net && database.ok) { ms = Math.max(database.ms, server.ok ? server.ms : 0); lv = ms < 600 ? 3 : ms < 1500 ? 2 : ms < 3500 ? 1 : 0; if (!server.ok || !mgmt.ok) lv = Math.min(lv, 1); }
     SS.hist.push(lv); SS.hist = SS.hist.slice(-3);
-    SS.last = { t: Date.now(), net, server, database, mgmt, lv: lv === 0 ? 0 : Math.round(SS.hist.reduce((a, b) => a + b, 0) / SS.hist.length) };
+    const fin = lv === 0 ? 0 : Math.round(SS.hist.reduce((a, b) => a + b, 0) / SS.hist.length), now = Date.now();
+    SS.last = { t: now, net, server, database, mgmt, lv: fin };
+    SS.samples.push({ t: now, lv: fin, net: net ? 1 : 0, db: database.ok ? database.ms : -1, sv: server.ok ? server.ms : -1, mg: mgmt.ok ? mgmt.ms : -1 });
+    SS.samples = SS.samples.filter(x => x.t >= now - SS_KEEP);
+    const cause = !net ? 'Internet offline' : !database.ok ? 'Database unreachable' : !server.ok ? 'Super Admin server unreachable' : !mgmt.ok ? 'Management system off' : 'Slow response (' + ms + ' ms)';
+    if (fin <= 1) {
+      if (!SS.open) { SS.open = { from: now, to: 0, low: fin, cause }; SS.issues.unshift(SS.open); }
+      else { SS.open.low = Math.min(SS.open.low, fin); if (fin <= SS.open.low) SS.open.cause = cause; }
+    } else if (SS.open) { SS.open.to = now; SS.open = null; }
+    ssSave();
   } catch (e) { console.error(e); } finally { SS.busy = false; }
-  ssRender();
+  ssRender(); ssDraw();
 }
 function ssRender() {
-  const r = SS.last; if (!r) return; const L = SS_LV[r.lv], f = $('sFill');
-  f.style.width = L.w + '%'; f.style.background = L.c; $('sLevel').textContent = L.n; $('sLevel').style.color = L.c;
+  const r = SS.last; if (!r || !$('sFill')) return; const L = SS_LV[r.lv], f = $('sFill');
+  f.style.width = L.w + '%'; f.style.background = L.c; $('sLevel').textContent = L.n; $('sLevel').style.color = L.t;
   const act = me ? staff.filter(x => x.status !== 'Resigned' && pState(x) === 'on').length : null, ago = Math.max(0, Math.round((Date.now() - r.t) / 1000));
-  $('sInfo').textContent = !r.net ? 'No internet connection · management system unreachable' :
-    'Database ' + (r.database.ok ? r.database.ms + ' ms' : 'OFF') + ' · Server ' + (r.server.ok ? r.server.ms + ' ms' : 'OFF') + ' · Management system ' + (r.mgmt.ok ? 'ONLINE' : 'OFF') + (act === null ? '' : ' · Active now: ' + act) + ' · checked ' + ago + 's ago';
+  $('sInfo').textContent = !r.net ? 'No internet connection. The management system cannot be reached.' :
+    'Management system ' + (r.mgmt.ok ? 'ONLINE' : 'OFF') + (act === null ? '' : ' · Active now: ' + act) + ' · checked ' + ago + 's ago';
 }
-setInterval(ssProbe, 5000); setTimeout(ssProbe, 800); setInterval(ssRender, 1000);
+const ssDur = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm'; };
+function ssDraw() {
+  if (!$('sGraph') || $('runs').classList.contains('hidden')) return;
+  const range = Number($('sRange').value) || 3600000, now = Date.now(), t0 = now - range, S = SS.samples.filter(x => x.t >= t0);
+  const ok = S.filter(x => x.db >= 0), resp = x => Math.max(x.db, x.sv), rs = ok.map(resp);
+  const avg = rs.length ? Math.round(rs.reduce((a, b) => a + b, 0) / rs.length) : null, slow = rs.length ? Math.max(...rs) : null;
+  const good = S.length ? Math.round(100 * S.filter(x => x.lv >= 2).length / S.length) : null;
+  const iss = SS.issues.filter(i => (i.to || now) >= t0);
+  const cur = SS.last ? SS_LV[SS.last.lv] : null;
+  $('sStats').innerHTML = `<div class="stat">Strength now<b style="font-size:20px;color:${cur ? cur.t : '#657386'}">${cur ? cur.n : '—'}</b></div><div class="stat">Good or strong<b>${good === null ? '—' : good + '%'}</b>of the time</div><div class="stat">Average response<b>${avg === null ? '—' : avg + ' ms'}</b></div><div class="stat">Slowest response<b>${slow === null ? '—' : slow + ' ms'}</b></div><div class="stat${iss.length ? ' abs' : ''}">Strength issues<b>${iss.length}</b>in this period</div><div class="stat">Measured for<b style="font-size:20px">${S.length ? ssDur(S[S.length - 1].t - S[0].t) : '—'}</b>${S.length} checks</div>`;
+  const W = 800, X0 = 52, X1 = 790, Y0 = 14, Y1 = 170, yMax = Math.min(8000, Math.max(4000, Math.ceil(Math.max(0, ...rs) / 1000) * 1000)), X = t => X0 + (t - t0) / range * (X1 - X0), Y = v => Y1 - Math.min(v, yMax) / yMax * (Y1 - Y0);
+  let g = `<svg viewBox="0 0 ${W} 232" width="100%" role="img" aria-label="System response time and strength over time" style="min-width:560px">`;
+  [[600, 'Strong'], [1500, 'Good'], [3500, 'Weak']].forEach(([v, n]) => { g += `<line x1="${X0}" x2="${X1}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d7dee7" stroke-dasharray="4 4"/><text x="${X0 - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="#657386">${v}</text><text x="${X1 - 2}" y="${Y(v) - 3}" font-size="10" text-anchor="end" fill="#657386">${n} below</text>`; });
+  g += `<line x1="${X0}" x2="${X1}" y1="${Y1}" y2="${Y1}" stroke="#aab5c3"/><text x="${X0 - 6}" y="${Y1 + 4}" font-size="10" text-anchor="end" fill="#657386">0 ms</text>`;
+  let d = '', prev = null;
+  S.forEach(x => { if (x.db < 0) { prev = null; g += `<line x1="${X(x.t)}" x2="${X(x.t)}" y1="${Y0}" y2="${Y1}" stroke="#c9505c" stroke-width="2" opacity=".55"/>`; return; } d += (prev && x.t - prev.t <= 30000 ? 'L' : 'M') + X(x.t).toFixed(1) + ' ' + Y(resp(x)).toFixed(1) + ' '; prev = x; });
+  g += d ? `<path d="${d}" fill="none" stroke="#1d4f91" stroke-width="2" stroke-linejoin="round"/>` : `<text x="${(X0 + X1) / 2}" y="${(Y0 + Y1) / 2}" font-size="13" text-anchor="middle" fill="#657386">Measuring… the graph fills in as checks arrive.</text>`;
+  g += `<text x="${X0}" y="188" font-size="10" fill="#657386">Strength over time</text>`;
+  S.forEach((x, i) => { const nx = i < S.length - 1 && S[i + 1].t - x.t <= 30000 ? S[i + 1].t : x.t + SS_STEP; g += `<rect x="${X(x.t).toFixed(1)}" y="194" width="${Math.max(1.5, X(nx) - X(x.t)).toFixed(1)}" height="16" fill="${SS_LV[x.lv].c}"/>`; });
+  const tl = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  g += `<text x="${X0}" y="226" font-size="10" fill="#657386">${tl(t0)}</text><text x="${(X0 + X1) / 2}" y="226" font-size="10" text-anchor="middle" fill="#657386">${tl(t0 + range / 2)}</text><text x="${X1}" y="226" font-size="10" text-anchor="end" fill="#657386">${tl(now)} (now)</text></svg>`;
+  $('sGraph').innerHTML = g;
+  const comp = (name, k, pre) => { const v = S.map(x => x[k]), okv = v.filter(a => a >= 0), bad = v.length - okv.length, last = S.length ? S[S.length - 1][k] : null; return `<tr><td>${name}</td><td>${last === null ? '—' : last >= 0 ? '<span class="pill on2">Online</span>' : '<span class="pill bad">OFF</span>'}</td><td>${last !== null && last >= 0 ? last + ' ms' : '—'}</td><td>${okv.length ? Math.round(okv.reduce((a, b) => a + b, 0) / okv.length) + ' ms' : '—'}</td><td>${bad}</td></tr>`; };
+  const netBad = S.filter(x => !x.net).length, lastNet = S.length ? S[S.length - 1].net : null;
+  $('sComps').innerHTML = `<div style="overflow-x:auto"><table><tr><th>Part</th><th>Now</th><th>Last check</th><th>Average</th><th>Failed checks</th></tr><tr><td>Internet</td><td>${lastNet === null ? '—' : lastNet ? '<span class="pill on2">Online</span>' : '<span class="pill bad">OFF</span>'}</td><td>—</td><td>—</td><td>${netBad}</td></tr>${comp('Database', 'db')}${comp('Super Admin server', 'sv')}${comp('Management system', 'mg')}</table></div>`;
+  $('sIssues').innerHTML = iss.length ? `<div style="overflow-x:auto"><table><tr><th>Started</th><th>Lasted</th><th>Lowest</th><th>Cause</th></tr>${iss.slice(0, 15).map(i => `<tr><td>${stamp(i.from)}</td><td>${i.to ? ssDur(i.to - i.from) : 'Ongoing'}</td><td><span class="pill ${i.low === 0 ? 'bad' : 'warn'}">${SS_LV[i.low].n}</span></td><td>${esc(i.cause)}</td></tr>`).join('')}</table></div>` : '<p>No strength issues in this period. Weak or very weak moments are listed here with their cause.</p>';
+}
+setInterval(ssProbe, SS_STEP); setTimeout(ssProbe, 800); setInterval(ssRender, 1000);
 window.addEventListener('online', ssProbe); window.addEventListener('offline', ssProbe);
+$('sRange').addEventListener('change', ssDraw);
+document.querySelector('.tab[data-tab="runs"]').addEventListener('click', () => { ssRender(); setTimeout(ssDraw, 0); });
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
 </script><script>
 /* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
