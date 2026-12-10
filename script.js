@@ -171,7 +171,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -1121,16 +1121,17 @@ function lvExtForm() {
 function leavePage() {
   const v = state.lv || 'home', t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
   const sec = x => `<div class="dsh-sec">${x}</div>`;
-  const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${{ on: 'ON LEAVE', up: 'UPCOMING LEAVE', ext: 'EXTEND LEAVE', back: 'BACK FROM LEAVE', form: 'LEAVE FORM' }[v] || 'LEAVE'} DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
-  if (v === 'home' || !['on', 'up', 'ext', 'back', 'form'].includes(v)) {
+  const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${{ on: 'ON LEAVE', up: 'UPCOMING LEAVE', ext: 'EXTEND LEAVE', back: 'BACK FROM LEAVE', form: 'LEAVE FORM', pay: 'LEAVE PAY' }[v] || 'LEAVE'} DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
+  if (v === 'home' || !['on', 'up', 'ext', 'back', 'form', 'pay'].includes(v)) {
     const card = (l, n, extra) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}</div>`;
     const btn = (k, l) => `<button type="button" class="dsh-btn" data-lv="${k}">${l}</button>`;
     return `<div class="dsh">${head}<div class="dsh-cards lv4">${card('ON LEAVE', on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>` +
-      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('form', 'LEAVE FORM')}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
+      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('form', 'LEAVE FORM')}${btn('pay', 'LEAVE PAY')}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
   }
   const back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
   let body;
   if (v === 'form') body = sec('LEAVE APPLICATION FORM') + lvForm2Panel();
+  else if (v === 'pay') body = sec('LEAVE PAY') + lpPanel();
   else {
     const title = v === 'on' ? 'ON LEAVE (' + on.length + ')' : v === 'up' ? 'UPCOMING LEAVE: STARTING WITHIN 1 MONTH (' + up.length + ')' : v === 'back' ? 'BACK FROM LEAVE (' + bk.length + ')' : 'EXTEND LEAVE';
     const alert = v === 'up' && up.length ? `<p class="lv-alert">${up.length} leave${up.length === 1 ? '' : 's'} starting within the next month${soon ? ', ' + soon + ' within ' + LV_SOON + ' days' : ''}. Plan cover for these Security Officers.</p>` : '';
@@ -1140,6 +1141,92 @@ function leavePage() {
   }
   return `<div class="dsh">${head}${back}${body}</div>`;
 }
+/* ---------- Leave pay list: filled from the Excel sheet. Anything the sheet does not have shows a dash until it is filled in the person's profile ---------- */
+const LP_HEADS = ['NAME', 'ID NO', 'JOB/NO', 'MOBILE', 'ASSIGNMENT', 'START DATE', 'END DATE', 'L.LEAVE DAYS', 'SHIFT', 'LEAVE PAY'];
+const LP_XL = ['NAME', 'IDNO', 'JOB/NO', 'MOBILE', 'ASS', 's.date', 'e.date', 'l.days', 'SHIFT', 'l.pay'];
+const LP_KEYS = ['name', 'idno', 'job', 'mobile', 'ass', 'sdate', 'edate', 'ldays', 'shift', 'lpay'];
+const LP_ALIAS = {
+  name: ['Names', 'Full name', 'Employee name', 'Officer name', 'Guard name', 'Security officer name'],
+  idno: ['ID', 'ID No', 'ID Number', 'National ID', 'Officer no'],
+  job: ['Job no', 'Job number', 'Job', 'J/No', 'Job/No'],
+  mobile: ['Mobile no', 'Phone', 'Phone no', 'Tel', 'Telephone', 'Contact'],
+  ass: ['Assignment', 'Site', 'Station', 'Post', 'Location'],
+  sdate: ['S.date', 'Start date', 'Start', 'Leave start', 'From'],
+  edate: ['E.date', 'End date', 'End', 'Leave end', 'To'],
+  ldays: ['L.days', 'Leave days', 'L.leave days', 'Days'],
+  shift: ['Shifts'],
+  lpay: ['L.pay', 'Leave pay', 'Pay', 'Amount']
+};
+const lpV = v => { v = String(v == null ? '' : v).trim(); return v === '-' || v === '—' ? '' : v; };
+const lpShow = (...a) => a.map(lpV).find(Boolean) || '-';
+const lpSite = id => { const x = db.sites.find(y => y.id === id); return x ? x.name : ''; };
+function lpProfile(r) {
+  const id = impLow(lpV(r.idno)), jn = impLow(lpV(r.job)), nm = impNorm(r.name);
+  const g = (id && db.guards.find(x => [x.idno, natId(x), x.jobNo].some(v => lpV(v) && impLow(v) === id))) || (jn && db.guards.find(x => lpV(x.jobNo) && impLow(x.jobNo) === jn)) || (nm && db.guards.find(x => impNorm(x.name) === nm));
+  if (g) {
+    const deps = db.deployment.filter(d => d.guardId === g.id && d.assignType !== 'Reliever').sort((a, b) => String(b.startDate).localeCompare(String(a.startDate))), dep = deps.find(d => !d.endDate) || deps[0];
+    return { kind: 'Guard', id: g.id, name: g.name, idno: natId(g) || g.idno, job: g.jobNo, phone: g.phone, ass: lpSite(dep && dep.siteId) || lpSite(g.siteId), shift: dep ? dep.shift : '' };
+  }
+  const t = (id && db.staff.find(x => [x.idno, x.mno].some(v => lpV(v) && impLow(v) === id))) || (jn && db.staff.find(x => lpV(x.mno) && impLow(x.mno) === jn)) || (nm && db.staff.find(x => impNorm(fullName(x)) === nm));
+  return t ? { kind: 'Management', id: t.id, name: fullName(t), idno: t.idno, job: t.mno, phone: t.phone, ass: t.designation, shift: '' } : null;
+}
+function lpRow(r) {
+  const p = lpProfile(r) || {}; let sd = lpV(r.sdate), ed = lpV(r.edate);
+  if (!sd && !ed && p.kind) { const lv = db.leaves.filter(l => l.kind === p.kind && l.refId === p.id && l.end).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0]; if (lv) { sd = lv.start; ed = lv.end; } }
+  let days = lpV(r.ldays); if (!days && lvIsoD(sd) && lvIsoD(ed) && ed >= sd) days = String(dayDiff(sd, ed) + 1);
+  const d = v => v ? (lvIsoD(v) ? fmtD(v) : v) : '-', pay = lpV(r.lpay).replace(/,/g, '');
+  return [lpShow(r.name, p.name), lpShow(r.idno, p.idno), lpShow(r.job, p.job), lpShow(r.mobile, p.phone), lpShow(r.ass, p.ass), d(sd), d(ed), days || '-', lpShow(r.shift, p.shift), pay ? (pay !== '' && !isNaN(+pay) ? Number(pay).toLocaleString('en-US') : pay) : '-'];
+}
+const lpCan = () => isAdm() || isHR();
+function lpPanel() {
+  return `<p class="muted">Import the Excel sheet to fill this list. Columns used: ${LP_XL.map(esc).join(', ')}. Anything the sheet does not have shows a dash and is filled from the person's profile once it is updated.</p>` +
+    `<div class="panel"><div class="toolbar"><input class="search" id="lpq" type="search" placeholder="Search name, ID no, job no, mobile, assignment, shift, dates…" aria-label="Search" value="${esc(state.q.lpp || '')}"><span class="muted" id="lpCount"></span>` +
+    (lpCan() ? `<button type="button" class="btn primary" data-lpact="pick">⇪ Import from Excel</button><button type="button" class="btn" data-lpact="template">Download template</button><input type="file" id="lpFile" accept=".xlsx,.csv,.txt" hidden>` : '') + `</div>` +
+    `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${LP_HEADS.map(h => `<th>${h}</th>`).join('')}${lpCan() ? '<th></th>' : ''}</tr></thead><tbody id="lpBody"></tbody></table></div></div>`;
+}
+function drawLeavePay() {
+  const body = $('#lpBody'); if (!body) return;
+  const q = String(state.q.lpp || '').toLowerCase(), all = db.leavePay || [], can = lpCan();
+  const rows = all.map(r => ({ r, c: lpRow(r) })).filter(x => !q || x.c.some(v => String(v).toLowerCase().includes(q)) || [x.r.sdate, x.r.edate].some(d => String(d || '').includes(q)));
+  const cnt = $('#lpCount'); if (cnt) cnt.textContent = rows.length + ' of ' + all.length;
+  body.innerHTML = rows.length ? rows.map(x => `<tr>${x.c.map(v => `<td>${esc(v)}</td>`).join('')}${can ? `<td><button type="button" class="btn sm danger" data-lpdel="${esc(x.r.id)}">Delete</button></td>` : ''}</tr>`).join('')
+    : `<tr><td class="empty" colspan="${LP_HEADS.length + (can ? 1 : 0)}">${all.length ? 'No matches for your search.' : 'No leave pay imported yet. Use Import from Excel.'}</td></tr>`;
+}
+document.addEventListener('input', e => { if (e.target.id === 'lpq') { state.q.lpp = e.target.value; drawLeavePay(); } });
+document.addEventListener('click', e => {
+  const del = e.target.closest('[data-lpdel]'); if (del) { if (lpCan()) opsAskDelete([del.dataset.lpdel], 'this leave pay entry', 'leavePay'); return; }
+  const t = e.target.closest('[data-lpact]'); if (!t || !user || !lpCan()) return;
+  if (t.dataset.lpact === 'pick') return $('#lpFile').click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + LP_XL.join(',') + '\r\n'], { type: 'text/csv' })); a.download = 'leave-pay-import-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'lpFile') return;
+  const file = e.target.files[0]; e.target.value = ''; if (!file || !user || !lpCan()) return;
+  let rows;
+  try {
+    if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
+    rows = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer()) : impCsv(await file.text());
+  } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
+  const al = {}; Object.entries(LP_ALIAS).forEach(([k, list]) => list.concat(k).forEach(a => { al[impNorm(a)] = k; }));
+  LP_XL.forEach((h, i) => { al[impNorm(h)] = LP_KEYS[i]; });
+  const canon = r => r.map(c => al[impNorm(c)] || '');
+  let hi = rows.findIndex((r, i) => i < 20 && new Set(canon(r).filter(Boolean)).size >= 3); if (hi < 0) hi = 0;
+  const head = canon(rows[hi] || []); if (!head.includes('name') && !head.includes('idno')) return alert('The sheet needs a NAME or ID NO column.\nColumns used: ' + LP_XL.join(', '));
+  db.leavePay = db.leavePay || []; const before = JSON.stringify(db.leavePay); let added = 0, updated = 0;
+  rows.slice(hi + 1).forEach(r => {
+    if (!r.some(x => String(x).trim())) return;
+    const o = {}; LP_KEYS.forEach(k => { const n = head.indexOf(k); o[k] = n < 0 ? '' : lpV(r[n]); });
+    if (!o.name && !o.idno) return;
+    ['sdate', 'edate'].forEach(k => { if (o[k]) { const d = impDate(o[k]); if (d) o[k] = d; } });
+    const same = x => o.idno ? impLow(x.idno) === impLow(o.idno) : impNorm(x.name) === impNorm(o.name), ex = db.leavePay.find(same);
+    if (ex) { LP_KEYS.forEach(k => { if (o[k]) ex[k] = o[k]; }); ex.updated = new Date().toISOString(); updated++; }
+    else { db.leavePay.push(impStamp(o)); added++; }
+  });
+  if (!added && !updated) return alert('Nothing was imported. No rows with a name or ID no were found.');
+  if (!confirm('Import ' + added + ' new record(s)' + (updated ? ' and update ' + updated + ' existing' : '') + '?')) { db.leavePay = JSON.parse(before); return; }
+  if (!save()) { db.leavePay = JSON.parse(before); return; }
+  drawLeavePay(); toast(added + updated + ' record(s) imported');
+});
 function leaveSetup() {
   const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
   return lvFormPanel() + `<div class="dsh-sec">QUICK LEAVE RECORD</div><p class="muted">Record leave for Security Officers and management staff. Enter the ${noL('Security Officer No')} (or M/No for management) and the details fill in.</p>` +
@@ -2469,7 +2556,7 @@ const IMP = {
   }
 };
 function addImportBar(k) {
-  if (!IMP[k] || !user || !IMP[k].who()) return;
+  if (!IMP[k] || !user || !IMP[k].who() || (k === 'leave' && state.lv === 'pay')) return;
   $('#page .back-bar').insertAdjacentHTML('afterend', `<div class="back-bar no-print"><button type="button" class="btn primary" data-imp="pick">⇪ Import from Excel</button><button type="button" class="btn" data-imp="template">Download template</button><input type="file" id="impFile" accept=".xlsx,.csv,.txt" hidden></div>`);
 }
 document.addEventListener('click', e => {
@@ -2844,6 +2931,7 @@ function render() {
   if (k === 'leave' && state.lv === 'setup') { drawLeaves(); drawLvForms(); }
   if (k === 'leave' && state.lv === 'form') drawLvForms();
   if (k === 'leave' && $('#lvBody')) drawLvPanel();
+  if (k === 'leave' && state.lv === 'pay') drawLeavePay();
   if (k === 'ops') drawOps();
   if (k === 'cof') drawCof();
   if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); }
@@ -3976,7 +4064,7 @@ document.addEventListener('submit', async e => {
   const pw = String(new FormData(e.target).get('pw') || '');
   if (!(await opsPwOk(pw))) { $('#opPwErr').textContent = 'Wrong password. Nothing was deleted.'; return; }
   const ids = opsDelIds || [], col = opsDelCol; opsDelIds = null; opsDelCol = 'opsRec'; db[col] = db[col].filter(r => !ids.includes(r.id)); save();
-  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else if (col === 'stmtRec') drawStmt(); else if (col === 'invRec') drawInv(); else if (col === 'attRec') drawAtt(); else if (col === 'lvForms') drawLvForms(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
+  $('#sModal').hidden = true; if (col === 'cofRec') drawCof(); else if (col === 'stmtRec') drawStmt(); else if (col === 'invRec') drawInv(); else if (col === 'attRec') drawAtt(); else if (col === 'lvForms') drawLvForms(); else if (col === 'leavePay') drawLeavePay(); else drawOps(); toast(ids.length === 1 ? 'Deleted' : ids.length + ' entries deleted');
 });
 function opsPdfShow(name, saved) {
   const k = String(name).trim().toLowerCase(), p = opsPacks().find(x => x.key === k); if (!p) return toast('Nothing filled for this client yet');
