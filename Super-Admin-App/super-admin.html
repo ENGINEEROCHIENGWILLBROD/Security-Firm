@@ -754,7 +754,7 @@ async function loadPlanned() {
       ok = true;
     } else if (!ok) err += ' script.js answered ' + r.status + '.';
   } catch (e) { if (!ok) err += ' ' + ((e && e.message) || ''); }
-  listInfo = { ok, at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), fromCode, err: err.trim() };
+  listInfo = { ok, at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), fromCode, err: err.trim() };
   renderUpdates();
 }
 window.publishUpdate = async i => {
@@ -778,7 +778,11 @@ $('demoToggle').addEventListener('click', () => {
   box.classList.toggle('hidden', !open); $('demoReload').classList.toggle('hidden', !open); $('demoToggle').textContent = open ? 'Hide the demo' : 'Show the demo here';
 });
 $('demoReload').addEventListener('click', () => { $('demoFrame').src = demoUrl(); });
-$('updRefresh').addEventListener('click', loadPlanned);
+$('updRefresh').addEventListener('click', async () => {
+  const b = $('updRefresh'); if (b.disabled) return; b.disabled = true; b.textContent = 'Refreshing…'; const st = $('updStatus'); if (st) { st.className = 'badge pending'; st.textContent = 'Refreshing the list…'; }
+  try { await Promise.all([loadPlanned(), new Promise(res => setTimeout(res, 700))]); b.textContent = 'Refreshed ✓'; } catch (e) { b.textContent = 'Could not refresh'; }
+  setTimeout(() => { b.disabled = false; b.textContent = 'Refresh list'; }, 1500);
+});
 $('demoLink').addEventListener('click', () => { $('demoLink').href = demoUrl(); });
 $('demoLink').href = new URL('../demo/', location.href).href;
 loadPlanned();
@@ -1019,7 +1023,7 @@ const APP_VERSION = 'dev';
     try {
       const j = JSON.parse(await get('version.json?t=' + Date.now()));
       if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; vb.textContent = 'New version found. Press Update below'; }
-      else vb.textContent = 'You have the latest version';
+      else vb.textContent = 'Super Admin app is up to date';
     } catch (e) { vb.textContent = 'Could not check. Try again'; }
     setTimeout(() => { vb.disabled = false; vb.textContent = 'Check for app update'; }, 4000);
   });
