@@ -86,5 +86,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-update-shift",
+    "title": "Administration: Shift added to the Security Officer Update form",
+    "notes": "The Update form in a Security Officer's Details now has a Shift field (Day or Night). If you change it, write the reason; the change is saved in the shift history and the officer moves in the Shift dashboard, assignments and deployment, the same as Change shift.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

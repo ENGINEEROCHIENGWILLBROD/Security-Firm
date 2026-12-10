@@ -1459,7 +1459,7 @@ function guardUpdateForm(id) {
   const g = db.guards.find(x => x.id === id); if (!g || !can('edit')) return;
   const fh = f => f.type === 'date' ? `<div>${calField(f.l, f.k, g[f.k] || '', { minFrom: f.minFrom })}</div>` : `<label>${f.l}${f.req ? ' *' : ''}${input(f, f.k === 'gtype' ? guardKind(g) : (g[f.k] || ''))}</label>`;
   $('#sCard').innerHTML = `<form id="gUpdForm" data-id="${g.id}" autocomplete="off"><h2>Update: ${esc(g.name)} (${esc(g.idno)})</h2><p class="muted">Change anything below, then press Update. The Security Officer number cannot be changed here.</p>` +
-    `<div class="op-form">${GUPD_FIELDS().map(fh).join('')}</div>${pdFormHtml(g.pd, 'pd_', false)}` +
+    `<div class="op-form">${GUPD_FIELDS().map(fh).join('')}<label>Shift<span class="selbox"><select name="shift">${['Day', 'Night'].map(o => `<option${shiftOf(g.id) === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label><label style="grid-column:1/-1">Reason for shift change (needed only if you change the shift)<input name="shiftReason" maxlength="400" autocomplete="off" placeholder="Why is this Security Officer changing shift?"></label></div>${pdFormHtml(g.pd, 'pd_', false)}` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="back" data-id="${g.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
   $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
 }
@@ -1476,10 +1476,14 @@ document.addEventListener('submit', e => {
   if (!o.name) return toast('Enter the full name');
   if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
   if (o.cExt && o.cEnd && o.cExt < o.cEnd) return toast('The extension must run past the end of the contract');
+  const newShift = ['Day', 'Night'].includes(o.shift) ? o.shift : shiftOf(g.id);
+  if (newShift !== shiftOf(g.id) && !o.shiftReason) return toast('Write the reason for the shift change');
+  const snapS = JSON.stringify({ guards: db.guards, gassign: db.gassign, clients: db.clients, deployment: db.deployment, depHistory: db.depHistory });
   GUPD_FIELDS().forEach(f => { g[f.k] = o[f.k] || ''; });
+  if (newShift !== shiftOf(g.id)) applyShift(g.id, newShift, o.shiftReason);
   const pd = pdCollect(o, 'pd_'); pdKeep(g, pd); if (g.pd && g.pd.members) pd.members = g.pd.members; if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
   g.updated = new Date().toISOString(); g.updatedBy = user.name;
-  if (!save()) return; render();
+  if (!save()) { Object.assign(db, JSON.parse(snapS)); return; } render();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-id"><h2>File updated</h2><div class="muted">The changes have been saved.</div></div></div>` +
     `<div class="dlist"><div class="drow"><span>Security Officer No</span><strong>${esc(g.idno)}</strong></div>${feat('admin-idno-parents') ? '<div class="drow"><span>ID Number</span><strong>' + esc(natId(g) || '—') + '</strong></div>' : ''}<div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="view" data-id="${g.id}">View details</button><button type="button" class="btn primary" data-sact="close">Close</button></div>`;
@@ -1839,10 +1843,10 @@ function drawChangeList() {
   }).join('') : '<p class="empty">No Security Officers match your search.</p>';
   box.scrollTop = top;
 }
-function changeShift(gid, reason) {
-  const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
-  const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day', d = today(), t = new Date().toISOString();
-  const snap = JSON.stringify({ guards: db.guards, gassign: db.gassign, clients: db.clients, deployment: db.deployment, depHistory: db.depHistory });
+function applyShift(gid, to, reason) {
+  const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return false;
+  const from = shiftOf(gid), d = today(), t = new Date().toISOString();
+  if (from === to) return false;
   const r = curRec(gid);
   if (r) {
     if (r.from === d) r.shift = to;
@@ -1852,8 +1856,15 @@ function changeShift(gid, reason) {
   }
   const dp = permDep(gid); if (dp) { const old = Object.assign({}, dp); dp.shift = to; dp.updated = t; logDep('Updated', dp, old); }
   g.shift = to; g.shiftLog = (g.shiftLog || []).concat({ id: uid(), from, to, date: d, at: t, by: user.name, reason: reason || '' });
+  return true;
+}
+function changeShift(gid, reason) {
+  const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
+  const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day';
+  const snap = JSON.stringify({ guards: db.guards, gassign: db.gassign, clients: db.clients, deployment: db.deployment, depHistory: db.depHistory });
+  applyShift(gid, to, reason);
   if (!save()) { const o = JSON.parse(snap); Object.assign(db, o); return; }
-  render(); shiftLayer(); toast(g.name + ' moved from ' + from + ' to ' + to + ' shift on ' + fmtD(d));
+  render(); shiftLayer(); toast(g.name + ' moved from ' + from + ' to ' + to + ' shift on ' + fmtD(today()));
 }
 function shiftReasonForm(gid) {
   const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
