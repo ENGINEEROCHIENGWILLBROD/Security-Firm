@@ -103,7 +103,7 @@ const CAT_META = {
     get desig() { return feat('staff-categories-2') ? 'Controller' : 'Control Room'; },
     icon: '☎'
   },
-  technician: { title: 'Technician', one: 'Technician', desig: 'Technician', icon: '⚙' },
+  technician: { get title() { return feat('admin-technicians') ? 'Technicians' : 'Technician'; }, one: 'Technician', desig: 'Technician', icon: '⚙' },
   drivers: { title: 'Drivers', one: 'Driver', desig: 'Driver', icon: '➤' }
 };
 Object.assign(M, {
@@ -543,7 +543,7 @@ const staffPill = s => `<span class="pill ${s.status === 'Resigned' ? 'danger' :
 function staffDetails(s) {
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : esc(v)}</strong></div>`, res = s.status === 'Resigned';
   const ini = String(s.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + ((isSup(s) || s.cat) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !(isSup(s) || s.cat) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist${(isSup(s) || s.cat) && feat('admin-details-wide') ? ' sd-wide' : ''}" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + ((isSup(s) || s.cat) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !(isSup(s) || s.cat) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
     (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : s.cat ? gdocsCard(s) : '') + ((isSup(s) || s.cat) ? pdBox(s, true) : '') +
     ((res || user.role !== 'admin' || s.sa) ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${(!res && user.role === 'admin' && (isSup(s) || s.cat) && feat('admin-update-wide')) ? `<button type="button" class="btn primary" data-sact="supd" data-id="${s.id}">Update</button>` : ''}</div>` :
@@ -2475,7 +2475,7 @@ document.addEventListener('change', async e => {
 });
 
 /* ---- Settings > Import the whole Excel: every layer (Security Officers, Supervisors, In Charge, Crew, Permanent, Control Room, Drivers) goes to its own list ---- */
-const IMPALL_CATS = [['controlroom', /control/], ['technician', /technic/], ['incharge', /in\s*-?\s*charge/], ['drivers', /driver/], ['crew', /crew/], ['permanent', /perman/], ['supervisor', /supervis/], ['officer', /officer|guard|askari|security/]];
+const IMPALL_CATS = [['controlroom', /control/], ['technician', /techni(c|an)/], ['incharge', /in\s*-?\s*charge/], ['drivers', /driver/], ['crew', /crew/], ['permanent', /perman/], ['supervisor', /supervis/], ['officer', /officer|guard|askari|security/]];
 const impCat = v => { const t = String(v || '').toLowerCase().replace(/[_]+/g, ' '), m = IMPALL_CATS.find(c => c[1].test(t)); return m && (m[0] !== 'technician' || feat('staff-categories-2')) ? m[0] : ''; };
 const impCatLbl = c => c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
 const IMPALL_ALIAS = {

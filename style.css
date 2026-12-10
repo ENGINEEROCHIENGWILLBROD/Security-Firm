@@ -704,3 +704,7 @@ button.clr-pick:hover,button.clr-pick:focus{background:#dfe8df;outline:2px solid
 /* Update profile: wide, horizontal screen */
 #sCard:has(.upd-wide){width:98vw;max-width:1500px}
 .upd-wide .op-form{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+
+/* Staff Details: wide, horizontal screen */
+#sCard:has(.sd-wide){width:98vw;max-width:1400px}
+.dlist.sd-wide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));column-gap:24px;align-content:start}

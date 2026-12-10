@@ -142,5 +142,21 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-technicians",
+    "title": "Administration: TECHNICIAN renamed to TECHNICIANS",
+    "notes": "The Technician list is shown as TECHNICIANS. The whole-Excel import also recognises a sheet or heading written TECHNIANS.",
+    "depts": [
+      "Administration"
+    ]
+  },
+  {
+    "key": "admin-details-wide",
+    "title": "Administration: horizontal Details screen for supervisors and staff",
+    "notes": "Details opens wide, with the information in columns, for Supervisors, In Charge, Crew, Permanent, Controllers, Technicians and Drivers.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
