@@ -102,5 +102,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "import-all",
+    "title": "Administration: Settings > Import from Excel (whole file) sorts every layer into its own list",
+    "notes": "Import the full Excel in one go. Security Officers, Supervisors, In Charge, Crew, Permanent, Control Room and Drivers each go to their own list (by tab name, layer title row, Category or Designation column). People already on any list are not added again; an officer who belongs under another layer is moved there with the same records.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

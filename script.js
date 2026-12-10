@@ -465,8 +465,9 @@ function reports() {
     `<div class="grid2">${box('Contracts by status', tally(db.contracts, cStatus))}${box('Contracts by client', tally(db.contracts, c => nameOf('clients', c.clientId)))}</div>` +
     (can('edit') ? `<section class="panel"><div class="panel-head"><h2>Export data</h2></div><div class="head-actions">${['guards', 'sites', 'attendance', 'occurrence', 'incidents', 'patrols'].map(k => `<button class="btn" data-act="csv" data-k="${k}">${M[k].title}</button>`).join('')}<button class="btn" data-cact="ccsv">Contracts</button></div></section>` : '');
 }
+const impAllSection = () => feat('import-all') ? `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import from Excel (whole file)</h2></div><p class="muted">Import the full Excel in one go. Each layer (Security Officers, Supervisors, In Charge, Crew, Permanent, Control Room, Drivers) goes to its own list, by tab name, layer title row, Category or Designation column. Anyone already on a list is not added again: an officer who belongs under another layer is moved there, with the same records.</p><div class="head-actions" style="margin-top:12px"><button class="btn primary" data-impall="pick">⇪ Import from Excel</button><button class="btn" data-impall="template">Download template</button><input type="file" id="impAllFile" accept=".xlsx,.csv,.txt" hidden></div></section>` : '';
 function settings() {
-  return head('settings') + companySection() +
+  return head('settings') + companySection() + impAllSection() +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Backup and restore</h2></div><p class="muted">Download every record as one file, or restore from an earlier backup.</p><div class="head-actions" style="margin-top:12px"><button class="btn" data-act="backup">Download backup</button><label class="btn" style="display:inline-block;cursor:pointer">Restore from backup<input type="file" id="restore" accept=".json" hidden></label></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Delete all records</h2></div><p class="muted">Deletes every record of this firm, online. Download a backup first. Departments and management accounts are kept; they are managed by the Super Admin.</p><div class="head-actions" style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete all records</button></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data. Officer documents and photos are uploaded to your firm's online storage, so they open on every signed-in device.</p></section>`;
@@ -2259,7 +2260,7 @@ function impCsv(text) {
   }
   rows[rows.length - 1].push(cell); return rows;
 }
-async function impXlsx(buf) {
+async function impXlsx(buf, all) {
   const d = new DataView(buf), u = new Uint8Array(buf), td = new TextDecoder(), files = {};
   let e = buf.byteLength - 22; while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--;
   if (e < 0) throw new Error('bad file');
@@ -2276,8 +2277,7 @@ async function impXlsx(buf) {
   };
   const tags = (x, t) => x ? Array.from(x.getElementsByTagName(t)) : [];
   const strings = tags(await xml('xl/sharedStrings.xml'), 'si').map(si => tags(si, 't').map(t => t.textContent).join(''));
-  const sheet = await xml(Object.keys(files).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()[0]);
-  return tags(sheet, 'row').map(row => {
+  const readRows = sheet => tags(sheet, 'row').map(row => {
     const out = [];
     tags(row, 'c').forEach((c, i) => {
       const ref = (c.getAttribute('r') || '').replace(/\d/g, ''), col = ref ? [...ref].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1 : i;
@@ -2286,6 +2286,19 @@ async function impXlsx(buf) {
     });
     return Array.from(out, x => x || '');
   });
+  if (all) { /* every sheet (tab) of the workbook, with its name */
+    const wb = await xml('xl/workbook.xml'), rel = await xml('xl/_rels/workbook.xml.rels'), target = {}, list = [];
+    tags(rel, 'Relationship').forEach(r => { target[r.getAttribute('Id')] = r.getAttribute('Target') || ''; });
+    for (const sh of tags(wb, 'sheet')) {
+      let path = (target[sh.getAttribute('r:id')] || '').replace(/^\//, ''); if (path && !/^xl\//.test(path)) path = 'xl/' + path;
+      const doc = path ? await xml(path) : null; if (doc) list.push({ name: sh.getAttribute('name') || '', rows: readRows(doc) });
+    }
+    if (list.length) return list;
+    const names = Object.keys(files).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort(), out = [];
+    for (const n of names) out.push({ name: '', rows: readRows(await xml(n)) });
+    return out;
+  }
+  return readRows(await xml(Object.keys(files).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()[0]));
 }
 const impDate = v => {
   v = String(v || '').trim(); if (!v) return '';
@@ -2441,6 +2454,131 @@ document.addEventListener('change', async e => {
   if (!done || !confirm('Import ' + done + ' record(s)?' + note)) { db = JSON.parse(before); if (!done) alert('Nothing was imported.' + note); return; }
   if (!save()) { db = JSON.parse(before); return; }
   render(); toast(done + ' record(s) imported');
+});
+
+/* ---- Settings > Import the whole Excel: every layer (Security Officers, Supervisors, In Charge, Crew, Permanent, Control Room, Drivers) goes to its own list ---- */
+const IMPALL_CATS = [['controlroom', /control/], ['incharge', /in\s*-?\s*charge/], ['drivers', /driver/], ['crew', /crew/], ['permanent', /perman/], ['supervisor', /supervis/], ['officer', /officer|guard|askari|security/]];
+const impCat = v => { const t = String(v || '').toLowerCase().replace(/[_]+/g, ' '), m = IMPALL_CATS.find(c => c[1].test(t)); return m ? m[0] : ''; };
+const impCatLbl = c => c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
+const IMPALL_ALIAS = {
+  'Category': ['Layer', 'Section', 'Group', 'Staff type', 'Type of staff', 'Staff category', 'List'],
+  'Full name': ['Name of officer', 'Names of officers', 'Employee names', 'Name of employee', 'Name of staff'],
+  'Job no': ['M/No', 'Mno', 'Staff no', 'Staff number'], 'Good conduct': ['Conduct', 'Good conduct status', 'Certificate of good conduct'], 'Area': ['Area covered', 'Region', 'Zone']
+};
+const IMPALL_COLS = ['Category', 'Full name', 'Security Officer number', 'Job no', 'Phone', 'Designation', 'Age', 'Date employed', 'Contract start date', 'Contract end date', 'NSSF no', 'SHIF no', 'KRA PIN', 'Good conduct', 'Area', 'Shift', 'Client', 'Site'];
+const impFill = (r, o) => Object.entries(o).forEach(([k, v]) => { if (v && (!r[k] || r[k] === '-')) r[k] = v; });
+/* Find a person who is already on any list, so nobody is added twice: by ID number, then job number, then (when it is unique) the full name */
+function impPerson(idno, jobNo, name) {
+  const ok = v => v && v !== '-', L = impLow;
+  if (ok(idno)) {
+    const gd = db.guards.find(r => L(r.idno) === L(idno) || (natId(r) && L(natId(r)) === L(idno))); if (gd) return { kind: 'guard', rec: gd };
+    const st = db.staff.find(r => L(r.idno) === L(idno)); if (st) return { kind: 'staff', rec: st };
+  }
+  if (ok(jobNo)) {
+    const gd = db.guards.find(r => L(r.jobNo) === L(jobNo)); if (gd) return { kind: 'guard', rec: gd };
+    const st = db.staff.find(r => L(r.jobNo) === L(jobNo) || L(r.mno) === L(jobNo)); if (st) return { kind: 'staff', rec: st };
+  }
+  const n = impNorm(name);
+  if (n && String(name).trim().split(/\s+/).length > 1) {
+    const hits = db.guards.filter(r => impNorm(r.name) === n).map(r => ({ kind: 'guard', rec: r })).concat(db.staff.filter(r => impNorm(r.name) === n).map(r => ({ kind: 'staff', rec: r })));
+    if (hits.length === 1) return hits[0];
+  }
+  return null;
+}
+const impLoc = r => r.kind === 'guard' ? 'officer' : (r.rec.cat || (isSup(r.rec) ? 'supervisor' : 'dept'));
+function impLeaveRow(g, kind, rec) {
+  const ls = impDate(g('Leave start date')), lbk = impDate(g('Back from leave')), le = impDate(g('Leave end date')) || (lbk ? lvIso(lbk, -1) : '');
+  if (!ls || !le || le < ls || db.leaves.some(l => l.kind === kind && l.refId === rec.id && !(le < l.start || ls > l.end))) return;
+  const lt = impPick(g('Leave type'), LEAVE_TYPES, LEAVE_TYPES[0]) || LEAVE_TYPES[0];
+  db.leaves.push(impStamp({ type: lt, kind, refId: rec.id, name: rec.name, number: kind === 'Guard' ? rec.idno : (rec.mno || rec.idno), idno: rec.idno, phone: rec.phone && rec.phone !== '-' ? rec.phone : '', site: kind === 'Guard' && rec.siteId ? nameOf('sites', rec.siteId) : '', designation: kind === 'Guard' ? 'Security Officer' : rec.designation, email: '', start: ls, end: le }));
+}
+/* Take an officer off the Security Officers list and put the same person (same id, photo and documents) on a staff list */
+function impMoveGuard(gd, cat, f) {
+  const sup = cat === 'supervisor', gone = ['Terminated', 'Resigned'].includes(gd.status);
+  const rec = { id: gd.id, name: gd.name, idno: gd.idno || '-', mno: gd.jobNo || '', jobNo: gd.jobNo || '', phone: gd.phone || '', designation: sup ? 'Area Supervisor' : CAT_META[cat].desig, empStatus: gone ? 'Terminated' : 'Active',
+    nssf: gd.nssf || '', shif: gd.shif || '', kra: gd.kra || '', cStart: gd.cStart || '', cEnd: gd.cEnd || '', age: gd.age || '', conduct: gd.conduct || '', email: '', pass: '', deptId: '', startDate: gd.enlisted || gd.cStart || today(),
+    areaId: '', shift: '', status: gone ? 'Resigned' : 'Active', mustChange: false, created: gd.created || new Date().toISOString(), by: gd.by || user.name, imported: true };
+  if (!sup) rec.cat = cat; if (gone) rec.resignDate = gd.resignDate || today();
+  ['pd', 'docs', 'photo'].forEach(k => { if (gd[k]) rec[k] = gd[k]; });
+  db.deployment.filter(x => x.guardId === gd.id).forEach(x => logDep('Removed', x));
+  db.deployment = db.deployment.filter(x => x.guardId !== gd.id);
+  db.clients.forEach(c => ['guardIds', 'dayGuardIds', 'nightGuardIds'].forEach(k => { if ((c[k] || []).includes(gd.id)) c[k] = c[k].filter(x => x !== gd.id); }));
+  db.gassign.forEach(r => { if (r.guardId === gd.id && !r.to) r.to = today(); });
+  db.guards = db.guards.filter(x => x.id !== gd.id); db.staff.push(rec); return rec;
+}
+function impAllRun(sheets) {
+  const al = {}; [IMP.deployment.alias, IMPALL_ALIAS].forEach(m => Object.entries(m).forEach(([col, list]) => list.concat(col).forEach(a => { al[impNorm(a)] = impNorm(col); })));
+  const canon = r => r.map(c => { const n = impNorm(c); return al[n] || n; });
+  const tally = {}, skipped = [], placed = {}, T = c => tally[c] = tally[c] || { added: 0, same: 0, moved: 0, movedFrom: {} };
+  sheets.forEach(sh => {
+    const sheetCat = impCat(sh.name); let head = null, section = '';
+    sh.rows.forEach((r, i) => {
+      const cells = r.map(x => String(x || '').trim()), filled = cells.filter(Boolean), at = (sh.name ? sh.name + ' ' : '') + 'row ' + (i + 1);
+      if (!filled.length) return;
+      const c = canon(cells);
+      if (c.includes('fullname') && filled.length > 1) { head = c; return; } /* a column header row: every layer can have its own */
+      if (filled.length === 1 && filled[0].length < 45 && impCat(filled[0])) { section = impCat(filled[0]); return; } /* a layer title such as CREW */
+      if (!head) return;
+      const g = name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(cells[n] || '').trim(); };
+      const name = g('Full name'); if (!name || /^total/i.test(name)) return;
+      const d = impCat(g('Designation')), k = impCat(g('Category')), spec = x => x && x !== 'officer' ? x : '';
+      const cat = spec(d) || spec(k) || section || sheetCat || d || k || 'officer';
+      const idno = g('Security Officer number'), jobNo = g('Job no'), D = k => impDate(g(k)) || '';
+      const f = { phone: g('Phone'), age: g('Age'), nssf: g('NSSF no'), shif: g('SHIF no'), kra: g('KRA PIN'), conduct: g('Good conduct'), jobNo, enlisted: D('Date employed'), cStart: D('Contract start date'), cEnd: D('Contract end date') };
+      if (f.cStart && f.cEnd && f.cEnd < f.cStart) { f.cStart = ''; f.cEnd = ''; }
+      const shift = impPick(g('Shift'), SHIFTS, ''), ar = g('Area') ? db.areas.find(a => impLow(a.name) === impLow(g('Area'))) : null;
+      const found = impPerson(idno, jobNo, name), tl = T(cat);
+      if (found) {
+        const id = found.rec.id, here = impLoc(found);
+        if (placed[id] && placed[id] !== 'officer' && placed[id] !== cat) { tl.same++; return; } /* already placed under a more specific layer in this same file */
+        if (here === 'dept') return skipped.push(at + ': ' + name + ' is department staff with a login, left as is');
+        if (here === cat) { /* already on the right list: only fill empty details */
+          const rec = found.rec; if (found.kind === 'guard') impFill(rec, Object.assign({}, f)); else impFill(rec, { phone: f.phone, age: f.age, nssf: f.nssf, shif: f.shif, kra: f.kra, conduct: f.conduct, jobNo, mno: jobNo, startDate: f.enlisted, cStart: f.cStart, cEnd: f.cEnd, shift, areaId: ar ? ar.id : '' });
+          if (found.kind === 'guard' && (g('Client') || g('Site'))) IMP.deployment.row(n => n === 'Security Officer number' ? rec.idno : g(n), {});
+          impLeaveRow(g, found.kind === 'guard' ? 'Guard' : 'Management', rec); placed[id] = cat; tl.same++; return;
+        }
+        if (cat === 'officer') return skipped.push(at + ': ' + name + ' is already on the ' + impCatLbl(here) + ' list, kept there');
+        let rec = found.rec;
+        if (found.kind === 'guard') rec = impMoveGuard(rec, cat, f);
+        else if (rec.email || rec.pass) return skipped.push(at + ': ' + name + ' has a login account, not moved');
+        else { if (cat === 'supervisor') { delete rec.cat; rec.designation = 'Area Supervisor'; } else { rec.cat = cat; rec.designation = CAT_META[cat].desig; } }
+        impFill(rec, { phone: f.phone, age: f.age, nssf: f.nssf, shif: f.shif, kra: f.kra, conduct: f.conduct, jobNo, mno: jobNo, startDate: f.enlisted, cStart: f.cStart, cEnd: f.cEnd, shift, areaId: ar ? ar.id : '' });
+        impLeaveRow(g, 'Management', rec); placed[id] = cat; tl.moved++; tl.movedFrom[here] = (tl.movedFrom[here] || 0) + 1; return;
+      }
+      if (cat === 'officer') {
+        const guard = impStamp({ name, idno: idno || '-', status: 'Active', gtype: 'Regular' }); db.guards.push(guard); impFill(guard, f); if (!f.jobNo) delete guard.jobNo;
+        if (g('Client') || g('Site')) { const why = IMP.deployment.row(n => n === 'Security Officer number' ? guard.idno : g(n), {}); if (why && why !== 'Already deployed') skipped.push(at + ': ' + name + ' added, but not deployed (' + why + ')'); }
+        impLeaveRow(g, 'Guard', guard); placed[guard.id] = cat; tl.added++; return;
+      }
+      const rec = impStamp({ name, idno: idno || '-', mno: jobNo, jobNo, phone: f.phone, designation: cat === 'supervisor' ? 'Area Supervisor' : CAT_META[cat].desig, empStatus: 'Active', nssf: f.nssf, shif: f.shif, kra: f.kra, cStart: f.cStart, cEnd: f.cEnd, age: f.age, conduct: f.conduct,
+        email: '', pass: '', deptId: '', startDate: f.enlisted || f.cStart || today(), areaId: ar ? ar.id : '', shift, status: 'Active', mustChange: false });
+      if (cat !== 'supervisor') rec.cat = cat; db.staff.push(rec); impLeaveRow(g, 'Management', rec); placed[rec.id] = cat; tl.added++;
+    });
+  });
+  return { tally, skipped };
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-impall]'); if (!t || !user || !isAdm()) return;
+  if (t.dataset.impall === 'pick') return $('#impAllFile').click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + IMPALL_COLS.join(',') + '\r\n'], { type: 'text/csv' })); a.download = 'whole-excel-import-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'impAllFile') return;
+  const file = e.target.files[0]; e.target.value = ''; if (!file || !user || !isAdm()) return;
+  let sheets;
+  try {
+    if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
+    sheets = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer(), true) : [{ name: '', rows: impCsv(await file.text()) }];
+  } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
+  const before = JSON.stringify(db); let res;
+  try { res = impAllRun(sheets); } catch (err) { db = JSON.parse(before); return alert('The import stopped because a row could not be understood. Nothing was changed.'); }
+  const lines = Object.entries(res.tally).filter(([, v]) => v.added || v.same || v.moved).map(([c, v]) => '• ' + impCatLbl(c) + ': ' + [v.added && v.added + ' new', v.moved && v.moved + ' moved here' + (Object.keys(v.movedFrom).length ? ' (from ' + Object.keys(v.movedFrom).map(x => impCatLbl(x)).join(', ') + ')' : ''), v.same && v.same + ' already there, not added again'].filter(Boolean).join(', '));
+  const changed = Object.values(res.tally).reduce((n, v) => n + v.added + v.moved, 0), seen = Object.values(res.tally).reduce((n, v) => n + v.same, 0);
+  const note = res.skipped.length ? '\n\nSkipped ' + res.skipped.length + ':\n' + res.skipped.slice(0, 8).join('\n') + (res.skipped.length > 8 ? '\n…' : '') : '';
+  if (!changed && !seen) { db = JSON.parse(before); return alert('Nothing was found to import. Each tab or section needs a column header row with a Name column.' + note); }
+  if (!confirm('Import this Excel?\n\n' + lines.join('\n') + note)) { db = JSON.parse(before); return; }
+  if (!save()) { db = JSON.parse(before); return; }
+  render(); toast(changed + ' record(s) imported, ' + seen + ' already existed');
 });
 
 /* Every opened portal gets two buttons: its own dashboard, and the main dashboard */
