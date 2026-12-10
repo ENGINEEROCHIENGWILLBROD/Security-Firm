@@ -199,5 +199,14 @@
       "Administration",
       "HR Manager"
     ]
+  },
+  {
+    "key": "leave-working",
+    "title": "Leave: Excel Leave sheets picked up, and Upcoming leave worked out after 1 year of service",
+    "notes": "The Settings Excel import now reads tabs or sections named Leave, On leave, Upcoming leave, Extended leave and Back from leave into the Leave register. Upcoming leave lists the guards and staff whose work anniversary (1 year after the start of the job) is within a month, together with the leaves already scheduled, and shows their contract end date.",
+    "depts": [
+      "Administration",
+      "HR Manager"
+    ]
   }
 ]

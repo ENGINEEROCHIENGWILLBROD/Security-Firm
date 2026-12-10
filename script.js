@@ -1069,15 +1069,33 @@ function lvTable(heads, rows, cols) {
   return `<div class="dsh-tbl lv-tbl"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${cols}">Nothing to show here.</td></tr>`}</tbody></table></div>`;
 }
 const LV_MONTH = 30;
-const lvUpSoon = () => lvUp().filter(l => dayDiff(today(), l.start) <= LV_MONTH);
-const lvExtended = () => db.leaves.filter(l => l.extDays).sort((a, b) => String(b.end).localeCompare(String(a.end)));
+const lvAdd = (d, y) => { const x = new Date(d + 'T00:00:00'), m = x.getMonth(); x.setFullYear(x.getFullYear() + y); if (x.getMonth() !== m) x.setDate(0); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const lvIsoD = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+/* Leave is normally issued after a year of service. Each work anniversary (job start + 1, 2, 3 years) makes a person due for leave.
+   Anyone whose anniversary is within the next month (or passed within the last month with no leave around it) is listed, with the leaves already scheduled. */
+function lvDue() {
+  const t = today(), busy = new Set(lvUp().concat(lvOn()).map(l => l.kind + l.refId)), out = [];
+  const one = (kind, r, o) => {
+    const base = [o.b1, o.b2].find(lvIsoD); if (!base || busy.has(kind + r.id)) return;
+    let n = 1, due = lvAdd(base, 1); while (dayDiff(t, due) < -LV_MONTH && n < 80) { n++; due = lvAdd(base, n); }
+    if (dayDiff(t, due) > LV_MONTH) return;
+    if (db.leaves.some(l => l.kind === kind && l.refId === r.id && dayDiff(lvIso(due, -90), l.start) >= 0 && dayDiff(l.start, lvIso(due, 90)) >= 0)) return;
+    out.push({ computed: true, kind, refId: r.id, name: o.name, number: o.number, idno: o.idno, phone: o.phone, site: o.site, designation: o.desig, type: 'Annual leave (due)', start: due, end: '', cEnd: o.cEnd, yrs: n });
+  };
+  const ph = v => v && v !== '-' ? v : '';
+  db.guards.filter(g => !['Resigned', 'Terminated', 'Suspended', 'On leave'].includes(g.status)).forEach(g => one('Guard', g, { b1: g.enlisted, b2: g.cStart, name: g.name, number: g.idno, idno: g.idno, phone: ph(g.phone), site: g.siteId ? nameOf('sites', g.siteId) : '', desig: 'Security Officer', cEnd: g.cEnd }));
+  db.staff.filter(x => !isResigned(x) && x.empStatus !== 'Terminated').forEach(x => one('Management', x, { b1: x.startDate, b2: x.cStart, name: fullName(x), number: x.mno || x.idno, idno: x.idno, phone: ph(x.phone), site: '', desig: x.designation, cEnd: x.cEnd }));
+  return out;
+}
+const lvUpSoon = () => { const sch = lvUp().filter(l => dayDiff(today(), l.start) <= LV_MONTH); return feat('leave-working') ? sch.concat(lvDue()).sort((a, b) => String(a.start).localeCompare(String(b.start))) : sch; };
+const lvExtended = () => db.leaves.filter(l => l.extDays || l.extFlag).sort((a, b) => String(b.end).localeCompare(String(a.end)));
 function lvCols(v) {
   const t = today(), c = [
     { h: 'NAME', g: l => l.name }, { h: 'NO.', g: l => l.number }, { h: 'ID NO', g: l => liveId(l.refId, l.idno) }, { h: 'PHONE', g: l => l.phone },
     { h: 'CATEGORY', g: l => kindLbl(l.kind) }, { h: 'SITE / DESIGNATION', g: l => l.site || l.designation }, { h: 'TYPE', g: l => l.type },
-    { h: 'START', g: l => fmtD(l.start) }, { h: 'END', g: l => fmtD(l.end) }, { h: 'DAYS', g: l => leaveDays(l) }, { h: 'EXTENDED (DAYS)', g: l => l.extDays || 0 }];
+    { h: 'START', g: l => fmtD(l.start) }, { h: 'END', g: l => fmtD(l.end) }, { h: 'DAYS', g: l => l.end ? leaveDays(l) : '' }, { h: 'EXTENDED (DAYS)', g: l => l.extDays || (l.extFlag ? '' : 0) }];
   if (v === 'on') c.push({ h: 'DAYS LEFT', g: l => dayDiff(t, l.end) + 1 }, { h: 'BACK ON', g: l => fmtD(lvIso(l.end, 1)) });
-  else if (v === 'up') c.unshift({ h: 'STARTS IN (DAYS)', g: l => dayDiff(t, l.start), red: l => dayDiff(t, l.start) <= LV_SOON });
+  else if (v === 'up') { c.unshift({ h: 'STARTS IN (DAYS)', g: l => { const d = dayDiff(t, l.start); return l.computed && d < 0 ? 'Due now' : d; }, red: l => dayDiff(t, l.start) <= LV_SOON }); if (feat('leave-working')) c.push({ h: 'BASIS', g: l => l.computed ? 'Due after 1 year of service' : 'Scheduled' }, { h: 'YEARS OF SERVICE', g: l => l.computed ? l.yrs : '' }, { h: 'CONTRACT END', g: l => l.cEnd && l.cEnd !== '-' ? fmtD(l.cEnd) : '' }); }
   else if (v === 'back') c.push({ h: 'BACK ON', g: l => fmtD(lvIso(l.end, 1)) }, { h: 'DAYS SINCE BACK', g: l => Math.max(0, dayDiff(lvIso(l.end, 1), t)) });
   else if (v === 'ext') c.push({ h: 'ORIGINAL END', g: l => fmtD(l.origEnd || l.end) }, { h: 'NEW END', g: l => fmtD(l.end) }, { h: 'LAST EXTENDED ON', g: l => { const x = (l.extLog || [])[(l.extLog || []).length - 1]; return x ? fmtD(String(x.at).slice(0, 10)) : ''; } }, { h: 'STATUS', g: l => leaveStatus(l) });
   return c;
@@ -2491,6 +2509,36 @@ const IMPALL_CATS = [['controlroom', /control/], ['technician', /techni(c|an)/],
 const impCat = v => { const t = String(v || '').toLowerCase().replace(/[_]+/g, ' '), m = IMPALL_CATS.find(c => c[1].test(t)); return m && (m[0] !== 'technician' || feat('staff-categories-2')) ? m[0] : ''; };
 /* DESERTERS and SUSPENSIONS tabs / section titles go to Clearance */
 const impClr = v => /desert|dester|abscond/i.test(v || '') ? 'Deserter / Absentee' : /suspen[sd]/i.test(v || '') ? 'Suspended' : /resign/i.test(v || '') ? 'Resigned' : /medicat|medical|sick|illness/i.test(v || '') ? 'Sickness/illness' : '';
+/* LEAVE, ON LEAVE, UPCOMING LEAVE, EXTENDED LEAVE and BACK FROM LEAVE tabs / section titles go to the Leave register */
+const impLv = v => { if (!feat('leave-working')) return ''; const x = String(v || '').toLowerCase().replace(/[_]+/g, ' '); return /back\s*(from|to)?\s*(leave|work)|return(ed)?\s*(from)?\s*leave|resum/.test(x) ? 'back' : /extend|extension/.test(x) ? 'ext' : /upcoming|due\s*(for)?\s*leave|going\s*(for|on)\s*leave|next\s*leave|planned\s*leave/.test(x) ? 'up' : /leave/.test(x) ? 'on' : ''; };
+const LV_DEFAULT_DAYS = 30;
+function impLvRow(g, kind, found, name, idno, jobNo, f, T, skipped, at) {
+  const t = today(), D = k => impDate(g(k)) || '', tl = T('lv' + kind);
+  let back = D('Back from leave'), ls = D('Leave start date') || D('Start date') || D('From'), le = D('Leave end date'), origEnd = '';
+  const dt = D('Date'), days = parseInt(g('Leave days'), 10) || 0, ext = parseInt(g('Extended days'), 10) || 0, extTo = D('Extended until');
+  if (dt) { if (kind === 'back') back = back || dt; else ls = ls || dt; }
+  if (kind === 'ext') { origEnd = le; if (extTo) le = extTo; else if (ext && le) le = lvIso(le, ext); }
+  if (!le && back) le = lvIso(back, -1);
+  if (!le && ls && days > 0) le = lvIso(ls, days - 1);
+  if (!ls && le && days > 0) ls = lvIso(le, 1 - days);
+  if (kind === 'up' && !ls) return skipped.push(at + ': ' + name + ' has no leave start date for Upcoming leave (the system also works upcoming leave out from the start of the job)');
+  if (!ls && !le) { if (kind === 'back') { le = lvIso(t, -1); ls = lvIso(le, 1 - LV_DEFAULT_DAYS); } else ls = t; }
+  if (ls && !le) le = lvIso(ls, LV_DEFAULT_DAYS - 1);
+  if (!ls && le) ls = lvIso(le, 1 - LV_DEFAULT_DAYS);
+  if (le < ls) return skipped.push(at + ': ' + name + ' leave end date is before the start date');
+  let kindL, rec;
+  if (found) { rec = found.rec; kindL = found.kind === 'guard' ? 'Guard' : 'Management'; impFill(rec, kindL === 'Guard' ? f : { phone: f.phone, startDate: f.enlisted, cStart: f.cStart, cEnd: f.cEnd }); }
+  else { kindL = 'Guard'; rec = impStamp({ name, idno: idno || '-', status: 'Active', gtype: 'Regular' }); db.guards.push(rec); impFill(rec, f); impDash(rec, IMPALL_DASH); }
+  const ex = db.leaves.find(l => l.kind === kindL && l.refId === rec.id && !(le < l.start || ls > l.end));
+  if (ex) {
+    const n = kind === 'ext' ? dayDiff(ex.end, le) : 0;
+    if (n > 0) { ex.origEnd = ex.origEnd || ex.end; ex.extLog = (ex.extLog || []).concat({ at: new Date().toISOString(), by: user.name, days: n, from: ex.end, to: le }); ex.end = le; ex.extDays = (ex.extDays || 0) + n; return tl.added++; }
+    return tl.same++;
+  }
+  const lv = impStamp({ type: impPick(g('Leave type'), LEAVE_TYPES, LEAVE_TYPES[0]) || LEAVE_TYPES[0], kind: kindL, refId: rec.id, name: rec.name, number: kindL === 'Guard' ? rec.idno : (rec.mno || rec.idno), idno: rec.idno, phone: rec.phone && rec.phone !== '-' ? rec.phone : '', site: kindL === 'Guard' && rec.siteId ? nameOf('sites', rec.siteId) : '', designation: kindL === 'Guard' ? 'Security Officer' : rec.designation, email: '', start: ls, end: le });
+  if (kind === 'ext') { const n = origEnd && le > origEnd ? dayDiff(origEnd, le) : ext; if (n > 0) { lv.extDays = n; lv.origEnd = origEnd || lvIso(le, -n); lv.extLog = [{ at: new Date().toISOString(), by: user.name, days: n, from: lv.origEnd, to: le }]; } else lv.extFlag = true; }
+  db.leaves.push(lv); tl.added++;
+}
 /* An officer an earlier import wrongly put under Controllers goes back to Security Officers (same id, photo and documents) */
 function impBackToGuard(st) {
   const rec = { id: st.id, name: st.name, idno: st.idno || '-', jobNo: st.jobNo || st.mno || '-', status: 'Active', gtype: 'Regular', enlisted: st.startDate || '', created: st.created, by: st.by, imported: true, updated: new Date().toISOString() };
@@ -2509,13 +2557,15 @@ function impClrRow(g, type, found, own, idno, jobNo, name, f, placed, T, skipped
   placed[rec.id] = 'clearance';
   if (moved) { tl.moved++; tl.movedFrom.controlroom = (tl.movedFrom.controlroom || 0) + 1; } else if (had) tl.same++; else tl.added++;
 }
-const impCatLbl = c => c === 'resignations' ? 'Clearance: Resignation' : c === 'medications' ? 'Clearance: Medications' : c === 'deserters' ? 'Clearance: Deserters' : c === 'suspensions' ? 'Clearance: Suspensions' : c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
+const impCatLbl = c => c === 'lvon' ? 'Leave: On leave' : c === 'lvup' ? 'Leave: Upcoming' : c === 'lvext' ? 'Leave: Extended' : c === 'lvback' ? 'Leave: Back from leave' : c === 'resignations' ? 'Clearance: Resignation' : c === 'medications' ? 'Clearance: Medications' : c === 'deserters' ? 'Clearance: Deserters' : c === 'suspensions' ? 'Clearance: Suspensions' : c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
 const IMPALL_ALIAS = {
   'Category': ['Layer', 'Section', 'Group', 'Staff type', 'Type of staff', 'Staff category', 'List'],
   'Full name': ['Name of officer', 'Names of officers', 'Employee names', 'Name of employee', 'Name of staff'],
+  'Leave end date': ['End date', 'Until', 'To', 'Leave until', 'Leave till', 'Ending'], 'Leave days': ['Days', 'No of days', 'Number of days', 'Days of leave'],
+  'Extended days': ['Extension days', 'Days extended', 'Extended', 'Extension', 'Extra days'], 'Extended until': ['New end date', 'Extended to', 'Extended till', 'New return date', 'Extended end date'],
   'Job no': ['M/No', 'Mno', 'Staff no', 'Staff number'], 'Good conduct': ['Conduct', 'Good conduct status', 'Certificate of good conduct'], 'Area': ['Area covered', 'Region', 'Zone']
 };
-const IMPALL_COLS = ['Category', 'Full name', 'Security Officer number', 'Job no', 'Phone', 'Designation', 'Age', 'Date employed', 'Contract start date', 'Contract end date', 'NSSF no', 'SHIF no', 'KRA PIN', 'Good conduct', 'Area', 'Shift', 'Client', 'Site'];
+const IMPALL_COLS = ['Category', 'Full name', 'Security Officer number', 'Job no', 'Phone', 'Designation', 'Age', 'Date employed', 'Contract start date', 'Contract end date', 'NSSF no', 'SHIF no', 'KRA PIN', 'Good conduct', 'Area', 'Shift', 'Client', 'Site', 'Leave type', 'Leave start date', 'Leave end date'];
 /* Details the Excel does not have are saved as a dash, to be filled in later when updating the profile */
 const impDash = (r, keys) => keys.forEach(k => { if (!r[k]) r[k] = '-'; });
 const IMPALL_DASH = ['phone', 'jobNo', 'age', 'nssf', 'shif', 'kra', 'conduct'];
@@ -2564,13 +2614,13 @@ function impAllRun(sheets) {
   const canon = r => r.map(c => { const n = impNorm(c); return al[n] || n; });
   const tally = {}, skipped = [], placed = {}, T = c => tally[c] = tally[c] || { added: 0, same: 0, moved: 0, movedFrom: {} };
   sheets.forEach(sh => {
-    const sheetCat = impCat(sh.name), sheetClr = impClr(sh.name); let head = null, section = '', clr = '';
+    const sheetCat = impCat(sh.name), sheetClr = impClr(sh.name), sheetLv = sheetClr ? '' : impLv(sh.name); let head = null, section = '', clr = '', lvs = '';
     sh.rows.forEach((r, i) => {
       const cells = r.map(x => String(x || '').trim()), filled = cells.filter(Boolean), at = (sh.name ? sh.name + ' ' : '') + 'row ' + (i + 1);
       if (!filled.length) return;
       const c = canon(cells);
       if (c.includes('fullname') && filled.length > 1) { head = c; return; } /* a column header row: every layer can have its own */
-      if (filled.length === 1 && filled[0].length < 45 && (impCat(filled[0]) || impClr(filled[0]))) { clr = impClr(filled[0]); section = clr ? '' : impCat(filled[0]); return; } /* a layer title such as CREW */
+      if (filled.length === 1 && filled[0].length < 45 && (impCat(filled[0]) || impClr(filled[0]) || impLv(filled[0]))) { clr = impClr(filled[0]); lvs = clr ? '' : impLv(filled[0]); section = clr || lvs ? '' : impCat(filled[0]); return; } /* a layer title such as CREW */
       if (!head) return;
       const g = name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(cells[n] || '').trim(); };
       const name = g('Full name'); if (!name || /^total/i.test(name)) return;
@@ -2583,6 +2633,8 @@ function impAllRun(sheets) {
       const found = impPerson(idno, jobNo, name);
       const rowClr = impClr(g('Category')) || impClr(g('Designation')) || clr || sheetClr;
       if (rowClr) return impClrRow(g, rowClr, found, spec(d) || spec(k), idno, jobNo, name, f, placed, T, skipped, at);
+      const rowLv = impLv(g('Category')) || lvs || sheetLv;
+      if (rowLv) return impLvRow(g, rowLv, found, name, idno, jobNo, f, T, skipped, at);
       const tl = T(cat);
       if (found) {
         const id = found.rec.id, here = impLoc(found);
