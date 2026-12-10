@@ -483,8 +483,12 @@ function reports() {
     (can('edit') ? `<section class="panel"><div class="panel-head"><h2>Export data</h2></div><div class="head-actions">${['guards', 'sites', 'attendance', 'occurrence', 'incidents', 'patrols'].map(k => `<button class="btn" data-act="csv" data-k="${k}">${M[k].title}</button>`).join('')}<button class="btn" data-cact="ccsv">Contracts</button></div></section>` : '');
 }
 const impAllSection = () => feat('import-all') ? `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import from Excel (whole file)</h2></div><p class="muted">Import the full Excel in one go. Each layer (Security Officers, Supervisors, In Charge, Crew, Permanent, ${feat('staff-categories-2') ? 'Controllers, Technician' : 'Control Room'}, Drivers) goes to its own list, by tab name, layer title row, Category or Designation column. Anyone already on a list is not added again: an officer who belongs under another layer is moved there, with the same records.</p><div class="head-actions" style="margin-top:12px"><button class="btn primary" data-impall="pick">⇪ Import from Excel</button><button class="btn" data-impall="template">Download template</button><input type="file" id="impAllFile" accept=".xlsx,.csv,.txt" hidden></div></section>` : '';
+/* Settings > Area: uses the same area list, Add and Delete as the rest of the system. No limit on how many. */
+const areaSection = () => isAdm() && feat('admin-settings-area') ? `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Area</h2><span class="muted">${db.areas.length} area${db.areas.length === 1 ? '' : 's'}</span></div><p class="muted">Add your areas, for example Eastern, Western or Central. They appear in every Area drop-down.</p>` +
+  `<form id="areaForm" class="toolbar"><input class="search" name="area" placeholder="New area name" aria-label="Area name" required autocomplete="off"><button class="btn primary" type="submit">Add area</button></form>` +
+  `<div class="table-wrap"><table><thead><tr><th>Area</th><th></th></tr></thead><tbody>${db.areas.map(a => `<tr><td>${esc(a.name)}</td><td class="acts"><button type="button" class="btn sm danger" data-sact="areadel" data-id="${a.id}">Delete</button></td></tr>`).join('') || '<tr><td class="empty" colspan="2">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></section>` : '';
 function settings() {
-  return head('settings') + companySection() + impAllSection() +
+  return head('settings') + companySection() + areaSection() + impAllSection() +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Backup and restore</h2></div><p class="muted">Download every record as one file, or restore from an earlier backup.</p><div class="head-actions" style="margin-top:12px"><button class="btn" data-act="backup">Download backup</button><label class="btn" style="display:inline-block;cursor:pointer">Restore from backup<input type="file" id="restore" accept=".json" hidden></label></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Delete all records</h2></div><p class="muted">Deletes every record of this firm, online. Download a backup first. Departments and management accounts are kept; they are managed by the Super Admin.</p><div class="head-actions" style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete all records</button></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data. Officer documents and photos are uploaded to your firm's online storage, so they open on every signed-in device.</p></section>`;
@@ -543,12 +547,13 @@ const genPass = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWX
 const fullName = u => (u.salutation ? u.salutation + ' ' : '') + u.name;
 const toUser = s => ({ email: s.email, name: s.name, salutation: s.salutation || '', role: ROLE_OF[s.designation] || 'staff', dept: s.designation, staffId: s.id });
 const fmtD = d => { if (!d) return '—'; const x = new Date(d + 'T00:00:00'); return isNaN(x) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
-const staffStatus = s => s.status === 'Resigned' ? 'Resigned' : (s.mustChange ? 'Awaiting first login' : 'Active');
-const staffPill = s => `<span class="pill ${s.status === 'Resigned' ? 'danger' : s.mustChange ? 'warning' : 'success'}">${staffStatus(s)}</span>`;
+const isResigned = s => s.status === 'Resigned' || s.empStatus === 'Resigned';
+const staffStatus = s => isResigned(s) ? 'Resigned' : (s.mustChange ? 'Awaiting first login' : 'Active');
+const staffPill = s => `<span class="pill ${isResigned(s) ? 'danger' : s.mustChange ? 'warning' : 'success'}">${staffStatus(s)}</span>`;
 function staffDetails(s) {
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : esc(v)}</strong></div>`, res = s.status === 'Resigned';
   const ini = String(s.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist${(isSup(s) || s.cat) && feat('admin-details-wide') ? ' sd-wide' : ''}" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + ((isSup(s) || s.cat) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !(isSup(s) || s.cat) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist${(isSup(s) || s.cat) && feat('admin-details-wide') ? ' sd-wide' : ''}" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + ((isSup(s) || s.cat) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !(isSup(s) || s.cat) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (isResigned(s) || s.empStatus ? row('Employment status', isResigned(s) ? 'Resigned' : s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
     (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : s.cat ? gdocsCard(s) : '') + ((isSup(s) || s.cat) ? pdBox(s, true) : '') +
     ((res || user.role !== 'admin' || s.sa) ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${(!res && user.role === 'admin' && (isSup(s) || s.cat) && feat('admin-update-wide')) ? `<button type="button" class="btn primary" data-sact="supd" data-id="${s.id}">Update</button>` : ''}</div>` :
@@ -937,7 +942,7 @@ function clrRows() {
 /* Administration keeps "Contract ended" under CONTRACTS, not under Clearance. Nothing stored is moved or changed. */
 const clrTypes = () => isAdm() && feat('admin-contract-ended') ? CLR_TYPES.filter(t => t !== 'Contract ended') : CLR_TYPES;
 const clrShown = () => clrRows().filter(r => clrTypes().includes(r.type));
-const clrName = t => feat('admin-clear-names') ? ({ 'Deserter / Absentee': 'Deserters', 'Suspended': 'Suspensions' }[t] || t) : t;
+const clrName = t => (feat('admin-clear-names') && { 'Deserter / Absentee': 'Deserters', 'Suspended': 'Suspensions' }[t]) || (feat('admin-resign-medic') && { 'Resigned': 'Resignation', 'Sickness/illness': 'Medications' }[t]) || t;
 function clrForm() {
   const people = clrPeople();
   return `<div class="dsh-sec">RECORD CLEARANCE</div><div class="panel"><div id="clrRec" class="clr-form"><datalist id="clrNames">${people.map(p => `<option value="${esc(clrLabel(p))}">${esc(p.cat)}</option>`).join('')}</datalist>` +
@@ -1006,7 +1011,7 @@ function clrSave() {
   const at = new Date().toISOString();
   db.clrRecs.push({ id: uid(), pid: p.pid, kind: p.kind, name: p.name, idno: p.idno, job: p.job, phone: p.phone, cat: p.cat, site: p.site, type, resKind: type === 'Resigned' ? resKind : '', from, to: to || '', notes, file: type === 'Resigned' && resKind === 'Resigned with notice' ? state.clrFile : null, at, by: user.name });
   if (g && st) { g.status = st; g.updated = at; }
-  if (s && st) { s.status = 'Resigned'; s.resignDate = from; db.departments.forEach(x => { if (x.headId === s.id) x.headId = null; }); }
+  if (s && st) { s.status = 'Resigned'; s.empStatus = 'Resigned'; s.resignDate = from; db.departments.forEach(x => { if (x.headId === s.id) x.headId = null; }); }
   state.clrFile = null; state.q.clr = ''; state.clrType = '';
   if (save()) { render(); toast('Clearance recorded for ' + p.name); }
 }
@@ -2484,7 +2489,7 @@ document.addEventListener('change', async e => {
 const IMPALL_CATS = [['controlroom', /control/], ['technician', /techni(c|an)/], ['incharge', /in\s*-?\s*charge/], ['drivers', /driver/], ['crew', /crew/], ['permanent', /perman/], ['supervisor', /supervis/], ['officer', /officer|guard|askari|security/]];
 const impCat = v => { const t = String(v || '').toLowerCase().replace(/[_]+/g, ' '), m = IMPALL_CATS.find(c => c[1].test(t)); return m && (m[0] !== 'technician' || feat('staff-categories-2')) ? m[0] : ''; };
 /* DESERTERS and SUSPENSIONS tabs / section titles go to Clearance */
-const impClr = v => /desert|dester|abscond/i.test(v || '') ? 'Deserter / Absentee' : /suspen[sd]/i.test(v || '') ? 'Suspended' : '';
+const impClr = v => /desert|dester|abscond/i.test(v || '') ? 'Deserter / Absentee' : /suspen[sd]/i.test(v || '') ? 'Suspended' : /resign/i.test(v || '') ? 'Resigned' : /medicat|medical|sick|illness/i.test(v || '') ? 'Sickness/illness' : '';
 /* An officer an earlier import wrongly put under Controllers goes back to Security Officers (same id, photo and documents) */
 function impBackToGuard(st) {
   const rec = { id: st.id, name: st.name, idno: st.idno || '-', jobNo: st.jobNo || st.mno || '-', status: 'Active', gtype: 'Regular', enlisted: st.startDate || '', created: st.created, by: st.by, imported: true, updated: new Date().toISOString() };
@@ -2492,17 +2497,18 @@ function impBackToGuard(st) {
   db.staff = db.staff.filter(x => x.id !== st.id); db.guards.push(rec); return rec;
 }
 function impClrRow(g, type, found, own, idno, jobNo, name, f, placed, T, skipped, at) {
-  const tl = T(type === 'Suspended' ? 'suspensions' : 'deserters');
+  const tl = T({ 'Suspended': 'suspensions', 'Resigned': 'resignations', 'Sickness/illness': 'medications' }[type] || 'deserters');
   let kind = found && found.kind, rec = found && found.rec, moved = false;
   if (!found) { kind = 'guard'; rec = impStamp({ name, idno: idno || '-', status: 'Active', gtype: 'Regular' }); db.guards.push(rec); impFill(rec, f); impDash(rec, IMPALL_DASH); }
   else if (kind === 'staff' && rec.cat === 'controlroom' && rec.imported && !rec.email && !rec.pass && !own && placed[rec.id] !== 'controlroom') { rec = impBackToGuard(rec); kind = 'guard'; moved = true; }
   const had = (db.clrRecs = db.clrRecs || []).some(r => r.pid === rec.id && r.type === type);
-  if (!had) db.clrRecs.push({ id: uid(), pid: rec.id, kind, name: rec.name, idno: rec.idno, job: rec.jobNo || rec.mno || '', phone: rec.phone || '', cat: kind === 'guard' ? 'Security Officer' : rec.designation, site: '', type, resKind: '', from: impDate(g(type === 'Suspended' ? 'Date suspended' : 'Date deserted')) || impDate(g('Date')) || '', to: '', notes: g('Remarks') || '', file: null, at: new Date().toISOString(), by: user.name });
+  if (!had) db.clrRecs.push({ id: uid(), pid: rec.id, kind, name: rec.name, idno: rec.idno, job: rec.jobNo || rec.mno || '', phone: rec.phone || '', cat: kind === 'guard' ? 'Security Officer' : rec.designation, site: '', type, resKind: '', from: impDate(g({ 'Suspended': 'Date suspended', 'Resigned': 'Resignation date', 'Sickness/illness': 'Date sick' }[type] || 'Date deserted')) || impDate(g('Date')) || '', to: '', notes: g('Remarks') || '', file: null, at: new Date().toISOString(), by: user.name });
   if (type === 'Suspended' && kind === 'guard' && rec.status === 'Active') rec.status = 'Suspended';
+  if (type === 'Resigned' && rec.status !== 'Terminated') { rec.status = 'Resigned'; if (kind === 'staff') { rec.empStatus = 'Resigned'; rec.resignDate = rec.resignDate || impDate(g('Resignation date')) || impDate(g('Date')) || ''; } }
   placed[rec.id] = 'clearance';
   if (moved) { tl.moved++; tl.movedFrom.controlroom = (tl.movedFrom.controlroom || 0) + 1; } else if (had) tl.same++; else tl.added++;
 }
-const impCatLbl = c => c === 'deserters' ? 'Clearance: Deserters' : c === 'suspensions' ? 'Clearance: Suspensions' : c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
+const impCatLbl = c => c === 'resignations' ? 'Clearance: Resignation' : c === 'medications' ? 'Clearance: Medications' : c === 'deserters' ? 'Clearance: Deserters' : c === 'suspensions' ? 'Clearance: Suspensions' : c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
 const IMPALL_ALIAS = {
   'Category': ['Layer', 'Section', 'Group', 'Staff type', 'Type of staff', 'Staff category', 'List'],
   'Full name': ['Name of officer', 'Names of officers', 'Employee names', 'Name of employee', 'Name of staff'],

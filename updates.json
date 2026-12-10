@@ -174,5 +174,21 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-resign-medic",
+    "title": "Administration: Clearance shows RESIGNATION and MEDICATIONS",
+    "notes": "Renames Resigned and Sickness/illness. The whole-Excel import sends those tabs or sections to Clearance, and resigned people show as Resigned in their profile and lists.",
+    "depts": [
+      "Administration"
+    ]
+  },
+  {
+    "key": "admin-settings-area",
+    "title": "Administration: Area added to Settings",
+    "notes": "Add or delete areas such as Eastern, Western and Central from Settings. They appear in every Area drop-down.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
