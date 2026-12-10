@@ -89,8 +89,8 @@
   },
   {
     "key": "admin-update-shift",
-    "title": "Administration: Shift added to the Security Officer Update form",
-    "notes": "The Update form in a Security Officer's Details now has a Shift field (Day or Night). If you change it, write the reason; the change is saved in the shift history and the officer moves in the Shift dashboard, assignments and deployment, the same as Change shift.",
+    "title": "Administration: Shift and Area added to the profile Update forms",
+    "notes": "The Update form of a Security Officer now has Shift (Day or Night) and Area. Changing the shift needs a reason and is saved in the shift history, the same as Change shift. All Security Officers (and Relievers) has a new Area column after Current assignment that shows the updated area. Supervisors, In Charge, Crew, Permanent, Control Room and Drivers now have an Update button in their Details to change Area and Shift, and their lists show the updated values.",
     "depts": [
       "Administration"
     ]
