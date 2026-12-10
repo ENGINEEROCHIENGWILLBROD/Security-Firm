@@ -126,5 +126,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-job-no-all",
+    "title": "Administration: JOB/NO replaces Security Officer No",
+    "notes": "Contracts, shifts, leave, profiles and officer lists show JOB/NO. An officer with no JOB/NO saved still shows the officer number. No records are changed.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

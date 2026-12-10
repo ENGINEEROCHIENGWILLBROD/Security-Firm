@@ -328,6 +328,11 @@ const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p
 
 /* ---------- Deployment: relievers and history ---------- */
 const natId = g => feat('admin-idno-parents') ? ((g && g.pd && g.pd.idNumber) || '') : '';
+/* Administration refers to officers by JOB/NO (falls back to the officer number until a JOB/NO is saved). Display only. */
+const jobRef = () => isAdm() && feat('admin-job-no-all');
+const noL = old => jobRef() ? 'JOB/NO' : old;
+const noV = g => g ? (jobRef() ? g.jobNo || g.idno : g.idno) : '';
+const noOf = (id, fb) => noV(db.guards.find(x => x.id === id)) || fb;
 const liveId = (pid, fb) => natId(db.guards.find(x => x.id === pid)) || fb;
 const permDep = id => db.deployment.find(d => d.guardId === id && d.assignType !== 'Reliever');
 /* Administration view of Deployment: one row per officer with contract details */
@@ -1034,7 +1039,7 @@ const leaveDays = l => Math.round((new Date(l.end + 'T00:00:00') - new Date(l.st
 const leaveCount = () => { const k = new Set(db.guards.filter(g => g.status === 'On leave').map(g => 'Guard' + g.id)); db.leaves.filter(l => leaveStatus(l) === 'On leave').forEach(l => k.add(l.kind + l.refId)); return k.size; };
 function findPerson(no) {
   const n = String(no || '').trim().toLowerCase(); if (!n) return null;
-  const g = db.guards.find(x => String(x.idno || '').toLowerCase() === n);
+  const g = db.guards.find(x => String(x.idno || '').toLowerCase() === n) || (jobRef() ? db.guards.find(x => String(x.jobNo || '').toLowerCase() === n) : null);
   if (g) return { kind: 'Guard', refId: g.id, name: g.name, number: g.idno, idno: natId(g) || g.idno, phone: g.phone || '', site: g.siteId ? nameOf('sites', g.siteId) : '', designation: 'Security Officer', status: g.status || '' };
   const s = db.staff.find(x => String(x.mno || '').toLowerCase() === n);
   if (s) return s.status === 'Resigned' ? { resigned: true, name: fullName(s) } : { kind: 'Management', refId: s.id, name: fullName(s), number: s.mno, idno: s.idno, phone: s.phone || '', site: '', designation: s.designation, status: staffStatus(s), email: s.email };
@@ -1103,23 +1108,23 @@ function leavePage() {
 }
 function leaveSetup() {
   const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
-  return lvFormPanel() + `<div class="dsh-sec">QUICK LEAVE RECORD</div><p class="muted">Record leave for Security Officers and management staff. Enter the Security Officer No (or M/No for management) and the details fill in.</p>` +
+  return lvFormPanel() + `<div class="dsh-sec">QUICK LEAVE RECORD</div><p class="muted">Record leave for Security Officers and management staff. Enter the ${noL('Security Officer No')} (or M/No for management) and the details fill in.</p>` +
     `<div class="panel"><form id="leaveForm"><datalist id="lvNames">${names}</datalist><div class="srow srow4 lv-fit">` +
     `<label>Type<span class="selbox"><select name="type" required><option value="">Select…</option>${LEAVE_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
     `<label>Full name<input id="lvName" list="lvNames" autocomplete="off" placeholder="Type a name or number"></label>` +
-    `<label>Security Officer No / M/No<input id="lvNo" name="no" required autocomplete="off"></label>` +
+    `<label>${noL('Security Officer No')} / M/No<input id="lvNo" name="no" required autocomplete="off"></label>` +
     `<label>ID No<input id="lvId" readonly tabindex="-1"></label><label>Phone<input id="lvPhone" readonly tabindex="-1"></label></div>` +
     `<p class="muted lv-msg" id="lvMsg"></p><div id="lvCard"></div>` +
     `<div class="lv-setup"><button type="button" class="btn primary" data-lact="setup" id="lvSetup">Set up</button></div>` +
     `<div id="lvDates" class="lv-dates" hidden><div class="srow srow5"><label>Start date<input type="date" name="start" value="${today()}"></label><label>End date<input type="date" name="end"></label><div class="sacts"><button type="button" class="btn" data-lact="cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></div></form></div>` +
     `<div class="panel"><div class="toolbar"><input class="search" id="lq" type="search" placeholder="Search leave records" aria-label="Search" value="${esc(state.q.leave || '')}"><span class="muted" id="lcount"></span></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>Security Officer No / M/No</th><th>ID No</th><th>Phone</th><th>Category</th><th>Site / Designation</th><th>Start</th><th>End</th><th>Days</th><th>Status</th></tr></thead><tbody id="lrows"></tbody></table></div></div>`;
+    `<div class="table-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>${noL('Security Officer No')} / M/No</th><th>ID No</th><th>Phone</th><th>Category</th><th>Site / Designation</th><th>Start</th><th>End</th><th>Days</th><th>Status</th></tr></thead><tbody id="lrows"></tbody></table></div></div>`;
 }
 function drawLeaves() {
   const q = (state.q.leave || '').toLowerCase(), all = db.leaves;
   const rows = all.filter(l => !q || [l.type, l.name, l.number, l.idno, l.phone, l.kind, l.site, l.designation, l.start, l.end, fmtD(l.start), fmtD(l.end), leaveStatus(l)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.start).localeCompare(String(a.start)));
   $('#lcount').textContent = rows.length + ' of ' + all.length;
-  $('#lrows').innerHTML = rows.length ? rows.map(l => `<tr><td>${esc(l.type)}</td><td>${esc(l.name)}</td><td>${esc(l.number)}</td><td>${esc(liveId(l.refId, l.idno))}</td><td>${esc(l.phone)}</td><td>${esc(kindLbl(l.kind))}</td><td>${esc(l.site || l.designation || '')}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${pill(leaveStatus(l))}</td></tr>`).join('')
+  $('#lrows').innerHTML = rows.length ? rows.map(l => `<tr><td>${esc(l.type)}</td><td>${esc(l.name)}</td><td>${esc(noOf(l.refId, l.number))}</td><td>${esc(liveId(l.refId, l.idno))}</td><td>${esc(l.phone)}</td><td>${esc(kindLbl(l.kind))}</td><td>${esc(l.site || l.designation || '')}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${pill(leaveStatus(l))}</td></tr>`).join('')
     : `<tr><td class="empty" colspan="11">${all.length ? 'No matches for your search.' : 'No leave recorded yet.'}</td></tr>`;
 }
 let lvPerson = null;
@@ -1129,7 +1134,7 @@ function lvFill() {
   $('#lvMsg').textContent = !no.trim() ? '' : !p ? 'No Security Officer or management staff found with that number.' : p.resigned ? p.name + ' has resigned and cannot be given leave.' : '';
   const hist = lvPerson ? db.leaves.filter(l => l.kind === lvPerson.kind && l.refId === lvPerson.refId).sort((a, b) => String(b.start).localeCompare(String(a.start))) : [];
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? esc(v) : '—'}</strong></div>`;
-  $('#lvCard').innerHTML = lvPerson ? `<div class="lv-card"><h3>Record</h3><div class="dlist">` + row('Category', kindLbl(lvPerson.kind)) + row('Full name', lvPerson.name) + row(lvPerson.kind === 'Guard' ? 'Security Officer No' : 'M/No', lvPerson.number) + row('ID No', lvPerson.idno) + row('Phone', lvPerson.phone) +
+  $('#lvCard').innerHTML = lvPerson ? `<div class="lv-card"><h3>Record</h3><div class="dlist">` + row('Category', kindLbl(lvPerson.kind)) + row('Full name', lvPerson.name) + row(lvPerson.kind === 'Guard' ? noL('Security Officer No') : 'M/No', noOf(lvPerson.refId, lvPerson.number)) + row('ID No', lvPerson.idno) + row('Phone', lvPerson.phone) +
     (lvPerson.kind === 'Guard' ? row('Assigned site', lvPerson.site) : row('Designation', lvPerson.designation)) + row('Status', lvPerson.status) + `</div>` +
     `<h3>Leave history</h3>` + (hist.length ? `<div class="dlist">${hist.map(l => `<div class="drow"><span>${esc(l.type)}</span><strong>${fmtD(l.start)} – ${fmtD(l.end)} (${leaveStatus(l)})</strong></div>`).join('')}</div>` : '<p class="muted">No leave on record.</p>') + `</div>` : '';
 }
@@ -1211,7 +1216,7 @@ function lvFormPanel() {
   return `<div class="dsh-sec">EMPLOYEE LEAVE APPLICATION FORM</div><p class="muted">Fill the form, save it, and print or save it as a PDF in the company layout. Part 1 is completed by the applicant, Part I by the HOD or Line Manager and Part II by HR. You can save now and press Edit later to complete the next part.</p>` +
     `<div class="panel"><form id="lvAppForm" autocomplete="off" data-id="${esc(r.id || '')}">` +
     T('PART 1: TO BE COMPLETED BY THE APPLICANT') + G(
-      tx('no', 'Security Officer No / M/No (fills the details)', 'text', ' id="lfNo"') + tx('name', 'Name of the applicant *', 'text', ' id="lfName" required') + tx('mobile', 'Mobile No', 'text', ' id="lfMob"') +
+      tx('no', noL('Security Officer No') + ' / M/No (fills the details)', 'text', ' id="lfNo"') + tx('name', 'Name of the applicant *', 'text', ' id="lfName" required') + tx('mobile', 'Mobile No', 'text', ' id="lfMob"') +
       tx('idno', 'ID NO', 'text', ' id="lfId"') + tx('desig', 'Designation', 'text', ' id="lfDes"') +
       `<label>Type of leave applied for<span class="selbox"><select name="type" id="lfType"><option value=""></option>${types}</select></span></label>` +
       tx('other', 'Other leave (if Other)') + tx('days', 'Days applied for', 'number', ' min="1" id="lfDays"') + tx('year', 'Year', 'text', ' placeholder="' + today().slice(0, 4) + '"') +
@@ -1273,7 +1278,7 @@ function lvForm2Panel() {
   return `<p class="muted">Fill the leave application form, save it, then print or save it as a PDF to sign by hand. Part 1 is for the applicant, Part I for the HOD or Line Manager and Part II for HR. Save now and press Edit later to complete the next part.</p>` +
     `<div class="panel"><form id="lvForm2" autocomplete="off" data-id="${esc(r.id || '')}">` +
     T('PART 1: TO BE COMPLETED BY THE APPLICANT') + G(
-      tx('no', 'Security Officer No / M/No (fills the details)', 'text', ' id="lfNo"') + tx('name', 'Name of the applicant *', 'text', ' id="lfName" required') + tx('mobile', 'Mobile No', 'text', ' id="lfMob"') +
+      tx('no', noL('Security Officer No') + ' / M/No (fills the details)', 'text', ' id="lfNo"') + tx('name', 'Name of the applicant *', 'text', ' id="lfName" required') + tx('mobile', 'Mobile No', 'text', ' id="lfMob"') +
       tx('idno', 'ID NO', 'text', ' id="lfId"') + tx('desig', 'Designation', 'text', ' id="lfDes"') +
       `<label>Type of leave applied for<span class="selbox"><select name="type" id="lfType"><option value=""></option>${types}</select></span></label>` +
       tx('other', 'Other leave (if Other)') + tx('days', 'Days applied for', 'number', ' min="1" id="lfDays"') + tx('year', 'Year', 'text', ' placeholder="' + today().slice(0, 4) + '"') +
@@ -1491,7 +1496,7 @@ function pdPdf(g) {
   const v = k => String(pd[k] || '').trim() || '-', d = k => pd[k] ? fmtD(pd[k]) : '-', tb = (h, rows) => { doc.table([h, ''], rows, [200, 311]); doc.text('', { gap: 6 }); };
   doc.rule(); doc.text('EMPLOYEE PERSONAL DETAILS FORM', { size: 13, bold: true, gap: 3 });
   doc.text('Please ensure all information is completed in full. (To be returned to the Administration Officer once completed)', { size: 9, gap: 3 });
-  doc.text((db.staff.includes(g) ? 'ID NO: ' : 'Security Officer No: ') + (g.idno || '-') + '     Name: ' + (g.name || '-'), { size: 9, bold: true, gap: 6 });
+  doc.text((db.staff.includes(g) ? 'ID NO: ' + (g.idno || '-') : noL('Security Officer No') + ': ' + (noV(g) || '-')) + '     Name: ' + (g.name || '-'), { size: 9, bold: true, gap: 6 });
   tb('Personal details', [['Surname', v('sur')], ['Forename(s)', v('fore')], ...(feat('admin-years-idno') ? [['ID Number', v('idNumber')]] : []), ['Male/Female', v('sex')], ['Relationship status (single, Married, Divorced)', v('marital')], ['Date of Birth', d('dob')], ['Home Address', v('home')], ['Postal Address / postcode', (pd.postal || '-') + (pd.postcode ? '   postcode: ' + pd.postcode : '')], ['Mobile Number', v('mobile')]]);
   tb('Emergency Contact Details', [['Name', v('ecName')], ['Relationship to employee', v('ecRel')], ['Mobile no', v('ecMobile')], ['Home Address', v('ecHome')]]);
   tb('Next of Kin', [['Name', v('nkName')], ['Relationship', v('nkRel')], ['Mobile no', v('nkMobile')], ['Home address', v('nkHome')]]);
@@ -1509,7 +1514,7 @@ const GUPD_FIELDS = () => M.guards.fields.filter(f => !f.nf && !['siteId', 'idno
 function guardUpdateForm(id) {
   const g = db.guards.find(x => x.id === id); if (!g || !can('edit')) return;
   const fh = f => f.type === 'date' ? `<div>${calField(f.l, f.k, g[f.k] || '', { minFrom: f.minFrom })}</div>` : `<label>${f.l}${f.req ? ' *' : ''}${input(f, f.k === 'gtype' ? guardKind(g) : (g[f.k] || ''))}</label>`;
-  $('#sCard').innerHTML = `<form id="gUpdForm" data-id="${g.id}" autocomplete="off"><h2>Update: ${esc(g.name)} (${esc(g.idno)})</h2><p class="muted">Change anything below, then press Update. The Security Officer number cannot be changed here.</p>` +
+  $('#sCard').innerHTML = `<form id="gUpdForm" data-id="${g.id}" autocomplete="off"><h2>Update: ${esc(g.name)} (${esc(g.idno)})</h2><p class="muted">Change anything below, then press Update. The ${jobRef() ? 'officer number' : 'Security Officer number'} cannot be changed here.</p>` +
     `<div class="op-form">${GUPD_FIELDS().map(fh).join('')}${feat('admin-update-shift') ? `<label>Area<span class="selbox"><select name="area"><option value="">${guardDerivedArea(g.id) ? 'Same as assignment' : 'None'}</option>${db.areas.map(a => `<option value="${a.id}"${guardAreaId(g) === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label><label>Shift<span class="selbox"><select name="shift">${['Day', 'Night'].map(o => `<option${shiftOf(g.id) === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label><label style="grid-column:1/-1">Reason for shift change (needed only if you change the shift)<input name="shiftReason" maxlength="400" autocomplete="off" placeholder="Why is this Security Officer changing shift?"></label>` : ''}</div>${pdFormHtml(g.pd, 'pd_', false)}` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="back" data-id="${g.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
   $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
@@ -1537,9 +1542,9 @@ document.addEventListener('submit', e => {
   g.updated = new Date().toISOString(); g.updatedBy = user.name;
   if (!save()) { Object.assign(db, JSON.parse(snapS)); return; } render();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-id"><h2>File updated</h2><div class="muted">The changes have been saved.</div></div></div>` +
-    `<div class="dlist"><div class="drow"><span>Security Officer No</span><strong>${esc(g.idno)}</strong></div>${feat('admin-idno-parents') ? '<div class="drow"><span>ID Number</span><strong>' + esc(natId(g) || '—') + '</strong></div>' : ''}<div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
+    `<div class="dlist"><div class="drow"><span>${noL('Security Officer No')}</span><strong>${esc(noV(g))}</strong></div>${feat('admin-idno-parents') ? '<div class="drow"><span>ID Number</span><strong>' + esc(natId(g) || '—') + '</strong></div>' : ''}<div class="drow"><span>Name</span><strong>${esc(g.name)}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="view" data-id="${g.id}">View details</button><button type="button" class="btn primary" data-sact="close">Close</button></div>`;
-  $('#sModal').hidden = false; toast('Security Officer No. ' + g.idno + ' (' + g.name + ') file updated');
+  $('#sModal').hidden = false; toast(noL('Security Officer No.') + ' ' + noV(g) + ' (' + g.name + ') file updated');
 });
 
 /* ---------- Boxes inside the officer / supervisor Details: personal details form + saved job description ---------- */
@@ -1779,7 +1784,7 @@ function guardDetails(id) {
   const ini = String(g.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${g.photo ? `<img src="${g.photo}" alt="${esc(g.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(g.name)}</h2><div class="muted">${esc(g.idno)} · ${esc(g.designation || 'Security Officer')} · ${esc(guardKind(g))}</div></div><div class="gp-pills">${pill(g.status)}${g.conduct ? ` <span class="pill ${g.conduct === 'Active' ? 'success' : 'danger'}">Conduct: ${esc(g.conduct)}</span>` : ''}</div></div>` +
     `<div class="gp-grid">` +
-    card('Personal and statutory', row('Security Officer number', esc(g.idno)) + (feat('admin-job-no') ? row('JOB/NO', esc(g.jobNo)) : '') + (feat('admin-idno-parents') ? row('ID Number', esc(natId(g))) : '') + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
+    card('Personal and statutory', (jobRef() ? '' : row('Security Officer number', esc(g.idno))) + (feat('admin-job-no') || jobRef() ? row('JOB/NO', esc(noV(g) === g.idno && !jobRef() ? g.jobNo : g.jobNo || g.idno)) : '') + (feat('admin-idno-parents') ? row('ID Number', esc(natId(g))) : '') + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', guardAreaId(g) ? esc(areaName(guardAreaId(g))) : (r ? esc(r.areaName) : '')) + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
     pdBox(g) + jdBox(g, 'g') + gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
@@ -1873,10 +1878,10 @@ const shiftOf = gid => { const r = curRec(gid); if (r) return r.shift || 'Day'; 
 const shiftLog = gid => ((db.guards.find(x => x.id === gid) || {}).shiftLog || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
 const shiftSince = gid => { const l = shiftLog(gid)[0], r = curRec(gid); if (l && l.to === shiftOf(gid)) return l.date; return r ? r.from : ''; };
 const shiftGuards = () => db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-const gMatch = (g, q) => !q || [g.name, g.idno, g.phone, curText(g.id)].join(' ').toLowerCase().includes(q);
+const gMatch = (g, q) => !q || [g.name, g.idno, g.jobNo, g.phone, curText(g.id)].join(' ').toLowerCase().includes(q);
 function shiftBand(s) {
   return `<section class="panel sh-band ${s.toLowerCase()}" style="margin-bottom:14px"><div class="panel-head"><h2>${s.toUpperCase()} SHIFT</h2><span class="pill ${s === 'Day' ? 'warning' : 'info'}" id="shn${s}"></span></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>Security Officer</th><th>Security Officer no</th><th>Current assignment</th><th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
+    `<div class="table-wrap"><table><thead><tr><th>Security Officer</th><th>${noL('Security Officer no')}</th><th>Current assignment</th><th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
 }
 function shiftPage() { return shiftDash(); }
 function shiftLayer() {
@@ -2965,8 +2970,8 @@ function hrSearchHtml() {
   const q = String(state.hq || '').trim().toLowerCase();
   if (!q) return '<p class="dsh-note">Type a name, Security Officer number, mobile, NSSF, SHIF or KRA PIN, then press SEARCH.</p>';
   const rows = hrEmps().filter(g => [g.name, g.idno, g.phone, g.nssf, g.shif, g.kra].join(' ').toLowerCase().includes(q));
-  return `<div class="dsh-tbl wide"><table><thead><tr><th>NAME</th><th>SECURITY OFFICER NO</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th></tr></thead><tbody>` +
-    (rows.slice(0, 50).map(g => `<tr><td class="l">${esc(g.name)}</td><td>${hv(g.idno)}</td><td>${hv(g.phone)}</td><td>${hv(g.nssf)}</td><td>${hv(g.shif)}</td><td>${hv(g.kra)}</td></tr>`).join('') || '<tr><td colspan="6">No employee found</td></tr>') + `</tbody></table></div>`;
+  return `<div class="dsh-tbl wide"><table><thead><tr><th>NAME</th><th>${noL('SECURITY OFFICER NO')}</th><th>MOBILE</th><th>NSSF NO</th><th>SHIF NO</th><th>KRA PIN</th></tr></thead><tbody>` +
+    (rows.slice(0, 50).map(g => `<tr><td class="l">${esc(g.name)}</td><td>${hv(noV(g))}</td><td>${hv(g.phone)}</td><td>${hv(g.nssf)}</td><td>${hv(g.shif)}</td><td>${hv(g.kra)}</td></tr>`).join('') || '<tr><td colspan="6">No employee found</td></tr>') + `</tbody></table></div>`;
 }
 function hrExtra() { return hrJump(hrBody()); }
 /* Administration: Contracts opens its own dashboard (search, extended contracts, extend / terminate) */
@@ -2997,26 +3002,26 @@ const hrTbl = (cls, heads, body) => `<div class="dsh-tbl ${cls || ''}"><table><t
 const pillE = s => `<span class="pill ${s.c}">${esc(s.t)}</span>`;
 function hrcOut() {
   const v = hrcView(), q = String((state.hrcq || {})[v] || '').trim().toLowerCase();
-  const all = hrEmps(), emps = all.filter(g => !q || [g.name, g.idno].join(' ').toLowerCase().includes(q));
-  const nm = g => `<td>${hv(g.idno)}</td><td class="l">${esc(g.name)}</td>`;
+  const all = hrEmps(), emps = all.filter(g => !q || [g.name, g.idno, g.jobNo].join(' ').toLowerCase().includes(q));
+  const nm = g => `<td>${hv(noV(g))}</td><td class="l">${esc(g.name)}</td>`;
   let html = '', n = emps.length, tot = all.length;
   if (v === 'ctr') {
-    html = hrTbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'START', 'END', 'STATUS'], emps.map(g => { const c = effContract(g); return `<tr>${nm(g)}<td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${pillE(gcStateE(g))}</td></tr>`; }).join(''));
+    html = hrTbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'START', 'END', 'STATUS'], emps.map(g => { const c = effContract(g); return `<tr>${nm(g)}<td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${pillE(gcStateE(g))}</td></tr>`; }).join(''));
   } else if (v === 'svc') {
-    html = hrTbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], emps.map(g => `<tr>${nm(g)}<td>${g.enlisted ? fmtD(g.enlisted) : '—'}</td><td>${esc(svcText(g.enlisted))}</td></tr>`).join(''));
+    html = hrTbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], emps.map(g => `<tr>${nm(g)}<td>${g.enlisted ? fmtD(g.enlisted) : '—'}</td><td>${esc(svcText(g.enlisted))}</td></tr>`).join(''));
   } else if (v === 'exp') {
     const ex = emps.filter(g => { const c = gcStateE(g).c; return c === 'warning' || c === 'danger'; }).sort((a, b) => String(effContract(a).end).localeCompare(String(effContract(b).end)));
     n = ex.length; tot = all.filter(g => { const c = gcStateE(g).c; return c === 'warning' || c === 'danger'; }).length;
     html = (ex.length ? `<div class="dsh-alert">⚠ ${ex.length} contract${ex.length === 1 ? '' : 's'} expire within one month or already expired</div>` : `<p class="dsh-note">${q ? 'No matching contract expires within the next month.' : 'No contract expires within the next month.'}</p>`) +
-      (ex.length ? hrTbl('', ['SECURITY OFFICER NO', 'NAME', 'CONTRACT END', 'STATUS'], ex.map(g => `<tr>${nm(g)}<td>${fmtD(effContract(g).end)}</td><td>${pillE(gcStateE(g))}</td></tr>`).join('')) : '');
+      (ex.length ? hrTbl('', [noL('SECURITY OFFICER NO'), 'NAME', 'CONTRACT END', 'STATUS'], ex.map(g => `<tr>${nm(g)}<td>${fmtD(effContract(g).end)}</td><td>${pillE(gcStateE(g))}</td></tr>`).join('')) : '');
   } else if (v === 'end') {
     const ended = clrRows().filter(r => r.type === 'Contract ended'), no = r => (db.guards.find(g => g.id === r.gid) || {}).idno || '';
     const ex = ended.filter(r => !q || [r.name, r.idno, no(r), r.job, r.phone, r.site].some(x => String(x || '').toLowerCase().includes(q)));
     n = ex.length; tot = ended.length;
-    html = hrTbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'ID NO', 'JOB NO', 'PHONE', 'SITE / AREA', 'CONTRACT END', 'DETAILS'], ex.map(r => `<tr><td>${hv(no(r))}</td><td class="l">${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.site || '—')}</td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join(''));
+    html = hrTbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'ID NO', ...(jobRef() ? [] : ['JOB NO']), 'PHONE', 'SITE / AREA', 'CONTRACT END', 'DETAILS'], ex.map(r => `<tr><td>${hv(jobRef() ? r.job || no(r) : no(r))}</td><td class="l">${esc(r.name)}</td><td>${esc(r.idno || '—')}</td>${jobRef() ? '' : `<td>${esc(r.job || '—')}</td>`}<td>${esc(r.phone || '—')}</td><td>${esc(r.site || '—')}</td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join(''));
   } else {
     const ex = emps.filter(g => gPeriods(g).some(x => x.ext)); n = ex.length; tot = all.filter(g => gPeriods(g).some(x => x.ext)).length;
-    html = hrTbl('tall wide', ['NAME', 'SECURITY OFFICER NO', 'CURRENT CONTRACT', 'END OF CONTRACT', 'PERIOD OF CONTRACT'], ex.map(g => { const c = effContract(g); return `<tr><td class="l">${esc(g.name)}</td><td>${hv(g.idno)}</td><td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${periodText(c.start, c.end)}</td></tr>`; }).join('')) +
+    html = hrTbl('tall wide', ['NAME', noL('SECURITY OFFICER NO'), 'CURRENT CONTRACT', 'END OF CONTRACT', 'PERIOD OF CONTRACT'], ex.map(g => { const c = effContract(g); return `<tr><td class="l">${esc(g.name)}</td><td>${hv(noV(g))}</td><td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${periodText(c.start, c.end)}</td></tr>`; }).join('')) +
       (ex.length ? '' : `<p class="dsh-note">${q ? 'No extended contract matches your search.' : 'No contract has been extended yet.'}</p>`);
   }
   return { html, n, tot };
@@ -3027,7 +3032,7 @@ function hrContractsPage() {
   const b = (id, t) => `<button class="dsh-btn${v === id ? ' on' : ''}" data-hrc="${id}">${t}</button>`;
   return head('hrContracts', '<button class="btn" data-page="overview">Back to dashboard</button>') +
     `<div class="dsh"><div class="dsh-btns">${hrcViews().map(x => b(x[0], x[1])).join('')}</div>` +
-    `<div class="dsh-search hrc-search"><label for="hrcq">SEARCH BY ${v === 'end' ? 'NAME / SECURITY OFFICER NO / ID NO / JOB NO / PHONE' : 'NAME OR SECURITY OFFICER NO'}:</label><input id="hrcq" type="search" autocomplete="off" value="${esc(q)}">${v === 'ext' ? '<button type="button" class="btn primary sm" data-hrx="open">EXTEND A CONTRACT</button>' : ''}<span class="muted" id="hrcCount">${o.n} of ${o.tot}</span></div>` +
+    `<div class="dsh-search hrc-search"><label for="hrcq">SEARCH BY ${v === 'end' ? (jobRef() ? 'NAME / JOB/NO / ID NO / PHONE' : 'NAME / SECURITY OFFICER NO / ID NO / JOB NO / PHONE') : 'NAME OR ' + noL('SECURITY OFFICER NO')}:</label><input id="hrcq" type="search" autocomplete="off" value="${esc(q)}">${v === 'ext' ? '<button type="button" class="btn primary sm" data-hrx="open">EXTEND A CONTRACT</button>' : ''}<span class="muted" id="hrcCount">${o.n} of ${o.tot}</span></div>` +
     `<div id="hrcOut">${o.html}</div></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrc]'); if (!b || !user) return; state.hrc = b.dataset.hrc; render(); });
@@ -3036,21 +3041,21 @@ document.addEventListener('input', e => { if (e.target.id === 'hrcq') { state.hr
 /* Extend / terminate a contract (modal: search the officer, see the running contract, pick a date) */
 function hrxSearch() {
   state.edit = { k: 'hrExtend', id: '' };
-  $('#modalForm').innerHTML = `<div class="hrx-wrap"><h2>Extend a contract</h2><label>Search Security Officer<input id="hrxq" type="search" autocomplete="off" placeholder="Name or Security Officer no"></label><div id="hrxList" class="hrx-list"></div>` +
+  $('#modalForm').innerHTML = `<div class="hrx-wrap"><h2>Extend a contract</h2><label>Search Security Officer<input id="hrxq" type="search" autocomplete="off" placeholder="Name or ${noL('Security Officer no')}"></label><div id="hrxList" class="hrx-list"></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-act="close">Close</button></div></div>`;
   $('#modal').hidden = false; hrxList(); const i = $('#hrxq'); if (i) i.focus();
 }
 function hrxList() {
   const el = $('#hrxList'); if (!el) return; const q = String(($('#hrxq') || {}).value || '').trim().toLowerCase();
-  const rows = hrEmps().filter(g => !q || [g.name, g.idno].join(' ').toLowerCase().includes(q)).slice(0, 30);
-  el.innerHTML = rows.length ? rows.map(g => { const c = effContract(g); return `<button type="button" class="hrx-item" data-hrx="pick" data-id="${g.id}"><strong>${esc(g.name)}</strong><span>${esc(g.idno || '—')}</span><small>${c.end ? 'Contract ends ' + fmtD(c.end) : 'No contract end date'}</small></button>`; }).join('') : '<p class="empty">No Security Officer found.</p>';
+  const rows = hrEmps().filter(g => !q || [g.name, g.idno, g.jobNo].join(' ').toLowerCase().includes(q)).slice(0, 30);
+  el.innerHTML = rows.length ? rows.map(g => { const c = effContract(g); return `<button type="button" class="hrx-item" data-hrx="pick" data-id="${g.id}"><strong>${esc(g.name)}</strong><span>${esc(noV(g) || '—')}</span><small>${c.end ? 'Contract ends ' + fmtD(c.end) : 'No contract end date'}</small></button>`; }).join('') : '<p class="empty">No Security Officer found.</p>';
 }
 function hrxPanel(id) {
   const g = db.guards.find(x => x.id === id); if (!g) return hrxSearch();
   state.edit = { k: 'hrExtend', id };
   const c = effContract(g), ps = c.ps, last = ps[ps.length - 1], st = gcStateE(g), next = ps.slice(c.idx + 1);
   const canExt = last && last.end, canTerm = c.end && c.start;
-  $('#modalForm').innerHTML = `<div class="hrx-wrap"><h2>${esc(g.name)} <small class="muted">${esc(g.idno || '')}</small></h2>` +
+  $('#modalForm').innerHTML = `<div class="hrx-wrap"><h2>${esc(g.name)} <small class="muted">${esc(noV(g) || '')}</small></h2>` +
     `<div class="hrx-cur"><div class="hrx-lbl">CURRENT CONTRACT RUNNING</div><div class="hrx-grid"><div><span>Start</span><b>${c.start ? fmtD(c.start) : '—'}</b></div><div><span>End</span><b>${c.end ? fmtD(c.end) : '—'}</b></div><div><span>Period</span><b>${periodText(c.start, c.end)}</b></div><div><span>Status</span><b>${pillE(st)}</b></div></div>` +
     (next.length ? `<p class="dsh-note">Next contract${next.length === 1 ? '' : 's'} already placed: ${next.map(x => fmtD(x.start) + ' to ' + fmtD(x.end)).join('; ')}. It takes over when the current one elapses.</p>` : '') + `</div>` +
     `<div class="hrx-two"><section class="hrx-box"><h3>Extend contract</h3>` + (canExt ? `<p class="muted">The new contract starts ${fmtD(addDays(last.end, 1))}, the day after the last contract ends.</p>${calField('Extend contract to', 'x_to', '', { min: addDays(last.end, 2) })}<button type="button" class="btn primary" data-hrx="extend">Extend contract</button>` : '<p class="muted">Set the contract start and end dates first.</p>') + `</section>` +
@@ -3109,10 +3114,10 @@ function hrBody() {
   const tbl = (cls, heads, body, cols) => `<div class="dsh-tbl ${cls || ''}"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${cols || heads.length}">Nothing to show</td></tr>`}</tbody></table></div>`;
   const cnt = st => new Set(att.filter(a => a.status === st).map(a => a.guardId)).size;
   const recorded = new Set(att.map(a => a.guardId)).size;
-  const svcRows = emps.map(g => `<tr><td>${hv(g.idno)}</td><td class="l">${esc(g.name)}</td><td>${g.enlisted ? fmtD(g.enlisted) : '—'}</td><td>${esc(svcText(g.enlisted))}</td></tr>`).join('');
-  const ctrRows = emps.map(g => { const s = gcState(g); return `<tr><td>${hv(g.idno)}</td><td class="l">${esc(g.name)}</td><td>${g.cStart ? fmtD(g.cStart) : '—'}</td><td>${g.cEnd ? fmtD(g.cEnd) : '—'}</td><td><span class="pill ${s.c}">${esc(s.t)}</span></td></tr>`; }).join('');
+  const svcRows = emps.map(g => `<tr><td>${hv(noV(g))}</td><td class="l">${esc(g.name)}</td><td>${g.enlisted ? fmtD(g.enlisted) : '—'}</td><td>${esc(svcText(g.enlisted))}</td></tr>`).join('');
+  const ctrRows = emps.map(g => { const s = gcState(g); return `<tr><td>${hv(noV(g))}</td><td class="l">${esc(g.name)}</td><td>${g.cStart ? fmtD(g.cStart) : '—'}</td><td>${g.cEnd ? fmtD(g.cEnd) : '—'}</td><td><span class="pill ${s.c}">${esc(s.t)}</span></td></tr>`; }).join('');
   const exp = emps.filter(g => { const c = gcState(g).c; return c === 'warning' || c === 'danger'; }).sort((a, b) => String(a.cEnd).localeCompare(String(b.cEnd)));
-  const expRows = exp.map(g => { const s = gcState(g); return `<tr><td>${hv(g.idno)}</td><td class="l">${esc(g.name)}</td><td>${fmtD(g.cEnd)}</td><td><span class="pill ${s.c}">${esc(s.t)}</span></td></tr>`; }).join('');
+  const expRows = exp.map(g => { const s = gcState(g); return `<tr><td>${hv(noV(g))}</td><td class="l">${esc(g.name)}</td><td>${fmtD(g.cEnd)}</td><td><span class="pill ${s.c}">${esc(s.t)}</span></td></tr>`; }).join('');
   const shiftRows = ['Day', 'Night'].map(sh => { const gs = emps.filter(g => shiftOf(g.id) === sh); return `<tr><td>${sh}</td><td>${gs.length}</td><td class="l">${gs.map(g => esc(g.name)).join(', ') || '—'}</td></tr>`; }).join('');
   const lv = db.leaves.filter(l => leaveStatus(l) !== 'Completed').sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(0, 10)
     .map(l => `<tr><td class="l">${esc(l.name)}</td><td>${esc(l.type)}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td>${leaveDays(l)}</td><td>${pill(leaveStatus(l))}</td></tr>`).join('');
@@ -3122,9 +3127,9 @@ function hrBody() {
   const offRows = off.map(o => `<tr><td class="l">${esc(o.n)}</td><td>${esc(o.s)}</td><td class="l">${esc(o.note)}</td></tr>`).join('');
   const asChRows = db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
-  const svcHtml = `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}`;
-  const expHtml = `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', ['SECURITY OFFICER NO', 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}`;
-  const ctrHtml = `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY SECURITY OFFICER</div>${tbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'START', 'END', 'STATUS'], ctrRows)}`;
+  const svcHtml = `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}`;
+  const expHtml = `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', [noL('SECURITY OFFICER NO'), 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}`;
+  const ctrHtml = `<div class="dsh-sec">CONTRACTS: START AND END FOR EVERY SECURITY OFFICER</div>${tbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'START', 'END', 'STATUS'], ctrRows)}`;
   return (isAdm() ? '' : svcHtml + expHtml + ctrHtml.replace('FOR EVERY SECURITY OFFICER', 'FOR EVERY EMPLOYEE')) +
     `<div class="dsh-sec">ATTENDANCE TODAY</div><div class="dsh-cards">${box('PRESENT', cnt('Present'))}${box('LATE', cnt('Late'))}${box('ABSENT', cnt('Absent'))}${box('OFF DUTY', cnt('Off duty'))}${box('NOT RECORDED', Math.max(0, emps.length - recorded))}</div>` + (allowed('attendance') ? `<div class="dsh-btns">${btn('OPEN ATTENDANCE', 'data-page="attendance"')}</div>` : '') +
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
@@ -3577,7 +3582,7 @@ function shiftDash() {
       const t = shTypes().find(x => x.name === s), list = gs.filter(g => shiftOf(g.id) === s);
       return `<div class="sh-card ${s.toLowerCase()}"><div class="sh-title">${s.toUpperCase()} SHIFT</div><div class="sh-hours"><label>From<input type="time" data-sty="${s}" data-f="from" value="${t.from}"${ed ? '' : ' disabled'}></label><label>To<input type="time" data-sty="${s}" data-f="to" value="${t.to}"${ed ? '' : ' disabled'}></label></div><div class="sh-num">${list.length}<small>Security Officer${list.length === 1 ? '' : 's'} on this shift</small></div><div class="sh-names">${list.map(g => esc(g.name)).join(', ') || '—'}</div></div>`;
     }).join('') + `</div><p class="dsh-note">Set the hours of each shift to match your roster. To move a Security Officer between Day and Night, open Shift changes + reasons and press Change shift.</p>` + searchRow +
-      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT SECURITY OFFICERS <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>SECURITY OFFICER</th><th>SECURITY OFFICER NO</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
+      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT SECURITY OFFICERS <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>SECURITY OFFICER</th><th>${noL('SECURITY OFFICER NO')}</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
   } else {
     body = `<div class="dsh-sec">SHIFT CHANGES + REASONS</div>` + searchRow +
       `<div class="dsh-tbl tall wide"><table><thead><tr><th>DATE</th><th>SECURITY OFFICER</th><th>CHANGE</th><th>REASON (SUPERVISOR REPORT)</th><th>CHANGED BY</th></tr></thead><tbody id="shcb"></tbody></table></div>`;
@@ -3597,7 +3602,7 @@ function drawShifts() {
   SHIFTS.forEach(s => {
     const gs = all.filter(g => shiftOf(g.id) === s && gMatch(g, q)), dm = db.shiftDemo.filter(x => x.shift === s && (!q || [x.name, x.no, x.assign].join(' ').toLowerCase().includes(q))); shown += gs.length + dm.length;
     $('#shn' + s).textContent = '(' + (gs.length + dm.length) + ' Security Officer' + (gs.length + dm.length === 1 ? '' : 's') + ')';
-    $('#shb' + s).innerHTML = (gs.length + dm.length) ? gs.map(g => `<tr><td class="l"><button type="button" class="lnk" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button></td><td>${esc(g.idno)}</td><td class="l">${esc(curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '—'))}</td><td>${pill(g.status)}</td><td>${fmtD(shiftSince(g.id))}</td></tr>`).join('') +
+    $('#shb' + s).innerHTML = (gs.length + dm.length) ? gs.map(g => `<tr><td class="l"><button type="button" class="lnk" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button></td><td>${esc(noV(g))}</td><td class="l">${esc(curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '—'))}</td><td>${pill(g.status)}</td><td>${fmtD(shiftSince(g.id))}</td></tr>`).join('') +
       dm.map(x => `<tr><td class="l">${esc(x.name)} <span class="pill info">Demo</span></td><td>${esc(x.no)}</td><td class="l">${esc(x.assign)}</td><td>${pill('Active')}</td><td>${fmtD(x.since)}</td></tr>`).join('')
       : `<tr><td class="empty" colspan="5">${q ? 'No ' + s.toLowerCase() + ' shift Security Officers match your search.' : 'No Security Officers on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
   });
