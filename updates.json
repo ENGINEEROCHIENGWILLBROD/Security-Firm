@@ -97,8 +97,8 @@
   },
   {
     "key": "admin-staff-update",
-    "title": "Administration: full Update form for Supervisors, In Charge, Crew, Permanent, Control Room and Drivers",
-    "notes": "Each of these portals gets an Update button in Details that opens the full form: name, ID NO, JOB NO, phone, status, NSSF, SHIF, KRA PIN, date employed, contract dates, age, good conduct, area and shift. The lists show the updated values.",
+    "title": "Administration: the same full Update form as Security Officers for Supervisors, In Charge, Crew, Permanent, Control Room and Drivers",
+    "notes": "Each of these portals gets an Update button in Details that opens the same screen as a Security Officer's Update: name, JOB NO, phone, status, NSSF, SHIF, KRA PIN, date employed, contract dates, age, good conduct, area, shift and the Employee Personal Details Form. Details also shows the personal details form with its PDF.",
     "depts": [
       "Administration"
     ]

@@ -532,25 +532,25 @@ function staffDetails(s) {
   const ini = String(s.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
   $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + ((isSup(s) || s.cat) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !(isSup(s) || s.cat) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
-    (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : s.cat ? gdocsCard(s) : '') +
+    (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : s.cat ? gdocsCard(s) : '') + ((feat('admin-staff-update') && (isSup(s) || s.cat)) ? pdBox(s, true) : '') +
     ((res || user.role !== 'admin' || s.sa) ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
       `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${(feat('admin-staff-update') && (isSup(s) || s.cat)) ? `<button type="button" class="btn" data-sact="supd" data-id="${s.id}">Update</button>` : ''}<button class="btn primary" type="submit">Save</button></div></form>`);
   $('#sModal').hidden = false; if (isSup(s) || s.cat) gdocEnsurePhoto(s);
 }
+const STAFF_UPD_FIELDS = () => [
+  { k: 'name', l: 'Full name', req: 1 }, { k: 'jobNo', l: 'JOB NO' }, { k: 'phone', l: 'Phone', type: 'tel' }, { k: 'empStatus', l: 'Status', type: 'sel', opts: IND_STATUS },
+  { k: 'nssf', l: 'NSSF no' }, { k: 'shif', l: 'SHIF no' }, { k: 'kra', l: 'KRA PIN' }, { k: 'startDate', l: 'Date employed', type: 'date' },
+  { k: 'cStart', l: 'Contract start date', type: 'date' }, { k: 'cEnd', l: 'Contract end date', type: 'date', minFrom: 'cStart' },
+  { k: 'age', l: 'Age', type: 'number' }, { k: 'conduct', l: 'Good conduct status', type: 'sel', opts: ['Active', 'Inactive'], blank: 1 }];
 function staffUpdateForm(s) {
   if (!s || !user || user.role !== 'admin' || s.status === 'Resigned' || !(isSup(s) || s.cat) || !feat('admin-staff-update')) return;
-  const need = isSup(s);
-  const t = (l, n, val, x) => `<label>${l}<input name="${n}" value="${esc(val || '')}" autocomplete="off"${x || ''}></label>`;
-  const sl = (l, n, val, opts, blank) => `<label>${l}<span class="selbox"><select name="${n}">${blank ? '<option value=""></option>' : ''}${opts.map(x => `<option${val === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label>`;
-  $('#sCard').innerHTML = `<form id="sUpdForm" data-id="${s.id}" autocomplete="off"><h2>Update: ${esc(fullName(s))} (${esc(s.idno)})</h2><p class="muted">Change anything below, then press Update.</p><div class="op-form">` +
-    t('Full name *', 'name', s.name) + t('ID NO *', 'idno', s.idno) + t('JOB NO', 'jobNo', s.jobNo || s.mno) + t('Phone', 'phone', s.phone, ' type="tel"') + sl('Status', 'empStatus', s.empStatus || 'Active', IND_STATUS) +
-    `<label>Designation<input value="${esc(s.designation || '')}" readonly tabindex="-1"></label>` +
-    t('NSSF no', 'nssf', s.nssf) + t('SHIF no', 'shif', s.shif) + t('KRA PIN', 'kra', s.kra) +
-    `<div>${calField('Date employed', 'startDate', s.startDate || '', {})}</div><div>${calField('Contract start date', 'cStart', s.cStart || '', {})}</div><div>${calField('Contract end date', 'cEnd', s.cEnd || '', { minFrom: 'cStart' })}</div>` +
-    t('Age', 'age', s.age, ' type="number" min="0"') + sl('Good conduct status', 'conduct', s.conduct || '', ['Active', 'Inactive'], 1) +
+  const need = isSup(s), val = f => f.k === 'jobNo' ? (s.jobNo || s.mno || '') : f.k === 'empStatus' ? (s.empStatus || 'Active') : (s[f.k] || '');
+  const fh = f => f.type === 'date' ? `<div>${calField(f.l, f.k, val(f), { minFrom: f.minFrom })}</div>` : `<label>${f.l}${f.req ? ' *' : ''}${input(f, val(f))}</label>`;
+  $('#sCard').innerHTML = `<form id="sUpdForm" data-id="${s.id}" autocomplete="off"><h2>Update: ${esc(fullName(s))} (${esc(s.idno)})</h2><p class="muted">Change anything below, then press Update. The ID NO cannot be changed here.</p>` +
+    `<div class="op-form">${STAFF_UPD_FIELDS().map(fh).join('')}<label>Designation<input value="${esc(s.designation || '')}" readonly tabindex="-1"></label>` +
     `<label>Area${need ? ' *' : ''}<span class="selbox"><select name="area"><option value="">${need ? 'Select area…' : 'None'}</option>${db.areas.map(a => `<option value="${a.id}"${s.areaId === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label>` +
-    `<label>Shift${need ? ' *' : ''}<span class="selbox"><select name="shift"><option value="">${need ? 'Select…' : 'None'}</option>${SHIFTS.map(x => `<option${s.shift === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label></div>` +
-    `<div class="form-acts"><button type="button" class="btn" data-sact="details" data-id="${s.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
+    `<label>Shift${need ? ' *' : ''}<span class="selbox"><select name="shift"><option value="">${need ? 'Select…' : 'None'}</option>${SHIFTS.map(x => `<option${s.shift === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label></div>${pdFormHtml(s.pd, 'pd_', false)}` +
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="back" data-id="${s.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
   $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
 }
 document.addEventListener('submit', e => {
@@ -559,15 +559,19 @@ document.addEventListener('submit', e => {
   const o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
   const ar = db.areas.find(x => x.id === o.area), sh = o.shift || '';
   if (!o.name) return toast('Enter the full name');
-  if (!o.idno) return toast('Enter the ID NO');
-  if (db.staff.some(x => x.id !== s.id && String(x.idno).toLowerCase() === o.idno.toLowerCase())) return toast('ID NO ' + o.idno + ' is already registered');
   if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
   if (isSup(s)) { if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift'); }
-  Object.assign(s, { name: o.name, idno: o.idno, jobNo: o.jobNo || '', mno: o.jobNo || '', phone: o.phone || '', empStatus: o.empStatus || 'Active', nssf: o.nssf || '', shif: o.shif || '', kra: o.kra || '', cStart: o.cStart || '', cEnd: o.cEnd || '', age: o.age || '', conduct: o.conduct || '', areaId: ar ? ar.id : '', shift: SHIFTS.includes(sh) ? sh : '' });
+  const snap = JSON.stringify({ staff: db.staff, departments: db.departments });
+  Object.assign(s, { name: o.name, jobNo: o.jobNo || '', mno: o.jobNo || '', phone: o.phone || '', empStatus: o.empStatus || 'Active', nssf: o.nssf || '', shif: o.shif || '', kra: o.kra || '', cStart: o.cStart || '', cEnd: o.cEnd || '', age: o.age || '', conduct: o.conduct || '', areaId: ar ? ar.id : '', shift: SHIFTS.includes(sh) ? sh : '' });
   if (o.startDate) s.startDate = o.startDate;
+  const pd = pdCollect(o, 'pd_'); pdKeep(s, pd); if (s.pd && s.pd.members) pd.members = s.pd.members; if (Object.keys(pd).length) s.pd = pd; else delete s.pd;
   s.updated = new Date().toISOString(); s.updatedBy = user.name;
   if (s.empStatus === 'Terminated') { s.status = 'Resigned'; s.resignDate = today(); db.departments.forEach(x => { if (x.headId === s.id) x.headId = null; }); }
-  if (!save()) return; render(); staffDetails(s); toast(fullName(s) + ' updated');
+  if (!save()) { Object.assign(db, JSON.parse(snap)); return; } render();
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-id"><h2>File updated</h2><div class="muted">The changes have been saved.</div></div></div>` +
+    `<div class="dlist"><div class="drow"><span>ID NO</span><strong>${esc(s.idno)}</strong></div><div class="drow"><span>Name</span><strong>${esc(fullName(s))}</strong></div><div class="drow"><span>File</span><strong>Updated</strong></div></div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="view" data-id="${s.id}">View details</button><button type="button" class="btn primary" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false; toast('ID NO ' + s.idno + ' (' + fullName(s) + ') file updated');
 });
 const emailTaken = em => USERS.some(u => u.email === em) || db.staff.some(s => s.email === em);
 const isSup = s => s.designation === 'Area Supervisor';
@@ -1476,7 +1480,7 @@ function pdPdf(g) {
   const v = k => String(pd[k] || '').trim() || '-', d = k => pd[k] ? fmtD(pd[k]) : '-', tb = (h, rows) => { doc.table([h, ''], rows, [200, 311]); doc.text('', { gap: 6 }); };
   doc.rule(); doc.text('EMPLOYEE PERSONAL DETAILS FORM', { size: 13, bold: true, gap: 3 });
   doc.text('Please ensure all information is completed in full. (To be returned to the Administration Officer once completed)', { size: 9, gap: 3 });
-  doc.text('Security Officer No: ' + (g.idno || '-') + '     Name: ' + (g.name || '-'), { size: 9, bold: true, gap: 6 });
+  doc.text((db.staff.includes(g) ? 'ID NO: ' : 'Security Officer No: ') + (g.idno || '-') + '     Name: ' + (g.name || '-'), { size: 9, bold: true, gap: 6 });
   tb('Personal details', [['Surname', v('sur')], ['Forename(s)', v('fore')], ...(feat('admin-years-idno') ? [['ID Number', v('idNumber')]] : []), ['Male/Female', v('sex')], ['Relationship status (single, Married, Divorced)', v('marital')], ['Date of Birth', d('dob')], ['Home Address', v('home')], ['Postal Address / postcode', (pd.postal || '-') + (pd.postcode ? '   postcode: ' + pd.postcode : '')], ['Mobile Number', v('mobile')]]);
   tb('Emergency Contact Details', [['Name', v('ecName')], ['Relationship to employee', v('ecRel')], ['Mobile no', v('ecMobile')], ['Home Address', v('ecHome')]]);
   tb('Next of Kin', [['Name', v('nkName')], ['Relationship', v('nkRel')], ['Mobile no', v('nkMobile')], ['Home address', v('nkHome')]]);
@@ -1500,10 +1504,10 @@ function guardUpdateForm(id) {
   $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-gpd]'); if (!b || !user) return; const g = db.guards.find(x => x.id === b.dataset.id); if (!g) return; const a = b.dataset.gpd;
+  const b = e.target.closest('[data-gpd]'); if (!b || !user) return; const isG = db.guards.some(x => x.id === b.dataset.id), g = db.guards.find(x => x.id === b.dataset.id) || db.staff.find(x => x.id === b.dataset.id); if (!g) return; const a = b.dataset.gpd;
   if (a === 'pdf') { try { cofShowPdf(pdPdf(g), 'PDF ready', 'The Employee Personal Details Form for ' + g.name + ' is ready to print, sign by hand, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
-  else if (a === 'upd') guardUpdateForm(g.id);
-  else if (a === 'back' || a === 'view') guardDetails(g.id);
+  else if (a === 'upd') { if (isG) guardUpdateForm(g.id); else staffUpdateForm(g); }
+  else if (a === 'back' || a === 'view') { if (isG) guardDetails(g.id); else staffDetails(g); }
 });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'gUpdForm') return; e.preventDefault(); if (!user || !can('edit')) return;
@@ -1528,7 +1532,7 @@ document.addEventListener('submit', e => {
 });
 
 /* ---------- Boxes inside the officer / supervisor Details: personal details form + saved job description ---------- */
-function pdBox(g) {
+function pdBox(g, adminOnly) {
   const pd = g.pd || {}, has = Object.keys(pd).length, kids = [1, 2, 3, 4, 5, 6, 7].map(i => pd['child' + i]).filter(Boolean);
   const j = a => a.filter(Boolean).join(' · '), row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v ? esc(v) : '—'}</strong></div>`;
   const body = has ? row('Name', j([pd.sur, pd.fore])) + (feat('admin-years-idno') ? row('ID Number', pd.idNumber) : '') + row('Male/Female', pd.sex) + row('Relationship status', pd.marital) + row('Date of birth', pd.dob ? fmtD(pd.dob) : '') + row('Mobile number', pd.mobile) + row('Home address', pd.home) + row('Postal address', j([pd.postal, pd.postcode])) +
@@ -1536,7 +1540,7 @@ function pdBox(g) {
     row('Spouse', j([pd.spouse, pd.spouseMobile])) + row('Father', feat('admin-idno-parents') ? j([pd.father, pd.fatherMobile]) : pd.father) + row('Mother', feat('admin-idno-parents') ? j([pd.mother, pd.motherMobile]) : pd.mother) + row('Residential address', pd.resAddr) + row('Children', j([pd.nChildren && 'Number: ' + pd.nChildren, kids.join(', ')])) + (pd.members || []).map((m, i) => row('Family member ' + (i + 1), j([m.name, m.rel, m.mobile]))).join('') :
     '<p class="muted" style="grid-column:1/-1">The form has not been filled in yet. Press Update to fill it in, or print it blank to complete by hand.</p>';
   return `<section class="gp-card" style="grid-column:1/-1"><h3>Employee personal details form</h3><div class="dlist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:22px">${body}</div>` +
-    `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">PDF (print / save / share)</button>${can('edit') ? `<button type="button" class="btn primary" data-gpd="pdupd" data-id="${g.id}">Update</button>` : ''}</div></section>`;
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">PDF (print / save / share)</button>${(adminOnly ? user.role === 'admin' : can('edit')) ? `<button type="button" class="btn primary" data-gpd="pdupd" data-id="${g.id}">Update</button>` : ''}</div></section>`;
 }
 function jdBox(r, kind) {
   const jd = r.jd, can2 = can('edit') || (user && user.role === 'admin'), title = kind === 's' ? 'Supervisor job description' : 'Security Officer job description';
@@ -4931,7 +4935,7 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
         : `<label>${esc(l)}<input name="pd_${k}" value="${esc(pd[k] || '')}" autocomplete="off"></label>`).join('') + `</div></section>`;
   const memRow = m => `<div class="pd-mem"><input data-m="name" placeholder="Name" value="${esc(m.name || '')}" autocomplete="off"><input data-m="rel" placeholder="Relationship" value="${esc(m.rel || '')}" autocomplete="off"><input data-m="mobile" placeholder="Mobile no" value="${esc(m.mobile || '')}" autocomplete="off"><button type="button" class="btn" data-pdx="rm" aria-label="Remove this member">\u00D7</button></div>`;
   function open(id) {
-    const g = db.guards.find(x => x.id === id); if (!g || !can('edit')) return;
+    const isG = db.guards.some(x => x.id === id), g = db.guards.find(x => x.id === id) || db.staff.find(x => x.id === id); if (!g || (isG ? !can('edit') : user.role !== 'admin')) return;
     const pd = g.pd || {}; let el = document.getElementById('pdScreen'); if (el) el.remove();
     el = document.createElement('div'); el.id = 'pdScreen'; el.className = 'pd-screen';
     el.innerHTML = `<form id="pdUpdForm" data-id="${g.id}" autocomplete="off"><header class="pd-head"><div><h2>Employee Personal Details Form</h2><div class="muted">${esc(g.name)} (${esc(g.idno)}) \u00B7 the details already filled are shown. Change or add anything, then press Save.</div></div>` +
@@ -4955,15 +4959,15 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
     else if (x.dataset.pdx === 'rm') x.closest('.pd-mem').remove();
   }, true);
   document.addEventListener('submit', e => {
-    if (e.target.id !== 'pdUpdForm') return; e.preventDefault(); if (!user || !can('edit')) return;
-    const g = db.guards.find(x => x.id === e.target.dataset.id); if (!g) return;
+    if (e.target.id !== 'pdUpdForm') return; e.preventDefault(); if (!user) return;
+    const isG = db.guards.some(x => x.id === e.target.dataset.id), g = db.guards.find(x => x.id === e.target.dataset.id) || db.staff.find(x => x.id === e.target.dataset.id); if (!g || (isG ? !can('edit') : user.role !== 'admin')) return;
     const o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
     const pd = pdCollect(o, 'pd_'); pdKeep(g, pd);
     const mem = Array.from(e.target.querySelectorAll('.pd-mem')).map(r => ({ name: r.querySelector('[data-m=name]').value.trim(), rel: r.querySelector('[data-m=rel]').value.trim(), mobile: r.querySelector('[data-m=mobile]').value.trim() })).filter(m => m.name || m.rel || m.mobile);
     if (mem.length) pd.members = mem;
     if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
     g.updated = new Date().toISOString(); g.updatedBy = user.name;
-    if (!save()) return; close(); render(); guardDetails(g.id); toast('Personal details of ' + g.name + ' updated');
+    if (!save()) return; close(); render(); if (isG) guardDetails(g.id); else staffDetails(g); toast('Personal details of ' + g.name + ' updated');
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('pdScreen') && !document.querySelector('.ofp-pop')) close(); });
 })();
