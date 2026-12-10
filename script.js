@@ -4671,8 +4671,7 @@ function maOpen(d) {
   state.mv = 'home'; state.q = {}; state.edit = null;
   $('#maPick').hidden = true; $('#login').hidden = true; $('#app').hidden = false;
   $('#uName').textContent = fullName(user); $('#uRole').textContent = 'Main Admin · ' + d; $('#avatar').textContent = user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-  $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
-    + '<button class="nav-item" data-ma="__back"><span class="nav-icon">⌂</span><span>All departments</span></button>';
+  buildNav();
   setNet(); const tg = document.querySelector('.topbar .tag'); if (tg) tg.textContent = 'VIEW ONLY';
   if (!document.getElementById('maOut')) $('#menuToggle').insertAdjacentHTML('afterend', '<button type="button" class="btn ma-out" id="maOut" data-ma="__back">LOG OUT FROM DEPARTMENT</button>');
   location.hash = 'overview'; route(); maLock();
@@ -4707,11 +4706,19 @@ function logFail(email, reason) {
   try { if (window.CSMS_DEMO || !FB || !FB.addDoc) return; FB.addDoc(FB.collection(FB.fdb, 'loginAttempts'), { email: String(email || '').slice(0, 190), reason, device: String(navigator.userAgent || '').slice(0, 250), time: FB.serverTimestamp() }).catch(() => { }); } catch (e) { }
 }
 function loginView(pw) { ['#loginForm'].forEach(q => $(q).hidden = pw); $('#pwForm').hidden = !pw; $('#loginSub').textContent = pw ? 'First sign-in' : 'Sign in with your email and password'; }
+/* The side menu is drawn from what the person is allowed to see, including updates they have applied.
+   It is redrawn when the list of live updates arrives, because that arrives a moment after sign-in. */
+function buildNav() {
+  if (!user || !$('#nav')) return;
+  $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
+    + (user.viewAs ? '<button class="nav-item" data-ma="__back"><span class="nav-icon">⌂</span><span>All departments</span></button>' : '');
+  document.querySelectorAll('#nav .nav-item[data-page]').forEach(b => { const on = b.dataset.page === state.page; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+}
 function signIn(u) {
   user = u; if (u.role === 'viewer' || u.dept === MAIN_ADMIN) { u.viewer = true; u.dept = MAIN_ADMIN; u.role = 'viewer'; return maPick(); }
   $('#login').hidden = true; $('#app').hidden = false;
   $('#uName').textContent = fullName(u); $('#uRole').textContent = u.dept || u.role; $('#avatar').textContent = u.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-  $('#nav').innerHTML = (isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('');
+  buildNav();
   setNet(); applyBrand(); if (u.viewer) { const tg = document.querySelector('.topbar .tag'); if (tg) tg.textContent = 'VIEW ONLY'; } route();
 }
 let signingIn = false, entering = false;
@@ -4849,7 +4856,7 @@ loginView(false);
    The Super Admin publishes an update to one or more departments, or to the whole system (Super Admin > Demo and updates).
    Each person sees "Update" only when an update for THEIR department is live. Everything new is written inside feat('key'),
    so it stays hidden until that department has applied the update. The demo site shows every feature. */
-let relDocs = [], relApplied = new Set();
+let relDocs = [], relApplied = new Set(), relSeen = false;
 const relStore = () => 'csms_rel_' + (user ? user.staffId : '');
 const relTok = r => r.key + '@' + (r.rev || 0);
 const relFor = r => !!r && r.status === 'Live' && Array.isArray(r.depts) && !!user && (r.depts.includes('all') || r.depts.includes(user.dept));
@@ -4857,9 +4864,11 @@ const relPending = () => relDocs.filter(r => relFor(r) && !relApplied.has(relTok
 function feat(key) { return !!window.CSMS_DEMO || relDocs.some(r => r.key === key && relFor(r) && relApplied.has(relTok(r))); }
 function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))); try { localStorage.setItem(relStore(), JSON.stringify([...relApplied])); } catch (e) { } }
 function relWatch() {
-  relDocs = []; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
+  relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); if (window.csmsUpdateCheck) window.csmsUpdateCheck(); if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+    /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
+    if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); if (first) route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }
 
 /* ---------- App updates: banner, Update button, three-dot "Updating" screen ---------- */
