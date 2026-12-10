@@ -708,3 +708,21 @@ button.clr-pick:hover,button.clr-pick:focus{background:#dfe8df;outline:2px solid
 /* Staff Details: wide, horizontal screen */
 #sCard:has(.sd-wide){width:98vw;max-width:1400px}
 .dlist.sd-wide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));column-gap:24px;align-content:start}
+
+/* ---------- Windows horizontal layout (update key: windows-horizontal) ----------
+   Only applied on a Windows PC (class win-h on <html>, set in script.js). Android and phones never get it and stay vertical. */
+html.win-h .content{max-width:none}
+html.win-h .modal{padding:18px 24px}
+html.win-h .modal-card{max-width:1100px}
+html.win-h #modalForm.modal-card{max-width:1180px;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:18px}
+html.win-h #sCard{width:96vw;max-width:1280px}
+/* popups and forms: fields sit side by side in rows, titles, notes, tables and buttons span the full width */
+html.win-h #sCard form:not(.toolbar):not(.period),html.win-h .mn-form,html.win-h form.op-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));column-gap:18px;row-gap:12px;align-items:start}
+html.win-h #sCard form:not(.toolbar):not(.period)>*:not(label),html.win-h .mn-form>*:not(label){grid-column:1/-1}
+html.win-h #sCard form:not(.toolbar):not(.period)>label:has(textarea),html.win-h .mn-form>label:has(textarea){grid-column:1/-1}
+html.win-h #sCard form>label,html.win-h .mn-form>label{margin-bottom:0}
+html.win-h .op-form{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+html.win-h .dp-form,html.win-h .clr-form{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+html.win-h .grid2{grid-template-columns:1.3fr 1fr}
+html.win-h .cf-hand{grid-template-columns:repeat(3,minmax(0,1fr))}
+html.win-h .form-acts{grid-column:1/-1;justify-content:flex-end}

@@ -279,7 +279,7 @@ function remoteChanged() {
     try { render(); } catch (e) { console.error(e); }
   }, 600);
 }
-function stopFirm() { relDocs = []; saReady = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
+function stopFirm() { relDocs = []; try { document.documentElement.classList.remove('win-h'); } catch (e) { } saReady = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
 async function loadFirm(fid) {
   stopFirm(); firmId = fid; db = {}; COLS().forEach(c => db[c] = []);
   const first = { rec: false, dep: false, stf: false }, ready = [];
@@ -3008,6 +3008,7 @@ function render() {
   if (k === 'management' && state.mv === 'assign') drawAssign();
 }
 function route() {
+  winHorizApply();
   let k = location.hash.slice(1);
   if (!P[k] || !allowed(k)) k = 'overview';
   if (state.page !== k) { state.q.staff = ''; state.gpv = ''; }
@@ -5233,11 +5234,18 @@ const relTok = r => r.key + '@' + (r.rev || 0);
 const relFor = r => !!r && r.status === 'Live' && Array.isArray(r.depts) && !!user && (r.depts.includes('all') || r.depts.includes(user.dept));
 const relPending = () => relDocs.filter(r => relFor(r) && !relApplied.has(relTok(r)));
 function feat(key) { return !!window.CSMS_DEMO || relDocs.some(r => r.key === key && relFor(r)); }
+/* Windows horizontal layout: on Windows (the PC app or a PC browser) every screen, popup and form spreads across the width.
+   Android and phones are never touched: they stay vertical. Switched on by the update 'windows-horizontal'. */
+const isWinPC = () => /Windows NT/i.test(navigator.userAgent) && !/Android|Mobile/i.test(navigator.userAgent);
+function winHorizApply() {
+  try { document.documentElement.classList.toggle('win-h', isWinPC() && window.innerWidth >= 900 && feat('windows-horizontal')); } catch (e) { }
+}
+window.addEventListener('resize', winHorizApply);
 function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))); try { localStorage.setItem(relStore(), JSON.stringify([...relApplied])); } catch (e) { } }
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }

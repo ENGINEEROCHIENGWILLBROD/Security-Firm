@@ -226,5 +226,13 @@
       "Administration",
       "HR Manager"
     ]
+  },
+  {
+    "key": "windows-horizontal",
+    "title": "Windows: horizontal screens, popups and forms (Android stays vertical)",
+    "notes": "On the Windows PC app every screen, popup and form spreads across the width with fields side by side. Android and phones stay vertical.",
+    "depts": [
+      "all"
+    ]
   }
 ]
