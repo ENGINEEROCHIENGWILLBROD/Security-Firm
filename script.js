@@ -31,7 +31,7 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && feat('staff-categories')) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -90,13 +90,20 @@ const M = {
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave'], pill: 1 }] }
 };
 /* Administration side menu: IN CHARGE, CREW, PERMANENT, CONTROL ROOM and DRIVERS.
+   Update 'staff-categories-2': Control Room is shown as CONTROLLERS (same list, same records) and TECHNICIAN is added.
    They use the same list, Add form and Details as Supervisors. Records are kept in db.staff with a "cat" key (no login account). */
-const STAFF_CATS = ['incharge', 'crew', 'permanent', 'controlroom', 'drivers'];
+const STAFF_CATS = ['incharge', 'crew', 'permanent', 'controlroom', 'technician', 'drivers'];
 const CAT_META = {
   incharge: { title: 'In Charge', one: 'In Charge', desig: 'In Charge', icon: '★' },
   crew: { title: 'Crew', one: 'Crew member', desig: 'Crew', icon: '☷' },
   permanent: { title: 'Permanent', one: 'Permanent staff', desig: 'Permanent', icon: '◉' },
-  controlroom: { title: 'Control Room', one: 'Control Room staff', desig: 'Control Room', icon: '☎' },
+  controlroom: {
+    get title() { return feat('staff-categories-2') ? 'Controllers' : 'Control Room'; },
+    get one() { return feat('staff-categories-2') ? 'Controller' : 'Control Room staff'; },
+    get desig() { return feat('staff-categories-2') ? 'Controller' : 'Control Room'; },
+    icon: '☎'
+  },
+  technician: { title: 'Technician', one: 'Technician', desig: 'Technician', icon: '⚙' },
   drivers: { title: 'Drivers', one: 'Driver', desig: 'Driver', icon: '➤' }
 };
 Object.assign(M, {
@@ -153,8 +160,8 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   shifts: { title: 'Shift', sub: 'Day and night shift Security Officers. Search a Security Officer or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
-STAFF_CATS.forEach(k => { P[k] = { title: CAT_META[k].title, sub: CAT_META[k].title + ' staff records.', icon: CAT_META[k].icon }; });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crew', 'permanent', 'controlroom', 'drivers', 'management', 'reports', 'settings'];
+STAFF_CATS.forEach(k => { P[k] = { get title() { return CAT_META[k].title; }, get sub() { return CAT_META[k].title + ' staff records.'; }, icon: CAT_META[k].icon }; });
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
@@ -2457,8 +2464,8 @@ document.addEventListener('change', async e => {
 });
 
 /* ---- Settings > Import the whole Excel: every layer (Security Officers, Supervisors, In Charge, Crew, Permanent, Control Room, Drivers) goes to its own list ---- */
-const IMPALL_CATS = [['controlroom', /control/], ['incharge', /in\s*-?\s*charge/], ['drivers', /driver/], ['crew', /crew/], ['permanent', /perman/], ['supervisor', /supervis/], ['officer', /officer|guard|askari|security/]];
-const impCat = v => { const t = String(v || '').toLowerCase().replace(/[_]+/g, ' '), m = IMPALL_CATS.find(c => c[1].test(t)); return m ? m[0] : ''; };
+const IMPALL_CATS = [['controlroom', /control/], ['technician', /technic/], ['incharge', /in\s*-?\s*charge/], ['drivers', /driver/], ['crew', /crew/], ['permanent', /perman/], ['supervisor', /supervis/], ['officer', /officer|guard|askari|security/]];
+const impCat = v => { const t = String(v || '').toLowerCase().replace(/[_]+/g, ' '), m = IMPALL_CATS.find(c => c[1].test(t)); return m && (m[0] !== 'technician' || feat('staff-categories-2')) ? m[0] : ''; };
 const impCatLbl = c => c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
 const IMPALL_ALIAS = {
   'Category': ['Layer', 'Section', 'Group', 'Staff type', 'Type of staff', 'Staff category', 'List'],

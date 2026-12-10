@@ -110,5 +110,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "staff-categories-2",
+    "title": "Administration: IN CHARGE, CREW, PERMANENT, CONTROLLERS, TECHNICIAN and DRIVERS added to the side menu",
+    "notes": "Adds IN CHARGE, CREW, PERMANENT, CONTROLLERS, TECHNICIAN and DRIVERS below Supervisors in the Administration side menu. Each one uses the same layout as Supervisors: the same table (name, ID no, job no, age, date employed, contract dates, shift, area, mobile, NSSF, SHIF, KRA PIN, good conduct, status), the same Add new form with documents, and the same Details window. Area and shift are optional for these six. Control Room is now called CONTROLLERS and keeps its existing records.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
