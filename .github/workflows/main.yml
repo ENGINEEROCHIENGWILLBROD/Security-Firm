@@ -14,7 +14,7 @@ on:
       - 'letterhead.js'
       - 'sw.js'
       - 'main.js'
-      - 'Super-Admin-App/super-admin.html'
+      - 'Super-Admin-App/**'
       - 'demo.js'
       - 'updates.json'
       - 'manifest.json'
@@ -37,6 +37,11 @@ on:
         description: 'Build the Super Admin Windows app'
         type: boolean
         default: true
+      version:
+        description: 'Optional: stamp this exact version on the site (e.g. 57-ab12cd3). Leave empty for the normal automatic version.'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -118,12 +123,18 @@ jobs:
       - uses: actions/configure-pages@v5
 
       - name: Build site
+        env:
+          VERSION_OVERRIDE: ${{ inputs.version }}
         run: |
           mkdir _site
           cp $WEB_FILES _site/
           touch _site/.nojekyll
           # Stamp this build so open apps can tell a newer version is online
           V="${{ github.run_number }}-${GITHUB_SHA::7}"
+          if [ -n "$VERSION_OVERRIDE" ]; then
+            echo "$VERSION_OVERRIDE" | grep -Eq '^[A-Za-z0-9._-]+$' || { echo "::error::Version may only contain letters, numbers, dot, dash and underscore"; exit 1; }
+            V="$VERSION_OVERRIDE"
+          fi
           sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$V';/" _site/script.js
           grep -q "APP_VERSION = '$V'" _site/script.js || { echo "::error::Could not stamp the version"; exit 1; }
           echo "{\"v\":\"$V\"}" > _site/version.json
