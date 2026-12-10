@@ -31,7 +31,7 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin') : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -88,6 +88,17 @@ const M = {
     { k: 'name', l: 'Full name', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' }, { k: 'area', l: 'Area covered' },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave'], pill: 1 }] }
 };
+/* Administration side menu: IN CHARGE, CREW, PERMANENT, CONTROL ROOM and DRIVERS (staff lists, no login account) */
+const STAFF_CATS = ['incharge', 'crew', 'permanent', 'controlroom', 'drivers'];
+const catFields = extra => [{ k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'ID no' }, { k: 'jobNo', l: 'Job no' }, { k: 'phone', l: 'Phone', type: 'tel' }].concat(extra || [],
+  [{ k: 'startDate', l: 'Date employed', type: 'date' }, { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }]);
+Object.assign(M, {
+  incharge: { title: 'In Charge', sub: 'In Charge staff records.', icon: '★', noun: 'In Charge', addLabel: 'Add In Charge', fields: catFields() },
+  crew: { title: 'Crew', sub: 'Crew staff records.', icon: '☷', noun: 'Crew member', addLabel: 'Add Crew member', fields: catFields() },
+  permanent: { title: 'Permanent', sub: 'Permanent staff records.', icon: '◉', noun: 'Permanent staff', addLabel: 'Add Permanent staff', fields: catFields() },
+  controlroom: { title: 'Control Room', sub: 'Control Room staff records.', icon: '☎', noun: 'Control Room staff', addLabel: 'Add Control Room staff', fields: catFields() },
+  drivers: { title: 'Drivers', sub: 'Drivers and their licence details.', icon: '➤', noun: 'Driver', addLabel: 'Add Driver', fields: catFields([{ k: 'licence', l: 'Driving licence no' }]) }
+});
 Object.assign(M, {
   trAttendance: { title: 'Training Attendance', sub: 'Who attended each training session.', icon: '◷', noun: 'Attendance', addLabel: 'Record attendance', fields: [
     { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'programmeId', l: 'Programme', type: 'ref', ref: 'trProgrammes', req: 1 },
@@ -142,7 +153,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   shifts: { title: 'Shift', sub: 'Day and night shift Security Officers. Search a Security Officer or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crew', 'permanent', 'controlroom', 'drivers', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
