@@ -107,7 +107,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy_retry2.outputs.page_url || steps.deploy_retry1.outputs.page_url || steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
@@ -126,9 +126,12 @@ jobs:
           mkdir _site/super-admin
           cp Super-Admin-App/super-admin.html _site/super-admin/index.html
           cp shield.png _site/super-admin/
-          sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$V';/" _site/super-admin/index.html
-          grep -q "APP_VERSION = '$V'" _site/super-admin/index.html || { echo "::error::Could not stamp the Super Admin page"; exit 1; }
-          echo "{\"v\":\"$V\"}" > _site/super-admin/version.json
+          # The Super Admin version comes from the page itself, so only a change to Super Admin shows its Update banner.
+          # Department and main app updates change $V but not this, so they just wait in the Updates list.
+          SV="sa-$(sha256sum Super-Admin-App/super-admin.html | cut -c1-12)"
+          sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$SV';/" _site/super-admin/index.html
+          grep -q "APP_VERSION = '$SV'" _site/super-admin/index.html || { echo "::error::Could not stamp the Super Admin page"; exit 1; }
+          echo "{\"v\":\"$SV\"}" > _site/super-admin/version.json
           # Project demo: the same app with made-up sample data, at its own address (never touches real data)
           mkdir _site/demo
           cp $WEB_FILES demo.js _site/demo/
@@ -148,6 +151,28 @@ jobs:
 
       - name: Deploy
         id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      # GitHub sometimes does not list the uploaded files straight away, so the first deploy can fail with
+      # "No artifacts named github-pages were found". Wait a little and try again.
+      - name: Wait before retry
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 15
+
+      - name: Deploy (retry 1)
+        id: deploy_retry1
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Wait before retry 2
+        if: steps.deploy_retry1.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy (retry 2)
+        id: deploy_retry2
+        if: steps.deploy_retry1.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
   # 3. Windows installer (installs once, adds the desktop icon; later updates arrive by themselves)
