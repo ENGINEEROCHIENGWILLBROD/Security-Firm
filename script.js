@@ -922,7 +922,7 @@ function clrRows() {
   return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 /* Administration keeps "Contract ended" under CONTRACTS, not under Clearance. Nothing stored is moved or changed. */
-const clrTypes = () => isAdm() ? CLR_TYPES.filter(t => t !== 'Contract ended') : CLR_TYPES;
+const clrTypes = () => isAdm() && feat('admin-contract-ended') ? CLR_TYPES.filter(t => t !== 'Contract ended') : CLR_TYPES;
 const clrShown = () => clrRows().filter(r => clrTypes().includes(r.type));
 function clrForm() {
   const people = clrPeople();
@@ -2991,7 +2991,8 @@ function gcStateE(g) {
   return { t: c.ext ? 'Active (extended)' : 'Active', c: 'success' };
 }
 const HRC_VIEWS = [['ctr', 'CONTRACTS: START AND END FOR EVERY SECURITY OFFICER'], ['svc', 'DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE'], ['exp', 'EXPIRING (WITHIN ONE MONTH)'], ['ext', 'EXTENDED CONTRACTS'], ['end', 'CONTRACT ENDED']];
-const hrcView = () => HRC_VIEWS.some(x => x[0] === state.hrc) ? state.hrc : 'ctr';
+const hrcViews = () => HRC_VIEWS.filter(x => x[0] !== 'end' || feat('admin-contract-ended'));
+const hrcView = () => hrcViews().some(x => x[0] === state.hrc) ? state.hrc : 'ctr';
 const hrTbl = (cls, heads, body) => `<div class="dsh-tbl ${cls || ''}"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${heads.length}">Nothing to show</td></tr>`}</tbody></table></div>`;
 const pillE = s => `<span class="pill ${s.c}">${esc(s.t)}</span>`;
 function hrcOut() {
@@ -3025,7 +3026,7 @@ function hrContractsPage() {
   const v = hrcView(), q = (state.hrcq || {})[v] || '', o = hrcOut();
   const b = (id, t) => `<button class="dsh-btn${v === id ? ' on' : ''}" data-hrc="${id}">${t}</button>`;
   return head('hrContracts', '<button class="btn" data-page="overview">Back to dashboard</button>') +
-    `<div class="dsh"><div class="dsh-btns">${HRC_VIEWS.map(x => b(x[0], x[1])).join('')}</div>` +
+    `<div class="dsh"><div class="dsh-btns">${hrcViews().map(x => b(x[0], x[1])).join('')}</div>` +
     `<div class="dsh-search hrc-search"><label for="hrcq">SEARCH BY ${v === 'end' ? 'NAME / SECURITY OFFICER NO / ID NO / JOB NO / PHONE' : 'NAME OR SECURITY OFFICER NO'}:</label><input id="hrcq" type="search" autocomplete="off" value="${esc(q)}">${v === 'ext' ? '<button type="button" class="btn primary sm" data-hrx="open">EXTEND A CONTRACT</button>' : ''}<span class="muted" id="hrcCount">${o.n} of ${o.tot}</span></div>` +
     `<div id="hrcOut">${o.html}</div></div>`;
 }

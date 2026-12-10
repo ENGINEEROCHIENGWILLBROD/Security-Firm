@@ -118,5 +118,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-contract-ended",
+    "title": "Administration: Contract ended moved from Clearance to Contracts",
+    "notes": "Adds a CONTRACT ENDED button under CONTRACTS with a search and the full list, and removes Contract ended from the Clearance dashboard. No records are changed.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
