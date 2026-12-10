@@ -2021,7 +2021,7 @@ function drawChangeList() {
   }).join('') : '<p class="empty">No Security Officers match your search.</p>';
   box.scrollTop = top;
 }
-function applyShift(gid, to, reason) {
+function applyShift(gid, to, reason, form) {
   const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return false;
   const from = shiftOf(gid), d = today(), t = new Date().toISOString();
   if (from === to) return false;
@@ -2033,32 +2033,98 @@ function applyShift(gid, to, reason) {
     if (c) { c.dayGuardIds = (c.dayGuardIds || []).filter(x => x !== gid); c.nightGuardIds = (c.nightGuardIds || []).filter(x => x !== gid); (to === 'Day' ? c.dayGuardIds : c.nightGuardIds).push(gid); }
   }
   const dp = permDep(gid); if (dp) { const old = Object.assign({}, dp); dp.shift = to; dp.updated = t; logDep('Updated', dp, old); }
-  g.shift = to; g.shiftLog = (g.shiftLog || []).concat({ id: uid(), from, to, date: d, at: t, by: user.name, reason: reason || '' });
+  g.shift = to; g.shiftLog = (g.shiftLog || []).concat({ id: uid(), from, to, date: d, at: t, by: user.name, reason: reason || '', form: form || null });
   return true;
 }
-function changeShift(gid, reason) {
+function changeShift(gid, reason, form) {
   const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
   const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day';
   const snap = JSON.stringify({ guards: db.guards, gassign: db.gassign, clients: db.clients, deployment: db.deployment, depHistory: db.depHistory });
-  applyShift(gid, to, reason);
+  applyShift(gid, to, reason, form);
   if (!save()) { const o = JSON.parse(snap); Object.assign(db, o); return; }
   render(); shiftLayer(); toast(g.name + ' moved from ' + from + ' to ' + to + ' shift on ' + fmtD(today()));
 }
-function shiftReasonForm(gid) {
+const SHF_STYLE = 'width:100%;box-sizing:border-box';
+function shFormHtml(g, f, from, to, ro) {
+  const T = shTypes(), hrs = n => { const t = T.find(x => x.name === n); return t ? t.from + ' - ' + t.to : ''; };
+  const v = k => esc(f[k] || ''), dis = ro ? ' disabled' : '';
+  const inp = (k, l, t) => `<label style="display:block;margin:6px 0">${l}<input data-shf="${k}" type="${t || 'text'}" value="${v(k)}" style="${SHF_STYLE}"${dis}></label>`;
+  const two = (a, b) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${a}${b}</div>`;
+  const box = (t, inner) => `<fieldset style="border:1px dashed #888;border-radius:6px;margin:10px 0;padding:6px 10px"><legend style="font-weight:700;text-decoration:underline">${t}</legend>${inner}</fieldset>`;
+  return `<h2 style="text-align:center;text-decoration:underline;margin:0 0 8px">CHANGE OF SHIFT NOTIFICATION FORM</h2>` +
+    `<label style="display:block;margin:6px 0">Name of staff being changed<input value="${esc(g.name)}" readonly style="${SHF_STYLE}"></label>` +
+    two(inp('desig', 'Designation'), inp('div', 'Division')) +
+    `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0"><div><strong>From</strong><br>${from.toUpperCase()} <small class="muted">(${hrs(from)})</small></div><div><strong>To</strong><br>${to.toUpperCase()} <small class="muted">(${hrs(to)})</small></div></div>` +
+    `<p style="margin:4px 0"><strong>Change: ${from.toUpperCase()} → ${to.toUpperCase()}</strong></p>` +
+    `<label style="display:block;margin:6px 0"><u>REASON</u> *<textarea data-shf="reason" rows="4" maxlength="400" placeholder="Why is this Security Officer changing shift?" style="${SHF_STYLE}"${dis}>${v('reason')}</textarea></label>` +
+    two(inp('effFrom', 'Effective from', 'date'), inp('effTo', 'To', 'date')) +
+    `<label style="display:block;margin:6px 0"><input type="checkbox" data-shf="further" ${f.further ? 'checked' : ''}${dis}> Or until further notice: Yes</label>` +
+    box('For Official Use Only', two(inp('execBy', 'Change executed by'), inp('execDesig', 'Designation')) + two(inp('execSig', 'Signature'), inp('execDate', 'Date', 'date'))) +
+    `<label style="display:block;margin:6px 0"><u>Operation Managers' Comments (if any)</u><textarea data-shf="opsComment" rows="3" style="${SHF_STYLE}"${dis}>${v('opsComment')}</textarea></label>` +
+    two(inp('opsSig', 'Signature'), inp('opsDate', 'Date', 'date')) +
+    box('Human Resources and Administration', two(inp('hrBy', 'Received by'), inp('hrDesig', 'Designation')) + two(inp('hrSig', 'Signature'), inp('hrDate', 'Date', 'date'))) +
+    box('Accounts / Payroll Officer', two(inp('accBy', 'Received and actioned by'), inp('accDesig', 'Designation')) + two(inp('accSig', 'Signature'), inp('accDate', 'Date', 'date')));
+}
+function shFormRead() {
+  const f = {}; document.querySelectorAll('#sCard [data-shf]').forEach(el => { f[el.dataset.shf] = el.type === 'checkbox' ? el.checked : String(el.value || '').trim(); });
+  return f;
+}
+function shiftReasonOld(gid) {
   const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
   const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day';
   $('#sCard').innerHTML = `<h2>Change shift: ${esc(g.name)}</h2><p class="muted">${from} shift to ${to} shift. Write the reason from the supervisor's report. The HR Manager will see it.</p><label>Reason for the change *<textarea id="shReason" rows="4" maxlength="400" placeholder="Why is this Security Officer changing shift?" style="width:100%"></textarea></label>` +
     `<div class="form-acts"><button type="button" class="btn" data-shact="back">Back</button><button type="button" class="btn primary" data-shact="confirm" data-id="${gid}">Confirm change</button></div>`;
   const t = $('#shReason'); if (t) t.focus();
 }
+function shiftReasonForm(gid) {
+  if (!feat('shift-change-form')) return shiftReasonOld(gid);
+  const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
+  const from = shiftOf(gid), to = from === 'Day' ? 'Night' : 'Day', r = curRec(gid), d = today();
+  const f = { desig: 'Security Officer', div: (r && r.areaName) || '', effFrom: d, execBy: fullName(user), execDesig: user.dept || user.role || '', execDate: d };
+  $('#sCard').innerHTML = `<div style="max-height:75vh;overflow:auto;padding-right:6px">${shFormHtml(g, f, from, to, false)}</div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-shact="back">Back</button><button type="button" class="btn primary" data-shact="confirm" data-id="${gid}">Confirm change</button></div>`;
+  const t = $('#sCard [data-shf="reason"]'); if (t) t.focus();
+}
+function shiftFormView(gid, lid) {
+  const g = db.guards.find(x => x.id === gid); if (!g) return;
+  const x = (g.shiftLog || []).find(y => y.id === lid); if (!x) return;
+  const f = Object.assign({ desig: 'Security Officer', reason: x.reason || '', effFrom: x.date || '', execBy: x.by || '', execDate: x.date || '' }, x.form || {});
+  $('#sCard').innerHTML = `<div style="max-height:75vh;overflow:auto;padding-right:6px">${shFormHtml(g, f, x.from, x.to, !can('edit'))}</div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button><button type="button" class="btn" data-shact="pdf" data-id="${gid}" data-lid="${lid}">Print / PDF</button>` + (can('edit') ? `<button type="button" class="btn primary" data-shact="saveform" data-id="${gid}" data-lid="${lid}">Save form</button>` : '') + `</div>`;
+  $('#sModal').hidden = false;
+}
+function shiftFormPdf(gid, lid) {
+  const g = db.guards.find(x => x.id === gid), x = g && (g.shiftLog || []).find(y => y.id === lid); if (!x) return;
+  const f = x.form || {}, doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  const P = (t, o) => doc.text(t, Object.assign({ size: 10, gap: 3 }, o || {})), D = k => f[k] ? fmtD(f[k]) : '';
+  doc.rule(); P('CHANGE OF SHIFT NOTIFICATION FORM', { size: 12, bold: true, gap: 6 });
+  P('Name of staff being changed: ' + g.name); P('Designation: ' + (f.desig || '') + '      Division: ' + (f.div || ''));
+  P('Change: ' + String(x.from).toUpperCase() + ' to ' + String(x.to).toUpperCase(), { bold: true });
+  P('REASON: ' + (f.reason || x.reason || ''), { gap: 6 });
+  P('Effective from: ' + D('effFrom') + '      To: ' + D('effTo') + '      Until further notice: ' + (f.further ? 'Yes' : ''), { gap: 8 });
+  P('For Official Use Only', { bold: true }); P('Change executed by: ' + (f.execBy || '') + '      Designation: ' + (f.execDesig || '')); P('Signature: ' + (f.execSig || '') + '      Date: ' + D('execDate'), { gap: 8 });
+  P("Operation Managers' Comments (if any):", { bold: true }); P(f.opsComment || ''); P('Signature: ' + (f.opsSig || '') + '      Date: ' + D('opsDate'), { gap: 8 });
+  P('Human Resources and Administration', { bold: true }); P('Received by: ' + (f.hrBy || '') + '      Designation: ' + (f.hrDesig || '')); P('Signature: ' + (f.hrSig || '') + '      Date: ' + D('hrDate'), { gap: 8 });
+  P('Accounts / Payroll Officer', { bold: true }); P('Received and actioned by: ' + (f.accBy || '') + '      Designation: ' + (f.accDesig || '')); P('Signature: ' + (f.accSig || '') + '      Date: ' + D('accDate'));
+  cofShowPdf({ name: 'change-of-shift-' + String(g.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() }, 'PDF ready', 'The Change of Shift Notification Form is ready to print, save or share.');
+}
 function shiftHistHtml(gid) {
   const l = shiftLog(gid);
-  return `<h3 style="font-size:14px;margin-top:6px">Shift changes</h3>` + (l.length ? `<div class="dlist">${l.map(x => `<div class="drow"><span>${esc(x.from)} → ${esc(x.to)} shift<br><small>by ${esc(x.by)}${x.reason ? ' · Reason: ' + esc(x.reason) : ''}</small></span><strong>${fmtD(x.date)}</strong></div>`).join('')}</div>` : '<p class="muted">No shift change recorded yet.</p>');
+  return `<h3 style="font-size:14px;margin-top:6px">Shift changes</h3>` + (l.length ? `<div class="dlist">${l.map(x => `<div class="drow"><span>${esc(x.from).toUpperCase()} → ${esc(x.to).toUpperCase()} shift<br><small>by ${esc(x.by)}${x.reason ? ' · Reason: ' + esc(x.reason) : ''}</small></span><strong>${fmtD(x.date)}</strong></div>`).join('')}</div>` : '<p class="muted">No shift change recorded yet.</p>');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-shact]'); if (!b || !user) return;
   if (b.dataset.shact === 'open') shiftLayer(); else if (b.dataset.shact === 'do') shiftReasonForm(b.dataset.id); else if (b.dataset.shact === 'back') shiftLayer();
-  else if (b.dataset.shact === 'confirm') { const r = String(($('#shReason') || {}).value || '').trim(); if (!r) return toast('Write the reason for the shift change first'); changeShift(b.dataset.id, r); }
+  else if (b.dataset.shact === 'confirm') { const f = $('#shReason') ? { reason: String($('#shReason').value || '').trim() } : shFormRead(); if (!f.reason) return toast('Write the reason for the shift change first'); changeShift(b.dataset.id, f.reason, $('#shReason') ? null : f); }
+  else if (b.dataset.shact === 'form') shiftFormView(b.dataset.id, b.dataset.lid);
+  else if (b.dataset.shact === 'pdf') { try { shiftFormPdf(b.dataset.id, b.dataset.lid); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
+  else if (b.dataset.shact === 'saveform') {
+    if (!can('edit')) return; const g = db.guards.find(x => x.id === b.dataset.id), x = g && (g.shiftLog || []).find(y => y.id === b.dataset.lid); if (!x) return;
+    const f = shFormRead(); if (!f.reason) return toast('Write the reason for the shift change first');
+    const old = JSON.stringify(g.shiftLog); x.form = f; x.reason = f.reason;
+    if (!save()) { g.shiftLog = JSON.parse(old); return; }
+    $('#sModal').hidden = true; render(); toast('Change of shift form saved');
+  }
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'shq') { state.q.shifts = e.target.value; drawShifts(); } else if (e.target.id === 'csq') drawChangeList();
@@ -3876,7 +3942,7 @@ function shiftDash() {
       SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT SECURITY OFFICERS <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>SECURITY OFFICER</th><th>${noL('SECURITY OFFICER NO')}</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
   } else {
     body = `<div class="dsh-sec">SHIFT CHANGES + REASONS</div>` + searchRow +
-      `<div class="dsh-tbl tall wide"><table><thead><tr><th>DATE</th><th>SECURITY OFFICER</th><th>CHANGE</th><th>REASON (SUPERVISOR REPORT)</th><th>CHANGED BY</th></tr></thead><tbody id="shcb"></tbody></table></div>`;
+      `<div class="dsh-tbl tall wide"><table><thead><tr><th>DATE</th><th>SECURITY OFFICER</th><th>CHANGE</th><th>REASON (SUPERVISOR REPORT)</th><th>CHANGED BY</th>${feat('shift-change-form') ? '<th>FORM</th>' : ''}</tr></thead><tbody id="shcb"></tbody></table></div>`;
   }
   return `<div class="dsh">${dshTop('SHIFT DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns">${bt('TYPE OF SHIFTS', 'data-shv="types"', v === 'types')}${bt('SHIFT CHANGES + REASONS', 'data-shv="changes"', v === 'changes')}</div>${body}</div>`;
 }
@@ -3884,8 +3950,8 @@ function drawShifts() {
   const q = (state.q.shifts || '').trim().toLowerCase(), all = shiftGuards();
   if ($('#shcb')) {
     const rows = []; db.guards.forEach(g => (g.shiftLog || []).forEach(x => rows.push({ g, x })));
-    const sh = rows.sort((a, b) => String(b.x.at).localeCompare(String(a.x.at))).filter(({ g, x }) => !q || [g.name, g.idno, x.from, x.to, x.reason, x.by].join(' ').toLowerCase().includes(q));
-    $('#shcb').innerHTML = sh.length ? sh.map(({ g, x }) => `<tr><td>${fmtD(x.date)}</td><td class="l">${esc(g.name)}</td><td>${esc(x.from)} → ${esc(x.to)}</td><td class="l">${x.reason ? esc(x.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(x.by || '')}</td></tr>`).join('') : `<tr><td class="empty" colspan="5">${q ? 'No shift changes match your search.' : 'No shift changes recorded yet.'}</td></tr>`;
+    const sh = rows.sort((a, b) => String(b.x.at).localeCompare(String(a.x.at))).filter(({ g, x }) => !q || [g.name, g.idno, x.from, x.to, x.from + ' to ' + x.to, x.reason, x.by].concat(x.form ? [x.form.reason, x.form.desig, x.form.div, x.form.opsComment] : []).join(' ').toLowerCase().includes(q));
+    $('#shcb').innerHTML = sh.length ? sh.map(({ g, x }) => `<tr><td>${fmtD(x.date)}</td><td class="l">${esc(g.name)}</td><td><strong>${esc(x.from).toUpperCase()} → ${esc(x.to).toUpperCase()}</strong></td><td class="l">${x.reason ? esc(x.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(x.by || '')}</td>${feat('shift-change-form') ? `<td><button type="button" class="btn sm" data-shact="form" data-id="${g.id}" data-lid="${x.id}">Form</button></td>` : ''}</tr>`).join('') : `<tr><td class="empty" colspan="${feat('shift-change-form') ? 6 : 5}">${q ? 'No shift changes match your search.' : 'No shift changes recorded yet.'}</td></tr>`;
     $('#shcount').textContent = sh.length + ' change' + (sh.length === 1 ? '' : 's');
   }
   if (!$('#shnDay')) return;

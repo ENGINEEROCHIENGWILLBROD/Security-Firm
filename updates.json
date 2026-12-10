@@ -217,5 +217,14 @@
       "Administration",
       "HR Manager"
     ]
+  },
+  {
+    "key": "shift-change-form",
+    "title": "Shift: Change of Shift Notification Form with searchable reason, DAY to NIGHT shown on every change",
+    "notes": "Change shift now opens the Change of Shift Notification Form (name, designation, division, reason, effective dates, official use, Operation Manager comments, HR and Accounts sections). It is saved with the shift change, the reason is searchable on the Shift changes + reasons list, the change shows as DAY → NIGHT (or NIGHT → DAY), and each saved form can be opened, completed later, and printed as PDF.",
+    "depts": [
+      "Administration",
+      "HR Manager"
+    ]
   }
 ]
