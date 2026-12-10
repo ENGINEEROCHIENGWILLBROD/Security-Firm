@@ -31,7 +31,7 @@ const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess
 const isField = () => user && user.dept === 'Field officer';
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -153,6 +153,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   storeTrainees: { title: 'Transferred Trainees', sub: 'Trainees sent to the Store Officer by the Training Manager after completing a training session.', icon: '⇄' },
   trRegister: { title: 'Trainee Attendance', sub: 'Mark the register for every trainee recruited since the Training Manager started.', icon: '◷' },
   leave: { title: 'Leave', sub: 'Leave records.', icon: '☰' },
+  guardsPortal: { title: 'Guards', sub: 'Guards on medication, on detention and on jail.', icon: '⛨' },
   clearance: { title: 'Clearance', sub: 'Resigned, deserter / absentee, terminated and contract ended.', icon: '✓' },
   assignments: { title: 'Assignments', sub: 'Every client assignment with the Security Officers and shifts on it.', icon: '☷' },
   cases: { title: 'Cases', sub: 'Active cases by forum, as plaintiff or defendant.', icon: '⚖' },
@@ -166,11 +167,11 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
 STAFF_CATS.forEach(k => { P[k] = { get title() { return CAT_META[k].title; }, get sub() { return CAT_META[k].title + ' staff records.'; }, icon: CAT_META[k].icon }; });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'guardsPortal', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -426,7 +427,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
@@ -2637,6 +2638,110 @@ document.addEventListener('change', async e => {
   render(); toast(changed + ' record(s) imported, ' + seen + ' already existed');
 });
 
+/* ---------- GUARDS portal: Guards on Medication (goes to Clearance), Guards on Detention, Guards on Jail ---------- */
+const GP_LISTS = { det: ['gpDetention', 'GUARDS ON DETENTION'], jail: ['gpJail', 'GUARDS ON JAIL'] };
+const GP_MED = 'Sickness/illness';
+const GP_ALIAS = {
+  'Full name': ['Name', 'Guard name', 'Guards name', 'Name of guard', 'Name of officer', 'Officer name', 'Security Officer name', 'Names'],
+  'Security Officer number': ['ID no', 'ID number', 'IDNo', 'ID', 'National ID', 'Security Officer no'],
+  'Job no': ['Job/no', 'Job number', 'JobNo', 'M/No', 'Mno'],
+  'Date': ['Date detained', 'Date of detention', 'Date jailed', 'Date of arrest', 'Date sick', 'Date admitted'],
+  'Place': ['Station', 'Police station', 'Prison', 'Court', 'Location', 'Site'],
+  'Remarks': ['Remark', 'Notes', 'Reason', 'Offence', 'Details', 'Case']
+};
+const gpCanon = r => { const al = {}; Object.entries(GP_ALIAS).forEach(([col, list]) => list.concat(col).forEach(a => { al[impNorm(a)] = impNorm(col); })); return r.map(c => { const n = impNorm(c); return al[n] || n; }); };
+function gpEach(sheets, fn) {
+  sheets.forEach(sh => {
+    let head = null;
+    sh.rows.forEach((r, i) => {
+      const cells = r.map(x => String(x || '').trim()), filled = cells.filter(Boolean); if (!filled.length) return;
+      const c = gpCanon(cells);
+      if (c.includes('fullname') && filled.length > 1) { head = c; return; }
+      if (!head) return;
+      const g = name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(cells[n] || '').trim(); };
+      const name = g('Full name'); if (!name || /^total/i.test(name)) return;
+      fn(g, name, (sh.name ? sh.name + ' ' : '') + 'row ' + (i + 1));
+    });
+  });
+}
+function gpImport(kind, sheets) {
+  const skipped = [];
+  if (kind === 'med') { /* the list goes to Clearance > Medications */
+    const placed = {}, tally = {}, T = c => tally[c] = tally[c] || { added: 0, same: 0, moved: 0, movedFrom: {} };
+    gpEach(sheets, (g, name, at) => { const idno = g('Security Officer number'), jobNo = g('Job no'); impClrRow(g, GP_MED, impPerson(idno, jobNo, name), '', idno, jobNo, name, {}, placed, T, skipped, at); });
+    const t = tally.medications || { added: 0, same: 0 }; return { added: t.added, same: t.same, skipped };
+  }
+  const list = db[GP_LISTS[kind][0]]; let added = 0, same = 0;
+  gpEach(sheets, (g, nm, at) => {
+    let idno = g('Security Officer number'), jobNo = g('Job no'), name = nm;
+    const found = impPerson(idno, jobNo, name), rec = found && found.rec;
+    if (rec) { if (!idno && rec.idno && rec.idno !== '-') idno = rec.idno; if (!jobNo) jobNo = rec.jobNo || rec.mno || ''; if (!name) name = rec.name; }
+    if (list.some(x => idno ? impLow(x.idno) === impLow(idno) : impNorm(x.name) === impNorm(name))) { same++; return; }
+    list.push({ id: uid(), pid: rec ? rec.id : '', name, idno: idno || '-', jobNo: jobNo || '-', date: impDate(g('Date')) || '', place: g('Place'), notes: g('Remarks'), at: new Date().toISOString(), by: user.name }); added++;
+  });
+  return { added, same, skipped };
+}
+function gpPage() {
+  const v = state.gpv || '', top = t => `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${t}</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
+  const file = '<input type="file" id="gpFile" accept=".xlsx,.csv,.txt" hidden>';
+  if (!v) {
+    const nm = clrShown().filter(r => r.type === GP_MED).length;
+    return `<div class="dsh">${top('GUARDS')}<div class="dsh-btns"><button type="button" class="dsh-btn" data-gpact="med">GUARDS ON MEDICATION (${nm})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="det">GUARDS ON DETENTION (${db.gpDetention.length})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="jail">GUARDS ON JAIL (${db.gpJail.length})</button></div>` +
+      `<div class="dsh-sec">GUARDS ON MEDICATION: IMPORT FROM EXCEL</div><div class="panel"><p class="muted">Guards who are on medication are kept under Clearance, where medication is recorded. Import the Excel list here and every guard on it is taken to Clearance &gt; Medications. Columns: Guard name, ID no, Job no (Date and Remarks are optional).</p><div class="head-actions" style="margin-top:12px"><button type="button" class="btn primary" data-gpact="import" data-kind="med">⇪ Import medication list</button><button type="button" class="btn" data-gpact="template" data-kind="med">Download template</button></div></div>${file}</div>`;
+  }
+  const nmL = GP_LISTS[v][1];
+  return `<div class="dsh">${top(nmL)}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button></div>` +
+    `<div class="dsh-sec">IMPORT FROM EXCEL</div><div class="panel"><p class="muted">Import the Excel list. Columns: Guard name, ID no, Job no, and optionally Date, Place and Remarks. A guard already on this list is not added again.</p><div class="head-actions" style="margin-top:12px"><button type="button" class="btn primary" data-gpact="import" data-kind="${v}">⇪ Import from Excel</button><button type="button" class="btn" data-gpact="template" data-kind="${v}">Download template</button></div></div>` +
+    `<div class="dsh-sec">ADD ONE GUARD</div><div class="panel"><div class="op-form"><label>Guard name<input id="gpN" autocomplete="off"></label><label>ID no<input id="gpI" autocomplete="off"></label><label>Job no<input id="gpJ" autocomplete="off"></label><label>Date<input id="gpD" type="date"></label><label>Place<input id="gpP" autocomplete="off"></label><label>Remarks<input id="gpR" autocomplete="off"></label></div><div class="head-actions" style="margin-top:12px"><button type="button" class="btn primary" data-gpact="add">Add to list</button></div></div>` +
+    `<div class="dsh-sec">${nmL} <span class="muted" id="gpCount"></span></div><div class="dsh-search"><label for="gpq">NAME / ID NO / JOB NO:</label><input id="gpq" type="search" autocomplete="off" value="${esc(state.q.gp || '')}"></div>` +
+    `<div class="panel"><div class="table-wrap"><table><thead><tr><th>GUARD NAME</th><th>ID NO</th><th>JOB NO</th><th>DATE</th><th>PLACE</th><th>REMARKS</th><th></th></tr></thead><tbody id="gpBody"></tbody></table></div></div>${file}</div>`;
+}
+function drawGp() {
+  const v = state.gpv || '', body = $('#gpBody'); if (!body || !GP_LISTS[v]) return;
+  const all = db[GP_LISTS[v][0]], q = String(state.q.gp || '').trim().toLowerCase();
+  const rows = all.filter(r => !q || [r.name, r.idno, r.jobNo, r.place, r.notes].some(x => String(x || '').toLowerCase().includes(q)));
+  $('#gpCount').textContent = '(' + rows.length + (q ? ' of ' + all.length : '') + ')';
+  body.innerHTML = rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno)}</td><td>${esc(r.jobNo)}</td><td>${r.date ? fmtD(r.date) : '—'}</td><td>${esc(r.place || '—')}</td><td>${esc(r.notes || '—')}</td><td class="acts"><button type="button" class="btn sm danger" data-gpact="del" data-id="${esc(r.id)}">Remove</button></td></tr>`).join('') || `<tr><td colspan="7" class="empty">${all.length ? 'No matches.' : 'No guards on this list yet.'}</td></tr>`;
+}
+document.addEventListener('input', e => { if (e.target.id === 'gpq') { state.q.gp = e.target.value; drawGp(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gpact]'); if (!b || !user || !allowed('guardsPortal')) return;
+  const a = b.dataset.gpact, kind = b.dataset.kind;
+  if (a === 'home') { state.gpv = ''; state.q.gp = ''; render(); window.scrollTo(0, 0); }
+  else if (a === 'open') { state.gpv = kind; state.q.gp = ''; render(); window.scrollTo(0, 0); }
+  else if (a === 'med') { state.clrType = GP_MED; location.hash = 'clearance'; }
+  else if (a === 'import') { state.gpKind = kind; const f = $('#gpFile'); if (f) f.click(); }
+  else if (a === 'template') {
+    const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob(['\ufeff' + (kind === 'med' ? 'Guard name,ID no,Job no,Date,Remarks' : 'Guard name,ID no,Job no,Date,Place,Remarks') + '\r\n'], { type: 'text/csv' })); x.download = (kind === 'med' ? 'guards-on-medication' : kind === 'det' ? 'guards-on-detention' : 'guards-on-jail') + '-template.csv'; document.body.appendChild(x); x.click(); x.remove();
+  }
+  else if (a === 'add') {
+    const val = id => { const i = $('#' + id); return i ? i.value.trim() : ''; }, name = val('gpN'); if (!name) return toast('Enter the guard name');
+    db[GP_LISTS[state.gpv][0]].push({ id: uid(), pid: '', name, idno: val('gpI') || '-', jobNo: val('gpJ') || '-', date: val('gpD'), place: val('gpP'), notes: val('gpR'), at: new Date().toISOString(), by: user.name });
+    if (save()) { render(); toast(name + ' added'); }
+  }
+  else if (a === 'del') {
+    if (!confirm('Remove this guard from the list?')) return;
+    const k = GP_LISTS[state.gpv][0]; db[k] = db[k].filter(x => x.id !== b.dataset.id); save(); drawGp(); toast('Removed');
+  }
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'gpFile') return;
+  const file = e.target.files[0], kind = state.gpKind; e.target.value = ''; if (!file || !kind || !user || !allowed('guardsPortal')) return;
+  let sheets;
+  try {
+    if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
+    sheets = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer(), true) : [{ name: '', rows: impCsv(await file.text()) }];
+  } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
+  const before = JSON.stringify(db); let res;
+  try { res = gpImport(kind, sheets); } catch (err) { db = JSON.parse(before); return alert('The import stopped because a row could not be understood. Nothing was changed.'); }
+  const note = res.skipped.length ? '\n\nSkipped ' + res.skipped.length + ':\n' + res.skipped.slice(0, 8).join('\n') + (res.skipped.length > 8 ? '\n…' : '') : '';
+  if (!res.added && !res.same) { db = JSON.parse(before); return alert('Nothing was found to import. The first row must have the column names: Guard name, ID no, Job no.' + note); }
+  const where = kind === 'med' ? 'Clearance > Medications' : GP_LISTS[kind][1];
+  if (!confirm('Import to ' + where + '?\n\n• ' + res.added + ' new' + (res.same ? '\n• ' + res.same + ' already there, not added again' : '') + note)) { db = JSON.parse(before); return; }
+  if (!save()) { db = JSON.parse(before); return; }
+  if (kind === 'med') { state.clrType = GP_MED; toast(res.added + ' guard(s) taken to Clearance > Medications'); location.hash = 'clearance'; } else { render(); toast(res.added + ' guard(s) imported'); }
+});
+
 /* Every opened portal gets two buttons: its own dashboard, and the main dashboard */
 const cameFrom = {};
 function addBackButtons(k) {
@@ -2654,7 +2759,7 @@ function addBackButtons(k) {
 }
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-pdash]')) return;
-  Object.assign(state, { mnId: null, mv: 'home', notice: null, lv: 'home', lfEdit: null, cv: 'home', cfo: null, cAdd: false, tpAdd: false, opv: '', opAdd: false, sw: null, cSess: '', shv: '', phv: '', phs: '', stmtAdd: false, ivAdd: false, atAdd: false, cofAdd: false, supJd: false, soJd: false });
+  Object.assign(state, { mnId: null, mv: 'home', notice: null, lv: 'home', lfEdit: null, cv: 'home', cfo: null, cAdd: false, tpAdd: false, opv: '', opAdd: false, sw: null, cSess: '', shv: '', phv: '', phs: '', stmtAdd: false, ivAdd: false, atAdd: false, cofAdd: false, supJd: false, soJd: false, gpv: '' });
   const parent = cameFrom[state.page];
   if (parent && allowed(parent)) location.hash = parent; else { render(); window.scrollTo(0, 0); }
 });
@@ -2665,7 +2770,7 @@ function render() {
   $('#app').appendChild($('#menuWrap'));
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -2677,6 +2782,7 @@ function render() {
   if (k === 'disciplinary') drawDisc();
   if (k === 'employees') drawEmp();
   if (k === 'clearance') drawClearance();
+  if (k === 'guardsPortal') drawGp();
   if (k === 'leave' && state.lv === 'setup') { drawLeaves(); drawLvForms(); }
   if (k === 'leave' && state.lv === 'form') drawLvForms();
   if (k === 'leave' && $('#lvBody')) drawLvPanel();
@@ -2692,7 +2798,7 @@ function render() {
 function route() {
   let k = location.hash.slice(1);
   if (!P[k] || !allowed(k)) k = 'overview';
-  if (state.page !== k) state.q.staff = '';
+  if (state.page !== k) { state.q.staff = ''; state.gpv = ''; }
   state.page = k;
   document.querySelectorAll('#nav .nav-item').forEach(b => { const on = b.dataset.page === k; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#crumb').textContent = P[k].title; closeMenu(); render(); window.scrollTo(0, 0);

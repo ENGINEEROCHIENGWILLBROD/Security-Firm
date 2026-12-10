@@ -190,5 +190,14 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "guards-portal",
+    "title": "Administration and HR Manager: GUARDS portal (Medication, Detention, Jail)",
+    "notes": "Adds a GUARDS button on the dashboard and the side menu. Guards on Medication are imported from Excel straight into Clearance > Medications. Guards on Detention and Guards on Jail each have their own Excel import and list (guard name, ID no, job no, date, place, remarks).",
+    "depts": [
+      "Administration",
+      "HR Manager"
+    ]
   }
 ]
