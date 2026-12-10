@@ -3,7 +3,7 @@ const path = require('path');
 
 /* Security Management System Super Admin - Windows desktop app.
    It opens the live Super Admin page, so every GitHub update arrives with the "Update" button and no reinstalling. */
-const SITE = 'https://wambuapeter6161-lab.github.io/Security-Firm/super-admin/';
+const SITE = 'https://engineerochiengwillbrod.github.io/Security-Firm/super-admin/';
 const OFFLINE = 'data:text/html;charset=utf-8,' + encodeURIComponent(
   '<body style="font-family:Arial;background:#edf1f5;color:#26364b;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center">' +
   '<h2 style="color:#9f2936">SECURITY MANAGEMENT SYSTEM - SUPER ADMIN</h2><p>Could not connect. Check your internet connection.</p>' +
