@@ -921,6 +921,9 @@ function clrRows() {
   });
   return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
+/* Administration keeps "Contract ended" under CONTRACTS, not under Clearance. Nothing stored is moved or changed. */
+const clrTypes = () => isAdm() ? CLR_TYPES.filter(t => t !== 'Contract ended') : CLR_TYPES;
+const clrShown = () => clrRows().filter(r => clrTypes().includes(r.type));
 function clrForm() {
   const people = clrPeople();
   return `<div class="dsh-sec">RECORD CLEARANCE</div><div class="panel"><div id="clrRec" class="clr-form"><datalist id="clrNames">${people.map(p => `<option value="${esc(clrLabel(p))}">${esc(p.cat)}</option>`).join('')}</datalist>` +
@@ -933,10 +936,10 @@ function clrForm() {
     `<div class="clr-wide"><button type="button" class="dsh-btn" data-clact="save">SAVE CLEARANCE</button></div></div></div>`;
 }
 function clearancePage() {
-  const all = clrRows(), n = t => all.filter(r => r.type === t).length, card = (l, v) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${v}</div></div>`;
+  const all = clrShown(), n = t => all.filter(r => r.type === t).length, card = (l, v) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${v}</div></div>`;
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">CLEARANCE DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-page="overview">‹ BACK TO DASHBOARD</button></div>` +
-    `<div class="dsh-cards lv4">${CLR_TYPES.map(t => card(t.toUpperCase(), n(t))).join('')}</div>` +
+    `<div class="dsh-cards lv4">${clrTypes().map(t => card(t.toUpperCase(), n(t))).join('')}</div>` +
     `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER / SUPERVISOR NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
     `<label class="clr-box" for="clType">CLEARANCE TYPE <select id="clType"></select></label></div>` +
     `<div id="clInfo"></div>` + clrForm() + `<div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
@@ -944,10 +947,10 @@ function clearancePage() {
 }
 function drawClearance() {
   const body = $('#clBody'); if (!body) return;
-  const all = clrRows(), q = String(state.q.clr || '').trim().toLowerCase(), ty = state.clrType || '';
+  const all = clrShown(), q = String(state.q.clr || '').trim().toLowerCase(), ty = state.clrType || '';
   const hit = r => !q || [r.name, r.idno, r.job, r.phone, r.cat, r.site, r.type, r.detail, fmtD(r.date)].some(v => String(v || '').toLowerCase().includes(q));
   const found = all.filter(hit), rows = found.filter(r => !ty || r.type === ty);
-  const sel = $('#clType'); if (sel) sel.innerHTML = `<option value="">All clearance types (${found.length})</option>` + CLR_TYPES.map(t => `<option value="${esc(t)}"${ty === t ? ' selected' : ''}>${esc(t)} (${found.filter(r => r.type === t).length})</option>`).join('');
+  const sel = $('#clType'); if (sel) sel.innerHTML = `<option value="">All clearance types (${found.length})</option>` + clrTypes().map(t => `<option value="${esc(t)}"${ty === t ? ' selected' : ''}>${esc(t)} (${found.filter(r => r.type === t).length})</option>`).join('');
   $('#clCount').textContent = '(' + rows.length + ')';
   const info = $('#clInfo');
   if (info) {
@@ -2987,7 +2990,7 @@ function gcStateE(g) {
   if (c.end <= monthAhead()) return { t: days === 0 ? 'Expires today' : 'Expires in ' + days + (days === 1 ? ' day' : ' days'), c: 'warning' };
   return { t: c.ext ? 'Active (extended)' : 'Active', c: 'success' };
 }
-const HRC_VIEWS = [['ctr', 'CONTRACTS: START AND END FOR EVERY SECURITY OFFICER'], ['svc', 'DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE'], ['exp', 'EXPIRING (WITHIN ONE MONTH)'], ['ext', 'EXTENDED CONTRACTS']];
+const HRC_VIEWS = [['ctr', 'CONTRACTS: START AND END FOR EVERY SECURITY OFFICER'], ['svc', 'DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE'], ['exp', 'EXPIRING (WITHIN ONE MONTH)'], ['ext', 'EXTENDED CONTRACTS'], ['end', 'CONTRACT ENDED']];
 const hrcView = () => HRC_VIEWS.some(x => x[0] === state.hrc) ? state.hrc : 'ctr';
 const hrTbl = (cls, heads, body) => `<div class="dsh-tbl ${cls || ''}"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${heads.length}">Nothing to show</td></tr>`}</tbody></table></div>`;
 const pillE = s => `<span class="pill ${s.c}">${esc(s.t)}</span>`;
@@ -3005,6 +3008,11 @@ function hrcOut() {
     n = ex.length; tot = all.filter(g => { const c = gcStateE(g).c; return c === 'warning' || c === 'danger'; }).length;
     html = (ex.length ? `<div class="dsh-alert">⚠ ${ex.length} contract${ex.length === 1 ? '' : 's'} expire within one month or already expired</div>` : `<p class="dsh-note">${q ? 'No matching contract expires within the next month.' : 'No contract expires within the next month.'}</p>`) +
       (ex.length ? hrTbl('', ['SECURITY OFFICER NO', 'NAME', 'CONTRACT END', 'STATUS'], ex.map(g => `<tr>${nm(g)}<td>${fmtD(effContract(g).end)}</td><td>${pillE(gcStateE(g))}</td></tr>`).join('')) : '');
+  } else if (v === 'end') {
+    const ended = clrRows().filter(r => r.type === 'Contract ended'), no = r => (db.guards.find(g => g.id === r.gid) || {}).idno || '';
+    const ex = ended.filter(r => !q || [r.name, r.idno, no(r), r.job, r.phone, r.site].some(x => String(x || '').toLowerCase().includes(q)));
+    n = ex.length; tot = ended.length;
+    html = hrTbl('tall wide', ['SECURITY OFFICER NO', 'NAME', 'ID NO', 'JOB NO', 'PHONE', 'SITE / AREA', 'CONTRACT END', 'DETAILS'], ex.map(r => `<tr><td>${hv(no(r))}</td><td class="l">${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.site || '—')}</td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join(''));
   } else {
     const ex = emps.filter(g => gPeriods(g).some(x => x.ext)); n = ex.length; tot = all.filter(g => gPeriods(g).some(x => x.ext)).length;
     html = hrTbl('tall wide', ['NAME', 'SECURITY OFFICER NO', 'CURRENT CONTRACT', 'END OF CONTRACT', 'PERIOD OF CONTRACT'], ex.map(g => { const c = effContract(g); return `<tr><td class="l">${esc(g.name)}</td><td>${hv(g.idno)}</td><td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${periodText(c.start, c.end)}</td></tr>`; }).join('')) +
@@ -3018,7 +3026,7 @@ function hrContractsPage() {
   const b = (id, t) => `<button class="dsh-btn${v === id ? ' on' : ''}" data-hrc="${id}">${t}</button>`;
   return head('hrContracts', '<button class="btn" data-page="overview">Back to dashboard</button>') +
     `<div class="dsh"><div class="dsh-btns">${HRC_VIEWS.map(x => b(x[0], x[1])).join('')}</div>` +
-    `<div class="dsh-search hrc-search"><label for="hrcq">SEARCH BY NAME OR SECURITY OFFICER NO:</label><input id="hrcq" type="search" autocomplete="off" value="${esc(q)}">${v === 'ext' ? '<button type="button" class="btn primary sm" data-hrx="open">EXTEND A CONTRACT</button>' : ''}<span class="muted" id="hrcCount">${o.n} of ${o.tot}</span></div>` +
+    `<div class="dsh-search hrc-search"><label for="hrcq">SEARCH BY ${v === 'end' ? 'NAME / SECURITY OFFICER NO / ID NO / JOB NO / PHONE' : 'NAME OR SECURITY OFFICER NO'}:</label><input id="hrcq" type="search" autocomplete="off" value="${esc(q)}">${v === 'ext' ? '<button type="button" class="btn primary sm" data-hrx="open">EXTEND A CONTRACT</button>' : ''}<span class="muted" id="hrcCount">${o.n} of ${o.tot}</span></div>` +
     `<div id="hrcOut">${o.html}</div></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrc]'); if (!b || !user) return; state.hrc = b.dataset.hrc; render(); });
