@@ -21,7 +21,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;bor
 .badge.suspended{background:#fbe5e7;color:#a51f2d}.badge.pending{background:#fff6df;color:#614b13}
 nav{display:flex;gap:8px;flex-wrap:wrap}nav button.active{background:#dce5ef}
 #demoBox iframe{width:100%;height:72vh;border:1px solid var(--line);border-radius:7px;background:#fff;margin-top:12px}#message{margin:10px 0;color:#17613e;font-weight:bold}#message.err{color:#a51f2d}.portal{border:1px solid var(--line);padding:14px;border-radius:7px}
-#updBar{position:fixed;left:0;right:0;bottom:0;z-index:200;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#fff6df;border-top:2px solid var(--red);color:#26364b;font-weight:bold}
+#updBar{position:fixed;left:0;right:0;bottom:48px;z-index:200;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#fff6df;border-top:2px solid var(--red);color:#26364b;font-weight:bold}
 #updBar[hidden],#updScreen[hidden]{display:none}#updBar span{flex:1 1 320px}
 #updScreen{position:fixed;inset:0;z-index:300;background:#edf1f5f2;display:grid;place-items:center;color:#26364b}
 .upd-box{text-align:center;padding:20px}.upd-count{font-size:30px;font-weight:bold;margin-bottom:8px}.upd-box strong{font-size:26px;letter-spacing:.5px;text-transform:uppercase;color:var(--red)}
@@ -43,6 +43,17 @@ button.stat{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%
 .stat.abs b{color:#a51f2d}.att-sel{cursor:pointer}.att-sel:hover{background:#f3f7fb}tr.att-on td{background:#eaf0f7}
 .pill.med{background:#e3edf9;color:#1d4f91}.pill.on2{background:#e6f3ec;color:#17613e}
 textarea{padding:10px;border:1px solid #c6d0dc;border-radius:5px;width:100%;font:inherit;min-height:80px;resize:vertical}
+body{padding-bottom:60px}
+#sBar{position:fixed;left:0;right:0;bottom:0;z-index:250;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 18px;background:#14233b;color:#fff;font-size:12px;border-top:2px solid #2a3b57}
+#sBar .sName{letter-spacing:.08em;color:#9fb0c8}
+.sTrack{flex:1 1 220px;max-width:420px;height:12px;border-radius:7px;background:#2a3b57;overflow:hidden;position:relative}
+.sTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#14233b calc(25% - 2px) 25%);pointer-events:none}
+.sFill{position:relative;height:100%;width:0;border-radius:7px 0 0 7px;transition:width .8s,background .8s;overflow:hidden}
+.sFill:before{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sRun 1.4s linear infinite}
+@keyframes sRun{from{left:-40%}to{left:100%}}
+@media(prefers-reduced-motion:reduce){.sFill:before{animation:none}}
+#sBar .sLevel{min-width:86px;font-size:13px}
+#sBar .sInfo{color:#c9d3e2;flex:1 1 300px}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -111,6 +122,7 @@ textarea{padding:10px;border:1px solid #c6d0dc;border-radius:5px;width:100%;font
 <div class="actions"><button type="button" id="audClear">Clear filters</button><button type="button" id="audCsv">Export CSV</button></div>
 <div id="auditTable" style="margin-top:10px"></div></section>
 </div><div id="message" role="status"></div></main>
+<div id="sBar" role="status" aria-live="polite"><strong class="sName">SYSTEM STRENGTH</strong><div class="sTrack" aria-hidden="true"><div class="sFill" id="sFill"></div></div><strong id="sLevel" class="sLevel">CHECKING…</strong><span id="sInfo" class="sInfo">Connecting to the management system…</span></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, deleteUser, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -876,6 +888,37 @@ $('incCsv').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'security-incidents-' + todayStr() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 });
 document.querySelector('.tab[data-tab="incidents"]').addEventListener('click', () => { incLoadGuards(); renderIncidents(); });
+/* ---------- System strength bar (runs all the time, signed in or not) ---------- */
+const SS = { hist: [], last: null, busy: false };
+const SS_LV = [{ n: 'VERY WEAK', c: '#e5484d', w: 25 }, { n: 'WEAK', c: '#f0a030', w: 50 }, { n: 'GOOD', c: '#4aa3ff', w: 75 }, { n: 'STRONG', c: '#2fbf84', w: 100 }];
+const ssTmo = (fn, ms) => timed(() => Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]));
+async function ssProbe() {
+  if (SS.busy) return; SS.busy = true;
+  try {
+    const net = navigator.onLine; let server = { ok: false, ms: 0 }, database = { ok: false, ms: 0 }, mgmt = { ok: false, ms: 0 };
+    if (net) {
+      [server, database, mgmt] = await Promise.all([
+        ssTmo(async () => { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); }, 8000),
+        ssTmo(async () => { try { await getDocFromServer(doc(db, 'systemHealth', 'ping')); } catch (e) { if (!e || e.code !== 'permission-denied') throw e; } }, 8000),
+        ssTmo(async () => { const r = await fetch('../version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); }, 8000)
+      ]);
+    }
+    let lv = 0;
+    if (net && database.ok) { const ms = Math.max(database.ms, server.ok ? server.ms : 0); lv = ms < 600 ? 3 : ms < 1500 ? 2 : ms < 3500 ? 1 : 0; if (!server.ok || !mgmt.ok) lv = Math.min(lv, 1); }
+    SS.hist.push(lv); SS.hist = SS.hist.slice(-3);
+    SS.last = { t: Date.now(), net, server, database, mgmt, lv: lv === 0 ? 0 : Math.round(SS.hist.reduce((a, b) => a + b, 0) / SS.hist.length) };
+  } catch (e) { console.error(e); } finally { SS.busy = false; }
+  ssRender();
+}
+function ssRender() {
+  const r = SS.last; if (!r) return; const L = SS_LV[r.lv], f = $('sFill');
+  f.style.width = L.w + '%'; f.style.background = L.c; $('sLevel').textContent = L.n; $('sLevel').style.color = L.c;
+  const act = me ? staff.filter(x => x.status !== 'Resigned' && pState(x) === 'on').length : null, ago = Math.max(0, Math.round((Date.now() - r.t) / 1000));
+  $('sInfo').textContent = !r.net ? 'No internet connection · management system unreachable' :
+    'Database ' + (r.database.ok ? r.database.ms + ' ms' : 'OFF') + ' · Server ' + (r.server.ok ? r.server.ms + ' ms' : 'OFF') + ' · Management system ' + (r.mgmt.ok ? 'ONLINE' : 'OFF') + (act === null ? '' : ' · Active now: ' + act) + ' · checked ' + ago + 's ago';
+}
+setInterval(ssProbe, 5000); setTimeout(ssProbe, 800); setInterval(ssRender, 1000);
+window.addEventListener('online', ssProbe); window.addEventListener('offline', ssProbe);
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
 </script><script>
 /* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
