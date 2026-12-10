@@ -90,7 +90,7 @@
   {
     "key": "admin-update-shift",
     "title": "Administration: Shift and Area added to the profile Update forms",
-    "notes": "The Update form of a Security Officer now has Shift (Day or Night) and Area. Changing the shift needs a reason and is saved in the shift history, the same as Change shift. All Security Officers (and Relievers) has a new Area column after Current assignment that shows the updated area. Supervisors, In Charge, Crew, Permanent, Control Room and Drivers now have an Update button in their Details to change Area and Shift, and their lists show the updated values.",
+    "notes": "The Update form of a Security Officer now has Shift (Day or Night) and Area. Changing the shift needs a reason and is saved in the shift history, the same as Change shift. All Security Officers (and Relievers) has a new Area column after Current assignment that shows the updated area. Supervisors, In Charge, Crew, Permanent, Control Room and Drivers now have an Update button in their Details that opens the full form (name, ID NO, JOB NO, phone, status, NSSF, SHIF, KRA PIN, dates, age, good conduct, area and shift), and their lists show the updated values.",
     "depts": [
       "Administration"
     ]

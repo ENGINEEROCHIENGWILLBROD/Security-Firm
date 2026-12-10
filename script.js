@@ -540,18 +540,33 @@ function staffDetails(s) {
 function staffUpdateForm(s) {
   if (!s || !user || user.role !== 'admin' || s.status === 'Resigned' || !(isSup(s) || s.cat)) return;
   const need = isSup(s);
-  $('#sCard').innerHTML = `<form id="sUpdForm" data-id="${s.id}" autocomplete="off"><h2>Update: ${esc(fullName(s))}</h2><p class="muted">Change the area and shift, then press Update.</p><div class="op-form">` +
+  const t = (l, n, val, x) => `<label>${l}<input name="${n}" value="${esc(val || '')}" autocomplete="off"${x || ''}></label>`;
+  const sl = (l, n, val, opts, blank) => `<label>${l}<span class="selbox"><select name="${n}">${blank ? '<option value=""></option>' : ''}${opts.map(x => `<option${val === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label>`;
+  $('#sCard').innerHTML = `<form id="sUpdForm" data-id="${s.id}" autocomplete="off"><h2>Update: ${esc(fullName(s))} (${esc(s.idno)})</h2><p class="muted">Change anything below, then press Update.</p><div class="op-form">` +
+    t('Full name *', 'name', s.name) + t('ID NO *', 'idno', s.idno) + t('JOB NO', 'jobNo', s.jobNo || s.mno) + t('Phone', 'phone', s.phone, ' type="tel"') + sl('Status', 'empStatus', s.empStatus || 'Active', IND_STATUS) +
+    `<label>Designation<input value="${esc(s.designation || '')}" readonly tabindex="-1"></label>` +
+    t('NSSF no', 'nssf', s.nssf) + t('SHIF no', 'shif', s.shif) + t('KRA PIN', 'kra', s.kra) +
+    `<div>${calField('Date employed', 'startDate', s.startDate || '', {})}</div><div>${calField('Contract start date', 'cStart', s.cStart || '', {})}</div><div>${calField('Contract end date', 'cEnd', s.cEnd || '', { minFrom: 'cStart' })}</div>` +
+    t('Age', 'age', s.age, ' type="number" min="0"') + sl('Good conduct status', 'conduct', s.conduct || '', ['Active', 'Inactive'], 1) +
     `<label>Area${need ? ' *' : ''}<span class="selbox"><select name="area"><option value="">${need ? 'Select area…' : 'None'}</option>${db.areas.map(a => `<option value="${a.id}"${s.areaId === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label>` +
     `<label>Shift${need ? ' *' : ''}<span class="selbox"><select name="shift"><option value="">${need ? 'Select…' : 'None'}</option>${SHIFTS.map(x => `<option${s.shift === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-sact="details" data-id="${s.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
-  $('#sModal').hidden = false;
+  $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
 }
 document.addEventListener('submit', e => {
   if (e.target.id !== 'sUpdForm') return; e.preventDefault(); if (!user || user.role !== 'admin') return;
   const s = db.staff.find(x => x.id === e.target.dataset.id); if (!s) return;
-  const f = new FormData(e.target), ar = db.areas.find(x => x.id === f.get('area')), sh = String(f.get('shift') || '');
+  const o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
+  const ar = db.areas.find(x => x.id === o.area), sh = o.shift || '';
+  if (!o.name) return toast('Enter the full name');
+  if (!o.idno) return toast('Enter the ID NO');
+  if (db.staff.some(x => x.id !== s.id && String(x.idno).toLowerCase() === o.idno.toLowerCase())) return toast('ID NO ' + o.idno + ' is already registered');
+  if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
   if (isSup(s)) { if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift'); }
-  s.areaId = ar ? ar.id : ''; s.shift = SHIFTS.includes(sh) ? sh : ''; s.updated = new Date().toISOString(); s.updatedBy = user.name;
+  Object.assign(s, { name: o.name, idno: o.idno, jobNo: o.jobNo || '', mno: o.jobNo || '', phone: o.phone || '', empStatus: o.empStatus || 'Active', nssf: o.nssf || '', shif: o.shif || '', kra: o.kra || '', cStart: o.cStart || '', cEnd: o.cEnd || '', age: o.age || '', conduct: o.conduct || '', areaId: ar ? ar.id : '', shift: SHIFTS.includes(sh) ? sh : '' });
+  if (o.startDate) s.startDate = o.startDate;
+  s.updated = new Date().toISOString(); s.updatedBy = user.name;
+  if (s.empStatus === 'Terminated') { s.status = 'Resigned'; s.resignDate = today(); db.departments.forEach(x => { if (x.headId === s.id) x.headId = null; }); }
   if (!save()) return; render(); staffDetails(s); toast(fullName(s) + ' updated');
 });
 const emailTaken = em => USERS.some(u => u.email === em) || db.staff.some(s => s.email === em);
