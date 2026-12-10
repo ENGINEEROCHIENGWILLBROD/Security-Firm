@@ -38,7 +38,7 @@ const M = {
   guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
     { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1, jobCol: 1 }, { k: '_idnum', l: 'ID Number', nf: 1, get nl() { return !feat('admin-idno-parents'); }, get: r => natId(r) || '—' }, { k: 'jobNo', get l() { return feat('admin-job-no') ? 'JOB/NO' : 'Job no'; }, nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
-    { k: '_area', l: 'Area', nf: 1, get: r => { const a = guardAreaId(r); return a ? areaName(a) : '—'; } },
+    { k: '_area', l: 'Area', nf: 1, get nl() { return !feat('admin-update-shift'); }, get: r => { const a = guardAreaId(r); return a ? areaName(a) : '—'; } },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
     { k: 'designation', l: 'Designation', nl: 1, hr: 1 },
@@ -534,11 +534,11 @@ function staffDetails(s) {
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
     (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : s.cat ? gdocsCard(s) : '') +
     ((res || user.role !== 'admin' || s.sa) ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
-      `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${(isSup(s) || s.cat) ? `<button type="button" class="btn" data-sact="supd" data-id="${s.id}">Update</button>` : ''}<button class="btn primary" type="submit">Save</button></div></form>`);
+      `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${(feat('admin-staff-update') && (isSup(s) || s.cat)) ? `<button type="button" class="btn" data-sact="supd" data-id="${s.id}">Update</button>` : ''}<button class="btn primary" type="submit">Save</button></div></form>`);
   $('#sModal').hidden = false; if (isSup(s) || s.cat) gdocEnsurePhoto(s);
 }
 function staffUpdateForm(s) {
-  if (!s || !user || user.role !== 'admin' || s.status === 'Resigned' || !(isSup(s) || s.cat)) return;
+  if (!s || !user || user.role !== 'admin' || s.status === 'Resigned' || !(isSup(s) || s.cat) || !feat('admin-staff-update')) return;
   const need = isSup(s);
   const t = (l, n, val, x) => `<label>${l}<input name="${n}" value="${esc(val || '')}" autocomplete="off"${x || ''}></label>`;
   const sl = (l, n, val, opts, blank) => `<label>${l}<span class="selbox"><select name="${n}">${blank ? '<option value=""></option>' : ''}${opts.map(x => `<option${val === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label>`;
@@ -554,7 +554,7 @@ function staffUpdateForm(s) {
   $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
 }
 document.addEventListener('submit', e => {
-  if (e.target.id !== 'sUpdForm') return; e.preventDefault(); if (!user || user.role !== 'admin') return;
+  if (e.target.id !== 'sUpdForm') return; e.preventDefault(); if (!user || user.role !== 'admin' || !feat('admin-staff-update')) return;
   const s = db.staff.find(x => x.id === e.target.dataset.id); if (!s) return;
   const o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
   const ar = db.areas.find(x => x.id === o.area), sh = o.shift || '';
@@ -1495,7 +1495,7 @@ function guardUpdateForm(id) {
   const g = db.guards.find(x => x.id === id); if (!g || !can('edit')) return;
   const fh = f => f.type === 'date' ? `<div>${calField(f.l, f.k, g[f.k] || '', { minFrom: f.minFrom })}</div>` : `<label>${f.l}${f.req ? ' *' : ''}${input(f, f.k === 'gtype' ? guardKind(g) : (g[f.k] || ''))}</label>`;
   $('#sCard').innerHTML = `<form id="gUpdForm" data-id="${g.id}" autocomplete="off"><h2>Update: ${esc(g.name)} (${esc(g.idno)})</h2><p class="muted">Change anything below, then press Update. The Security Officer number cannot be changed here.</p>` +
-    `<div class="op-form">${GUPD_FIELDS().map(fh).join('')}<label>Area<span class="selbox"><select name="area"><option value="">${guardDerivedArea(g.id) ? 'Same as assignment' : 'None'}</option>${db.areas.map(a => `<option value="${a.id}"${guardAreaId(g) === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label><label>Shift<span class="selbox"><select name="shift">${['Day', 'Night'].map(o => `<option${shiftOf(g.id) === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label><label style="grid-column:1/-1">Reason for shift change (needed only if you change the shift)<input name="shiftReason" maxlength="400" autocomplete="off" placeholder="Why is this Security Officer changing shift?"></label></div>${pdFormHtml(g.pd, 'pd_', false)}` +
+    `<div class="op-form">${GUPD_FIELDS().map(fh).join('')}${feat('admin-update-shift') ? `<label>Area<span class="selbox"><select name="area"><option value="">${guardDerivedArea(g.id) ? 'Same as assignment' : 'None'}</option>${db.areas.map(a => `<option value="${a.id}"${guardAreaId(g) === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label><label>Shift<span class="selbox"><select name="shift">${['Day', 'Night'].map(o => `<option${shiftOf(g.id) === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label><label style="grid-column:1/-1">Reason for shift change (needed only if you change the shift)<input name="shiftReason" maxlength="400" autocomplete="off" placeholder="Why is this Security Officer changing shift?"></label>` : ''}</div>${pdFormHtml(g.pd, 'pd_', false)}` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="back" data-id="${g.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
   $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
 }
@@ -1512,11 +1512,11 @@ document.addEventListener('submit', e => {
   if (!o.name) return toast('Enter the full name');
   if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
   if (o.cExt && o.cEnd && o.cExt < o.cEnd) return toast('The extension must run past the end of the contract');
-  const newShift = ['Day', 'Night'].includes(o.shift) ? o.shift : shiftOf(g.id);
+  const fOn = feat('admin-update-shift'), newShift = fOn && ['Day', 'Night'].includes(o.shift) ? o.shift : shiftOf(g.id);
   if (newShift !== shiftOf(g.id) && !o.shiftReason) return toast('Write the reason for the shift change');
   const snapS = JSON.stringify({ guards: db.guards, gassign: db.gassign, clients: db.clients, deployment: db.deployment, depHistory: db.depHistory });
   GUPD_FIELDS().forEach(f => { g[f.k] = o[f.k] || ''; });
-  { const na = db.areas.some(a => a.id === o.area) ? o.area : ''; g.areaId = na && na !== guardDerivedArea(g.id) ? na : ''; if (!g.areaId) delete g.areaId; }
+  if (fOn) { const na = db.areas.some(a => a.id === o.area) ? o.area : ''; g.areaId = na && na !== guardDerivedArea(g.id) ? na : ''; if (!g.areaId) delete g.areaId; }
   if (newShift !== shiftOf(g.id)) applyShift(g.id, newShift, o.shiftReason);
   const pd = pdCollect(o, 'pd_'); pdKeep(g, pd); if (g.pd && g.pd.members) pd.members = g.pd.members; if (Object.keys(pd).length) g.pd = pd; else delete g.pd;
   g.updated = new Date().toISOString(); g.updatedBy = user.name;
