@@ -208,5 +208,14 @@
       "Administration",
       "HR Manager"
     ]
+  },
+  {
+    "key": "leave-pay",
+    "title": "Leave: LEAVE PAY button with searchable list filled from Excel",
+    "notes": "Adds a LEAVE PAY button on the Leave dashboard. Import an Excel sheet (NAME, IDNO, JOB/NO, MOBILE, ASS, s.date, e.date, l.days, SHIFT, l.pay) to fill the searchable list. Anything missing from the sheet shows a dash and is filled from the person's profile once it is updated.",
+    "depts": [
+      "Administration",
+      "HR Manager"
+    ]
   }
 ]

@@ -1119,14 +1119,14 @@ function lvExtForm() {
     `<div class="sacts"><button class="btn primary" type="submit">Save extension</button></div></div><small class="muted" id="lvExtInfo">${lvOn().length ? 'Pick the person, then pick the new end date on the calendar (or type the days extended).' : 'Nobody is on leave right now, so there is nothing to extend.'}</small></form></div>`;
 }
 function leavePage() {
-  const v = state.lv || 'home', t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
+  const v = state.lv === 'pay' && !feat('leave-pay') ? 'home' : (state.lv || 'home'), t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
   const sec = x => `<div class="dsh-sec">${x}</div>`;
   const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${{ on: 'ON LEAVE', up: 'UPCOMING LEAVE', ext: 'EXTEND LEAVE', back: 'BACK FROM LEAVE', form: 'LEAVE FORM', pay: 'LEAVE PAY' }[v] || 'LEAVE'} DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
   if (v === 'home' || !['on', 'up', 'ext', 'back', 'form', 'pay'].includes(v)) {
     const card = (l, n, extra) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}</div>`;
     const btn = (k, l) => `<button type="button" class="dsh-btn" data-lv="${k}">${l}</button>`;
     return `<div class="dsh">${head}<div class="dsh-cards lv4">${card('ON LEAVE', on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>` +
-      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('form', 'LEAVE FORM')}${btn('pay', 'LEAVE PAY')}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
+      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('form', 'LEAVE FORM')}${feat('leave-pay') ? btn('pay', 'LEAVE PAY') : ''}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
   }
   const back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
   let body;
@@ -1142,7 +1142,7 @@ function leavePage() {
   return `<div class="dsh">${head}${back}${body}</div>`;
 }
 /* ---------- Leave pay list: filled from the Excel sheet. Anything the sheet does not have shows a dash until it is filled in the person's profile ---------- */
-const LP_HEADS = ['NAME', 'ID NO', 'JOB/NO', 'MOBILE', 'ASSIGNMENT', 'START DATE', 'END DATE', 'L.LEAVE DAYS', 'SHIFT', 'LEAVE PAY'];
+const LP_HEADS = ['NAME', 'ID NO', 'JOB/NO', 'MOBILE', 'ASSIGNMENT', 'START DATE', 'END DATE', 'LEAVE DAYS', 'SHIFT', 'LEAVE PAY'];
 const LP_XL = ['NAME', 'IDNO', 'JOB/NO', 'MOBILE', 'ASS', 's.date', 'e.date', 'l.days', 'SHIFT', 'l.pay'];
 const LP_KEYS = ['name', 'idno', 'job', 'mobile', 'ass', 'sdate', 'edate', 'ldays', 'shift', 'lpay'];
 const LP_ALIAS = {
