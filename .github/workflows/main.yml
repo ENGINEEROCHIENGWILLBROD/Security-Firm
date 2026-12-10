@@ -33,6 +33,10 @@ on:
         description: 'Build the Android APK'
         type: boolean
         default: true
+      build_superadmin:
+        description: 'Build the Super Admin Windows app'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -58,13 +62,13 @@ jobs:
 
       - name: Required files exist
         run: |
-          for f in $WEB_FILES main.js package.json demo.js updates.json; do
+          for f in $WEB_FILES main.js package.json demo.js updates.json Super-Admin-App/main.js Super-Admin-App/package.json Super-Admin-App/super-admin.html Super-Admin-App/icon.png Super-Admin-App/shield.png; do
             test -f "$f" || { echo "::error::Missing file: $f"; exit 1; }
           done
 
       - name: JavaScript syntax
         run: |
-          for f in script.js sw.js main.js demo.js; do
+          for f in script.js sw.js main.js demo.js Super-Admin-App/main.js; do
             node --check "$f"
           done
 
@@ -72,6 +76,7 @@ jobs:
         run: |
           node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
           node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('Super-Admin-App/package.json','utf8'))"
           node -e "JSON.parse(require('fs').readFileSync('updates.json','utf8'))"
 
       - name: Every update built in the app is listed in updates.json
@@ -201,6 +206,35 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # 3b. Super Admin Windows installer (so it is built and attached to the Release together with the main app)
+  superadmin:
+    name: Build Super Admin Windows app
+    needs: check
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.build_superadmin)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: Super-Admin-App
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm install
+
+      - run: npx electron-builder --win nsis --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crest-Super-Admin-Windows-Installer
+          path: Super-Admin-App/dist/Install-Crest-Super-Admin.exe
+          if-no-files-found: error
+          retention-days: 30
+
   # 4. Android APK
   android:
     name: Build Android APK
@@ -258,10 +292,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # 5. Attach both apps to a GitHub Release when you push a tag such as v18.2.0
+  # 5. Attach the apps (main Windows app, Super Admin Windows app and Android APK) to a GitHub Release when you push a tag such as v18.2.0
   release:
     name: Create Release
-    needs: [windows, android]
+    needs: [windows, superadmin, android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
