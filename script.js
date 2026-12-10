@@ -1060,6 +1060,7 @@ function findPerson(no) {
   if (s) return s.status === 'Resigned' ? { resigned: true, name: fullName(s) } : { kind: 'Management', refId: s.id, name: fullName(s), number: s.mno, idno: s.idno, phone: s.phone || '', site: '', designation: s.designation, status: staffStatus(s), email: s.email };
   return null;
 }
+const lvJob = l => { const r = l.kind === 'Guard' ? db.guards.find(x => x.id === l.refId) : db.staff.find(x => x.id === l.refId), v = r ? (l.kind === 'Guard' ? r.jobNo : r.mno) : ''; return v && v !== '-' ? v : '-'; };
 const LV_SOON = 5, kindLbl = k => k === 'Guard' ? 'Security Officer' : k;
 const lvIso = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 const lvOn = () => db.leaves.filter(l => leaveStatus(l) === 'On leave').sort((a, b) => String(a.end).localeCompare(String(b.end)));
@@ -1091,7 +1092,7 @@ const lvUpSoon = () => { const sch = lvUp().filter(l => dayDiff(today(), l.start
 const lvExtended = () => db.leaves.filter(l => l.extDays || l.extFlag).sort((a, b) => String(b.end).localeCompare(String(a.end)));
 function lvCols(v) {
   const t = today(), c = [
-    { h: 'NAME', g: l => l.name }, { h: 'NO.', g: l => l.number }, { h: 'ID NO', g: l => liveId(l.refId, l.idno) }, { h: 'PHONE', g: l => l.phone },
+    { h: 'NAME', g: l => l.name }, { h: 'JOB NO', g: lvJob }, { h: 'ID NO', g: l => liveId(l.refId, l.idno) }, { h: 'PHONE', g: l => l.phone },
     { h: 'CATEGORY', g: l => kindLbl(l.kind) }, { h: 'SITE / DESIGNATION', g: l => l.site || l.designation }, { h: 'TYPE', g: l => l.type },
     { h: 'START', g: l => fmtD(l.start) }, { h: 'END', g: l => fmtD(l.end) }, { h: 'DAYS', g: l => l.end ? leaveDays(l) : '' }, { h: 'EXTENDED (DAYS)', g: l => l.extDays || (l.extFlag ? '' : 0) }];
   if (v === 'on') c.push({ h: 'DAYS LEFT', g: l => dayDiff(t, l.end) + 1 }, { h: 'BACK ON', g: l => fmtD(lvIso(l.end, 1)) });
@@ -2510,7 +2511,7 @@ const impCat = v => { const t = String(v || '').toLowerCase().replace(/[_]+/g, '
 /* DESERTERS and SUSPENSIONS tabs / section titles go to Clearance */
 const impClr = v => /desert|dester|abscond/i.test(v || '') ? 'Deserter / Absentee' : /suspen[sd]/i.test(v || '') ? 'Suspended' : /resign/i.test(v || '') ? 'Resigned' : /medicat|medical|sick|illness/i.test(v || '') ? 'Sickness/illness' : '';
 /* LEAVE, ON LEAVE, UPCOMING LEAVE, EXTENDED LEAVE and BACK FROM LEAVE tabs / section titles go to the Leave register */
-const impLv = v => { if (!feat('leave-working')) return ''; const x = String(v || '').toLowerCase().replace(/[_]+/g, ' '); return /back\s*(from|to)?\s*(leave|work)|return(ed)?\s*(from)?\s*leave|resum/.test(x) ? 'back' : /extend|extension/.test(x) ? 'ext' : /upcoming|due\s*(for)?\s*leave|going\s*(for|on)\s*leave|next\s*leave|planned\s*leave/.test(x) ? 'up' : /leave/.test(x) ? 'on' : ''; };
+const impLv = v => { const x = String(v || '').toLowerCase().replace(/[_]+/g, ' '); return /back\s*(from|to)?\s*(leave|work)|return(ed)?\s*(from)?\s*leave|resum/.test(x) ? 'back' : /extend|extension|\bext\b/.test(x) ? 'ext' : /upcoming|due\s*(for)?\s*leave|going\s*(for|on)\s*leave|next\s*leave|planned\s*leave/.test(x) ? 'up' : /leave/.test(x) ? 'on' : ''; };
 const LV_DEFAULT_DAYS = 30;
 function impLvRow(g, kind, found, name, idno, jobNo, f, T, skipped, at) {
   const t = today(), D = k => impDate(g(k)) || '', tl = T('lv' + kind);
@@ -2611,7 +2612,7 @@ function impMoveGuard(gd, cat, f) {
 }
 function impAllRun(sheets) {
   const al = {}; [IMP.deployment.alias, IMPALL_ALIAS].forEach(m => Object.entries(m).forEach(([col, list]) => list.concat(col).forEach(a => { al[impNorm(a)] = impNorm(col); })));
-  const canon = r => r.map(c => { const n = impNorm(c); return al[n] || n; });
+  const canon = r => r.map(c => { const n = impNorm(c); return al[n] || (/name/.test(n) && !/client|site|area|father|mother|kin|spouse|bank|company|contact|referee|next|leave|type/.test(n) ? 'fullname' : n); });
   const tally = {}, skipped = [], placed = {}, T = c => tally[c] = tally[c] || { added: 0, same: 0, moved: 0, movedFrom: {} };
   sheets.forEach(sh => {
     const sheetCat = impCat(sh.name), sheetClr = impClr(sh.name), sheetLv = sheetClr ? '' : impLv(sh.name); let head = null, section = '', clr = '', lvs = '';
@@ -2623,7 +2624,8 @@ function impAllRun(sheets) {
       if (filled.length === 1 && filled[0].length < 45 && (impCat(filled[0]) || impClr(filled[0]) || impLv(filled[0]))) { clr = impClr(filled[0]); lvs = clr ? '' : impLv(filled[0]); section = clr || lvs ? '' : impCat(filled[0]); return; } /* a layer title such as CREW */
       if (!head) return;
       const g = name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(cells[n] || '').trim(); };
-      const name = g('Full name'); if (!name || /^total/i.test(name)) return;
+      let name = g('Full name'); if (/^total/i.test(name)) return;
+      if (!name) { if (!(impLv(g('Category')) || lvs || sheetLv) || !(g('Security Officer number') || g('Job no'))) return; name = '-'; }
       const d = impCat(g('Designation')), k = impCat(g('Category')), spec = x => x && x !== 'officer' ? x : '';
       const cat = spec(d) || spec(k) || section || sheetCat || d || k || 'officer';
       const idno = g('Security Officer number'), jobNo = g('Job no'), D = k => impDate(g(k)) || '';
