@@ -2503,7 +2503,7 @@ function impClrRow(g, type, found, own, idno, jobNo, name, f, placed, T, skipped
   if (!found) { kind = 'guard'; rec = impStamp({ name, idno: idno || '-', status: 'Active', gtype: 'Regular' }); db.guards.push(rec); impFill(rec, f); impDash(rec, IMPALL_DASH); }
   else if (kind === 'staff' && rec.cat === 'controlroom' && rec.imported && !rec.email && !rec.pass && !own && placed[rec.id] !== 'controlroom') { rec = impBackToGuard(rec); kind = 'guard'; moved = true; }
   const had = (db.clrRecs = db.clrRecs || []).some(r => r.pid === rec.id && r.type === type);
-  if (!had) db.clrRecs.push({ id: uid(), pid: rec.id, kind, name: rec.name, idno: rec.idno, job: rec.jobNo || rec.mno || '', phone: rec.phone || '', cat: kind === 'guard' ? 'Security Officer' : rec.designation, site: '', type, resKind: '', from: impDate(g({ 'Suspended': 'Date suspended', 'Resigned': 'Resignation date', 'Sickness/illness': 'Date sick' }[type] || 'Date deserted')) || impDate(g('Date')) || '', to: '', notes: g('Remarks') || '', file: null, at: new Date().toISOString(), by: user.name });
+  if (!had) db.clrRecs.push({ id: uid(), pid: rec.id, kind, name: rec.name, idno: rec.idno, job: rec.jobNo || rec.mno || '-', phone: rec.phone || '-', cat: kind === 'guard' ? 'Security Officer' : rec.designation, site: '', type, resKind: '', from: impDate(g({ 'Suspended': 'Date suspended', 'Resigned': 'Resignation date', 'Sickness/illness': 'Date sick' }[type] || 'Date deserted')) || impDate(g('Date')) || '', to: '', notes: g('Remarks') || '', file: null, at: new Date().toISOString(), by: user.name });
   if (type === 'Suspended' && kind === 'guard' && rec.status === 'Active') rec.status = 'Suspended';
   if (type === 'Resigned' && rec.status !== 'Terminated') { rec.status = 'Resigned'; if (kind === 'staff') { rec.empStatus = 'Resigned'; rec.resignDate = rec.resignDate || impDate(g('Resignation date')) || impDate(g('Date')) || ''; } }
   placed[rec.id] = 'clearance';
@@ -2666,11 +2666,6 @@ function gpEach(sheets, fn) {
 }
 function gpImport(kind, sheets) {
   const skipped = [];
-  if (kind === 'med') { /* the list goes to Clearance > Medications */
-    const placed = {}, tally = {}, T = c => tally[c] = tally[c] || { added: 0, same: 0, moved: 0, movedFrom: {} };
-    gpEach(sheets, (g, name, at) => { const idno = g('Security Officer number'), jobNo = g('Job no'); impClrRow(g, GP_MED, impPerson(idno, jobNo, name), '', idno, jobNo, name, {}, placed, T, skipped, at); });
-    const t = tally.medications || { added: 0, same: 0 }; return { added: t.added, same: t.same, skipped };
-  }
   const list = db[GP_LISTS[kind][0]]; let added = 0, same = 0;
   gpEach(sheets, (g, nm, at) => {
     let idno = g('Security Officer number'), jobNo = g('Job no'), name = nm;
@@ -2686,9 +2681,10 @@ function gpPage() {
   const file = '<input type="file" id="gpFile" accept=".xlsx,.csv,.txt" hidden>';
   if (!v) {
     const nm = clrShown().filter(r => r.type === GP_MED).length;
-    return `<div class="dsh">${top('GUARDS')}<div class="dsh-btns"><button type="button" class="dsh-btn" data-gpact="med">GUARDS ON MEDICATION (${nm})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="det">GUARDS ON DETENTION (${db.gpDetention.length})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="jail">GUARDS ON JAIL (${db.gpJail.length})</button></div>` +
-      `<div class="dsh-sec">GUARDS ON MEDICATION: IMPORT FROM EXCEL</div><div class="panel"><p class="muted">Guards who are on medication are kept under Clearance, where medication is recorded. Import the Excel list here and every guard on it is taken to Clearance &gt; Medications. Columns: Guard name, ID no, Job no (Date and Remarks are optional).</p><div class="head-actions" style="margin-top:12px"><button type="button" class="btn primary" data-gpact="import" data-kind="med">⇪ Import medication list</button><button type="button" class="btn" data-gpact="template" data-kind="med">Download template</button></div></div>${file}</div>`;
+    return `<div class="dsh">${top('GUARDS')}<div class="dsh-btns"><button type="button" class="dsh-btn" data-gpact="open" data-kind="med">GUARDS ON MEDICATION (${nm})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="det">GUARDS ON DETENTION (${db.gpDetention.length})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="jail">GUARDS ON JAIL (${db.gpJail.length})</button></div>` +
+      `${file}</div>`;
   }
+  if (v === 'med') return `<div class="dsh">${top('GUARDS ON MEDICATION')}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button><button type="button" class="dsh-btn" data-gpact="clr">OPEN CLEARANCE</button></div><p class="muted" style="margin-top:12px">Every guard recorded under Clearance &gt; Medications. The list is filled by the Excel import in Settings; details the Excel did not have show a dash.</p><div class="dsh-sec">GUARDS ON MEDICATION <span class="muted" id="gpCount"></span></div><div class="dsh-search"><label for="gpq">NAME / ID NO / JOB NO / PHONE:</label><input id="gpq" type="search" autocomplete="off" value="${esc(state.q.gp || '')}"></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>GUARD NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th><th>SITE / AREA</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="gpBody"></tbody></table></div></div></div>`;
   const nmL = GP_LISTS[v][1];
   return `<div class="dsh">${top(nmL)}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button></div>` +
     `<div class="dsh-sec">IMPORT FROM EXCEL</div><div class="panel"><p class="muted">Import the Excel list. Columns: Guard name, ID no, Job no, and optionally Date, Place and Remarks. A guard already on this list is not added again.</p><div class="head-actions" style="margin-top:12px"><button type="button" class="btn primary" data-gpact="import" data-kind="${v}">⇪ Import from Excel</button><button type="button" class="btn" data-gpact="template" data-kind="${v}">Download template</button></div></div>` +
@@ -2697,7 +2693,15 @@ function gpPage() {
     `<div class="panel"><div class="table-wrap"><table><thead><tr><th>GUARD NAME</th><th>ID NO</th><th>JOB NO</th><th>DATE</th><th>PLACE</th><th>REMARKS</th><th></th></tr></thead><tbody id="gpBody"></tbody></table></div></div>${file}</div>`;
 }
 function drawGp() {
-  const v = state.gpv || '', body = $('#gpBody'); if (!body || !GP_LISTS[v]) return;
+  const v = state.gpv || '', body = $('#gpBody');
+  if (body && v === 'med') {
+    const all = clrShown().filter(r => r.type === GP_MED), q = String(state.q.gp || '').trim().toLowerCase(), d = x => String(x || '').trim() || '-';
+    const rows = all.filter(r => !q || [r.name, r.idno, r.job, r.phone, r.cat, r.site, r.detail].some(x => String(x || '').toLowerCase().includes(q)));
+    $('#gpCount').textContent = '(' + rows.length + (q ? ' of ' + all.length : '') + ')';
+    body.innerHTML = rows.map(r => `<tr><td>${esc(d(r.name))}</td><td>${esc(d(r.idno))}</td><td>${esc(d(r.job))}</td><td>${esc(d(r.phone))}</td><td>${esc(d(r.cat))}</td><td>${esc(d(r.site))}</td><td>${r.date ? fmtD(r.date) : '-'}</td><td>${esc(d(r.detail))}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">${all.length ? 'No matches.' : 'No guards on medication yet. Import the Excel list from Settings.'}</td></tr>`;
+    return;
+  }
+  if (!body || !GP_LISTS[v]) return;
   const all = db[GP_LISTS[v][0]], q = String(state.q.gp || '').trim().toLowerCase();
   const rows = all.filter(r => !q || [r.name, r.idno, r.jobNo, r.place, r.notes].some(x => String(x || '').toLowerCase().includes(q)));
   $('#gpCount').textContent = '(' + rows.length + (q ? ' of ' + all.length : '') + ')';
@@ -2709,10 +2713,10 @@ document.addEventListener('click', e => {
   const a = b.dataset.gpact, kind = b.dataset.kind;
   if (a === 'home') { state.gpv = ''; state.q.gp = ''; render(); window.scrollTo(0, 0); }
   else if (a === 'open') { state.gpv = kind; state.q.gp = ''; render(); window.scrollTo(0, 0); }
-  else if (a === 'med') { state.clrType = GP_MED; location.hash = 'clearance'; }
-  else if (a === 'import') { state.gpKind = kind; const f = $('#gpFile'); if (f) f.click(); }
+  else if (a === 'clr') { state.clrType = GP_MED; location.hash = 'clearance'; }
+  else if (a === 'import' && GP_LISTS[kind]) { state.gpKind = kind; const f = $('#gpFile'); if (f) f.click(); }
   else if (a === 'template') {
-    const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob(['\ufeff' + (kind === 'med' ? 'Guard name,ID no,Job no,Date,Remarks' : 'Guard name,ID no,Job no,Date,Place,Remarks') + '\r\n'], { type: 'text/csv' })); x.download = (kind === 'med' ? 'guards-on-medication' : kind === 'det' ? 'guards-on-detention' : 'guards-on-jail') + '-template.csv'; document.body.appendChild(x); x.click(); x.remove();
+    const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob(['\ufeff' + 'Guard name,ID no,Job no,Date,Place,Remarks' + '\r\n'], { type: 'text/csv' })); x.download = (kind === 'det' ? 'guards-on-detention' : 'guards-on-jail') + '-template.csv'; document.body.appendChild(x); x.click(); x.remove();
   }
   else if (a === 'add') {
     const val = id => { const i = $('#' + id); return i ? i.value.trim() : ''; }, name = val('gpN'); if (!name) return toast('Enter the guard name');
@@ -2736,10 +2740,10 @@ document.addEventListener('change', async e => {
   try { res = gpImport(kind, sheets); } catch (err) { db = JSON.parse(before); return alert('The import stopped because a row could not be understood. Nothing was changed.'); }
   const note = res.skipped.length ? '\n\nSkipped ' + res.skipped.length + ':\n' + res.skipped.slice(0, 8).join('\n') + (res.skipped.length > 8 ? '\n…' : '') : '';
   if (!res.added && !res.same) { db = JSON.parse(before); return alert('Nothing was found to import. The first row must have the column names: Guard name, ID no, Job no.' + note); }
-  const where = kind === 'med' ? 'Clearance > Medications' : GP_LISTS[kind][1];
+  const where = GP_LISTS[kind][1];
   if (!confirm('Import to ' + where + '?\n\n• ' + res.added + ' new' + (res.same ? '\n• ' + res.same + ' already there, not added again' : '') + note)) { db = JSON.parse(before); return; }
   if (!save()) { db = JSON.parse(before); return; }
-  if (kind === 'med') { state.clrType = GP_MED; toast(res.added + ' guard(s) taken to Clearance > Medications'); location.hash = 'clearance'; } else { render(); toast(res.added + ' guard(s) imported'); }
+  render(); toast(res.added + ' guard(s) imported');
 });
 
 /* Every opened portal gets two buttons: its own dashboard, and the main dashboard */
