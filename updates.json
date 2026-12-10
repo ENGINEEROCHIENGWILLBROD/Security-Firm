@@ -158,5 +158,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-clear-names",
+    "title": "Administration: Clearance shows DESERTERS and SUSPENSIONS",
+    "notes": "Renames the two clearance types. The whole-Excel import sends DESERTERS and SUSPENSIONS tabs or sections to Clearance.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

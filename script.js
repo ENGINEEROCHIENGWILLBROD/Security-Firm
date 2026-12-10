@@ -932,11 +932,12 @@ function clrRows() {
 /* Administration keeps "Contract ended" under CONTRACTS, not under Clearance. Nothing stored is moved or changed. */
 const clrTypes = () => isAdm() && feat('admin-contract-ended') ? CLR_TYPES.filter(t => t !== 'Contract ended') : CLR_TYPES;
 const clrShown = () => clrRows().filter(r => clrTypes().includes(r.type));
+const clrName = t => feat('admin-clear-names') ? ({ 'Deserter / Absentee': 'Deserters', 'Suspended': 'Suspensions' }[t] || t) : t;
 function clrForm() {
   const people = clrPeople();
   return `<div class="dsh-sec">RECORD CLEARANCE</div><div class="panel"><div id="clrRec" class="clr-form"><datalist id="clrNames">${people.map(p => `<option value="${esc(clrLabel(p))}">${esc(p.cat)}</option>`).join('')}</datalist>` +
     `<label>Security Officer / Supervisor<input id="clrPerson" list="clrNames" autocomplete="off" placeholder="Type a name or ID number"></label>` +
-    `<label>Clearance type<span class="selbox"><select id="clrType2"><option value="">Select…</option>${CLR_FORM_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
+    `<label>Clearance type<span class="selbox"><select id="clrType2"><option value="">Select…</option>${CLR_FORM_TYPES.map(t => `<option value="${esc(t)}">${esc(clrName(t))}</option>`).join('')}</select></span></label>` +
     `<label id="clrResBox" hidden>Type of resignation<span class="selbox"><select id="clrResKind"><option value="">Select…</option>${CLR_RES_KINDS.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
     `<label id="clrFileBox" hidden>Resignation notice file (PDF, Word or photo) *<input id="clrFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="clrFileName">No file chosen</small></label>` +
     calField('Effective date *', 'clrFrom', '', {}) + calField('To (if it ends on a date)', 'clrTo', '', { minFrom: 'clrFrom' }) +
@@ -947,7 +948,7 @@ function clearancePage() {
   const all = clrShown(), n = t => all.filter(r => r.type === t).length, card = (l, v) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${v}</div></div>`;
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">CLEARANCE DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-page="overview">‹ BACK TO DASHBOARD</button></div>` +
-    `<div class="dsh-cards lv4">${clrTypes().map(t => card(t.toUpperCase(), n(t))).join('')}</div>` +
+    `<div class="dsh-cards lv4">${clrTypes().map(t => card(clrName(t).toUpperCase(), n(t))).join('')}</div>` +
     `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER / SUPERVISOR NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
     `<label class="clr-box" for="clType">CLEARANCE TYPE <select id="clType"></select></label></div>` +
     `<div id="clInfo"></div>` + clrForm() + `<div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
@@ -958,7 +959,7 @@ function drawClearance() {
   const all = clrShown(), q = String(state.q.clr || '').trim().toLowerCase(), ty = state.clrType || '';
   const hit = r => !q || [r.name, r.idno, r.job, r.phone, r.cat, r.site, r.type, r.detail, fmtD(r.date)].some(v => String(v || '').toLowerCase().includes(q));
   const found = all.filter(hit), rows = found.filter(r => !ty || r.type === ty);
-  const sel = $('#clType'); if (sel) sel.innerHTML = `<option value="">All clearance types (${found.length})</option>` + clrTypes().map(t => `<option value="${esc(t)}"${ty === t ? ' selected' : ''}>${esc(t)} (${found.filter(r => r.type === t).length})</option>`).join('');
+  const sel = $('#clType'); if (sel) sel.innerHTML = `<option value="">All clearance types (${found.length})</option>` + clrTypes().map(t => `<option value="${esc(t)}"${ty === t ? ' selected' : ''}>${esc(clrName(t))} (${found.filter(r => r.type === t).length})</option>`).join('');
   $('#clCount').textContent = '(' + rows.length + ')';
   const info = $('#clInfo');
   if (info) {
@@ -968,10 +969,10 @@ function drawClearance() {
       const ppl = clrPeople().filter(p => [p.name, p.idno, p.job, p.phone].some(v => String(v || '').toLowerCase().includes(q)));
       if (!ppl.length && !found.length) info.innerHTML = `<p class="lv-msg">No Security Officer, supervisor or clearance record found for “${esc(state.q.clr)}”.</p>`;
       else info.innerHTML = ppl.slice(0, 12).map(p => { const t = Array.from(new Set(all.filter(r => r.gid === p.pid).map(r => r.type)));
-        return `<button type="button" class="clr-who clr-pick" data-clact="pick" data-pid="${esc(p.pid)}"><strong>${esc(p.name)}</strong> <small class="muted">${esc(p.idno || '')} · ${esc(p.cat)}</small> ${t.length ? t.map(x => `<span class="pill ${tone(x)}">${esc(x)}</span>`).join(' ') : '<small class="muted">No clearance record</small>'}</button>`; }).join('') + (ppl.length > 12 ? `<p class="muted">Showing 12 of ${ppl.length} matches. Keep typing to narrow the list.</p>` : '');
+        return `<button type="button" class="clr-who clr-pick" data-clact="pick" data-pid="${esc(p.pid)}"><strong>${esc(p.name)}</strong> <small class="muted">${esc(p.idno || '')} · ${esc(p.cat)}</small> ${t.length ? t.map(x => `<span class="pill ${tone(x)}">${esc(clrName(x))}</span>`).join(' ') : '<small class="muted">No clearance record</small>'}</button>`; }).join('') + (ppl.length > 12 ? `<p class="muted">Showing 12 of ${ppl.length} matches. Keep typing to narrow the list.</p>` : '');
     }
   }
-  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td><td>${esc(r.site || '—')}</td><td><span class="pill ${tone(r.type)}">${esc(r.type)}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td><td>${esc(r.site || '—')}</td><td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
     : `<tr><td colspan="9" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
 }
 function clrOpenFile(id, dl) {
@@ -2477,7 +2478,26 @@ document.addEventListener('change', async e => {
 /* ---- Settings > Import the whole Excel: every layer (Security Officers, Supervisors, In Charge, Crew, Permanent, Control Room, Drivers) goes to its own list ---- */
 const IMPALL_CATS = [['controlroom', /control/], ['technician', /techni(c|an)/], ['incharge', /in\s*-?\s*charge/], ['drivers', /driver/], ['crew', /crew/], ['permanent', /perman/], ['supervisor', /supervis/], ['officer', /officer|guard|askari|security/]];
 const impCat = v => { const t = String(v || '').toLowerCase().replace(/[_]+/g, ' '), m = IMPALL_CATS.find(c => c[1].test(t)); return m && (m[0] !== 'technician' || feat('staff-categories-2')) ? m[0] : ''; };
-const impCatLbl = c => c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
+/* DESERTERS and SUSPENSIONS tabs / section titles go to Clearance */
+const impClr = v => /desert|dester|abscond/i.test(v || '') ? 'Deserter / Absentee' : /suspen[sd]/i.test(v || '') ? 'Suspended' : '';
+/* An officer an earlier import wrongly put under Controllers goes back to Security Officers (same id, photo and documents) */
+function impBackToGuard(st) {
+  const rec = { id: st.id, name: st.name, idno: st.idno || '-', jobNo: st.jobNo || st.mno || '-', status: 'Active', gtype: 'Regular', enlisted: st.startDate || '', created: st.created, by: st.by, imported: true, updated: new Date().toISOString() };
+  ['phone', 'age', 'nssf', 'shif', 'kra', 'conduct', 'cStart', 'cEnd', 'pd', 'docs', 'photo'].forEach(k => { if (st[k]) rec[k] = st[k]; });
+  db.staff = db.staff.filter(x => x.id !== st.id); db.guards.push(rec); return rec;
+}
+function impClrRow(g, type, found, own, idno, jobNo, name, f, placed, T, skipped, at) {
+  const tl = T(type === 'Suspended' ? 'suspensions' : 'deserters');
+  let kind = found && found.kind, rec = found && found.rec, moved = false;
+  if (!found) { kind = 'guard'; rec = impStamp({ name, idno: idno || '-', status: 'Active', gtype: 'Regular' }); db.guards.push(rec); impFill(rec, f); impDash(rec, IMPALL_DASH); }
+  else if (kind === 'staff' && rec.cat === 'controlroom' && rec.imported && !rec.email && !rec.pass && !own && placed[rec.id] !== 'controlroom') { rec = impBackToGuard(rec); kind = 'guard'; moved = true; }
+  const had = (db.clrRecs = db.clrRecs || []).some(r => r.pid === rec.id && r.type === type);
+  if (!had) db.clrRecs.push({ id: uid(), pid: rec.id, kind, name: rec.name, idno: rec.idno, job: rec.jobNo || rec.mno || '', phone: rec.phone || '', cat: kind === 'guard' ? 'Security Officer' : rec.designation, site: '', type, resKind: '', from: impDate(g(type === 'Suspended' ? 'Date suspended' : 'Date deserted')) || impDate(g('Date')) || '', to: '', notes: g('Remarks') || '', file: null, at: new Date().toISOString(), by: user.name });
+  if (type === 'Suspended' && kind === 'guard' && rec.status === 'Active') rec.status = 'Suspended';
+  placed[rec.id] = 'clearance';
+  if (moved) { tl.moved++; tl.movedFrom.controlroom = (tl.movedFrom.controlroom || 0) + 1; } else if (had) tl.same++; else tl.added++;
+}
+const impCatLbl = c => c === 'deserters' ? 'Clearance: Deserters' : c === 'suspensions' ? 'Clearance: Suspensions' : c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
 const IMPALL_ALIAS = {
   'Category': ['Layer', 'Section', 'Group', 'Staff type', 'Type of staff', 'Staff category', 'List'],
   'Full name': ['Name of officer', 'Names of officers', 'Employee names', 'Name of employee', 'Name of staff'],
@@ -2532,13 +2552,13 @@ function impAllRun(sheets) {
   const canon = r => r.map(c => { const n = impNorm(c); return al[n] || n; });
   const tally = {}, skipped = [], placed = {}, T = c => tally[c] = tally[c] || { added: 0, same: 0, moved: 0, movedFrom: {} };
   sheets.forEach(sh => {
-    const sheetCat = impCat(sh.name); let head = null, section = '';
+    const sheetCat = impCat(sh.name), sheetClr = impClr(sh.name); let head = null, section = '', clr = '';
     sh.rows.forEach((r, i) => {
       const cells = r.map(x => String(x || '').trim()), filled = cells.filter(Boolean), at = (sh.name ? sh.name + ' ' : '') + 'row ' + (i + 1);
       if (!filled.length) return;
       const c = canon(cells);
       if (c.includes('fullname') && filled.length > 1) { head = c; return; } /* a column header row: every layer can have its own */
-      if (filled.length === 1 && filled[0].length < 45 && impCat(filled[0])) { section = impCat(filled[0]); return; } /* a layer title such as CREW */
+      if (filled.length === 1 && filled[0].length < 45 && (impCat(filled[0]) || impClr(filled[0]))) { clr = impClr(filled[0]); section = clr ? '' : impCat(filled[0]); return; } /* a layer title such as CREW */
       if (!head) return;
       const g = name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(cells[n] || '').trim(); };
       const name = g('Full name'); if (!name || /^total/i.test(name)) return;
@@ -2548,7 +2568,10 @@ function impAllRun(sheets) {
       const f = { phone: g('Phone'), age: g('Age'), nssf: g('NSSF no'), shif: g('SHIF no'), kra: g('KRA PIN'), conduct: g('Good conduct'), jobNo, enlisted: D('Date employed'), cStart: D('Contract start date'), cEnd: D('Contract end date') };
       if (f.cStart && f.cEnd && f.cEnd < f.cStart) { f.cStart = ''; f.cEnd = ''; }
       const shift = impPick(g('Shift'), SHIFTS, ''), ar = g('Area') ? db.areas.find(a => impLow(a.name) === impLow(g('Area'))) : null;
-      const found = impPerson(idno, jobNo, name), tl = T(cat);
+      const found = impPerson(idno, jobNo, name);
+      const rowClr = impClr(g('Category')) || impClr(g('Designation')) || clr || sheetClr;
+      if (rowClr) return impClrRow(g, rowClr, found, spec(d) || spec(k), idno, jobNo, name, f, placed, T, skipped, at);
+      const tl = T(cat);
       if (found) {
         const id = found.rec.id, here = impLoc(found);
         if (placed[id] && placed[id] !== 'officer' && placed[id] !== cat) { tl.same++; return; } /* already placed under a more specific layer in this same file */
