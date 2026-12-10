@@ -166,5 +166,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-crew-commanders",
+    "title": "Administration: CREW COMMANDERS added and In Charge renamed INCHARGES",
+    "notes": "Adds CREW COMMANDERS to the side menu with the same search, Details and Update as Supervisors. The whole-Excel import sends crew commanders there.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
