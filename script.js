@@ -88,17 +88,16 @@ const M = {
     { k: 'name', l: 'Full name', req: 1 }, { k: 'phone', l: 'Phone', type: 'tel' }, { k: 'area', l: 'Area covered' },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave'], pill: 1 }] }
 };
-/* Administration side menu: IN CHARGE, CREW, PERMANENT, CONTROL ROOM and DRIVERS (staff lists, no login account) */
+/* Administration side menu: IN CHARGE, CREW, PERMANENT, CONTROL ROOM and DRIVERS.
+   They use the same list, Add form and Details as Supervisors. Records are kept in db.staff with a "cat" key (no login account). */
 const STAFF_CATS = ['incharge', 'crew', 'permanent', 'controlroom', 'drivers'];
-const catFields = extra => [{ k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'ID no' }, { k: 'jobNo', l: 'Job no' }, { k: 'phone', l: 'Phone', type: 'tel' }].concat(extra || [],
-  [{ k: 'startDate', l: 'Date employed', type: 'date' }, { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }]);
-Object.assign(M, {
-  incharge: { title: 'In Charge', sub: 'In Charge staff records.', icon: '★', noun: 'In Charge', addLabel: 'Add In Charge', fields: catFields() },
-  crew: { title: 'Crew', sub: 'Crew staff records.', icon: '☷', noun: 'Crew member', addLabel: 'Add Crew member', fields: catFields() },
-  permanent: { title: 'Permanent', sub: 'Permanent staff records.', icon: '◉', noun: 'Permanent staff', addLabel: 'Add Permanent staff', fields: catFields() },
-  controlroom: { title: 'Control Room', sub: 'Control Room staff records.', icon: '☎', noun: 'Control Room staff', addLabel: 'Add Control Room staff', fields: catFields() },
-  drivers: { title: 'Drivers', sub: 'Drivers and their licence details.', icon: '➤', noun: 'Driver', addLabel: 'Add Driver', fields: catFields([{ k: 'licence', l: 'Driving licence no' }]) }
-});
+const CAT_META = {
+  incharge: { title: 'In Charge', one: 'In Charge', desig: 'In Charge', icon: '★' },
+  crew: { title: 'Crew', one: 'Crew member', desig: 'Crew', icon: '☷' },
+  permanent: { title: 'Permanent', one: 'Permanent staff', desig: 'Permanent', icon: '◉' },
+  controlroom: { title: 'Control Room', one: 'Control Room staff', desig: 'Control Room', icon: '☎' },
+  drivers: { title: 'Drivers', one: 'Driver', desig: 'Driver', icon: '➤' }
+};
 Object.assign(M, {
   trAttendance: { title: 'Training Attendance', sub: 'Who attended each training session.', icon: '◷', noun: 'Attendance', addLabel: 'Record attendance', fields: [
     { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'programmeId', l: 'Programme', type: 'ref', ref: 'trProgrammes', req: 1 },
@@ -153,6 +152,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   shifts: { title: 'Shift', sub: 'Day and night shift Security Officers. Search a Security Officer or use Change shift.', icon: '◐' },
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
+STAFF_CATS.forEach(k => { P[k] = { title: CAT_META[k].title, sub: CAT_META[k].title + ' staff records.', icon: CAT_META[k].icon }; });
 const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crew', 'permanent', 'controlroom', 'drivers', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
@@ -529,12 +529,12 @@ const staffPill = s => `<span class="pill ${s.status === 'Resigned' ? 'danger' :
 function staffDetails(s) {
   const row = (l, v) => `<div class="drow"><span>${l}</span><strong>${v == null || v === '' ? '—' : esc(v)}</strong></div>`, res = s.status === 'Resigned';
   const ini = String(s.name || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + (isSup(s) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !isSup(s) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
+  $('#sCard').innerHTML = `<div class="gp-head"><div class="gp-av">${s.photo ? `<img src="${s.photo}" alt="${esc(s.name)}">` : esc(ini)}</div><div class="gp-id"><h2>${esc(fullName(s))}</h2></div></div><div class="dlist" style="margin-top:10px">` + row('ID No', s.idno) + row('M/No', s.mno) + row('Phone', s.phone) + row('Designation', s.designation) + row('Department', s.deptId ? deptName(s.deptId) + ((deptById(s.deptId) || {}).headId === s.id ? ' (Head)' : '') : '') + ((isSup(s) || s.cat) ? row('Area', s.areaId ? areaName(s.areaId) : '') + row('Shift', s.shift) : '') + (s.email || !(isSup(s) || s.cat) ? row('Email (login)', s.email) : '') + row('Start date', s.startDate ? fmtD(s.startDate) : '') + (s.empStatus ? row('Employment status', s.empStatus) : '') + (s.age ? row('Age', s.age) : '') + (s.nssf ? row('NSSF no', s.nssf) : '') + (s.shif ? row('SHIF no', s.shif) : '') + (s.kra ? row('KRA PIN', s.kra) : '') + (s.cStart ? row('Contract start', fmtD(s.cStart)) : '') + (s.cEnd ? row('Contract end', fmtD(s.cEnd)) : '') + (s.conduct ? row('Good conduct', s.conduct) : '') +
     `<div class="drow"><span>Status</span>${staffPill(s)}</div>` + row('Resignation date', res ? fmtD(s.resignDate) : '') + `</div>` +
-    (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : '') +
+    (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : s.cat ? gdocsCard(s) : '') +
     ((res || user.role !== 'admin' || s.sa) ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>` :
       `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button><button class="btn primary" type="submit">Save</button></div></form>`);
-  $('#sModal').hidden = false; if (isSup(s)) gdocEnsurePhoto(s);
+  $('#sModal').hidden = false; if (isSup(s) || s.cat) gdocEnsurePhoto(s);
 }
 const emailTaken = em => USERS.some(u => u.email === em) || db.staff.some(s => s.email === em);
 const isSup = s => s.designation === 'Area Supervisor';
@@ -549,21 +549,22 @@ const SUP_COLS = [
 const staffTbl = sup => `<div class="table-wrap"><table><thead><tr>${sup ? SUP_COLS.map(c => `<th>${c.l}</th>`).join('') + '<th>RESIGNATION DATE</th><th>STATUS</th>' : '<th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th><th>Designation</th><th>Department</th><th>Start date</th><th>Resignation date</th><th>Status</th>'}<th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
 const supLabel = s => fullName(s) + ' (' + (s.mno || s.idno) + ')';
 const IND_STATUS = ['Active', 'On leave', 'Suspended', 'Terminated'];
-function indFormHtml(act) {
+function indFormHtml(cat) {
+  const cm = cat ? CAT_META[cat] : null, rq = cm ? '' : ' required', st = cm ? '' : ' *';
   const t = (l, n, x) => `<label>${l}<input name="${n}" autocomplete="off"${x || ''}></label>`;
   const sl = (l, n, opts, blank) => `<label>${l}<span class="selbox"><select name="${n}">${blank ? '<option value=""></option>' : ''}${opts.map(x => `<option>${x}</option>`).join('')}</select></span></label>`;
   return `<form id="indForm" class="staff-form" hidden><div class="ind-grid">` +
-    `<input type="hidden" name="supId" value="__new"><h3 class="ind-title">ADD NEW SUPERVISOR</h3>` +
+    `<input type="hidden" name="supId" value="__new"><h3 class="ind-title">ADD NEW ${cm ? esc(cm.one.toUpperCase()) : 'SUPERVISOR'}</h3>` +
     `<div class="sup-new">` +
     t('Full name *', 'name') + t('ID NO *', 'idno') + t('JOB NO', 'jobNo') + t('Phone', 'phone', ' type="tel"') + sl('Status', 'empStatus', IND_STATUS) +
-    `<label>Designation<input value="Area Supervisor" readonly tabindex="-1"></label>` +
+    `<label>Designation<input value="${cm ? esc(cm.desig) : 'Area Supervisor'}" readonly tabindex="-1"></label>` +
     t('NSSF no', 'nssf') + t('SHIF no', 'shif') + t('KRA PIN', 'kra') +
     calField('Contract start date', 'cStart', '', {}) + calField('Contract end date', 'cEnd', '', { minFrom: 'cStart' }) +
     t('Age', 'age', ' type="number" min="0"') + sl('Good conduct status', 'conduct', ['Active', 'Inactive'], 1) +
     gdocsFormHtml() + `</div>` +
-    `<label>Area *<span class="selbox"><select name="area" required><option value="">${db.areas.length ? 'Select…' : 'Add areas under Area first'}</option>${db.areas.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></span></label>` +
-    `<label>Shift *<span class="selbox"><select name="shift" required><option value="">Select…</option>${SHIFTS.map(x => `<option>${x}</option>`).join('')}</select></span></label>` +
-    `<div class="sacts ind-acts"><button type="button" class="btn" data-sact="indcancel">Cancel</button><button class="btn primary" type="submit">Save supervisor</button></div></div></form>`;
+    `<label>Area${st}<span class="selbox"><select name="area"${rq}><option value="">${cm ? 'None' : db.areas.length ? 'Select…' : 'Add areas under Area first'}</option>${db.areas.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></span></label>` +
+    `<label>Shift${st}<span class="selbox"><select name="shift"${rq}><option value="">${cm ? 'None' : 'Select…'}</option>${SHIFTS.map(x => `<option>${x}</option>`).join('')}</select></span></label>` +
+    `<div class="sacts ind-acts"><button type="button" class="btn" data-sact="indcancel">Cancel</button><button class="btn primary" type="submit">Save ${cm ? esc(cm.one.toLowerCase()) : 'supervisor'}</button></div></div></form>`;
 }
 function indSync() {
   const f = $('#indForm'); if (!f) return; const nw = f.supId.value === '__new';
@@ -575,11 +576,11 @@ function indReset() {
 }
 document.addEventListener('change', e => { if (e.target.name === 'supId' && e.target.form && e.target.form.id === 'indForm') indSync(); });
 function supervisorPortal() {
-  const adm = user.role === 'admin', act = db.staff.filter(s => isSup(s) && s.status !== 'Resigned');
-  return `<div class="page-head"><div><h1>SUPERVISOR PORTAL</h1><p class="muted">Add each new Area Supervisor here with their details, documents, area and shift. Attendance recorded by supervisors can be viewed here (view only).</p></div></div>` +
-    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search supervisors" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? '<button class="btn primary" data-sact="indicate">ADD NEW SUPERVISOR</button><button class="btn" data-page="attendance">VIEW ATTENDANCE (RECORDED BY SUPERVISORS)</button>' : ''}<button class="btn" data-supjd="toggle">JOB DESCRIPTION</button><span class="muted" id="scount"></span></div>` +
-    (state.supJd ? supJdPanel() : '') +
-    (adm ? indFormHtml(act) : '') +
+  const pg = state.page, cm = CAT_META[pg], adm = user.role === 'admin', one = cm ? cm.one.toUpperCase() : 'SUPERVISOR';
+  return `<div class="page-head"><div><h1>${cm ? esc(cm.title.toUpperCase()) : 'SUPERVISOR'} PORTAL</h1><p class="muted">${cm ? 'Add each new ' + esc(cm.one) + ' here with their details, documents, area and shift. Open Details to see the full record.' : 'Add each new Area Supervisor here with their details, documents, area and shift. Attendance recorded by supervisors can be viewed here (view only).'}</p></div></div>` +
+    `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search ${cm ? esc(cm.title.toLowerCase()) : 'supervisors'}" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? `<button class="btn primary" data-sact="indicate">ADD NEW ${esc(one)}</button>` + (cm ? '' : '<button class="btn" data-page="attendance">VIEW ATTENDANCE (RECORDED BY SUPERVISORS)</button>') : ''}${cm ? '' : '<button class="btn" data-supjd="toggle">JOB DESCRIPTION</button>'}<span class="muted" id="scount"></span></div>` +
+    (!cm && state.supJd ? supJdPanel() : '') +
+    (adm ? indFormHtml(cm ? pg : '') : '') +
     staffTbl(true) + `</div><div style="height:22px"></div>`;
 }
 function areasPage() {
@@ -594,13 +595,13 @@ function areasPage() {
     `<div class="table-wrap"><table><thead><tr><th>Area</th><th>Assignment (client, Security Officers)</th><th>Supervisor of the area</th><th></th></tr></thead><tbody>${rows || '<tr><td class="empty" colspan="4">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></div>`;
 }
 function drawStaff() {
-  const sup = state.page === 'supervisors', q = (state.q.staff || '').toLowerCase(), all = db.staff.filter(s => sup ? isSup(s) : !isSup(s));
+  const pg = state.page, cat = STAFF_CATS.includes(pg), sup = pg === 'supervisors' || cat, q = (state.q.staff || '').toLowerCase(), all = db.staff.filter(s => cat ? s.cat === pg : sup ? isSup(s) : (!isSup(s) && !s.cat));
   const rows = all.filter(s => !q || [s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, s.jobNo, s.age, s.nssf, s.shif, s.kra, s.conduct, s.empStatus, s.cStart, fmtD(s.cStart), s.cEnd, fmtD(s.cEnd), deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
   $('#scount').textContent = rows.length + ' of ' + all.length;
   $('#srows').innerHTML = rows.length ? rows.map(s => sup
     ? `<tr>${SUP_COLS.map((c, n) => `<td>${n === 0 ? esc(c.get(s)) + (s.email ? '<br><small class="muted">' + esc(s.email) + '</small>' : '') : esc(c.get(s))}</td>`).join('')}<td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`
     : `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.email)}</small></td><td>${esc(s.idno)}</td><td>${esc(s.mno)}</td><td>${esc(s.phone)}</td><td>${esc(s.designation)}</td><td>${esc(deptName(s.deptId))}${s.deptId && (deptById(s.deptId) || {}).headId === s.id ? ' <small><strong>(Head)</strong></small>' : ''}</td><td>${fmtD(s.startDate)}</td><td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`).join('')
-    : `<tr><td class="empty" colspan="${sup ? SUP_COLS.length + 3 : 10}">${all.length ? 'No matches for your search.' : (sup ? 'No supervisors yet. Use ADD NEW SUPERVISOR.' : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
+    : `<tr><td class="empty" colspan="${sup ? SUP_COLS.length + 3 : 10}">${all.length ? 'No matches for your search.' : (sup ? (cat ? 'No records yet. Use ADD NEW ' + CAT_META[pg].one.toUpperCase() + '.' : 'No supervisors yet. Use ADD NEW SUPERVISOR.') : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sact]'); if (!b || !user) return;
@@ -631,24 +632,24 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'indForm') {
     e.preventDefault(); if (!user || user.role !== 'admin') return;
     const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), supId = g('supId');
-    const ar = db.areas.find(x => x.id === f.get('area')), sh = g('shift');
+    const ar = db.areas.find(x => x.id === f.get('area')), sh = g('shift'), cat = STAFF_CATS.includes(state.page) ? state.page : '', cm = cat ? CAT_META[cat] : null;
     if (supId !== '__new') {
       const s = db.staff.find(x => x.id === supId && isSup(x) && x.status !== 'Resigned'); if (!s) return toast('Pick a supervisor from the list');
       if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift');
       s.areaId = ar.id; s.shift = sh; save(); render(); toast(fullName(s) + ' will cover ' + ar.name + ' (' + sh + ' shift)'); return;
     }
     const name = g('name'), idno = g('idno'), email = '', pass = '', cStart = g('cStart'), cEnd = g('cEnd'), st = g('empStatus') || 'Active';
-    if (!name) return toast('Enter the new supervisor\'s full name');
-    if (!idno) return toast('Enter the supervisor\'s ID NO');
+    if (!name) return toast('Enter the full name');
+    if (!idno) return toast('Enter the ID NO');
     if (db.staff.some(x => String(x.idno).toLowerCase() === idno.toLowerCase())) return toast('ID NO ' + idno + ' is already registered');
     if (cStart && cEnd && cEnd < cStart) return toast('The contract end date must be on or after the start date');
-    if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift');
-    const rec = { id: uid(), name, idno, mno: g('jobNo'), jobNo: g('jobNo'), phone: g('phone'), designation: 'Area Supervisor', empStatus: st, nssf: g('nssf'), shif: g('shif'), kra: g('kra'),
-      cStart, cEnd, age: g('age'), conduct: g('conduct'), email: '', pass: '', deptId: '', startDate: cStart || today(), areaId: ar.id, shift: sh,
-      status: st === 'Terminated' ? 'Resigned' : 'Active', mustChange: false, created: new Date().toISOString(), by: user.name };
+    if (!cat) { if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift'); }
+    const rec = { id: uid(), name, idno, mno: g('jobNo'), jobNo: g('jobNo'), phone: g('phone'), designation: cm ? cm.desig : 'Area Supervisor', empStatus: st, nssf: g('nssf'), shif: g('shif'), kra: g('kra'),
+      cStart, cEnd, age: g('age'), conduct: g('conduct'), email: '', pass: '', deptId: '', startDate: cStart || today(), areaId: ar ? ar.id : '', shift: SHIFTS.includes(sh) ? sh : '',
+      status: st === 'Terminated' ? 'Resigned' : 'Active', mustChange: false, created: new Date().toISOString(), by: user.name }; if (cat) rec.cat = cat;
     if (st === 'Terminated') rec.resignDate = today();
     db.staff.push(rec); const pd = state.pendDocs || {}; save(); indReset(); e.target.hidden = true; render();
-    toast(name + ' added as a new supervisor for ' + ar.name + ' (' + sh + ' shift)');
+    toast(cat ? name + ' added to ' + cm.title : name + ' added as a new supervisor for ' + ar.name + ' (' + sh + ' shift)');
     if (Object.keys(pd).length) persistGuardDocs(rec, pd).then(() => render());
     return;
   }
@@ -1709,7 +1710,7 @@ const curText = gid => { const r = curRec(gid); return r ? r.assignment + ' (' +
 const gHist = gid => db.gassign.filter(r => r.guardId === gid).sort((a, b) => String(b.from).localeCompare(String(a.from)) || (a.to ? 0 : -1));
 const gHistText = gid => gHist(gid).map(r => [r.assignment, r.clientName, r.areaName].join(' ')).join(' ').toLowerCase();
 const closeRec = (gid, cid) => db.gassign.forEach(r => { if (r.guardId === gid && r.clientId === cid && !r.to) r.to = today(); });
-const supOfArea = id => db.staff.filter(s => s.areaId === id && s.status !== 'Resigned');
+const supOfArea = id => db.staff.filter(s => isSup(s) && s.areaId === id && s.status !== 'Resigned');
 function histItems(gid) {
   const h = gHist(gid);
   return h.length ? `<div class="dlist">${h.map(r => `<div class="drow"><span>${esc(r.assignment)}<br><small>${esc(r.clientName)}${r.shift ? ' · ' + r.shift + ' shift' : ''}${r.areaName && r.areaName !== '—' ? ' · ' + esc(r.areaName) : ''}</small></span><strong>${fmtD(r.from)} – ${r.to ? fmtD(r.to) : 'Present'}${r.to ? '' : '<br>' + pill('Current')}</strong></div>`).join('')}</div>` : '<p class="muted">No client assignment recorded yet.</p>';
@@ -2416,7 +2417,7 @@ document.addEventListener('click', e => {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
-  $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : k === 'supervisors' ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -2437,12 +2438,13 @@ function render() {
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'salary') drawSalary();
-  if (k === 'supervisors' || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
+  if (k === 'supervisors' || STAFF_CATS.includes(k) || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
   if (k === 'management' && state.mv === 'assign') drawAssign();
 }
 function route() {
   let k = location.hash.slice(1);
   if (!P[k] || !allowed(k)) k = 'overview';
+  if (state.page !== k) state.q.staff = '';
   state.page = k;
   document.querySelectorAll('#nav .nav-item').forEach(b => { const on = b.dataset.page === k; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#crumb').textContent = P[k].title; closeMenu(); render(); window.scrollTo(0, 0);
