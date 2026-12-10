@@ -134,5 +134,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-update-wide",
+    "title": "Administration: horizontal Update profile screen and Update button fix",
+    "notes": "The Update profile screen opens wide for officers and staff. Adds the missing Update button for supervisors and staff accounts created by the Super Admin.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

@@ -702,5 +702,5 @@ button.clr-pick:hover,button.clr-pick:focus{background:#dfe8df;outline:2px solid
 .se-two{display:flex;flex-direction:column;gap:8px;margin-top:6px}.se-sel{display:flex;align-items:center;gap:10px}.se-sel select{width:64px;border:1.5px solid #334;border-radius:4px;padding:4px}
 
 /* Update profile: wide, horizontal screen */
-#sCard:has(#sUpdForm),#sCard:has(#gUpdForm){width:98vw;max-width:1500px}
-#sUpdForm .op-form,#gUpdForm .op-form{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+#sCard:has(.upd-wide){width:98vw;max-width:1500px}
+.upd-wide .op-form{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
