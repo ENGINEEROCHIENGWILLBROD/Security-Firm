@@ -123,7 +123,7 @@ const CAT_META = {
 /* Update 'transport-fuel': the columns of the Fuel Management list. Vehicle type and Total cost are worked out. */
 const fuelTotal = r => r.litres && r.price ? Number(r.litres) * Number(r.price) : Number(r.cost) || 0;
 const fuelCols = [
-  { k: 'name', l: 'Name', req: 1 }, { k: 'idno', l: 'ID NO' }, { k: 'jobNo', l: 'JOB NO' }, { k: 'designation', l: 'Designation' },
+  { k: 'name', l: 'Name', req: 1, get: r => r.name || r.driver || '—' }, { k: 'idno', l: 'ID NO' }, { k: 'jobNo', l: 'JOB NO' }, { k: 'designation', l: 'Designation' },
   { k: 'vehicleId', l: 'Vehicle registration', type: 'ref', ref: 'tVehicles', req: 1 },
   { k: '_vtype', l: 'Vehicle type', nf: 1, get: r => ((db.tVehicles || []).find(v => v.id === r.vehicleId) || {}).type || '—' },
   { k: 'driver', l: 'Driver' }, { k: 'card', l: 'Fuel card' }, { k: 'station', l: 'Petrol station' },
@@ -135,7 +135,7 @@ const fuelCols = [
   { k: 'mileage', l: 'Mileage (km)', type: 'number', nl: 1 }, { k: 'receipt', l: 'Receipt number', nl: 1 }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }];
 /* Typing a staff member's name on the fuel form fills ID NO, JOB NO and Designation from their record */
 document.addEventListener('change', e => {
-  if (!state.edit || state.edit.k !== 'tFuel' || e.target.name !== 'name' || !feat('transport-fuel')) return;
+  if (!state.edit || state.edit.k !== 'tFuel' || e.target.name !== 'name' || !(feat('transport-fuel') || feat('transport-fuel-name'))) return;
   const n = e.target.value.trim().toLowerCase(), p = (db.staff || []).find(x => String(fullName(x)).toLowerCase() === n || String(x.name).toLowerCase() === n), f = $('#modalForm').elements;
   if (p) { f.idno.value = p.idno || ''; f.jobNo.value = p.jobNo || p.mno || ''; f.designation.value = p.designation || ''; }
 });
@@ -153,7 +153,7 @@ Object.assign(M, {
     tDate, tVeh, tf('work', 'Work done', { req: 1 }), tf('garage', 'Garage / technician'), tNum('cost', 'Cost (KES)'), tf('next', 'Next service date', { type: 'date' }), tSel('status', 'Status', ['Planned', 'Ongoing', 'Completed']), tNotes] },
   tIncidents: { title: 'Transport Incident Reports', sub: 'Accidents, breakdowns and other transport incidents.', icon: '!', noun: 'Incident', fields: [
     tDate, tVeh, tf('driver', 'Driver', { req: 1 }), tf('place', 'Location'), tf('type', 'Type', { type: 'sel', opts: ['Accident', 'Breakdown', 'Theft', 'Traffic offence', 'Other'] }), tf('details', 'What happened', { type: 'area', req: 1 }), tSel('status', 'Status', ['Open', 'Under review', 'Closed'])] },
-  tFuel: { title: 'Fuel Management', sub: 'Fuel issued to each vehicle.', icon: '◐', noun: 'Fuel record', get fields() { return feat('transport-fuel') ? fuelCols : [tDate, tVeh, tf('driver', 'Driver'), tNum('litres', 'Litres'), tNum('cost', 'Cost (KES)'), tNum('mileage', 'Mileage (km)'), tf('station', 'Fuel station'), tf('receipt', 'Receipt number'), tNotes]; } }
+  tFuel: { title: 'Fuel Management', sub: 'Fuel issued to each vehicle.', icon: '◐', noun: 'Fuel record', get fields() { return feat('transport-fuel-name') ? fuelCols.filter(f => f.k !== 'driver') : feat('transport-fuel') ? fuelCols : [tDate, tVeh, tf('driver', 'Driver'), tNum('litres', 'Litres'), tNum('cost', 'Cost (KES)'), tNum('mileage', 'Mileage (km)'), tf('station', 'Fuel station'), tf('receipt', 'Receipt number'), tNotes]; } }
 });
 Object.assign(M, {
   trAttendance: { title: 'Training Attendance', sub: 'Who attended each training session.', icon: '◷', noun: 'Attendance', addLabel: 'Record attendance', fields: [

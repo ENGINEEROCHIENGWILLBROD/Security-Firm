@@ -314,5 +314,13 @@
     "depts": [
       "Transport Manager"
     ]
+  },
+  {
+    "key": "transport-fuel-name",
+    "title": "Transport Manager: Fuel Management uses Name only (Driver column removed)",
+    "notes": "Removes the Driver column and form box from Fuel Management. Name is used instead.",
+    "depts": [
+      "Transport Manager"
+    ]
   }
 ]
