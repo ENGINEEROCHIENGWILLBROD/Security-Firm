@@ -507,7 +507,7 @@ function dash(extra) {
 }
 const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
 /* Update 'sup-attendance-list': the Division Supervisor's Attendance list shows DATE, NAME, ASSIGNMENT, SUPERVISOR FIRST VISIT, SUPERVISOR SECOND VISIT, FIRST SIGNATURE, SECOND SIGNATURE and REMARKS, with a RECORD ATTENDANCE button on top */
-const supAttOn = k => k === 'attendance' && supChkOn() && feat('sup-attendance-list');
+const supAttOn = k => k === 'attendance' && !!user && (feat('sup-attendance-list') || attAll());
 const SUP_ATT_COLS = [
   { k: 'date', l: 'DATE', get: r => fmtD(r.date) },
   { k: '_nm', l: 'NAME', get: r => nameOf('guards', r.guardId) },
@@ -3585,7 +3585,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -3615,7 +3615,7 @@ function route() {
   winHorizApply();
   let k = location.hash.slice(1);
   if (!P[k] || !allowed(k)) k = 'overview';
-  if (state.page !== k) { state.q.staff = ''; state.gpv = ''; }
+  if (state.page !== k) { state.q.staff = ''; state.gpv = ''; state.supChk = false; }
   state.page = k;
   document.querySelectorAll('#nav .nav-item').forEach(b => { const on = b.dataset.page === k; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#crumb').textContent = P[k].title; closeMenu(); render(); window.scrollTo(0, 0);
@@ -5043,7 +5043,9 @@ function attPdf(r) {
 }
 /* Update 'sup-checklist': RECORD ATTENDANCE in the Division Supervisor portal opens the CHECKLIST (NO., NAMES, ASSIGNMENT, SIGN, TIME, SIGN, TIME, REMARKS).
    Round 1 and round 2 are saved as the attendance record of that day, so Administration sees them in Attendance. */
-const supChkOn = () => !!user && feat('sup-checklist') && (user.dept === 'Division Supervisor' || (!!window.CSMS_DEMO && user.role === 'supervisor'));
+/* Update 'attendance-all': the assignment / number of Security Officers / JOB/NO attendance format is used by every department that records or views attendance */
+const attAll = () => feat('attendance-all');
+const supChkOn = () => !!user && ((feat('sup-checklist') && user.dept === 'Division Supervisor') || ((feat('sup-record-form') || attAll()) && user.role === 'supervisor') || (!!window.CSMS_DEMO && user.role === 'supervisor'));
 function supChkGuards() {
   const me = user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null, area = me && me.areaId;
   let gs = db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status));
@@ -5073,7 +5075,7 @@ function supChkPage() {
 }
 /* Update 'sup-record-form': RECORD ATTENDANCE is filled by choosing the ASSIGNMENT of the supervisor's division, then the NO. OF SECURITY OFFICERS;
    that many JOB/NO fields appear. Typing a JOB/NO brings the officer's name, then the visits, signatures and remarks are filled and saved as the day's attendance. */
-const srOn = () => supChkOn() && feat('sup-record-form');
+const srOn = () => supChkOn() && (feat('sup-record-form') || attAll());
 const srLow = x => String(x == null ? '' : x).trim().toLowerCase();
 function srAssignments() {
   const me = user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null, dv = me && me.areaId ? srLow(areaName(me.areaId)) : '';

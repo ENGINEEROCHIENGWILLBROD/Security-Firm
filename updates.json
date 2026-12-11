@@ -469,5 +469,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "attendance-all",
+    "title": "All departments: attendance uses the assignment, number of Security Officers and JOB/NO format",
+    "notes": "Publish after the Division Supervisor, Attendance list and Record Attendance updates. The same attendance used by the Division Supervisor now runs in every department that records or views attendance (Field officer, Operation manager, other supervisors and Administration). The Attendance list shows DATE, NAME, ASSIGNMENT, SUPERVISOR FIRST VISIT, SUPERVISOR SECOND VISIT, FIRST SIGNATURE, SECOND SIGNATURE and REMARKS, and RECORD ATTENDANCE opens the form where the ASSIGNMENT is chosen, then the NO. OF SECURITY OFFICERS, then that many JOB/NO fields are filled. RECORD ATTENDANCE now also opens the form when pressed on the Attendance page itself. Administration views the attendance only and cannot change it.",
+    "depts": [
+      "all"
+    ]
   }
 ]
