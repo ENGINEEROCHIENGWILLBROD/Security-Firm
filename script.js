@@ -499,7 +499,7 @@ function dash(extra) {
     '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>',
     '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(ico).join('');
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
-    `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', db.clients.length)}${box('ACTIVE SITES', sites.length)}</div>` +
+    `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', reOn() ? reGroups().length : db.clients.length)}${box('ACTIVE SITES', sites.length)}</div>` +
     `<div class="dsh-btns">${btns}</div>` +
     (allowed('guards') ? `<div class="dsh-sec">SEARCH SECURITY OFFICER</div><div class="dsh-search"><label for="dq">SECURITY OFFICER NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
     `<div class="dsh-sec">SECURITY OFFICERS BY SITE</div><div class="dsh-tbl"><table><thead><tr><th>SITE</th><th>REQUIRED</th><th>ASSIGNED</th><th>ON DUTY</th><th>ABSENT</th><th>SHORT</th></tr></thead><tbody>${rows}</tbody></table></div>` +
@@ -3280,16 +3280,20 @@ const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ
 document.addEventListener('input', e => { if (e.target.id === 'rosterQ') { state.q.roster = e.target.value; $('#rosterRows').innerHTML = rosterTbody(); } });
 /* Update 'field-roster-central': a division's roster is imported from a CSV file, so names are kept in the signed-in database and never in this public code.
    Importing again replaces the earlier imported entries of that division; entries added by hand stay. */
-function rosterParse(text) {
+function rosterParse(text, grid) {
   const cells = l => (l.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g) || []).map(c => c.replace(/,$/, '').trim().replace(/^"|"$/g, '').replace(/""/g, '"'));
-  const lines = String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.replace(/,/g, '').trim()).map(cells);
-  if (!lines.length || String(lines[0][0]).toUpperCase() !== 'NAME') return [];
-  return lines.slice(1).filter(c => c[0]).map(c => ({ name: c[0], assignment: c[1] || '', off: c[2] || '', reliever: c[3] || '', relOff: c[4] || '' }));
+  const lines = (grid || String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.replace(/,/g, '').trim()).map(cells)).map(r => r.map(c => String(c == null ? '' : c).trim())).filter(r => r.some(c => c));
+  const h = lines.findIndex(r => String(r[0]).toUpperCase() === 'NAME');
+  if (h < 0) return [];
+  return lines.slice(h + 1).filter(c => c[0] && !adJunk(c[0])).map(c => ({ name: c[0], assignment: c[1] || '', off: c[2] || '', reliever: c[3] || '', relOff: c[4] || '' }));
 }
 document.addEventListener('change', async e => {
   if (e.target.id !== 'rosterFile' || !user || !can('add') || !allowed('dutyRoster')) return;
   const file = e.target.files[0], area = state.rosterArea; e.target.value = ''; if (!file) return;
-  const rows = rosterParse(await file.text()); if (!rows.length) return toast('This file is not a duty roster. The first column must be NAME.');
+  if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
+  let rows = [];
+  try { rows = /\.xlsx$/i.test(file.name) ? rosterParse('', await impXlsx(await file.arrayBuffer())) : rosterParse(await file.text()); } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
+  if (!rows.length) return toast('This file is not a duty roster. The first column must be NAME.');
   if (!confirm('Load ' + rows.length + ' entries into the ' + area + ' duty roster?')) return;
   const pre = 'ros-' + area + '-';
   db.dutyRows = (db.dutyRows || []).filter(r => !String(r.id).startsWith(pre)).concat(rows.map((r, i) => Object.assign(r, { id: pre + (i + 1), n: i + 1, area })));
@@ -5257,7 +5261,24 @@ document.addEventListener('submit', e => {
   if (c.sign) opsPdfShow(opsClientOf(rec), true);
 });
 
+/* Update 'roster-effective': the assignments fed by the Field Officer's Duty Roster import are the effective assignments in Administration */
+const reOn = () => feat('roster-effective') && feat('roster-sync') && (db.dutyRows || []).length > 0;
+function reGroups() {
+  const m = new Map(), key = (a, n) => String(a || '').toUpperCase() + '|' + String(n || '').toUpperCase().replace(/\s+/g, ' ');
+  const get = (a, n) => { const k = key(a, n); if (!m.has(k)) m.set(k, { asg: n, area: a, names: 0, gs: [] }); return m.get(k); };
+  (db.dutyRows || []).forEach(r => { const n = adSplit(r.assignment).asg; if (n && n !== '-') get(r.area, n).names++; });
+  (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status)).forEach(g => { const o = rosterOf(g.id), n = o ? adSplit(o.assignment).asg : ''; if (o && n && n !== '-') get(o.area, n).gs.push({ g, rel: !!o.rel }); });
+  return Array.from(m.values()).sort((a, b) => String(a.area).localeCompare(String(b.area)) || String(a.asg).localeCompare(String(b.asg)));
+}
 function assignmentsPage() {
+  if (reOn()) {
+    const gr = reGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+    const row = r => `<tr><td class="l">${esc(r.asg)}</td><td class="l">${esc(r.area || '—')}</td><td>${r.names}</td><td>${r.gs.length}</td><td class="l">${r.gs.map(x => esc(x.g.name) + ' <small>(' + esc(shiftOf(x.g.id)) + ' shift' + (x.rel ? ', reliever' : '') + ')</small>').join(', ') || '—'}</td></tr>`;
+    return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+      `<div class="dsh-cards two">${card('ASSIGNMENTS (DUTY ROSTER)', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.gs.length, 0))}</div>` +
+      `<p class="dsh-note">These are the assignments fed by the Field Officer's Duty Roster. Each Security Officer is matched to the roster by name.</p>` +
+      `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>NAMES ON ROSTER</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS AND SHIFT</th></tr></thead><tbody>${gr.map(row).join('')}</tbody></table></div></div>`;
+  }
   const rows = db.clients.map(c => {
     const ids = Array.from(new Set([].concat(c.dayGuardIds || [], c.nightGuardIds || []))), gs = ids.map(id => db.guards.find(g => g.id === id)).filter(g => g && !['Terminated', 'Resigned'].includes(g.status));
     const sh = id => (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day';

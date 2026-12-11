@@ -435,5 +435,15 @@
     "depts": [
       "Area Supervisor"
     ]
+  },
+  {
+    "key": "roster-effective",
+    "title": "Duty Roster import sets the effective assignments in Administration",
+    "notes": "Publish after the Duty Roster update. The Field Officer can now import the roster from Excel (.xlsx) as well as CSV. The assignments fed by that import are the effective assignments: the Assignments dashboard in Administration lists them by Division with the names on the roster and the Security Officers matched to each one (with shift and reliever), TOTAL ASSIGNMENTS counts them, and every Security Officer shows his roster assignment in the Current assignment column of All Security Officers, Deployment and the officer's file. Officers not on the roster stay as they were.",
+    "depts": [
+      "Administration",
+      "HR Manager",
+      "Field officer"
+    ]
   }
 ]
