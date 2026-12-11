@@ -242,5 +242,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "non-renewal-notice",
+    "title": "Administration: Contracts dashboard has a NON RENEWABLE NOTICE OF EMPLOYMENT CONTRACT button with search, ADD and an Excel-filled list",
+    "notes": "Adds a NON RENEWABLE NOTICE OF EMPLOYMENT CONTRACT button on the Contracts dashboard. It has a search box (name, ID no, job no, phone) and an ADD button. The list fills itself when the whole Excel is imported (Settings > Import from Excel): a tab or heading called NON RENEWABLE NOTICE OF EMPLOYMENT CONTRACT is read into this list with names, ID no, job no, phone, site, date of notice, contract end and remarks. Anyone already on the list is not added twice.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

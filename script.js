@@ -171,7 +171,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -2699,6 +2699,14 @@ function impBackToGuard(st) {
   ['phone', 'age', 'nssf', 'shif', 'kra', 'conduct', 'cStart', 'cEnd', 'pd', 'docs', 'photo'].forEach(k => { if (st[k]) rec[k] = st[k]; });
   db.staff = db.staff.filter(x => x.id !== st.id); db.guards.push(rec); return rec;
 }
+function impNrnRow(g, found, name, idno, jobNo, f, T, skipped, at) {
+  const tl = T('nrnotices'), list = (db.nrNotices = db.nrNotices || []), rec = found ? found.rec : null, D = k => impDate(g(k)) || '';
+  const dup = list.find(r => (rec && r.pid === rec.id) || (impNorm(r.name) === impNorm(name) && (!idno || !r.idno || r.idno === '-' || r.idno === idno)));
+  const vals = { idno: idno || (rec && rec.idno) || '', job: jobNo || (rec && (rec.jobNo || rec.mno)) || '', phone: f.phone || (rec && rec.phone) || '', site: g('Site') || '', noticeDate: D('Notice date') || D('Date'), contractEnd: f.cEnd || D('Contract end date'), remarks: g('Remarks') };
+  if (dup) { Object.entries(vals).forEach(([k, v]) => { if (v && (!dup[k] || dup[k] === '-')) dup[k] = v; }); return tl.same++; }
+  list.push({ id: uid(), pid: rec ? rec.id : '', kind: found ? found.kind : '', name: rec ? rec.name : name, idno: vals.idno || '-', job: vals.job || '-', phone: vals.phone || '-', site: vals.site, noticeDate: vals.noticeDate, contractEnd: vals.contractEnd, remarks: vals.remarks, at: new Date().toISOString(), by: user.name });
+  tl.added++;
+}
 function impClrRow(g, type, found, own, idno, jobNo, name, f, placed, T, skipped, at) {
   const tl = T({ 'Suspended': 'suspensions', 'Resigned': 'resignations', 'Sickness/illness': 'medications' }[type] || 'deserters');
   let kind = found && found.kind, rec = found && found.rec, moved = false;
@@ -2711,8 +2719,10 @@ function impClrRow(g, type, found, own, idno, jobNo, name, f, placed, T, skipped
   placed[rec.id] = 'clearance';
   if (moved) { tl.moved++; tl.movedFrom.controlroom = (tl.movedFrom.controlroom || 0) + 1; } else if (had) tl.same++; else tl.added++;
 }
-const impCatLbl = c => c === 'lvon' ? 'Leave: On leave' : c === 'lvup' ? 'Leave: Upcoming' : c === 'lvext' ? 'Leave: Extended' : c === 'lvback' ? 'Leave: Back from leave' : c === 'resignations' ? 'Clearance: Resignation' : c === 'medications' ? 'Clearance: Medications' : c === 'deserters' ? 'Clearance: Deserters' : c === 'suspensions' ? 'Clearance: Suspensions' : c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
+const impCatLbl = c => c === 'lvon' ? 'Leave: On leave' : c === 'lvup' ? 'Leave: Upcoming' : c === 'lvext' ? 'Leave: Extended' : c === 'lvback' ? 'Leave: Back from leave' : c === 'resignations' ? 'Clearance: Resignation' : c === 'medications' ? 'Clearance: Medications' : c === 'deserters' ? 'Clearance: Deserters' : c === 'suspensions' ? 'Clearance: Suspensions' : c === 'nrnotices' ? 'Contracts: Non renewable notices' : c === 'officer' ? 'Security Officers' : c === 'supervisor' ? 'Supervisors' : CAT_META[c].title;
+const impNrn = v => feat('non-renewal-notice') && /non[\s-]*renew|not\s*renew|notice\s*of\s*non|renewal\s*notice/i.test(String(v || ''));
 const IMPALL_ALIAS = {
+  'Notice date': ['Date of notice', 'Notice', 'Date served', 'Served on', 'Date issued', 'Notice issued'],
   'Category': ['Layer', 'Section', 'Group', 'Staff type', 'Type of staff', 'Staff category', 'List'],
   'Full name': ['Name of officer', 'Names of officers', 'Employee names', 'Name of employee', 'Name of staff'],
   'Leave end date': ['End date', 'Until', 'To', 'Leave until', 'Leave till', 'Ending'], 'Leave days': ['Days', 'No of days', 'Number of days', 'Days of leave'],
@@ -2768,13 +2778,13 @@ function impAllRun(sheets) {
   const canon = r => r.map(c => { const n = impNorm(c); return al[n] || (/name/.test(n) && !/client|site|area|father|mother|kin|spouse|bank|company|contact|referee|next|leave|type/.test(n) ? 'fullname' : n); });
   const tally = {}, skipped = [], placed = {}, T = c => tally[c] = tally[c] || { added: 0, same: 0, moved: 0, movedFrom: {} };
   sheets.forEach(sh => {
-    const sheetCat = impCat(sh.name), sheetClr = impClr(sh.name), sheetLv = sheetClr ? '' : impLv(sh.name); let head = null, section = '', clr = '', lvs = '';
+    const sheetCat = impCat(sh.name), sheetClr = impClr(sh.name), sheetLv = sheetClr ? '' : impLv(sh.name); let head = null, section = '', clr = '', lvs = '', nrn = impNrn(sh.name);
     sh.rows.forEach((r, i) => {
       const cells = r.map(x => String(x || '').trim()), filled = cells.filter(Boolean), at = (sh.name ? sh.name + ' ' : '') + 'row ' + (i + 1);
       if (!filled.length) return;
       const c = canon(cells);
       if (c.includes('fullname') && filled.length > 1) { head = c; return; } /* a column header row: every layer can have its own */
-      if (filled.length === 1 && filled[0].length < 45 && (impCat(filled[0]) || impClr(filled[0]) || impLv(filled[0]))) { clr = impClr(filled[0]); lvs = clr ? '' : impLv(filled[0]); section = clr || lvs ? '' : impCat(filled[0]); return; } /* a layer title such as CREW */
+      if (filled.length === 1 && filled[0].length < 60 && (impNrn(filled[0]) || impCat(filled[0]) || impClr(filled[0]) || impLv(filled[0]))) { nrn = impNrn(filled[0]); if (nrn) { clr = ''; lvs = ''; section = ''; return; } clr = impClr(filled[0]); lvs = clr ? '' : impLv(filled[0]); section = clr || lvs ? '' : impCat(filled[0]); return; } /* a layer title such as CREW */
       if (!head) return;
       const g = name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(cells[n] || '').trim(); };
       let name = g('Full name'); if (/^total/i.test(name)) return;
@@ -2786,6 +2796,7 @@ function impAllRun(sheets) {
       if (f.cStart && f.cEnd && f.cEnd < f.cStart) { f.cStart = ''; f.cEnd = ''; }
       const shift = impPick(g('Shift'), SHIFTS, ''), ar = g('Area') ? db.areas.find(a => impLow(a.name) === impLow(g('Area'))) : null;
       const found = impPerson(idno, jobNo, name);
+      if (nrn || impNrn(g('Category'))) return impNrnRow(g, found, name, idno, jobNo, f, T, skipped, at);
       const rowClr = impClr(g('Category')) || impClr(g('Designation')) || clr || sheetClr;
       if (rowClr) return impClrRow(g, rowClr, found, spec(d) || spec(k), idno, jobNo, name, f, placed, T, skipped, at);
       const rowLv = impLv(g('Category')) || lvs || sheetLv;
@@ -2901,7 +2912,7 @@ function techExtract(sheets, skipFn) {
       const first = filled[0];
       if (filled.length === 1 && first.length < 45) {
         if (TECH_RE.test(first)) { on = true; head = null; got = false; return; }
-        if (impCat(first) || impClr(first) || impLv(first)) { on = false; head = null; got = false; return; } /* the heading of another layer */
+        if (impNrn(first) || impCat(first) || impClr(first) || impLv(first)) { on = false; head = null; got = false; return; } /* the heading of another layer */
       }
       const mapped = cells.map(techHead), isHead = mapped.includes('Full name') && filled.length > 1;
       if (isHead) {
@@ -3380,6 +3391,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal
 $('#modalForm').addEventListener('submit', e => {
   e.preventDefault();
   if (!state.edit) return;
+  if (state.edit.k === 'nrnAdd') return saveNrn(e.target);
   if (state.edit.k === 'contracts') return saveContract(e.target);
   if (state.edit.k === 'clients') return saveClient(e.target);
   if (state.edit.k === 'guardsHR') return saveGuardHR(e.target);
@@ -3471,8 +3483,8 @@ function gcStateE(g) {
   if (c.end <= monthAhead()) return { t: days === 0 ? 'Expires today' : 'Expires in ' + days + (days === 1 ? ' day' : ' days'), c: 'warning' };
   return { t: c.ext ? 'Active (extended)' : 'Active', c: 'success' };
 }
-const HRC_VIEWS = [['ctr', 'CONTRACTS: START AND END FOR EVERY SECURITY OFFICER'], ['svc', 'DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE'], ['exp', 'EXPIRING (WITHIN ONE MONTH)'], ['ext', 'EXTENDED CONTRACTS'], ['end', 'CONTRACT ENDED']];
-const hrcViews = () => HRC_VIEWS.filter(x => x[0] !== 'end' || feat('admin-contract-ended'));
+const HRC_VIEWS = [['ctr', 'CONTRACTS: START AND END FOR EVERY SECURITY OFFICER'], ['svc', 'DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE'], ['exp', 'EXPIRING (WITHIN ONE MONTH)'], ['ext', 'EXTENDED CONTRACTS'], ['end', 'CONTRACT ENDED'], ['nrn', 'NON RENEWABLE NOTICE OF EMPLOYMENT CONTRACT']];
+const hrcViews = () => HRC_VIEWS.filter(x => x[0] === 'nrn' ? feat('non-renewal-notice') : (x[0] !== 'end' || feat('admin-contract-ended')));
 const hrcView = () => hrcViews().some(x => x[0] === state.hrc) ? state.hrc : 'ctr';
 const hrTbl = (cls, heads, body) => `<div class="dsh-tbl ${cls || ''}"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${heads.length}">Nothing to show</td></tr>`}</tbody></table></div>`;
 const pillE = s => `<span class="pill ${s.c}">${esc(s.t)}</span>`;
@@ -3490,6 +3502,11 @@ function hrcOut() {
     n = ex.length; tot = all.filter(g => { const c = gcStateE(g).c; return c === 'warning' || c === 'danger'; }).length;
     html = (ex.length ? `<div class="dsh-alert">⚠ ${ex.length} contract${ex.length === 1 ? '' : 's'} expire within one month or already expired</div>` : `<p class="dsh-note">${q ? 'No matching contract expires within the next month.' : 'No contract expires within the next month.'}</p>`) +
       (ex.length ? hrTbl('', [noL('SECURITY OFFICER NO'), 'NAME', 'CONTRACT END', 'STATUS'], ex.map(g => `<tr>${nm(g)}<td>${fmtD(effContract(g).end)}</td><td>${pillE(gcStateE(g))}</td></tr>`).join('')) : '');
+  } else if (v === 'nrn') {
+    const list = db.nrNotices || [], ex = list.filter(r => !q || [r.name, r.idno, r.job, r.phone, r.site, r.remarks].some(x => String(x || '').toLowerCase().includes(q))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    n = ex.length; tot = list.length;
+    html = hrTbl('tall wide', ['NO.', 'NAME', 'ID NO', 'JOB NO', 'PHONE', 'SITE / AREA', 'DATE OF NOTICE', 'CONTRACT END', 'REMARKS', ''], ex.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${esc(r.name)}</td><td>${hv(r.idno)}</td><td>${hv(r.job)}</td><td>${hv(r.phone)}</td><td>${hv(r.site)}</td><td>${r.noticeDate ? fmtD(r.noticeDate) : '—'}</td><td>${r.contractEnd ? fmtD(r.contractEnd) : '—'}</td><td>${hv(r.remarks)}</td><td class="acts"><button type="button" class="btn sm danger" data-nrn="del" data-id="${r.id}">Remove</button></td></tr>`).join(''))
+      + (list.length ? '' : '<p class="dsh-note">No notices yet. The list fills itself when the Excel is imported (Settings > Import from Excel, with a tab or heading called NON RENEWABLE NOTICE OF EMPLOYMENT CONTRACT), or use ADD.</p>');
   } else if (v === 'end') {
     const ended = clrRows().filter(r => r.type === 'Contract ended'), no = r => (db.guards.find(g => g.id === r.gid) || {}).idno || '';
     const ex = ended.filter(r => !q || [r.name, r.idno, no(r), r.job, r.phone, r.site].some(x => String(x || '').toLowerCase().includes(q)));
@@ -3508,11 +3525,31 @@ function hrContractsPage() {
   const b = (id, t) => `<button class="dsh-btn${v === id ? ' on' : ''}" data-hrc="${id}">${t}</button>`;
   return head('hrContracts', '<button class="btn" data-page="overview">Back to dashboard</button>') +
     `<div class="dsh"><div class="dsh-btns">${hrcViews().map(x => b(x[0], x[1])).join('')}</div>` +
-    `<div class="dsh-search hrc-search"><label for="hrcq">SEARCH BY ${v === 'end' ? (jobRef() ? 'NAME / JOB/NO / ID NO / PHONE' : 'NAME / SECURITY OFFICER NO / ID NO / JOB NO / PHONE') : 'NAME OR ' + noL('SECURITY OFFICER NO')}:</label><input id="hrcq" type="search" autocomplete="off" value="${esc(q)}">${v === 'ext' ? '<button type="button" class="btn primary sm" data-hrx="open">EXTEND A CONTRACT</button>' : ''}<span class="muted" id="hrcCount">${o.n} of ${o.tot}</span></div>` +
+    `<div class="dsh-search hrc-search"><label for="hrcq">SEARCH BY ${v === 'end' ? (jobRef() ? 'NAME / JOB/NO / ID NO / PHONE' : 'NAME / SECURITY OFFICER NO / ID NO / JOB NO / PHONE') : v === 'nrn' ? 'NAME / ID NO / JOB NO / PHONE' : 'NAME OR ' + noL('SECURITY OFFICER NO')}:</label><input id="hrcq" type="search" autocomplete="off" value="${esc(q)}">${v === 'ext' ? '<button type="button" class="btn primary sm" data-hrx="open">EXTEND A CONTRACT</button>' : v === 'nrn' ? '<button type="button" class="btn primary sm" data-nrn="add">ADD</button>' : ''}<span class="muted" id="hrcCount">${o.n} of ${o.tot}</span></div>` +
     `<div id="hrcOut">${o.html}</div></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrc]'); if (!b || !user) return; state.hrc = b.dataset.hrc; render(); });
 document.addEventListener('input', e => { if (e.target.id === 'hrcq') { state.hrcq = state.hrcq || {}; state.hrcq[hrcView()] = e.target.value; hrcDraw(); } });
+
+/* Non renewable notice of employment contract: list filled by the Excel import, plus ADD */
+function nrnForm() {
+  state.edit = { k: 'nrnAdd', id: '' };
+  $('#modalForm').innerHTML = `<div class="hrx-wrap"><h2>Add non renewable notice of employment contract</h2><label>Name<input name="name" required autocomplete="off"></label><label>ID no<input name="idno" autocomplete="off"></label><label>Job no<input name="job" autocomplete="off"></label><label>Phone<input name="phone" autocomplete="off"></label><label>Date of notice<input type="date" name="noticeDate"></label><label>Contract end date<input type="date" name="contractEnd"></label><label>Remarks<input name="remarks" autocomplete="off"></label><p class="muted">A person already on any list is matched by ID no, job no or name and the missing details are filled from the profile.</p><div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary">Save notice</button></div></div>`;
+  $('#modal').hidden = false; const i = $('#modalForm').elements.name; if (i) i.focus();
+}
+function saveNrn(form) {
+  const f = new FormData(form), g = k => String(f.get(k) || '').trim(), name = g('name'); if (!name) return toast('Enter the name');
+  const p = impPerson(g('idno'), g('job'), name), rec = p ? p.rec : null, list = (db.nrNotices = db.nrNotices || []);
+  if (list.some(r => (rec && r.pid === rec.id) || (impNorm(r.name) === impNorm(name) && (!g('idno') || !r.idno || r.idno === g('idno'))))) return toast('That person is already on this list');
+  list.push({ id: uid(), pid: rec ? rec.id : '', kind: p ? p.kind : '', name: rec ? rec.name : name, idno: g('idno') || (rec && rec.idno) || '-', job: g('job') || (rec && (rec.jobNo || rec.mno)) || '-', phone: g('phone') || (rec && rec.phone) || '-', site: rec && rec.siteId ? nameOf('sites', rec.siteId) : '', noticeDate: g('noticeDate'), contractEnd: g('contractEnd') || (rec && rec.cEnd) || '', remarks: g('remarks'), at: new Date().toISOString(), by: user.name });
+  state.edit = null; $('#modal').hidden = true; save(); render(); toast('Notice added');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-nrn]'); if (!b || !user || user.role !== 'admin' || !feat('non-renewal-notice')) return;
+  if (b.dataset.nrn === 'add') return nrnForm();
+  const r = (db.nrNotices || []).find(x => x.id === b.dataset.id); if (!r) return;
+  if (confirm('Remove ' + r.name + ' from the non renewable notice list?')) { db.nrNotices = db.nrNotices.filter(x => x.id !== r.id); save(); render(); toast('Removed'); }
+});
 
 /* Extend / terminate a contract (modal: search the officer, see the running contract, pick a date) */
 function hrxSearch() {
