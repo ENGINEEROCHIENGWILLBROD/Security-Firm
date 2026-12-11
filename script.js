@@ -39,7 +39,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -139,6 +139,11 @@ document.addEventListener('change', e => {
   const n = e.target.value.trim().toLowerCase(), p = (db.staff || []).find(x => String(fullName(x)).toLowerCase() === n || String(x.name).toLowerCase() === n), f = $('#modalForm').elements;
   if (p) { f.idno.value = p.idno || ''; f.jobNo.value = p.jobNo || p.mno || ''; f.designation.value = p.designation || ''; }
 });
+/* Update 'field-roster-list': search and list for each division. The second OFF DUTY is the reliever's. */
+Object.assign(M, { dutyRows: { title: 'Duty Roster', sub: '', icon: '▦', noun: 'Roster entry', fields: [
+  { k: 'area', l: 'Division', type: 'sel', opts: ['NORTHERN', 'CENTRAL', 'EASTERN'], get def() { return state.rosterArea; } },
+  { k: 'name', l: 'Name', req: 1 }, { k: 'assignment', l: 'Assignment' }, { k: 'off', l: 'Off duty' },
+  { k: 'reliever', l: 'Reliever' }, { k: 'relOff', l: "Reliever's off duty" }] } });
 /* Transport Manager records */
 const tf = (k, l, x) => Object.assign({ k, l }, x), tDate = tf('date', 'Date', { type: 'date', def: '@today', req: 1 }), tVeh = tf('vehicleId', 'Vehicle', { type: 'ref', ref: 'tVehicles', req: 1 }), tNotes = tf('notes', 'Notes', { type: 'area', nl: 1 });
 const tSel = (k, l, opts) => tf(k, l, { type: 'sel', opts, pill: 1 }), tNum = (k, l) => tf(k, l, { type: 'number' });
@@ -3174,14 +3179,23 @@ document.addEventListener('click', e => {
 
 /* Update 'field-roster': Field Officer DUTY ROSTER portal. Each region's roster is added when supplied. */
 const ROSTER_AREAS = ['NORTHERN', 'CENTRAL', 'EASTERN'];
+function rosterTbody() {
+  const q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'];
+  const rows = (db.dutyRows || []).filter(r => r.area === state.rosterArea && (!q || keys.some(k => String(r[k] || '').toLowerCase().includes(q))));
+  return rows.map(r => `<tr>${keys.map(k => `<td>${esc(r[k] || '—')}</td>`).join('')}<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="dutyRows" data-id="${r.id}">Edit</button>` : ''}</td></tr>`).join('') ||
+    `<tr><td class="empty" colspan="6">${q ? 'No matches for your search.' : 'No duty roster added yet.'}</td></tr>`;
+}
+const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment or reliever" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${can('add') ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}</div>` +
+  `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>ASSIGNMENT</th><th>OFF DUTY</th><th>RELIEVER</th><th>OFF DUTY</th><th></th></tr></thead><tbody id="rosterRows">${rosterTbody()}</tbody></table></div>`;
+document.addEventListener('input', e => { if (e.target.id === 'rosterQ') { state.q.roster = e.target.value; $('#rosterRows').innerHTML = rosterTbody(); } });
 function rosterPage() {
   const a = state.rosterArea;
   return head('dutyRoster') + `<div class="panel"><div class="toolbar">${ROSTER_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-roster="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>` +
-    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3><p class="empty">No duty roster added yet.</p>` : '<p class="empty">Choose NORTHERN, CENTRAL or EASTERN.</p>') + '</div>';
+    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3>` + (feat('field-roster-list') ? rosterList() : '<p class="empty">No duty roster added yet.</p>') : '<p class="empty">Choose NORTHERN, CENTRAL or EASTERN.</p>') + '</div>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-roster]'); if (!b || !user || !allowed('dutyRoster')) return;
-  state.rosterArea = b.dataset.roster; render();
+  state.rosterArea = b.dataset.roster; state.q.roster = ''; render();
 });
 
 /* ---------- Render and routing ---------- */

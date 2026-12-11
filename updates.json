@@ -338,5 +338,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "field-roster-list",
+    "title": "Field Officer: search and list in each Duty Roster division",
+    "notes": "Each division has a search box and the columns NAME, ASSIGNMENT, OFF DUTY, RELIEVER, OFF DUTY (reliever's). Entries can be added and edited.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
