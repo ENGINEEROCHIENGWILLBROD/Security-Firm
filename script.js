@@ -3386,6 +3386,7 @@ function mrTbody() {
     `<tr><td></td><td><b>TOTAL</b></td><td><b>${t.day}</b></td><td><b>${t.night}</b></td><td><b>${t.total}</b></td></tr>`;
 }
 function monthlyPage() {
+  if (state.mrEdit) return mrEditor();
   const a = state.mrArea, cur = a ? mrCur() : null;
   let body = '<p class="empty">Choose NORTHERN, CENTRAL or WESTERN.</p>';
   if (a) {
@@ -3393,13 +3394,34 @@ function monthlyPage() {
     body = `<h3 class="sub-h">${a} DIVISION</h3><div class="toolbar no-print">` +
       (l.length ? `<select id="mrSel" aria-label="Month">${l.map(r => `<option value="${esc(r.id)}"${cur && r.id === cur.id ? ' selected' : ''}>${esc(r.title)}</option>`).join('')}</select>` : '') +
       `<input class="search" id="mrQ" type="search" placeholder="Search assignment" aria-label="Search assignment" value="${esc(state.q.mr || '')}"></div>` +
-      `<div class="toolbar no-print">${can('add') ? '<button type="button" class="btn primary" data-mr="pick">⇪ Import from Excel</button><input type="file" id="mrFile" accept=".xlsx,.csv" hidden><button type="button" class="btn" data-mr="template">Download template</button>' : ''}` +
-      (cur ? '<button type="button" class="btn" data-mr="dl">Download (Excel)</button><button type="button" class="btn" data-mr="share">Share</button><button type="button" class="btn" data-mr="print">Print</button>' + (can('delete') ? '<button type="button" class="btn" data-mr="del">Delete</button>' : '') : '') + `</div>` +
+      `<div class="toolbar no-print">${can('add') ? '<button type="button" class="btn primary" data-mr="new">+ Add monthly return</button><button type="button" class="btn" data-mr="pick">⇪ Import from Excel</button><input type="file" id="mrFile" accept=".xlsx,.csv" hidden><button type="button" class="btn" data-mr="template">Download template</button>' : ''}` +
+      (cur ? (can('edit') ? '<button type="button" class="btn" data-mr="edit">Edit</button>' : '') + '<button type="button" class="btn" data-mr="dl">Download (Excel)</button><button type="button" class="btn" data-mr="share">Share</button><button type="button" class="btn" data-mr="print">Print</button>' + (can('delete') ? '<button type="button" class="btn" data-mr="del">Delete</button>' : '') : '') + `</div>` +
       (cur ? `<h3 class="sub-h">${esc(cur.title)}</h3>` : '') +
       `<div class="table-wrap"><table><thead><tr><th>NO</th><th>ASSIGNMENT</th><th>D/GUARDS</th><th>N/GUARDS</th><th>TOTAL</th></tr></thead><tbody id="mrRows">${mrTbody()}</tbody></table></div>`;
   }
   return head('monthly') + `<div class="panel"><div class="toolbar no-print">${MR_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-mr="area" data-area="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>${body}</div>`;
 }
+const MR_MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+function mrEditor() {
+  const e = state.mrEdit, t = e.rows.reduce((a, r) => ({ d: a.d + mrNum(r.day), n: a.n + mrNum(r.night) }), { d: 0, n: 0 });
+  const num = (f, v) => `<input data-f="${f}" type="number" min="0" inputmode="numeric" value="${esc(v)}" style="width:80px" aria-label="${f === 'd' ? 'Day guards' : 'Night guards'}">`;
+  return head('monthly') + `<div class="panel" id="mrEd"><h3 class="sub-h">${esc(state.mrArea)} DIVISION: ${e.id ? 'EDIT' : 'ADD'} MONTHLY RETURN</h3>` +
+    `<div class="toolbar"><input class="search" id="mrTitle" type="text" value="${esc(e.title)}" aria-label="Title of the return" style="width:100%"></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>NO</th><th>ASSIGNMENT</th><th>D/GUARDS</th><th>N/GUARDS</th><th>TOTAL</th><th></th></tr></thead><tbody>` +
+    e.rows.map((r, i) => `<tr data-i="${i}"><td>${i + 1}</td><td><input data-f="a" type="text" value="${esc(r.assignment)}" aria-label="Assignment" style="width:100%;min-width:180px"></td><td>${num('d', r.day)}</td><td>${num('n', r.night)}</td><td class="mrT">${mrNum(r.day) + mrNum(r.night)}</td><td class="acts"><button type="button" class="btn sm" data-mr="delrow" data-i="${i}" aria-label="Remove row">✕</button></td></tr>`).join('') +
+    `<tr><td></td><td><b>TOTAL</b></td><td><b id="mrTD">${t.d}</b></td><td><b id="mrTN">${t.n}</b></td><td><b id="mrTT">${t.d + t.n}</b></td><td></td></tr></tbody></table></div>` +
+    `<div class="toolbar"><button type="button" class="btn" data-mr="addrow">+ Add row</button><button type="button" class="btn primary" data-mr="save">Save return</button><button type="button" class="btn" data-mr="cancel">Cancel</button></div></div>`;
+}
+function mrSync() {
+  const e = state.mrEdit; if (!e || !$('#mrEd')) return;
+  e.title = $('#mrTitle').value;
+  e.rows = Array.from(document.querySelectorAll('#mrEd tr[data-i]')).map(tr => ({ assignment: tr.querySelector('[data-f=a]').value, day: tr.querySelector('[data-f=d]').value, night: tr.querySelector('[data-f=n]').value }));
+}
+document.addEventListener('input', e => {
+  if (!state.mrEdit || !e.target.closest || !e.target.closest('#mrEd') || !['d', 'n'].includes(e.target.dataset.f)) return;
+  let d = 0, n = 0; document.querySelectorAll('#mrEd tr[data-i]').forEach(tr => { const a = mrNum(tr.querySelector('[data-f=d]').value), b = mrNum(tr.querySelector('[data-f=n]').value); tr.querySelector('.mrT').textContent = a + b; d += a; n += b; });
+  $('#mrTD').textContent = d; $('#mrTN').textContent = n; $('#mrTT').textContent = d + n;
+});
 const mrCsv = r => [['', ''], ['', r ? r.title : 'MONTH DIVISION MONTHLY RETURN YEAR'], ['NO', 'ASSIGNMENT', 'D/GUARDS', 'N/GUARDS', 'TOTAL']].concat(r ? r.rows.map(x => [x.no, x.assignment, x.day, x.night, x.total]).concat([['', 'TOTAL', mrSum(r.rows).day, mrSum(r.rows).night, mrSum(r.rows).total]]) : [])
   .map(l => l.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
 const mrFile = r => (r ? r.title : 'monthly-return-template').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';
@@ -3424,7 +3446,21 @@ document.addEventListener('change', async e => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-mr]'); if (!b || !user || !allowed('monthly')) return;
   const a = b.dataset.mr, r = mrCur();
-  if (a === 'area') { state.mrArea = b.dataset.area; state.mrId = ''; state.q.mr = ''; render(); }
+  if (a === 'area') { state.mrEdit = null; state.mrArea = b.dataset.area; state.mrId = ''; state.q.mr = ''; render(); }
+  else if (a === 'new' && can('add')) { const d = new Date(); state.mrEdit = { id: '', title: MR_MONTHS[d.getMonth()] + ' ' + state.mrArea + ' DIVISION MONTHLY RETURN ' + d.getFullYear(), rows: [{ assignment: '', day: '', night: '' }] }; render(); window.scrollTo(0, 0); }
+  else if (a === 'edit' && r && can('edit')) { state.mrEdit = { id: r.id, title: r.title, rows: r.rows.map(x => ({ assignment: x.assignment, day: x.day, night: x.night })) }; render(); window.scrollTo(0, 0); }
+  else if (a === 'addrow' && state.mrEdit) { mrSync(); state.mrEdit.rows.push({ assignment: '', day: '', night: '' }); render(); setTimeout(() => { const x = document.querySelectorAll('#mrEd [data-f=a]'); if (x.length) x[x.length - 1].focus(); }); }
+  else if (a === 'delrow' && state.mrEdit) { mrSync(); state.mrEdit.rows.splice(+b.dataset.i, 1); if (!state.mrEdit.rows.length) state.mrEdit.rows.push({ assignment: '', day: '', night: '' }); render(); }
+  else if (a === 'cancel') { state.mrEdit = null; render(); }
+  else if (a === 'save' && state.mrEdit && can('add')) {
+    mrSync(); const e2 = state.mrEdit, title = e2.title.trim(), rows = e2.rows.filter(x => x.assignment.trim()).map((x, i) => ({ no: i + 1, assignment: x.assignment.trim(), day: mrNum(x.day), night: mrNum(x.night), total: mrNum(x.day) + mrNum(x.night) }));
+    if (!title) return toast('Enter the title of the return'); if (!rows.length) return toast('Add at least one assignment');
+    const same = (db.monthlyReturns || []).find(x => x.area === state.mrArea && x.title.toLowerCase() === title.toLowerCase() && x.id !== e2.id);
+    if (same && !confirm('A return with this title already exists in the ' + state.mrArea + ' division. Replace it?')) return;
+    const old = (db.monthlyReturns || []).find(x => x.id === e2.id), rec = { id: e2.id || uid(), area: state.mrArea, title, rows, by: user.name, created: old ? old.created : new Date().toISOString() };
+    db.monthlyReturns = (db.monthlyReturns || []).filter(x => x.id !== rec.id && x !== same).concat(rec); state.mrId = rec.id; state.mrEdit = null; state.q.mr = '';
+    save(); render(); toast('Monthly return saved');
+  }
   else if (a === 'pick') { if (can('add')) $('#mrFile').click(); }
   else if (a === 'template') download('monthly-return-template.csv', '\ufeff' + mrCsv(null), 'text/csv');
   else if (a === 'dl' && r) download(mrFile(r), '\ufeff' + mrCsv(r), 'text/csv');

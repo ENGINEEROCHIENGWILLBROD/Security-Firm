@@ -386,5 +386,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "field-monthly-add",
+    "title": "Monthly Returns: ADD MONTHLY RETURN button in each division",
+    "notes": "Each division (Northern, Central, Western) gets + Add monthly return. Type the assignment and its day and night guards row by row with + Add row (NO and TOTAL fill in automatically, and the TOTAL row adds up) then Save return. Edit changes a saved return. Import from Excel, Search, Download and Share stay as before. Publish after the MONTHLY RETURNS update.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
