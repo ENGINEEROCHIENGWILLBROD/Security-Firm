@@ -306,5 +306,13 @@
     "depts": [
       "Transport Manager"
     ]
+  },
+  {
+    "key": "transport-fuel",
+    "title": "Transport Manager: Fuel Management list with search and full fuel details",
+    "notes": "Columns: Name, ID NO, JOB NO, Designation, Vehicle registration and type, Driver, Fuel card, Petrol station, Fuel type, Litres, Price per litre, Total cost, Date, Status. Total cost is calculated.",
+    "depts": [
+      "Transport Manager"
+    ]
   }
 ]

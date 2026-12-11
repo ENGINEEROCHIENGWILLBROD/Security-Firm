@@ -120,6 +120,25 @@ const CAT_META = {
   technician: { get title() { return feat('admin-technicians') ? 'Technicians' : 'Technician'; }, one: 'Technician', desig: 'Technician', icon: '⚙' },
   drivers: { title: 'Drivers', one: 'Driver', desig: 'Driver', icon: '➤' }
 };
+/* Update 'transport-fuel': the columns of the Fuel Management list. Vehicle type and Total cost are worked out. */
+const fuelTotal = r => r.litres && r.price ? Number(r.litres) * Number(r.price) : Number(r.cost) || 0;
+const fuelCols = [
+  { k: 'name', l: 'Name', req: 1 }, { k: 'idno', l: 'ID NO' }, { k: 'jobNo', l: 'JOB NO' }, { k: 'designation', l: 'Designation' },
+  { k: 'vehicleId', l: 'Vehicle registration', type: 'ref', ref: 'tVehicles', req: 1 },
+  { k: '_vtype', l: 'Vehicle type', nf: 1, get: r => ((db.tVehicles || []).find(v => v.id === r.vehicleId) || {}).type || '—' },
+  { k: 'driver', l: 'Driver' }, { k: 'card', l: 'Fuel card' }, { k: 'station', l: 'Petrol station' },
+  { k: 'fuel', l: 'Fuel type', type: 'sel', opts: ['Petrol', 'Diesel'] },
+  { k: 'litres', l: 'Litres supplied', type: 'number', step: 'any', req: 1 }, { k: 'price', l: 'Price per litre (KES)', type: 'number', step: 'any', req: 1 },
+  { k: '_total', l: 'Total cost', nf: 1, get: r => 'KES ' + fuelTotal(r).toLocaleString('en-KE') },
+  { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 },
+  { k: 'status', l: 'Status', type: 'sel', opts: ['Successful', 'Pending', 'Failed'], pill: 1 },
+  { k: 'mileage', l: 'Mileage (km)', type: 'number', nl: 1 }, { k: 'receipt', l: 'Receipt number', nl: 1 }, { k: 'notes', l: 'Notes', type: 'area', nl: 1 }];
+/* Typing a staff member's name on the fuel form fills ID NO, JOB NO and Designation from their record */
+document.addEventListener('change', e => {
+  if (!state.edit || state.edit.k !== 'tFuel' || e.target.name !== 'name' || !feat('transport-fuel')) return;
+  const n = e.target.value.trim().toLowerCase(), p = (db.staff || []).find(x => String(fullName(x)).toLowerCase() === n || String(x.name).toLowerCase() === n), f = $('#modalForm').elements;
+  if (p) { f.idno.value = p.idno || ''; f.jobNo.value = p.jobNo || p.mno || ''; f.designation.value = p.designation || ''; }
+});
 /* Transport Manager records */
 const tf = (k, l, x) => Object.assign({ k, l }, x), tDate = tf('date', 'Date', { type: 'date', def: '@today', req: 1 }), tVeh = tf('vehicleId', 'Vehicle', { type: 'ref', ref: 'tVehicles', req: 1 }), tNotes = tf('notes', 'Notes', { type: 'area', nl: 1 });
 const tSel = (k, l, opts) => tf(k, l, { type: 'sel', opts, pill: 1 }), tNum = (k, l) => tf(k, l, { type: 'number' });
@@ -134,8 +153,7 @@ Object.assign(M, {
     tDate, tVeh, tf('work', 'Work done', { req: 1 }), tf('garage', 'Garage / technician'), tNum('cost', 'Cost (KES)'), tf('next', 'Next service date', { type: 'date' }), tSel('status', 'Status', ['Planned', 'Ongoing', 'Completed']), tNotes] },
   tIncidents: { title: 'Transport Incident Reports', sub: 'Accidents, breakdowns and other transport incidents.', icon: '!', noun: 'Incident', fields: [
     tDate, tVeh, tf('driver', 'Driver', { req: 1 }), tf('place', 'Location'), tf('type', 'Type', { type: 'sel', opts: ['Accident', 'Breakdown', 'Theft', 'Traffic offence', 'Other'] }), tf('details', 'What happened', { type: 'area', req: 1 }), tSel('status', 'Status', ['Open', 'Under review', 'Closed'])] },
-  tFuel: { title: 'Fuel Management', sub: 'Fuel issued to each vehicle.', icon: '◐', noun: 'Fuel record', fields: [
-    tDate, tVeh, tf('driver', 'Driver'), tNum('litres', 'Litres'), tNum('cost', 'Cost (KES)'), tNum('mileage', 'Mileage (km)'), tf('station', 'Fuel station'), tf('receipt', 'Receipt number'), tNotes] }
+  tFuel: { title: 'Fuel Management', sub: 'Fuel issued to each vehicle.', icon: '◐', noun: 'Fuel record', get fields() { return feat('transport-fuel') ? fuelCols : [tDate, tVeh, tf('driver', 'Driver'), tNum('litres', 'Litres'), tNum('cost', 'Cost (KES)'), tNum('mileage', 'Mileage (km)'), tf('station', 'Fuel station'), tf('receipt', 'Receipt number'), tNotes]; } }
 });
 Object.assign(M, {
   trAttendance: { title: 'Training Attendance', sub: 'Who attended each training session.', icon: '◷', noun: 'Attendance', addLabel: 'Record attendance', fields: [
@@ -334,7 +352,7 @@ async function loadFirm(fid) {
 
 /* ---------- Helpers ---------- */
 const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); return r ? r.name : '—'; };
-const tone = v => ({ Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Regular: 'info', Resigned: 'danger', 'Deserter / Absentee': 'danger', 'Contract ended': 'warning', 'Sickness/illness': 'warning', 'Requested unpaid days off': 'warning', 'Summary dismissal': 'danger', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
+const tone = v => ({ Successful: 'success', Pending: 'warning', Failed: 'danger', Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Regular: 'info', Resigned: 'danger', 'Deserter / Absentee': 'danger', 'Contract ended': 'warning', 'Sickness/illness': 'warning', 'Requested unpaid days off': 'warning', 'Summary dismissal': 'danger', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
 const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
 function cell(f, v, plain, r) {
   if (f.jobCol && r && !plain && feat('admin-job-no')) return esc(r.jobNo || r.idno || '—'); /* All Security Officers: the first number column shows the JOB/NO from the profile */
@@ -3210,7 +3228,7 @@ function input(f, v) {
   }
   if (f.type === 'session') return `<select ${a}><option value="">No session (set the dates myself)</option>${db.trSchedule.filter(x => x.status !== 'Cancelled' || x.id === val).slice().sort((p, q) => String(q.startDate).localeCompare(String(p.startDate))).map(x => `<option value="${x.id}"${x.id === val ? ' selected' : ''}>${esc(sessLabel(x))}</option>`).join('')}</select>`;
   if (f.type === 'area') return `<textarea ${a} rows="3">${esc(val)}</textarea>`;
-  return `<input ${a} type="${f.type || 'text'}"${f.type === 'number' ? ' min="0"' : ''} value="${esc(val)}">`;
+  return `<input ${a} type="${f.type || 'text'}"${f.type === 'number' ? ' min="0"' + (f.step ? ` step="${f.step}"` : '') : ''} value="${esc(val)}">`;
 }
 function openForm(k, id) {
   if (k === 'attendance' && isAdm()) return toast('Administration can only view attendance recorded by supervisors');
