@@ -603,6 +603,15 @@ document.addEventListener('submit', e => {
 const emailTaken = em => USERS.some(u => u.email === em) || db.staff.some(s => s.email === em);
 const isSup = s => s.designation === 'Area Supervisor';
 const areaName = id => (db.areas.find(a => a.id === id) || {}).name || '—';
+/* Update 'division-rename': Area is shown as DIVISION everywhere, and every SITE / AREA column becomes ASSIGNMENT + DIVISION */
+const divOn = () => feat('division-rename');
+function divOf(id) {
+  if (!id) return '';
+  const st = (db.staff || []).find(x => x.id === id); if (st) return st.areaId ? areaName(st.areaId) : '';
+  const c = (db.clients || []).find(x => ['guardIds', 'dayGuardIds', 'nightGuardIds'].some(k => (x[k] || []).includes(id)));
+  return c && c.areaId ? areaName(c.areaId) : '';
+}
+const divCells = (assign, id) => { if (!divOn()) return `<td>${esc(assign || '—')}</td>`; const dv = divOf(id); return `<td>${esc(assign && assign !== dv ? assign : '—')}</td><td>${esc(dv || '—')}</td>`; };
 const SHIFTS = ['Day', 'Night'];
 const SUP_COLS = [
   { l: 'NAME', get: s => fullName(s) }, { l: 'ID NO', get: s => s.idno || '—' }, { l: 'JOB NO', get: s => s.jobNo || s.mno || '—' },
@@ -963,7 +972,7 @@ function clearancePage() {
     `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER / SUPERVISOR NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
     `<label class="clr-box" for="clType">CLEARANCE TYPE <select id="clType"></select></label></div>` +
     `<div id="clInfo"></div>` + clrForm() + `<div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
-    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th><th>SITE / AREA</th><th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
+    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}<th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
 }
 function drawClearance() {
   const body = $('#clBody'); if (!body) return;
@@ -983,8 +992,8 @@ function drawClearance() {
         return `<button type="button" class="clr-who clr-pick" data-clact="pick" data-pid="${esc(p.pid)}"><strong>${esc(p.name)}</strong> <small class="muted">${esc(p.idno || '')} · ${esc(p.cat)}</small> ${t.length ? t.map(x => `<span class="pill ${tone(x)}">${esc(clrName(x))}</span>`).join(' ') : '<small class="muted">No clearance record</small>'}</button>`; }).join('') + (ppl.length > 12 ? `<p class="muted">Showing 12 of ${ppl.length} matches. Keep typing to narrow the list.</p>` : '');
     }
   }
-  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td><td>${esc(r.site || '—')}</td><td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
-    : `<tr><td colspan="9" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td>${divCells(r.site, r.gid)}<td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
+    : `<tr><td colspan="${divOn() ? 10 : 9}" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
 }
 function clrOpenFile(id, dl) {
   const r = (db.clrRecs || []).find(x => x.id === id); if (!r || !r.file) return toast('No notice file uploaded for this record');
@@ -3020,7 +3029,7 @@ function gpPage() {
     return `<div class="dsh">${top('GUARDS')}<div class="dsh-btns"><button type="button" class="dsh-btn" data-gpact="open" data-kind="med">GUARDS ON MEDICATION (${nm})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="det">GUARDS ON DETENTION (${db.gpDetention.length})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="jail">GUARDS ON JAIL (${db.gpJail.length})</button></div>` +
       `${file}</div>`;
   }
-  if (v === 'med') return `<div class="dsh">${top('GUARDS ON MEDICATION')}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button><button type="button" class="dsh-btn" data-gpact="clr">OPEN CLEARANCE</button></div><p class="muted" style="margin-top:12px">Every guard recorded under Clearance &gt; Medications. The list is filled by the Excel import in Settings; details the Excel did not have show a dash.</p><div class="dsh-sec">GUARDS ON MEDICATION <span class="muted" id="gpCount"></span></div><div class="dsh-search"><label for="gpq">NAME / ID NO / JOB NO / PHONE:</label><input id="gpq" type="search" autocomplete="off" value="${esc(state.q.gp || '')}"></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>GUARD NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th><th>SITE / AREA</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="gpBody"></tbody></table></div></div></div>`;
+  if (v === 'med') return `<div class="dsh">${top('GUARDS ON MEDICATION')}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button><button type="button" class="dsh-btn" data-gpact="clr">OPEN CLEARANCE</button></div><p class="muted" style="margin-top:12px">Every guard recorded under Clearance &gt; Medications. The list is filled by the Excel import in Settings; details the Excel did not have show a dash.</p><div class="dsh-sec">GUARDS ON MEDICATION <span class="muted" id="gpCount"></span></div><div class="dsh-search"><label for="gpq">NAME / ID NO / JOB NO / PHONE:</label><input id="gpq" type="search" autocomplete="off" value="${esc(state.q.gp || '')}"></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>GUARD NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}<th>DATE</th><th>DETAILS</th></tr></thead><tbody id="gpBody"></tbody></table></div></div></div>`;
   const nmL = GP_LISTS[v][1];
   return `<div class="dsh">${top(nmL)}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button></div>` +
     `<div class="dsh-sec">IMPORT FROM EXCEL</div><div class="panel"><p class="muted">Import the Excel list. Columns: Guard name, ID no, Job no, and optionally Date, Place and Remarks. A guard already on this list is not added again.</p><div class="head-actions" style="margin-top:12px"><button type="button" class="btn primary" data-gpact="import" data-kind="${v}">⇪ Import from Excel</button><button type="button" class="btn" data-gpact="template" data-kind="${v}">Download template</button></div></div>` +
@@ -3034,7 +3043,7 @@ function drawGp() {
     const all = clrShown().filter(r => r.type === GP_MED), q = String(state.q.gp || '').trim().toLowerCase(), d = x => String(x || '').trim() || '-';
     const rows = all.filter(r => !q || [r.name, r.idno, r.job, r.phone, r.cat, r.site, r.detail].some(x => String(x || '').toLowerCase().includes(q)));
     $('#gpCount').textContent = '(' + rows.length + (q ? ' of ' + all.length : '') + ')';
-    body.innerHTML = rows.map(r => `<tr><td>${esc(d(r.name))}</td><td>${esc(d(r.idno))}</td><td>${esc(d(r.job))}</td><td>${esc(d(r.phone))}</td><td>${esc(d(r.cat))}</td><td>${esc(d(r.site))}</td><td>${r.date ? fmtD(r.date) : '-'}</td><td>${esc(d(r.detail))}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">${all.length ? 'No matches.' : 'No guards on medication yet. Import the Excel list from Settings.'}</td></tr>`;
+    body.innerHTML = rows.map(r => `<tr><td>${esc(d(r.name))}</td><td>${esc(d(r.idno))}</td><td>${esc(d(r.job))}</td><td>${esc(d(r.phone))}</td><td>${esc(d(r.cat))}</td>${divOn() ? `<td>${esc(d(r.site && r.site !== divOf(r.gid) ? r.site : ''))}</td><td>${esc(d(divOf(r.gid)))}</td>` : `<td>${esc(d(r.site))}</td>`}<td>${r.date ? fmtD(r.date) : '-'}</td><td>${esc(d(r.detail))}</td></tr>`).join('') || `<tr><td colspan="${divOn() ? 9 : 8}" class="empty">${all.length ? 'No matches.' : 'No guards on medication yet. Import the Excel list from Settings.'}</td></tr>`;
     return;
   }
   if (!body || !GP_LISTS[v]) return;
@@ -3505,13 +3514,13 @@ function hrcOut() {
   } else if (v === 'nrn') {
     const list = db.nrNotices || [], ex = list.filter(r => !q || [r.name, r.idno, r.job, r.phone, r.site, r.remarks].some(x => String(x || '').toLowerCase().includes(q))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     n = ex.length; tot = list.length;
-    html = hrTbl('tall wide', ['NO.', 'NAME', 'ID NO', 'JOB NO', 'PHONE', 'SITE / AREA', 'DATE OF NOTICE', 'CONTRACT END', 'REMARKS', ''], ex.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${esc(r.name)}</td><td>${hv(r.idno)}</td><td>${hv(r.job)}</td><td>${hv(r.phone)}</td><td>${hv(r.site)}</td><td>${r.noticeDate ? fmtD(r.noticeDate) : '—'}</td><td>${r.contractEnd ? fmtD(r.contractEnd) : '—'}</td><td>${hv(r.remarks)}</td><td class="acts"><button type="button" class="btn sm danger" data-nrn="del" data-id="${r.id}">Remove</button></td></tr>`).join(''))
+    html = hrTbl('tall wide', ['NO.', 'NAME', 'ID NO', 'JOB NO', 'PHONE', ...(divOn() ? ['ASSIGNMENT', 'DIVISION'] : ['SITE / AREA']), 'DATE OF NOTICE', 'CONTRACT END', 'REMARKS', ''], ex.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${esc(r.name)}</td><td>${hv(r.idno)}</td><td>${hv(r.job)}</td><td>${hv(r.phone)}</td>${divOn() ? `<td>${hv(r.site)}</td><td>${hv(divOf(r.pid))}</td>` : `<td>${hv(r.site)}</td>`}<td>${r.noticeDate ? fmtD(r.noticeDate) : '—'}</td><td>${r.contractEnd ? fmtD(r.contractEnd) : '—'}</td><td>${hv(r.remarks)}</td><td class="acts"><button type="button" class="btn sm danger" data-nrn="del" data-id="${r.id}">Remove</button></td></tr>`).join(''))
       + (list.length ? '' : '<p class="dsh-note">No notices yet. The list fills itself when the Excel is imported (Settings > Import from Excel, with a tab or heading called NON RENEWABLE NOTICE OF EMPLOYMENT CONTRACT), or use ADD.</p>');
   } else if (v === 'end') {
     const ended = clrRows().filter(r => r.type === 'Contract ended'), no = r => (db.guards.find(g => g.id === r.gid) || {}).idno || '';
     const ex = ended.filter(r => !q || [r.name, r.idno, no(r), r.job, r.phone, r.site].some(x => String(x || '').toLowerCase().includes(q)));
     n = ex.length; tot = ended.length;
-    html = hrTbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'ID NO', ...(jobRef() ? [] : ['JOB NO']), 'PHONE', 'SITE / AREA', 'CONTRACT END', 'DETAILS'], ex.map(r => `<tr><td>${hv(jobRef() ? r.job || no(r) : no(r))}</td><td class="l">${esc(r.name)}</td><td>${esc(r.idno || '—')}</td>${jobRef() ? '' : `<td>${esc(r.job || '—')}</td>`}<td>${esc(r.phone || '—')}</td><td>${esc(r.site || '—')}</td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join(''));
+    html = hrTbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'ID NO', ...(jobRef() ? [] : ['JOB NO']), 'PHONE', ...(divOn() ? ['ASSIGNMENT', 'DIVISION'] : ['SITE / AREA']), 'CONTRACT END', 'DETAILS'], ex.map(r => `<tr><td>${hv(jobRef() ? r.job || no(r) : no(r))}</td><td class="l">${esc(r.name)}</td><td>${esc(r.idno || '—')}</td>${jobRef() ? '' : `<td>${esc(r.job || '—')}</td>`}<td>${esc(r.phone || '—')}</td>${divCells(r.site, r.gid)}<td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join(''));
   } else {
     const ex = emps.filter(g => gPeriods(g).some(x => x.ext)); n = ex.length; tot = all.filter(g => gPeriods(g).some(x => x.ext)).length;
     html = hrTbl('tall wide', ['NAME', noL('SECURITY OFFICER NO'), 'CURRENT CONTRACT', 'END OF CONTRACT', 'PERIOD OF CONTRACT'], ex.map(g => { const c = effContract(g); return `<tr><td class="l">${esc(g.name)}</td><td>${hv(noV(g))}</td><td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${periodText(c.start, c.end)}</td></tr>`; }).join('')) +
@@ -5662,4 +5671,24 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
     if (!save()) return; close(); render(); if (isG) guardDetails(g.id); else staffDetails(g); toast('Personal details of ' + g.name + ' updated');
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('pdScreen') && !document.querySelector('.ofp-pop')) close(); });
+})();
+
+/* ---------- Update 'division-rename': every Area shows as DIVISION (display only; stored data and records are not changed) ---------- */
+(function () {
+  const word = /\b(areas?)\b/gi, swap = (m, w) => { const pl = /s$/i.test(w), up = w === w.toUpperCase(), cap = w[0] === w[0].toUpperCase(), t = pl ? 'divisions' : 'division'; return up ? t.toUpperCase() : cap ? t[0].toUpperCase() + t.slice(1) : t; };
+  const ATTR = ['placeholder', 'title', 'aria-label', 'alt'], skip = /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/;
+  let busy = false, timer = 0;
+  function pass(root) {
+    if (!feat('division-rename') || !root) return;
+    busy = true;
+    try {
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+      while (w.nextNode()) { const n = w.currentNode, p = n.parentNode; if (p && !skip.test(p.nodeName) && !p.isContentEditable && /\bareas?\b/i.test(n.nodeValue)) list.push(n); }
+      list.forEach(n => { n.nodeValue = n.nodeValue.replace(word, swap); });
+      root.querySelectorAll('[placeholder],[title],[aria-label],[alt]').forEach(el => ATTR.forEach(a => { const v = el.getAttribute(a); if (v && /\bareas?\b/i.test(v)) el.setAttribute(a, v.replace(word, swap)); }));
+    } finally { busy = false; }
+  }
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => pass(document.body), 60); };
+  new MutationObserver(() => { if (!busy) later(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  later();
 })();

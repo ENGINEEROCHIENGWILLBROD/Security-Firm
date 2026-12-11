@@ -250,5 +250,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "division-rename",
+    "title": "Whole system: Area is now called DIVISION, and every SITE / AREA column is split into ASSIGNMENT and DIVISION",
+    "notes": "Everywhere the system says Area (menus, titles, forms, drop-downs, buttons, messages) it now says DIVISION. Tables that had one SITE / AREA column (Clearance, Guards on medication, Contract ended, Non renewable notices) now show two columns: ASSIGNMENT, then DIVISION. Stored data is not changed.",
+    "depts": [
+      "all"
+    ]
   }
 ]
