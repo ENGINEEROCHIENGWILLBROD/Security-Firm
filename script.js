@@ -3221,7 +3221,71 @@ Report any incident to the supervisor and control room at once, and record it.
 
 5. HANDOVER
 Do not leave the post until relieved. Hand over keys, equipment and open matters.`;
-const sopText = () => ((db.sopDocs || []).find(x => x.id === 'sop-template') || {}).text || SOP_DEFAULT;
+/* Update 'field-sop-doc': the full Assignment Instructions document. {ASSIGNMENT}, {CLIENT} and {COMPANY} are filled for each assignment. */
+const SOP_DOC_DEFAULT = `Emergency Contacts:
+{COMPANY}: 0202654888/7, 0752174092/0723174092/0735174092
+Mombasa Area Police Control Room: 07899993996
+Mombasa Fire Brigade: 0738911911/0412225555
+Disaster Management: 0756911911
+
+Working Shifts:
+0600hours - 1800hours Day Guards
+1800hours - 0600hours Night Guards
+
+GENERAL INSTRUCTIONS/DUTIES/RESPONSIBILITIES:
+
+1.0. Guards' uniforms and equipment
+- At all times, the guards shall be properly dressed in {COMPANY}'s full uniform and must carry with them a whistle, a peak cap, and a torch for the night guard. While on duty, guards should not wear any clothing or carry any items or equipment that are not part of the company uniform.
+
+2.0. Domestic errands
+- The guards shall not/will not be used to fetch milk, newspapers, or any item from the kiosks/market/supermarket.
+
+3.0. Reporting
+- Any unusual incidents will be reported to the supervisor, who will, in turn, report to {COMPANY} at the first available opportunity.
+- In case of any suspicious event occurring in the assignment or nearby, you will raise the alarm and blow the whistle. You will also liaise with any of the residents to ensure that the alarm is activated to summon the radio alarm response team. You will equally ensure that the report is made to the {COMPANY} offices as soon as possible, in case the police or an ambulance may have to be summoned.
+
+4.0. Handing over/Taking over
+- Guards shall always ensure that before handing over duties after their respective shifts, they patrol the premises/post to ensure that all is in order and will fill in the register details for anything not in order. They must undertake this exercise as quickly as possible without causing unnecessary disturbance/noise.
+
+5.0. Power/Lighting/Water/Fire
+- In case of a water pipe or tank burst, the guards must inform the client by whatever means available, or inform any of the neighbors in their absence.
+- Upon noticing a fire, guards shall shout “Fire”, “Fire”, blow their whistle, activate the alarm panic button, and try by whatever means at their disposal to extinguish the fire.
+
+6.0. Always ensure there are no idlers or strangers by the main gate. If similar characters are noted or any suspicious activities, for that matter, the guard must take prompt action and contact relevant persons/agencies/offices for assistance.
+
+GENERAL INSTRUCTIONS
+- Do not, at any given time, tamper with clients' property or parked vehicles whatsoever. Never enter any parked vehicle for whatever reason.
+- Do not conspire/connive with any servants or anybody else for the purpose of defeating the cardinal reason for your deployment to the assignment by the company.
+- You should be extra alert at all times and keenly monitor all the high-risk areas within your immediate reach and observation for any real or potential security threats and take appropriate action immediately.
+- Activate the alarm in case of any serious problem.
+- Inform the client and/or the supervisor of any incident within the assignment.
+- Guards handing over and taking over should be properly done and MUST be recorded in the occurrence book.
+- Supervise the activities of meter readers, garbage collectors, delivery vans, and other service providers.
+- Keep accurate and timely entries in the relevant/respective occurrence books. All incidents materializing within the assignment must be included in the occurrence book immediately.
+- Keep under your safe and genuine custody any lost item picked/recovered anywhere within the compound until such time it is claimed by the owner. Keep a record of the same.
+- The guards MUST report any malfunction of any system within the premises, i.e., telephone, fence, electricity, alarm gate, door locks, etc., immediately.
+- The guards shall not at any time disclose any information concerning the premises or owner to any unauthorized person or any person not having a legitimate reason to receive such information.
+- Implement any emerging/circumstantial security instructions from the office or security officers on duty.
+- The guards should not at any time sleep while on duty.
+- Items leaving the facility should have a valid gate pass signed by the authorized personnel.
+- Ensure that the gates are locked at all times.
+- Stop any individuals who are not {ASSIGNMENT} employees and inquire what they have come to see.
+- Search all people going in and out of the premises.
+- Ensure all materials/Items left behind during handover are present; if not, report immediately.
+- Guards must not allow obstruction or idlers at the gate.
+- Where the guard is uncertain about a visitor's identity or authorization, the visitor should be temporarily withheld until confirmation is obtained.
+- Doubtful visitors should be respectfully asked to identify themselves and state the purpose of their visit.
+- All trucks coming in/out of the yard should be well recorded.
+
+1) MR/MS/MRS: Walter Otieno          Position: Operations Manager
+Signed: ____________________
+(For: {COMPANY})
+
+2) MR/MS/MRS: ____________________          Position: ____________________
+Signed: ____________________
+(For: {CLIENT}).`;
+const sopNew = () => feat('field-sop-doc');
+const sopText = () => ((db.sopDocs || []).find(x => x.id === 'sop-template') || {}).text || (sopNew() ? SOP_DOC_DEFAULT : SOP_DEFAULT);
 const sopNames = () => {
   const seen = {};
   (db.clients || []).map(c => c.assignment || c.name).concat((db.dutyRows || []).map(r => r.assignment)).forEach(a => {
@@ -3234,9 +3298,36 @@ function sopRows() {
   return list.map(n => `<tr><td>${esc(n)}</td><td class="acts"><button type="button" class="btn sm" data-sop="gen" data-name="${esc(n)}">GENERATE SOP'S</button></td></tr>`).join('') ||
     `<tr><td class="empty" colspan="2">${q ? 'No matches for your search.' : 'No assignments yet.'}</td></tr>`;
 }
-const sopDoc = n => `<h2>${esc((co().name || '').toUpperCase())}</h2><h3>STANDARD OPERATING PROCEDURES: ${esc(n)}</h3><div style="white-space:pre-wrap">${esc(sopText().split('{ASSIGNMENT}').join(n))}</div>`;
+const sopClient = n => (db.clients || []).find(c => String(c.assignment || c.name || '').trim().toUpperCase() === n) || {};
+const sopFill = (t, n, c) => String(t).split('{ASSIGNMENT}').join(n).split('{COMPANY}').join(co().name || '').split('{CLIENT}').join(String(c.name || n).toUpperCase());
+function sopBody(t) {
+  return t.split('\n').map(l => {
+    const x = l.trim(); if (!x) return '<div style="height:8px"></div>';
+    if (/^- /.test(x)) return `<div style="display:flex;gap:8px;margin:2px 0 2px 28px"><span>•</span><span>${esc(x.slice(2))}</span></div>`;
+    if (/^\d+\.\d+\./.test(x) && x.length < 70) return `<div style="margin-top:6px"><b>${esc(x)}</b></div>`;
+    if (/^[A-Z][A-Z \/']+:?$/.test(x)) return `<div style="margin-top:8px"><b><u>${esc(x)}</u></b></div>`;
+    if (/^(Emergency Contacts|Working Shifts):$/.test(x)) return `<div style="margin-top:6px"><b>${esc(x)}</b></div>`;
+    return `<div style="white-space:pre-wrap;margin:2px 0">${esc(l)}</div>`;
+  }).join('');
+}
+const sopDoc = n => {
+  if (!sopNew()) return `<h2>${esc((co().name || '').toUpperCase())}</h2><h3>STANDARD OPERATING PROCEDURES: ${esc(n)}</h3><div style="white-space:pre-wrap">${esc(sopText().split('{ASSIGNMENT}').join(n))}</div>`;
+  const c = sopClient(n), nd = (c.dayGuardIds || []).length, nn = (c.nightGuardIds || []).length, area = c.areaId ? areaName(c.areaId) : '', blank = '..............................',
+    row = (a, b) => `<tr><td style="width:150px;vertical-align:top;padding:3px 8px 3px 0">${a}</td><td style="padding:3px 0">${b}</td></tr>`,
+    cl = [String(c.name || n).toUpperCase(), c.address ? 'P.O. Box / ' + esc(c.address) : 'P.O. Box', 'Tel. ' + esc(c.phone || ''), 'Mobile: ' + esc(c.mobile || '')];
+  return `<img src="${CREST_LH.url}" alt="" style="width:100%;height:auto;display:block;margin:0 0 8px"><div>CRE/OPG/DOC/001</div>` +
+    `<h3 style="text-align:center;text-decoration:underline;margin:14px 0 10px">ASSIGNMENT INSTRUCTIONS</h3>` +
+    `<table style="border-collapse:collapse;width:100%">` +
+    row('Client:', '<b>' + esc(cl[0]) + '</b><br>' + cl.slice(1).map((x, i) => i ? esc(x) : x).join('<br>')) +
+    row('Assignment: ', '<b>' + esc(n) + '</b>') +
+    row('Assignment Type:', esc(c.assignType || '') || blank) +
+    row('Location:', esc(c.location || area || c.address || '') || blank) +
+    row('Service Provider:', esc(co().name || '') + '.') +
+    row('', '- ' + nd + ' Day Guard' + (nd === 1 ? '' : 's') + '<br>- ' + nn + ' Night Guard' + (nn === 1 ? '' : 's')) +
+    `</table>` + sopBody(sopFill(sopText(), n, c));
+};
 function sopPage() {
-  if (state.sopEdit) return head('asgSop') + `<div class="panel"><p class="muted">These SOP's apply to every assignment. {ASSIGNMENT} is replaced by the assignment's name.</p><textarea id="sopText" rows="18" style="width:100%" aria-label="SOP text">${esc(sopText())}</textarea><div class="toolbar"><button type="button" class="btn primary" data-sop="save">Save SOP'S</button><button type="button" class="btn" data-sop="close">Cancel</button></div></div>`;
+  if (state.sopEdit) return head('asgSop') + `<div class="panel"><p class="muted">These SOP's apply to every assignment. {ASSIGNMENT} is replaced by the assignment's name${sopNew() ? ", {CLIENT} by the client's name and {COMPANY} by your company name" : ''}.</p><textarea id="sopText" rows="${sopNew() ? 30 : 18}" style="width:100%" aria-label="SOP text">${esc(sopText())}</textarea><div class="toolbar"><button type="button" class="btn primary" data-sop="save">Save SOP'S</button><button type="button" class="btn" data-sop="close">Cancel</button></div></div>`;
   if (state.sopName) return `<div class="toolbar no-print"><button type="button" class="btn" data-sop="close">← Assignments</button><button type="button" class="btn primary" data-sop="print">Print</button><button type="button" class="btn" data-sop="download">Download</button></div><div class="panel">${sopDoc(state.sopName)}</div>`;
   return head('asgSop', can('edit') ? `<button type="button" class="btn primary" data-sop="edit">UPDATE SOP'S</button>` : '') +
     `<div class="panel"><div class="toolbar"><input class="search" id="sopQ" type="search" placeholder="Search assignment" aria-label="Search assignment" value="${esc(state.q.sop || '')}"></div><div class="table-wrap"><table><thead><tr><th>ASSIGNMENT</th><th></th></tr></thead><tbody id="sopRows">${sopRows()}</tbody></table></div></div>`;

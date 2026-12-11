@@ -362,5 +362,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "field-sop-doc",
+    "title": "Field Officer: ASSIGNMENTS SOP'S now generates the full Assignment Instructions document with each assignment's own name",
+    "notes": "Publish after the ASSIGNMENTS SOP'S update. GENERATE SOP'S now prints the full document: Crest letterhead, Client, Assignment, Location, number of Day and Night guards, Emergency Contacts, Working Shifts, General Instructions/Duties/Responsibilities and the signature block. The assignment's own name replaces CONTECH everywhere, the client name and company name are filled in, and UPDATE SOP'S edits the text for every assignment ({ASSIGNMENT}, {CLIENT} and {COMPANY} are filled automatically).",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
