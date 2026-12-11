@@ -477,5 +477,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-send",
+    "title": "Record Attendance: the Security Officer types his JOB/NO and presses SEND, the system records his name, time and Signed",
+    "notes": "Publish after the attendance format update. In RECORD ATTENDANCE the small down arrow on the JOB/NO box is removed. After choosing the assignment and the number of Security Officers, each Security Officer types his JOB/NO and presses SEND (or Enter). The system finds him by JOB/NO, records the time he sent as the SUPERVISOR FIRST VISIT and marks the FIRST SIGNATURE as Signed. The supervisor's REMARKS box then appears on that line for the supervisor to write his remark. The next SEND by the same officer on the same day is the SECOND VISIT and SECOND SIGNATURE. In every Attendance list the line shows NAME, JOB/NO, MOBILE, ID NO, ASSIGNMENT, the first and second visit times, Signed and the remarks.",
+    "depts": [
+      "all"
+    ]
   }
 ]
