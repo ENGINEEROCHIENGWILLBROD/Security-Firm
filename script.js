@@ -39,7 +39,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -191,6 +191,7 @@ Object.assign(M, {
     { k: 'status', l: 'Status', type: 'sel', opts: ['In training', 'Completed', 'Withdrawn'], pill: 1 }] }
 });
 const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a glance.', icon: '⌂' } }, M, {
+  asgSop: { title: "Assignments SOP's", sub: 'Standard operating procedures for each assignment.', icon: '☰' },
   dutyRoster: { title: 'Duty Roster', sub: 'Duty rosters by region.', icon: '▦' },
   management: { title: 'Management', sub: 'Department portal.', icon: '▦' },
   trReports: { title: 'Training Reports', sub: 'Training summary and results.', icon: '▥' },
@@ -217,11 +218,11 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
 STAFF_CATS.forEach(k => { P[k] = { get title() { return CAT_META[k].title; }, get sub() { return CAT_META[k].title + ' staff records.'; }, icon: CAT_META[k].icon }; });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'guardsPortal', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crews', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guards', 'guardsPortal', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crews', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -478,7 +479,7 @@ function dash(extra) {
   if (isTM()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (TRANSPORT MANAGER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${(tmMods() ? TM_MODS : tmMenu()).map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
+    + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
@@ -3205,6 +3206,56 @@ document.addEventListener('change', async e => {
   db.dutyRows = (db.dutyRows || []).filter(r => !String(r.id).startsWith(pre)).concat(rows.map((r, i) => Object.assign(r, { id: pre + (i + 1), n: i + 1, area })));
   save(); render(); toast(rows.length + ' entries loaded');
 });
+/* Update 'field-sop': one set of SOPs, generated for any assignment. UPDATE SOP'S changes it for every assignment. */
+const SOP_DEFAULT = `1. REPORTING FOR DUTY
+Report to {ASSIGNMENT} on time, in full uniform. Sign the Occurrence Book and receive the handover.
+
+2. ACCESS CONTROL
+Check and record all visitors and vehicles. Allow entry only with authority.
+
+3. PATROLS
+Patrol the premises at the set times and record each patrol.
+
+4. INCIDENTS
+Report any incident to the supervisor and control room at once, and record it.
+
+5. HANDOVER
+Do not leave the post until relieved. Hand over keys, equipment and open matters.`;
+const sopText = () => ((db.sopDocs || []).find(x => x.id === 'sop-template') || {}).text || SOP_DEFAULT;
+const sopNames = () => {
+  const seen = {};
+  (db.clients || []).map(c => c.assignment || c.name).concat((db.dutyRows || []).map(r => r.assignment)).forEach(a => {
+    const n = String(a || '').trim(); if (n && !/stand\s*by/i.test(n)) seen[n.toUpperCase()] = n.toUpperCase();
+  });
+  return Object.keys(seen).sort();
+};
+function sopRows() {
+  const q = (state.q.sop || '').toLowerCase(), list = sopNames().filter(n => n.toLowerCase().includes(q));
+  return list.map(n => `<tr><td>${esc(n)}</td><td class="acts"><button type="button" class="btn sm" data-sop="gen" data-name="${esc(n)}">GENERATE SOP'S</button></td></tr>`).join('') ||
+    `<tr><td class="empty" colspan="2">${q ? 'No matches for your search.' : 'No assignments yet.'}</td></tr>`;
+}
+const sopDoc = n => `<h2>${esc((co().name || '').toUpperCase())}</h2><h3>STANDARD OPERATING PROCEDURES: ${esc(n)}</h3><div style="white-space:pre-wrap">${esc(sopText().split('{ASSIGNMENT}').join(n))}</div>`;
+function sopPage() {
+  if (state.sopEdit) return head('asgSop') + `<div class="panel"><p class="muted">These SOP's apply to every assignment. {ASSIGNMENT} is replaced by the assignment's name.</p><textarea id="sopText" rows="18" style="width:100%" aria-label="SOP text">${esc(sopText())}</textarea><div class="toolbar"><button type="button" class="btn primary" data-sop="save">Save SOP'S</button><button type="button" class="btn" data-sop="close">Cancel</button></div></div>`;
+  if (state.sopName) return `<div class="toolbar no-print"><button type="button" class="btn" data-sop="close">← Assignments</button><button type="button" class="btn primary" data-sop="print">Print</button><button type="button" class="btn" data-sop="download">Download</button></div><div class="panel">${sopDoc(state.sopName)}</div>`;
+  return head('asgSop', can('edit') ? `<button type="button" class="btn primary" data-sop="edit">UPDATE SOP'S</button>` : '') +
+    `<div class="panel"><div class="toolbar"><input class="search" id="sopQ" type="search" placeholder="Search assignment" aria-label="Search assignment" value="${esc(state.q.sop || '')}"></div><div class="table-wrap"><table><thead><tr><th>ASSIGNMENT</th><th></th></tr></thead><tbody id="sopRows">${sopRows()}</tbody></table></div></div>`;
+}
+document.addEventListener('input', e => { if (e.target.id === 'sopQ') { state.q.sop = e.target.value; $('#sopRows').innerHTML = sopRows(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sop]'); if (!b || !user || !allowed('asgSop')) return;
+  const a = b.dataset.sop;
+  if (a === 'print') return window.print();
+  if (a === 'download') return download('SOP-' + state.sopName.replace(/[^A-Z0-9]+/g, '-') + '.html', '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Arial;padding:20px">' + sopDoc(state.sopName), 'text/html');
+  if (a === 'gen') state.sopName = b.dataset.name;
+  else if (a === 'edit') { if (!can('edit')) return; state.sopEdit = true; }
+  else if (a === 'save') {
+    const text = $('#sopText').value.trim(); if (!can('edit')) return; if (!text) return toast('Enter the SOP text');
+    db.sopDocs = [{ id: 'sop-template', text, by: user.name, created: new Date().toISOString() }];
+    state.sopEdit = false; save(); toast("SOP'S updated for all assignments");
+  } else { state.sopEdit = false; state.sopName = ''; }
+  render(); window.scrollTo(0, 0);
+});
 function rosterPage() {
   const a = state.rosterArea;
   return head('dutyRoster') + `<div class="panel"><div class="toolbar">${ROSTER_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-roster="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>` +
@@ -3223,7 +3274,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());

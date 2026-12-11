@@ -354,5 +354,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "field-sop",
+    "title": "Field Officer: ASSIGNMENTS SOP'S with search, Generate and Update",
+    "notes": "Adds ASSIGNMENTS SOP'S to the Field Officer menu and dashboard. Lists assignments, generates each one's SOP's, and UPDATE SOP'S changes them all.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
