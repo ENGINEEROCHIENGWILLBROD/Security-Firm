@@ -46,6 +46,8 @@ const M = {
   guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
     { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1, jobCol: 1 }, { k: '_idnum', l: 'ID Number', nf: 1, get nl() { return !feat('admin-idno-parents'); }, get: r => natId(r) || '—' }, { k: 'jobNo', get l() { return feat('admin-job-no') ? 'JOB/NO' : 'Job no'; }, nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
+    { k: '_desig', l: 'Designation', tl: 'DESIGNATION', nf: 1, get nl() { return !adOn(); }, get: r => adInfo(r.id).des },
+    { k: '_atype', l: 'Assignment type', tl: 'ASSIGNMENT TYPE', nf: 1, get nl() { return !adOn(); }, get: r => adInfo(r.id).typ },
     { k: '_area', l: 'Area', nf: 1, get nl() { return !(feat('admin-update-shift') || feat('roster-sync')); }, get: r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; } },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
@@ -368,7 +370,7 @@ const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
 function cell(f, v, plain, r) {
   if (f.jobCol && r && !plain && feat('admin-job-no')) return esc(r.jobNo || r.idno || '—'); /* All Security Officers: the first number column shows the JOB/NO from the profile */
   if (f.get && r) { const t = f.get(r); return plain ? t : esc(t); }
-  if (f.cur && r) { const t = rsAsg(r.id, curText(r.id) || (v ? nameOf('sites', v) : '—')); return plain ? t : esc(t); }
+  if (f.cur && r) { const t = rsAsg(r.id, curText(r.id) || (v ? nameOf('sites', v) : '—')) || (adOn() ? '—' : ''); return plain ? t : esc(t); }
   if (f.type === 'session' && r) { const ss = db.trSchedule.find(x => x.id === v), t = ss ? nameOf('trProgrammes', ss.programmeId) : (r.programmeId ? nameOf('trProgrammes', r.programmeId) : '—'); return plain ? t : esc(t); }
   if (f.eff && r) { const t = trDates(r)[f.k] || ''; return plain ? t : esc(t || '—'); }
   if (f.type === 'ref') return plain ? nameOf(f.ref, v) : esc(nameOf(f.ref, v));
@@ -410,7 +412,7 @@ const depG = r => db.guards.find(x => x.id === r.guardId) || {};
 const depArea = r => { const og = db.guards.find(x => x.id === r.guardId); if (og && og.areaId && db.areas.some(a => a.id === og.areaId)) return og.areaId; const c = curRec(r.guardId), cl = c ? db.clients.find(x => x.id === c.clientId) : (() => { const st = db.sites.find(x => x.id === r.siteId); return st ? db.clients.find(x => x.id === st.clientId) : null; })(); return cl && cl.areaId ? cl.areaId : ''; };
 const ADM_DEP_COLS = [
   { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_idno', l: 'ID NO', get: r => natId(depG(r)) || depG(r).idno || '—' },
-  { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Regular' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
+  { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_desig', l: 'DESIGNATION', feat: 'assignment-detect', get: r => adInfo(r.guardId).des }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => adOn() && adInfo(r.guardId).typ === 'Reliever' ? 'Reliever' : (r.assignType || 'Regular') }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
   { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_area', l: 'AREA', get: r => { const o = rosterOf(r.guardId); if (o) return o.area; const a = depArea(r); return a ? areaName(a) : '—'; } },
@@ -679,7 +681,40 @@ function rosterOf(id) {
   const out = hit && ar ? { area: ar, assignment: hit.r.assignment || '', rel } : null;
   rsC.res.set(ck, out); return out;
 }
-const rsAsg = (id, old) => { const o = rosterOf(id); return o && o.assignment ? o.assignment + (o.rel ? ' (reliever)' : '') : old; };
+/* Update 'assignment-detect': an assignment shows only the real assignment. Driver / Reliever move to DESIGNATION and ASSIGNMENT TYPE, and assignments fed in the Leave sheet are picked up */
+const adOn = () => feat('assignment-detect');
+function adSplit(t) {
+  t = String(t == null ? '' : t).trim(); let des = '', typ = '';
+  if (/\breliev(?:er|ers)\b/i.test(t)) { typ = 'Reliever'; t = t.replace(/\(?\s*\breliev(?:er|ers)\b\s*\)?/ig, ' '); }
+  if (/\bdrivers?\b/i.test(t)) { des = 'Driver'; t = t.replace(/\(?\s*\bdrivers?\b\s*\)?/ig, ' '); }
+  t = t.replace(/\s{2,}/g, ' ').replace(/^[\s\/,;&-]+|[\s\/,;&-]+$/g, '').trim();
+  return { asg: t, des, typ };
+}
+function adLp(g) {
+  if (!g || !adOn() || !(db.leavePay || []).length) return null;
+  const ids = [g.idno, natId(g), g.jobNo].map(x => impLow(x)).filter(x => x && x !== '-'), nm = impNorm(g.name);
+  return db.leavePay.find(r => { const a = impLow(r.idno), j = impLow(r.job); return (a && a !== '-' && ids.includes(a)) || (j && j !== '-' && ids.includes(j)) || (nm && impNorm(r.name) === nm); }) || null;
+}
+const adAsg = id => { const g = id && (db.guards || []).find(x => x.id === id), r = adLp(g); return r ? adSplit(r.ass).asg : ''; };
+function adInfo(id, hint) {
+  const h = adSplit(hint), g = id && (db.guards || []).find(x => x.id === id);
+  if (g) {
+    const o = rosterOf(id), lp = adLp(g), a = o ? adSplit(o.assignment) : {}, b = lp ? adSplit(lp.ass) : {};
+    const des = a.des || b.des || h.des || (g.designation && g.designation !== '-' ? g.designation : '') || 'Security Officer';
+    const rel = (o && o.rel) || a.typ || b.typ || h.typ || (typeof guardKind === 'function' && guardKind(g) === 'Reliever');
+    return { des, typ: rel ? 'Reliever' : 'Regular' };
+  }
+  const st = id && (db.staff || []).find(x => x.id === id);
+  if (st) return { des: h.des || st.designation || '—', typ: h.typ || 'Regular' };
+  return { des: h.des || '—', typ: h.typ || 'Regular' };
+}
+const adHeads = () => adOn() ? ['DESIGNATION', 'ASSIGNMENT TYPE'] : [];
+const adTds = (id, hint) => { if (!adOn()) return ''; const i = adInfo(id, hint); return `<td>${esc(i.des)}</td><td>${esc(i.typ)}</td>`; };
+const rsAsg = (id, old) => {
+  const o = rosterOf(id);
+  if (!adOn()) return o && o.assignment ? o.assignment + (o.rel ? ' (reliever)' : '') : old;
+  return (o && adSplit(o.assignment).asg) || adAsg(id) || adSplit(old).asg || '';
+};
 function divOf(id) {
   if (!id) return '';
   { const o = rosterOf(id); if (o) return o.area; }
@@ -687,7 +722,7 @@ function divOf(id) {
   const c = (db.clients || []).find(x => ['guardIds', 'dayGuardIds', 'nightGuardIds'].some(k => (x[k] || []).includes(id)));
   return c && c.areaId ? areaName(c.areaId) : '';
 }
-const divCells = (assign, id) => { assign = rsAsg(id, assign); if (!divOn()) return `<td>${esc(assign || '—')}</td>`; const dv = divOf(id); return `<td>${esc(assign && assign !== dv ? assign : '—')}</td><td>${esc(dv || '—')}</td>`; };
+const divCells = (assign, id) => { const raw = assign; assign = rsAsg(id, assign); if (!divOn()) return `<td>${esc(assign || '—')}</td>` + adTds(id, raw); const dv = divOf(id); return `<td>${esc(assign && assign !== dv ? assign : '—')}</td><td>${esc(dv || '—')}</td>` + adTds(id, raw); };
 const SHIFTS = ['Day', 'Night'];
 const SUP_COLS = [
   { l: 'NAME', get: s => fullName(s) }, { l: 'ID NO', get: s => s.idno || '—' }, { l: 'JOB NO', get: s => s.jobNo || s.mno || '—' },
@@ -1048,7 +1083,7 @@ function clearancePage() {
     `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER / SUPERVISOR NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
     `<label class="clr-box" for="clType">CLEARANCE TYPE <select id="clType"></select></label></div>` +
     `<div id="clInfo"></div>` + clrForm() + `<div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
-    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}<th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
+    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}${adHeads().map(h => `<th>${h}</th>`).join('')}<th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
 }
 function drawClearance() {
   const body = $('#clBody'); if (!body) return;
@@ -1069,7 +1104,7 @@ function drawClearance() {
     }
   }
   body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td>${divCells(r.site, r.gid)}<td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
-    : `<tr><td colspan="${divOn() ? 10 : 9}" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
+    : `<tr><td colspan="${(divOn() ? 10 : 9) + adHeads().length}" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
 }
 function clrOpenFile(id, dl) {
   const r = (db.clrRecs || []).find(x => x.id === id); if (!r || !r.file) return toast('No notice file uploaded for this record');
@@ -1178,7 +1213,7 @@ const lvExtended = () => db.leaves.filter(l => l.extDays || l.extFlag).sort((a, 
 function lvCols(v) {
   const t = today(), c = [
     { h: 'NAME', g: l => l.name }, { h: 'JOB NO', g: lvJob }, { h: 'ID NO', g: l => liveId(l.refId, l.idno) }, { h: 'PHONE', g: l => l.phone },
-    { h: 'CATEGORY', g: l => kindLbl(l.kind) }, { h: 'SITE / DESIGNATION', g: l => l.site || l.designation }, { h: 'TYPE', g: l => l.type },
+    { h: 'CATEGORY', g: l => kindLbl(l.kind) }, ...(adOn() ? [{ h: 'ASSIGNMENT', g: l => adSplit(l.kind === 'Guard' ? rsAsg(l.refId, l.site || '') : (l.site || '')).asg }, { h: 'DESIGNATION', g: l => adInfo(l.refId, l.site || l.designation).des }, { h: 'ASSIGNMENT TYPE', g: l => adInfo(l.refId, l.site || l.designation).typ }] : [{ h: 'SITE / DESIGNATION', g: l => l.site || l.designation }]), { h: 'TYPE', g: l => l.type },
     { h: 'START', g: l => fmtD(l.start) }, { h: 'END', g: l => fmtD(l.end) }, { h: 'DAYS', g: l => l.end ? leaveDays(l) : '' }, { h: 'EXTENDED (DAYS)', g: l => l.extDays || (l.extFlag ? '' : 0) }];
   if (v === 'on') c.push({ h: 'DAYS LEFT', g: l => dayDiff(t, l.end) + 1 }, { h: 'BACK ON', g: l => fmtD(lvIso(l.end, 1)) });
   else if (v === 'up') { c.unshift({ h: 'STARTS IN (DAYS)', g: l => { const d = dayDiff(t, l.start); return l.computed && d < 0 ? 'Due now' : d; }, red: l => dayDiff(t, l.start) <= LV_SOON }); if (feat('leave-working')) c.push({ h: 'BASIS', g: l => l.computed ? 'Due after 1 year of service' : 'Scheduled' }, { h: 'YEARS OF SERVICE', g: l => l.computed ? l.yrs : '' }, { h: 'CONTRACT END', g: l => l.cEnd && l.cEnd !== '-' ? fmtD(l.cEnd) : '' }); }
@@ -1204,14 +1239,14 @@ function lvExtForm() {
     `<div class="sacts"><button class="btn primary" type="submit">Save extension</button></div></div><small class="muted" id="lvExtInfo">${lvOn().length ? 'Pick the person, then pick the new end date on the calendar (or type the days extended).' : 'Nobody is on leave right now, so there is nothing to extend.'}</small></form></div>`;
 }
 function leavePage() {
-  const v = state.lv === 'pay' && !feat('leave-pay') ? 'home' : (state.lv || 'home'), t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
+  const v = state.lv === 'pay' && !feat('leave-pay') ? 'home' : (state.lv === 'pay' && adOn() ? 'on' : (state.lv || 'home')), t = today(), up = lvUpSoon(), on = lvOn(), bk = lvBack(), soon = up.filter(l => dayDiff(t, l.start) <= LV_SOON).length;
   const sec = x => `<div class="dsh-sec">${x}</div>`;
   const head = `<div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${{ on: 'ON LEAVE', up: 'UPCOMING LEAVE', ext: 'EXTEND LEAVE', back: 'BACK FROM LEAVE', form: 'LEAVE FORM', pay: 'LEAVE PAY' }[v] || 'LEAVE'} DASHBOARD</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`;
   if (v === 'home' || !['on', 'up', 'ext', 'back', 'form', 'pay'].includes(v)) {
     const card = (l, n, extra) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}</div>`;
     const btn = (k, l) => `<button type="button" class="dsh-btn" data-lv="${k}">${l}</button>`;
     return `<div class="dsh">${head}<div class="dsh-cards lv4">${card('ON LEAVE', on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>` +
-      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('form', 'LEAVE FORM')}${feat('leave-pay') ? btn('pay', 'LEAVE PAY') : ''}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
+      `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('form', 'LEAVE FORM')}${feat('leave-pay') && !adOn() ? btn('pay', 'LEAVE PAY') : ''}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
   }
   const back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
   let body;
@@ -1222,7 +1257,8 @@ function leavePage() {
     const alert = v === 'up' && up.length ? `<p class="lv-alert">${up.length} leave${up.length === 1 ? '' : 's'} starting within the next month${soon ? ', ' + soon + ' within ' + LV_SOON + ' days' : ''}. Plan cover for these Security Officers.</p>` : '';
     body = sec(title) + alert + (v === 'ext' ? lvExtForm() + sec('EXTENDED LEAVE RECORDS') : '') +
       `<div class="panel"><div class="toolbar"><input class="search" id="lvq" type="search" placeholder="Search by name, number, phone, type, site, date…" aria-label="Search" value="${esc(state.q.lvp || '')}"><span class="muted" id="lvCount"></span></div>` +
-      `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lvCols(v).map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody id="lvBody"></tbody></table></div></div>`;
+      `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lvCols(v).map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody id="lvBody"></tbody></table></div></div>` +
+      (v === 'on' && adOn() && feat('leave-pay') ? sec('ON LEAVE LIST (FILLED FROM EXCEL)') + lpPanel() : '');
   }
   return `<div class="dsh">${head}${back}${body}</div>`;
 }
@@ -1260,14 +1296,22 @@ function lpRow(r) {
   if (!sd && !ed && p.kind) { const lv = db.leaves.filter(l => l.kind === p.kind && l.refId === p.id && l.end).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0]; if (lv) { sd = lv.start; ed = lv.end; } }
   let days = lpV(r.ldays); if (!days && lvIsoD(sd) && lvIsoD(ed) && ed >= sd) days = String(dayDiff(sd, ed) + 1);
   const d = v => v ? (lvIsoD(v) ? fmtD(v) : v) : '-', pay = lpV(r.lpay).replace(/,/g, '');
-  return [lpShow(r.name, p.name), lpShow(r.idno, p.idno), lpShow(r.job, p.job), lpShow(r.mobile, p.phone), lpShow(r.ass, p.ass), d(sd), d(ed), days || '-', lpShow(r.shift, p.shift), pay ? (pay !== '' && !isNaN(+pay) ? Number(pay).toLocaleString('en-US') : pay) : '-'];
+  const out = [lpShow(r.name, p.name), lpShow(r.idno, p.idno), lpShow(r.job, p.job), lpShow(r.mobile, p.phone), lpShow(r.ass, p.ass), d(sd), d(ed), days || '-', lpShow(r.shift, p.shift), pay ? (pay !== '' && !isNaN(+pay) ? Number(pay).toLocaleString('en-US') : pay) : '-'];
+  if (!adOn()) return out;
+  /* Update 'assignment-detect': the sheet's ASS column is the assignment; Driver and Reliever go to DESIGNATION and ASSIGNMENT TYPE */
+  const sp = adSplit(lpV(r.ass)); let asg = sp.asg, des = sp.des, typ = sp.typ;
+  if (p.kind === 'Guard') { if (!asg) asg = adSplit(rsAsg(p.id, '') || p.ass || '').asg; const i = adInfo(p.id, lpV(r.ass)); des = des || i.des; typ = typ || i.typ; }
+  else if (p.kind === 'Management') { des = des || p.ass || ''; }
+  out.splice(4, 1, asg || '-', des || '-', typ || 'Regular');
+  return out;
 }
 const lpCan = () => isAdm() || isHR();
+const lpHeads = () => adOn() ? LP_HEADS.slice(0, 5).concat(['DESIGNATION', 'ASSIGNMENT TYPE'], LP_HEADS.slice(5)) : LP_HEADS;
 function lpPanel() {
-  return `<p class="muted">Import the Excel sheet to fill this list. Columns used: ${LP_XL.map(esc).join(', ')}. Anything the sheet does not have shows a dash and is filled from the person's profile once it is updated.</p>` +
+  return `<p class="muted">${adOn() ? 'Guards and staff on leave. ' : ''}Import the Excel sheet to fill this list. Columns used: ${LP_XL.map(esc).join(', ')}. Anything the sheet does not have shows a dash and is filled from the person's profile once it is updated.</p>` +
     `<div class="panel"><div class="toolbar"><input class="search" id="lpq" type="search" placeholder="Search name, ID no, job no, mobile, assignment, shift, dates…" aria-label="Search" value="${esc(state.q.lpp || '')}"><span class="muted" id="lpCount"></span>` +
     (lpCan() ? `<button type="button" class="btn primary" data-lpact="pick">⇪ Import from Excel</button><button type="button" class="btn" data-lpact="template">Download template</button><input type="file" id="lpFile" accept=".xlsx,.csv,.txt" hidden>` : '') + `</div>` +
-    `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${LP_HEADS.map(h => `<th>${h}</th>`).join('')}${lpCan() ? '<th></th>' : ''}</tr></thead><tbody id="lpBody"></tbody></table></div></div>`;
+    `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lpHeads().map(h => `<th>${h}</th>`).join('')}${lpCan() ? '<th></th>' : ''}</tr></thead><tbody id="lpBody"></tbody></table></div></div>`;
 }
 function drawLeavePay() {
   const body = $('#lpBody'); if (!body) return;
@@ -1275,7 +1319,7 @@ function drawLeavePay() {
   const rows = all.map(r => ({ r, c: lpRow(r) })).filter(x => !q || x.c.some(v => String(v).toLowerCase().includes(q)) || [x.r.sdate, x.r.edate].some(d => String(d || '').includes(q)));
   const cnt = $('#lpCount'); if (cnt) cnt.textContent = rows.length + ' of ' + all.length;
   body.innerHTML = rows.length ? rows.map(x => `<tr>${x.c.map(v => `<td>${esc(v)}</td>`).join('')}${can ? `<td><button type="button" class="btn sm danger" data-lpdel="${esc(x.r.id)}">Delete</button></td>` : ''}</tr>`).join('')
-    : `<tr><td class="empty" colspan="${LP_HEADS.length + (can ? 1 : 0)}">${all.length ? 'No matches for your search.' : 'No leave pay imported yet. Use Import from Excel.'}</td></tr>`;
+    : `<tr><td class="empty" colspan="${lpHeads().length + (can ? 1 : 0)}">${all.length ? 'No matches for your search.' : adOn() ? 'Nobody on the leave list yet. Use Import from Excel.' : 'No leave pay imported yet. Use Import from Excel.'}</td></tr>`;
 }
 document.addEventListener('input', e => { if (e.target.id === 'lpq') { state.q.lpp = e.target.value; drawLeavePay(); } });
 document.addEventListener('click', e => {
@@ -2087,7 +2131,7 @@ const shiftGuards = () => db.guards.filter(g => !['Terminated', 'Resigned'].incl
 const gMatch = (g, q) => !q || [g.name, g.idno, g.jobNo, g.phone, curText(g.id)].join(' ').toLowerCase().includes(q);
 function shiftBand(s) {
   return `<section class="panel sh-band ${s.toLowerCase()}" style="margin-bottom:14px"><div class="panel-head"><h2>${s.toUpperCase()} SHIFT</h2><span class="pill ${s === 'Day' ? 'warning' : 'info'}" id="shn${s}"></span></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>Security Officer</th><th>${noL('Security Officer no')}</th><th>Current assignment</th><th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
+    `<div class="table-wrap"><table><thead><tr><th>Security Officer</th><th>${noL('Security Officer no')}</th><th>Current assignment</th>${adHeads().map(h => `<th>${h}</th>`).join('')}<th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
 }
 function shiftPage() { return shiftDash(); }
 function shiftLayer() {
@@ -3118,7 +3162,7 @@ function gpPage() {
     return `<div class="dsh">${top('GUARDS')}<div class="dsh-btns"><button type="button" class="dsh-btn" data-gpact="open" data-kind="med">GUARDS ON MEDICATION (${nm})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="det">GUARDS ON DETENTION (${db.gpDetention.length})</button><button type="button" class="dsh-btn" data-gpact="open" data-kind="jail">GUARDS ON JAIL (${db.gpJail.length})</button></div>` +
       `${file}</div>`;
   }
-  if (v === 'med') return `<div class="dsh">${top('GUARDS ON MEDICATION')}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button><button type="button" class="dsh-btn" data-gpact="clr">OPEN CLEARANCE</button></div><p class="muted" style="margin-top:12px">Every guard recorded under Clearance &gt; Medications. The list is filled by the Excel import in Settings; details the Excel did not have show a dash.</p><div class="dsh-sec">GUARDS ON MEDICATION <span class="muted" id="gpCount"></span></div><div class="dsh-search"><label for="gpq">NAME / ID NO / JOB NO / PHONE:</label><input id="gpq" type="search" autocomplete="off" value="${esc(state.q.gp || '')}"></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>GUARD NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}<th>DATE</th><th>DETAILS</th></tr></thead><tbody id="gpBody"></tbody></table></div></div></div>`;
+  if (v === 'med') return `<div class="dsh">${top('GUARDS ON MEDICATION')}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button><button type="button" class="dsh-btn" data-gpact="clr">OPEN CLEARANCE</button></div><p class="muted" style="margin-top:12px">Every guard recorded under Clearance &gt; Medications. The list is filled by the Excel import in Settings; details the Excel did not have show a dash.</p><div class="dsh-sec">GUARDS ON MEDICATION <span class="muted" id="gpCount"></span></div><div class="dsh-search"><label for="gpq">NAME / ID NO / JOB NO / PHONE:</label><input id="gpq" type="search" autocomplete="off" value="${esc(state.q.gp || '')}"></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>GUARD NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}${adHeads().map(h => `<th>${h}</th>`).join('')}<th>DATE</th><th>DETAILS</th></tr></thead><tbody id="gpBody"></tbody></table></div></div></div>`;
   const nmL = GP_LISTS[v][1];
   return `<div class="dsh">${top(nmL)}<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-gpact="home">‹ BACK TO GUARDS</button></div>` +
     `<div class="dsh-sec">IMPORT FROM EXCEL</div><div class="panel"><p class="muted">Import the Excel list. Columns: Guard name, ID no, Job no, and optionally Date, Place and Remarks. A guard already on this list is not added again.</p><div class="head-actions" style="margin-top:12px"><button type="button" class="btn primary" data-gpact="import" data-kind="${v}">⇪ Import from Excel</button><button type="button" class="btn" data-gpact="template" data-kind="${v}">Download template</button></div></div>` +
@@ -3132,7 +3176,7 @@ function drawGp() {
     const all = clrShown().filter(r => r.type === GP_MED), q = String(state.q.gp || '').trim().toLowerCase(), d = x => String(x || '').trim() || '-';
     const rows = all.filter(r => !q || [r.name, r.idno, r.job, r.phone, r.cat, r.site, r.detail].some(x => String(x || '').toLowerCase().includes(q)));
     $('#gpCount').textContent = '(' + rows.length + (q ? ' of ' + all.length : '') + ')';
-    body.innerHTML = rows.map(r => `<tr><td>${esc(d(r.name))}</td><td>${esc(d(r.idno))}</td><td>${esc(d(r.job))}</td><td>${esc(d(r.phone))}</td><td>${esc(d(r.cat))}</td>${divOn() ? `<td>${esc(d(r.site && r.site !== divOf(r.gid) ? r.site : ''))}</td><td>${esc(d(divOf(r.gid)))}</td>` : `<td>${esc(d(r.site))}</td>`}<td>${r.date ? fmtD(r.date) : '-'}</td><td>${esc(d(r.detail))}</td></tr>`).join('') || `<tr><td colspan="${divOn() ? 9 : 8}" class="empty">${all.length ? 'No matches.' : 'No guards on medication yet. Import the Excel list from Settings.'}</td></tr>`;
+    body.innerHTML = rows.map(r => `<tr><td>${esc(d(r.name))}</td><td>${esc(d(r.idno))}</td><td>${esc(d(r.job))}</td><td>${esc(d(r.phone))}</td><td>${esc(d(r.cat))}</td>${divOn() ? `<td>${esc(d(adOn() ? rsAsg(r.gid, r.site) : (r.site && r.site !== divOf(r.gid) ? r.site : '')))}</td><td>${esc(d(divOf(r.gid)))}</td>` : `<td>${esc(d(adOn() ? rsAsg(r.gid, r.site) : r.site))}</td>`}${adTds(r.gid, r.site)}<td>${r.date ? fmtD(r.date) : '-'}</td><td>${esc(d(r.detail))}</td></tr>`).join('') || `<tr><td colspan="${(divOn() ? 9 : 8) + adHeads().length}" class="empty">${all.length ? 'No matches.' : 'No guards on medication yet. Import the Excel list from Settings.'}</td></tr>`;
     return;
   }
   if (!body || !GP_LISTS[v]) return;
@@ -3520,7 +3564,7 @@ function render() {
   if (k === 'leave' && state.lv === 'setup') { drawLeaves(); drawLvForms(); }
   if (k === 'leave' && state.lv === 'form') drawLvForms();
   if (k === 'leave' && $('#lvBody')) drawLvPanel();
-  if (k === 'leave' && state.lv === 'pay') drawLeavePay();
+  if (k === 'leave' && (state.lv === 'pay' || $('#lpBody'))) drawLeavePay();
   if (k === 'ops') drawOps();
   if (k === 'cof') drawCof();
   if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); }
@@ -3899,13 +3943,13 @@ function hrcOut() {
   } else if (v === 'nrn') {
     const list = db.nrNotices || [], ex = list.filter(r => !q || [r.name, r.idno, r.job, r.phone, r.site, r.remarks].some(x => String(x || '').toLowerCase().includes(q))).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     n = ex.length; tot = list.length;
-    html = hrTbl('tall wide', ['NO.', 'NAME', 'ID NO', 'JOB NO', 'PHONE', ...(divOn() ? ['ASSIGNMENT', 'DIVISION'] : ['SITE / AREA']), 'DATE OF NOTICE', 'CONTRACT END', 'REMARKS', ''], ex.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${esc(r.name)}</td><td>${hv(r.idno)}</td><td>${hv(r.job)}</td><td>${hv(r.phone)}</td>${divOn() ? `<td>${hv(r.site)}</td><td>${hv(divOf(r.pid))}</td>` : `<td>${hv(r.site)}</td>`}<td>${r.noticeDate ? fmtD(r.noticeDate) : '—'}</td><td>${r.contractEnd ? fmtD(r.contractEnd) : '—'}</td><td>${hv(r.remarks)}</td><td class="acts"><button type="button" class="btn sm danger" data-nrn="del" data-id="${r.id}">Remove</button></td></tr>`).join(''))
+    html = hrTbl('tall wide', ['NO.', 'NAME', 'ID NO', 'JOB NO', 'PHONE', ...(divOn() ? ['ASSIGNMENT', 'DIVISION'] : ['SITE / AREA']), ...adHeads(), 'DATE OF NOTICE', 'CONTRACT END', 'REMARKS', ''], ex.map((r, i) => `<tr><td>${i + 1}</td><td class="l">${esc(r.name)}</td><td>${hv(r.idno)}</td><td>${hv(r.job)}</td><td>${hv(r.phone)}</td>${divOn() ? `<td>${hv(adOn() ? rsAsg(r.pid, r.site) : r.site)}</td><td>${hv(divOf(r.pid))}</td>` : `<td>${hv(adOn() ? rsAsg(r.pid, r.site) : r.site)}</td>`}${adTds(r.pid, r.site)}<td>${r.noticeDate ? fmtD(r.noticeDate) : '—'}</td><td>${r.contractEnd ? fmtD(r.contractEnd) : '—'}</td><td>${hv(r.remarks)}</td><td class="acts"><button type="button" class="btn sm danger" data-nrn="del" data-id="${r.id}">Remove</button></td></tr>`).join(''))
       + (list.length ? '' : '<p class="dsh-note">No notices yet. The list fills itself when the Excel is imported (Settings > Import from Excel, with a tab or heading called NON RENEWABLE NOTICE OF EMPLOYMENT CONTRACT), or use ADD.</p>');
   } else if (v === 'end') {
     const ended = clrRows().filter(r => r.type === 'Contract ended'), no = r => (db.guards.find(g => g.id === r.gid) || {}).idno || '';
     const ex = ended.filter(r => !q || [r.name, r.idno, no(r), r.job, r.phone, r.site].some(x => String(x || '').toLowerCase().includes(q)));
     n = ex.length; tot = ended.length;
-    html = hrTbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'ID NO', ...(jobRef() ? [] : ['JOB NO']), 'PHONE', ...(divOn() ? ['ASSIGNMENT', 'DIVISION'] : ['SITE / AREA']), 'CONTRACT END', 'DETAILS'], ex.map(r => `<tr><td>${hv(jobRef() ? r.job || no(r) : no(r))}</td><td class="l">${esc(r.name)}</td><td>${esc(r.idno || '—')}</td>${jobRef() ? '' : `<td>${esc(r.job || '—')}</td>`}<td>${esc(r.phone || '—')}</td>${divCells(r.site, r.gid)}<td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join(''));
+    html = hrTbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'ID NO', ...(jobRef() ? [] : ['JOB NO']), 'PHONE', ...(divOn() ? ['ASSIGNMENT', 'DIVISION'] : ['SITE / AREA']), ...adHeads(), 'CONTRACT END', 'DETAILS'], ex.map(r => `<tr><td>${hv(jobRef() ? r.job || no(r) : no(r))}</td><td class="l">${esc(r.name)}</td><td>${esc(r.idno || '—')}</td>${jobRef() ? '' : `<td>${esc(r.job || '—')}</td>`}<td>${esc(r.phone || '—')}</td>${divCells(r.site, r.gid)}<td>${fmtD(r.date)}</td><td>${esc(r.detail)}</td></tr>`).join(''));
   } else {
     const ex = emps.filter(g => gPeriods(g).some(x => x.ext)); n = ex.length; tot = all.filter(g => gPeriods(g).some(x => x.ext)).length;
     html = hrTbl('tall wide', ['NAME', noL('SECURITY OFFICER NO'), 'CURRENT CONTRACT', 'END OF CONTRACT', 'PERIOD OF CONTRACT'], ex.map(g => { const c = effContract(g); return `<tr><td class="l">${esc(g.name)}</td><td>${hv(noV(g))}</td><td>${c.start ? fmtD(c.start) : '—'}</td><td>${c.end ? fmtD(c.end) : '—'}</td><td>${periodText(c.start, c.end)}</td></tr>`; }).join('')) +
@@ -4489,7 +4533,7 @@ function shiftDash() {
       const t = shTypes().find(x => x.name === s), list = gs.filter(g => shiftOf(g.id) === s);
       return `<div class="sh-card ${s.toLowerCase()}"><div class="sh-title">${s.toUpperCase()} SHIFT</div><div class="sh-hours"><label>From<input type="time" data-sty="${s}" data-f="from" value="${t.from}"${ed ? '' : ' disabled'}></label><label>To<input type="time" data-sty="${s}" data-f="to" value="${t.to}"${ed ? '' : ' disabled'}></label></div><div class="sh-num">${list.length}<small>Security Officer${list.length === 1 ? '' : 's'} on this shift</small></div><div class="sh-names">${list.map(g => esc(g.name)).join(', ') || '—'}</div></div>`;
     }).join('') + `</div><p class="dsh-note">Set the hours of each shift to match your roster. To move a Security Officer between Day and Night, open Shift changes + reasons and press Change shift.</p>` + searchRow +
-      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT SECURITY OFFICERS <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>SECURITY OFFICER</th><th>${noL('SECURITY OFFICER NO')}</th><th>CURRENT ASSIGNMENT</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
+      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT SECURITY OFFICERS <span class="muted" id="shn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>SECURITY OFFICER</th><th>${noL('SECURITY OFFICER NO')}</th><th>CURRENT ASSIGNMENT</th>${adHeads().map(h => `<th>${h}</th>`).join('')}<th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="shb${s}"></tbody></table></div>`).join('');
   } else {
     body = `<div class="dsh-sec">SHIFT CHANGES + REASONS</div>` + searchRow +
       `<div class="dsh-tbl tall wide"><table><thead><tr><th>DATE</th><th>SECURITY OFFICER</th><th>CHANGE</th><th>REASON (SUPERVISOR REPORT)</th><th>CHANGED BY</th>${feat('shift-change-form') ? '<th>FORM</th>' : ''}</tr></thead><tbody id="shcb"></tbody></table></div>`;
@@ -4509,9 +4553,9 @@ function drawShifts() {
   SHIFTS.forEach(s => {
     const gs = all.filter(g => shiftOf(g.id) === s && gMatch(g, q)), dm = db.shiftDemo.filter(x => x.shift === s && (!q || [x.name, x.no, x.assign].join(' ').toLowerCase().includes(q))); shown += gs.length + dm.length;
     $('#shn' + s).textContent = '(' + (gs.length + dm.length) + ' Security Officer' + (gs.length + dm.length === 1 ? '' : 's') + ')';
-    $('#shb' + s).innerHTML = (gs.length + dm.length) ? gs.map(g => `<tr><td class="l"><button type="button" class="lnk" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button></td><td>${esc(noV(g))}</td><td class="l">${esc(curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '—'))}</td><td>${pill(g.status)}</td><td>${fmtD(shiftSince(g.id))}</td></tr>`).join('') +
-      dm.map(x => `<tr><td class="l">${esc(x.name)} <span class="pill info">Demo</span></td><td>${esc(x.no)}</td><td class="l">${esc(x.assign)}</td><td>${pill('Active')}</td><td>${fmtD(x.since)}</td></tr>`).join('')
-      : `<tr><td class="empty" colspan="5">${q ? 'No ' + s.toLowerCase() + ' shift Security Officers match your search.' : 'No Security Officers on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
+    $('#shb' + s).innerHTML = (gs.length + dm.length) ? gs.map(g => `<tr><td class="l"><button type="button" class="lnk" data-cact="gdet" data-id="${g.id}">${esc(g.name)}</button></td><td>${esc(noV(g))}</td><td class="l">${esc(rsAsg(g.id, curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '—')) || '—')}</td>${adTds(g.id)}<td>${pill(g.status)}</td><td>${fmtD(shiftSince(g.id))}</td></tr>`).join('') +
+      dm.map(x => `<tr><td class="l">${esc(x.name)} <span class="pill info">Demo</span></td><td>${esc(x.no)}</td><td class="l">${esc(x.assign)}</td>${adOn() ? '<td>—</td><td>Regular</td>' : ''}<td>${pill('Active')}</td><td>${fmtD(x.since)}</td></tr>`).join('')
+      : `<tr><td class="empty" colspan="${5 + adHeads().length}">${q ? 'No ' + s.toLowerCase() + ' shift Security Officers match your search.' : 'No Security Officers on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
   });
   $('#shcount').textContent = q ? shown + ' of ' + total + ' Security Officers' : total + ' Security Officers';
 }

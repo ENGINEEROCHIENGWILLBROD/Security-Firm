@@ -418,5 +418,14 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "assignment-detect",
+    "title": "Administration: real assignments only, DESIGNATION and ASSIGNMENT TYPE added to every list, and Leave Pay list becomes ON LEAVE",
+    "notes": "Publish after the Leave Pay update. The Assignment column shows only the real assignment fed from the Leave sheet (or the Duty Roster); Driver and Reliever no longer appear under it. Every list with an Assignment column (All Security Officers, Deployment, Leave, Clearance, Contract ended, Non renewable notices, Guards on medication, Shifts) gets a DESIGNATION column (for example Driver) and an ASSIGNMENT TYPE column (Reliever or Regular). The LEAVE PAY button is removed and its list now shows under ON LEAVE.",
+    "depts": [
+      "Administration",
+      "HR Manager"
+    ]
   }
 ]
