@@ -445,5 +445,13 @@
       "HR Manager",
       "Field officer"
     ]
+  },
+  {
+    "key": "division-supervisor",
+    "title": "Area Supervisor is now called Division Supervisor",
+    "notes": "Everywhere the system said Area Supervisor it now says Division Supervisor: the designation list, the Supervisor portal, the officer files, the clearance and notice lists and the checklist. Existing Area Supervisor accounts keep working and are shown as Division Supervisor. Publish after the Duty Roster update.",
+    "depts": [
+      "all"
+    ]
   }
 ]

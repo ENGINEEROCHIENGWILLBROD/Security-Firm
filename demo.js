@@ -43,7 +43,7 @@
     const d = today(), t = new Date().toISOString(), mk = o => Object.assign({ id: uid(), created: t, by: 'Demo' }, o);
     db.company = { name: 'Demo Security Services Ltd', website: 'www.demosecurity.example' };
     /* Management staff and departments (normally registered by the Super Admin) */
-    const people = [['Administration', 'Wanjiru Kamau', 'M-001'], ['Operation manager', 'Peter Njoroge', 'M-002'], ['HR Manager', 'Grace Mwende', 'M-003'], ['Accounts and Finance', 'John Barasa', 'M-004'], ['Store officer', 'Mary Atieno', 'M-005'], ['Training Manager', 'Samuel Kiprono', 'M-006'], ['Control Room', 'Lucy Wangari', 'M-007'], ['Area Supervisor', 'David Mutiso', 'M-008'], ['Field officer', 'Esther Naliaka', 'M-009']];
+    const people = [['Administration', 'Wanjiru Kamau', 'M-001'], ['Operation manager', 'Peter Njoroge', 'M-002'], ['HR Manager', 'Grace Mwende', 'M-003'], ['Accounts and Finance', 'John Barasa', 'M-004'], ['Store officer', 'Mary Atieno', 'M-005'], ['Training Manager', 'Samuel Kiprono', 'M-006'], ['Control Room', 'Lucy Wangari', 'M-007'], ['Division Supervisor', 'David Mutiso', 'M-008'], ['Field officer', 'Esther Naliaka', 'M-009']];
     db.staff = people.map((x, i) => mk({ salutation: i % 2 ? 'Mr' : 'Mrs', name: x[1], idno: x[2], mno: 'M' + (100 + i), phone: '0711 000 ' + String(100 + i), designation: x[0], email: x[1].split(' ')[0].toLowerCase() + '@demo.example', startDate: addDays(d, -300 + i * 20), deptId: '', status: 'Active' }));
     db.staff.push(mk({ salutation: 'Mr', name: 'Peter Kamau', idno: 'M-010', mno: 'M110', phone: '0711 000 110', designation: 'Accounts and Finance', email: 'peter@demo.example', startDate: addDays(d, -500), deptId: '', status: 'Resigned', resignDate: addDays(d, -40) }));
     db.departments = [['Operations', 'Peter Njoroge'], ['Human Resources', 'Grace Mwende'], ['Finance', 'John Barasa'], ['Training', 'Samuel Kiprono']].map(x => { const h = db.staff.find(y => y.name === x[1]); return mk({ name: x[0], firmId: 'demo', headId: h ? h.id : '', active: true, target: null }); });
@@ -72,7 +72,7 @@
     sf({ idno: 'D-D21', phone: '0722 111 021', name: 'Collins Otieno' }, [{ name: 'Rain coat', old: 0, new: 1 }, { name: 'Reflector jackets', old: 0, new: 1 }], addDays(d, -1));
   }
 
-  const DEPT_LIST = ['Administration', 'Area Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Main Admin'];
+  const DEPT_LIST = ['Administration', 'Division Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Main Admin'];
   function startDemo(dept) {
     firmId = ''; db = {}; COLS().forEach(c => { db[c] = []; });
     Object.assign(db, demoSeed()); demoExtras(); normalize();
