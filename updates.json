@@ -238,7 +238,7 @@
   {
     "key": "technician-import",
     "title": "Administration: TECHNICIANS page has Import from Excel that reads only the TECHNICIANS part of the file",
-    "notes": "Adds Import technicians from Excel on the TECHNICIANS page. It looks for the heading TECHNICIANS (or a Technicians tab), reads the column names under it and the rows below, and stops at the first skipped line or the next layer heading. Other layers in the file are ignored. People already on any list are not added again; details the Excel does not have are saved as a dash.",
+    "notes": "Adds Import technicians from Excel on the TECHNICIANS page. It looks for the heading TECHNICIANS (or a Technicians tab), reads the column names under it and the rows below, and stops at the first skipped line or the next layer heading. Other layers in the file are ignored. People already on any list are not added again; details the Excel does not have are saved as a dash. After reading, it compares every name with all lists: a person already on another list (for example Controllers) stays there and is not carried to Technicians. It also removes entries wrongly saved with a heading as the name (Technicians, Suspension, Deserters, Crew, Drivers …), which are not people.",
     "depts": [
       "Administration"
     ]

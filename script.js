@@ -2880,7 +2880,16 @@ function techGuess(cells) {
   });
   return used.name ? out : null;
 }
-function techExtract(sheets) {
+/* Words that are headings, not people: never imported as a name, and removed if an earlier import saved them as one */
+const TECH_BOGUS = /^\W*(technicians?|technians?|controllers?|control\s*room|suspensions?|suspended|deserters?|desertions?|absconders?|resign(ed|ations?)|crew|in\s*-?\s*charge|permanent|drivers?|supervisors?|security\s*officers?|guards?|medications?|clearance|on\s*leave|upcoming\s*leave|extended\s*leave|back\s*from\s*leave|leave|total|names?)\W*$/i;
+function techCleanup() {
+  const bad = r => TECH_BOGUS.test(String(r.name || '').trim()) && !r.email && !r.pass, ids = new Set();
+  let n = 0; ['staff', 'guards'].forEach(k => { const keep = (db[k] || []).filter(r => !bad(r)); (db[k] || []).forEach(r => { if (bad(r)) { ids.add(r.id); n++; } }); db[k] = keep; });
+  if (!n) return 0;
+  ['leaves', 'clrRecs', 'deployment'].forEach(k => { if (db[k]) db[k] = db[k].filter(x => !ids.has(x.refId) && !ids.has(x.guardId) && !ids.has(x.staffId) && !(k !== 'deployment' && TECH_BOGUS.test(String(x.name || '').trim()))); });
+  return n;
+}
+function techExtract(sheets, skipFn) {
   const rows = [], info = { found: 0, headers: [], unused: [], noName: false };
   sheets.forEach(sh => {
     const sheetTech = TECH_RE.test(sh.name || '');
@@ -2906,7 +2915,8 @@ function techExtract(sheets) {
       let hd = head, vals = cells;
       if (!hd) { hd = techGuess(cells); if (!hd) return; }
       if (/^total/i.test(cells[hd.indexOf('Full name')] || '') ) return;
-      const nm = cells[hd.indexOf('Full name')] || ''; if (!nm || /^\d+$/.test(nm)) return;
+      const nm = cells[hd.indexOf('Full name')] || ''; if (!nm || /^\d+$/.test(nm) || TECH_BOGUS.test(nm)) return;
+      if (skipFn && skipFn(hd, cells)) return;
       push(hd, vals); got = true; any = true;
     });
     if (on && !any && !info.found) info.found = 1;
@@ -2931,18 +2941,24 @@ document.addEventListener('change', async e => {
     if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
     sheets = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer(), true) : [{ name: '', rows: impCsv(await file.text()) }];
   } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
-  const ex = techExtract(sheets);
+  const kept = [], skip = (hd, c) => { /* already on another list (for example Controllers): kept where they are */
+    const g = n => { const i = hd.indexOf(n); return i < 0 ? '' : String(c[i] || '').trim(); }, f = impPerson(g('Security Officer number'), g('Job no'), g('Full name'));
+    if (!f) return false; const loc = impLoc(f); if (loc === 'technician') return false;
+    kept.push(g('Full name') + ' (' + (loc === 'dept' ? 'Department staff' : impCatLbl(loc)) + ')'); return true;
+  };
+  const ex = techExtract(sheets, skip);
   if (!ex.info.found) return alert('No TECHNICIANS heading was found in this Excel. Put the heading TECHNICIANS above the technicians list (or name the tab Technicians) and try again. Nothing was changed.');
-  if (!ex.rows.length) return alert('The TECHNICIANS heading was found, but no technician rows with a Name column were read under it. Check that the line under the heading has the column names (Name, ID no, Phone ...). Nothing was changed.');
+  if (!ex.rows.length && !kept.length) return alert('The TECHNICIANS heading was found, but no technician rows with a Name column were read under it. Check that the line under the heading has the column names (Name, ID no, Phone ...). Nothing was changed.');
   const before = JSON.stringify(db); let res;
-  try { res = impAllRun([{ name: 'Technicians', rows: ex.rows }]); } catch (err) { db = JSON.parse(before); return alert('The import stopped because a row could not be understood. Nothing was changed.'); }
+  try { res = ex.rows.length ? impAllRun([{ name: 'Technicians', rows: ex.rows }]) : { tally: {}, skipped: [] }; } catch (err) { db = JSON.parse(before); return alert('The import stopped because a row could not be understood. Nothing was changed.'); }
   const tl = res.tally.technician || { added: 0, same: 0, moved: 0 };
   const other = Object.keys(res.tally).filter(c => c !== 'technician');
   if (other.length) { db = JSON.parse(before); return alert('Some rows did not belong to Technicians, so nothing was changed.'); }
   const note = res.skipped.length ? '\n\nSkipped ' + res.skipped.length + ':\n' + res.skipped.slice(0, 8).join('\n') + (res.skipped.length > 8 ? '\n…' : '') : '';
   const cols = '\n\nColumns read: ' + (ex.info.headers.join(', ') || 'none (guessed from the values)') + (ex.info.unused.length ? '\nNot used: ' + ex.info.unused.join(', ') : '') + '\nDetails the Excel does not have are saved as a dash.';
-  if (!tl.added && !tl.moved && !tl.same) { db = JSON.parse(before); return alert('Nothing was imported.' + note); }
-  if (!confirm('Import technicians?\n\n• ' + [tl.added && tl.added + ' new', tl.moved && tl.moved + ' moved here from another list', tl.same && tl.same + ' already there, not added again'].filter(Boolean).join('\n• ') + cols + note)) { db = JSON.parse(before); return; }
+  const cleaned = techCleanup();
+  if (!tl.added && !tl.moved && !tl.same && !cleaned) { db = JSON.parse(before); return alert('Nothing was imported.' + (kept.length ? '\n\nAlready on another list, left where they are: ' + kept.join(', ') : '') + note); }
+  if (!confirm('Import technicians?\n\n• ' + ([tl.added && tl.added + ' new', tl.moved && tl.moved + ' moved here from another list', tl.same && tl.same + ' already there, not added again'].filter(Boolean).join('\n• ') || 'no new technicians') + cols + (kept.length ? '\n\nAlready on another list, left where they are (' + kept.length + '):\n' + kept.slice(0, 15).join('\n') + (kept.length > 15 ? '\n…' : '') : '') + (cleaned ? '\n\nCleaned up: ' + cleaned + ' entr' + (cleaned === 1 ? 'y' : 'ies') + ' saved with a heading as the name (Technicians, Suspension, Deserters …) will be removed.' : '') + note)) { db = JSON.parse(before); return; }
   if (!save()) { db = JSON.parse(before); return; }
   render(); toast((tl.added + tl.moved) + ' technician(s) imported, ' + tl.same + ' already existed');
 });
