@@ -2845,6 +2845,108 @@ document.addEventListener('change', async e => {
   render(); toast(changed + ' record(s) imported, ' + seen + ' already existed');
 });
 
+/* ---------- TECHNICIANS page: Import from Excel (update 'technician-import') ----------
+   Reads only the TECHNICIANS part of the Excel. The part starts at the heading TECHNICIANS (or a Technicians tab, or a Name column called
+   Technicians) and stops at the first skipped (empty) line or at the heading of another layer. Everything else in the file is ignored. */
+const TECH_RE = /techni(c|an)/i;
+function techHead(cell) {
+  const n = impNorm(cell); if (!n) return '';
+  if (/^(sno|sn|no|slno|serialno|serial|item|number)$/.test(n)) return '';
+  if (/^(technicians?|technians?|names?|staffnames?|employeenames?|fullnames?|nameoftechnician|technicianname|nameoftechnicians|employee|staff)$/.test(n) || (/name/.test(n) && !/father|mother|kin|spouse|bank|company|contact|referee|next|client|site|area|type|leave/.test(n))) return 'Full name';
+  if (/^(id|idno|idnumber|nationalid|nationalidno|nationalidnumber|identity|identityno|idnum)$/.test(n) || /^id(no|number)/.test(n)) return 'Security Officer number';
+  if (/^(jobno|jobnumber|job|mno|mnumber|staffno|staffnumber|empno|employeeno|employeenumber|payrollno|pfno|pf)$/.test(n)) return 'Job no';
+  if (/phone|^tel|mobile|cell|^contact(s|no)?$/.test(n)) return 'Phone';
+  if (/^age$/.test(n)) return 'Age';
+  if (/^(dateemployed|dateemp|doe|dateofemployment|employmentdate|datejoined|dateofjoining|enlisted)$/.test(n)) return 'Date employed';
+  if (/^nssf/.test(n)) return 'NSSF no';
+  if (/^(shif|sha|nhif)/.test(n)) return 'SHIF no';
+  if (/^(kra|pin)/.test(n)) return 'KRA PIN';
+  if (/conduct/.test(n)) return 'Good conduct';
+  if (/contractstart|^current(contract)?$|startofcontract/.test(n)) return 'Contract start date';
+  if (/contractend|endcont|endofcontract|expiry/.test(n)) return 'Contract end date';
+  if (/^area/.test(n)) return 'Area';
+  if (/^shift/.test(n)) return 'Shift';
+  return '';
+}
+/* A row with no column names: guess name, ID number and phone from the values */
+function techGuess(cells) {
+  const out = [], used = {};
+  cells.forEach((c, i) => {
+    const v = String(c || '').trim(), dg = v.replace(/[\s+-]/g, '');
+    if (!v) return;
+    if (/^\d{9,13}$/.test(dg) && /^(\+?254|0|7|1)/.test(v.replace(/\s/g, '')) && !used.phone) { out[i] = 'Phone'; used.phone = 1; }
+    else if (/^\d{6,9}$/.test(dg) && !used.id) { out[i] = 'Security Officer number'; used.id = 1; }
+    else if (/[a-z]/i.test(v) && (v.match(/[a-z]/gi) || []).length >= v.length / 2 && !used.name) { out[i] = 'Full name'; used.name = 1; }
+  });
+  return used.name ? out : null;
+}
+function techExtract(sheets) {
+  const rows = [], info = { found: 0, headers: [], unused: [], noName: false };
+  sheets.forEach(sh => {
+    const sheetTech = TECH_RE.test(sh.name || '');
+    let on = sheetTech, head = null, got = false, any = false;
+    let lastHd = null; const push = (hd, cells) => { if (hd !== lastHd) { rows.push(hd.map(h => h || '').concat(['Age'])); lastHd = hd; } rows.push(cells); }; /* the extra Age column keeps a name-only list readable as a header row */
+    (sh.rows || []).forEach(r => {
+      const cells = (r || []).map(x => String(x == null ? '' : x).trim()), filled = cells.filter(Boolean);
+      if (!filled.length) { if (on && got && !sheetTech) { on = false; head = null; got = false; } return; } /* one skipped line ends the TECHNICIANS part */
+      const first = filled[0];
+      if (filled.length === 1 && first.length < 45) {
+        if (TECH_RE.test(first)) { on = true; head = null; got = false; return; }
+        if (impCat(first) || impClr(first) || impLv(first)) { on = false; head = null; got = false; return; } /* the heading of another layer */
+      }
+      const mapped = cells.map(techHead), isHead = mapped.includes('Full name') && filled.length > 1;
+      if (isHead) {
+        if (!on && cells.some(c => TECH_RE.test(c)) && !cells.some(c => /^(category|layer|designation|position|rank|title)$/i.test(c))) on = true; /* the Name column itself is called TECHNICIANS */
+        head = mapped; got = false;
+        if (on) { info.found = info.found || 1; info.headers = info.headers.concat(cells.filter((c, i) => c && mapped[i])); info.unused = info.unused.concat(cells.filter((c, i) => c && !mapped[i] && !/^(s\.?\/?no\.?|no\.?|#)$/i.test(c))); }
+        return;
+      }
+      if (!on) return;
+      if (!info.found) info.found = 1;
+      let hd = head, vals = cells;
+      if (!hd) { hd = techGuess(cells); if (!hd) return; }
+      if (/^total/i.test(cells[hd.indexOf('Full name')] || '') ) return;
+      const nm = cells[hd.indexOf('Full name')] || ''; if (!nm || /^\d+$/.test(nm)) return;
+      push(hd, vals); got = true; any = true;
+    });
+    if (on && !any && !info.found) info.found = 1;
+  });
+  info.headers = [...new Set(info.headers)]; info.unused = [...new Set(info.unused)];
+  return { rows, info };
+}
+function addTechImportBar(k) {
+  if (k !== 'technician' || !feat('technician-import') || !user || user.role !== 'admin' || user.viewer || !$('#page .back-bar')) return;
+  $('#page .back-bar').insertAdjacentHTML('afterend', `<div class="back-bar no-print"><button type="button" class="btn primary" data-techimp="pick">⇪ Import technicians from Excel</button><button type="button" class="btn" data-techimp="template">Download template</button><span class="muted" style="margin-left:8px">Only the TECHNICIANS part of the Excel is read.</span><input type="file" id="techFile" accept=".xlsx,.csv,.txt" hidden></div>`);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-techimp]'); if (!t || !user || user.role !== 'admin' || !feat('technician-import')) return;
+  if (t.dataset.techimp === 'pick') return $('#techFile').click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + 'TECHNICIANS\r\n' + ['Full name', 'Security Officer number', 'Job no', 'Phone', 'Age', 'Date employed', 'Contract start date', 'Contract end date', 'NSSF no', 'SHIF no', 'KRA PIN', 'Good conduct'].join(',') + '\r\n'], { type: 'text/csv' })); a.download = 'technicians-import-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'techFile') return;
+  const file = e.target.files[0]; e.target.value = ''; if (!file || !user || user.role !== 'admin' || !feat('technician-import')) return;
+  let sheets;
+  try {
+    if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
+    sheets = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer(), true) : [{ name: '', rows: impCsv(await file.text()) }];
+  } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
+  const ex = techExtract(sheets);
+  if (!ex.info.found) return alert('No TECHNICIANS heading was found in this Excel. Put the heading TECHNICIANS above the technicians list (or name the tab Technicians) and try again. Nothing was changed.');
+  if (!ex.rows.length) return alert('The TECHNICIANS heading was found, but no technician rows with a Name column were read under it. Check that the line under the heading has the column names (Name, ID no, Phone ...). Nothing was changed.');
+  const before = JSON.stringify(db); let res;
+  try { res = impAllRun([{ name: 'Technicians', rows: ex.rows }]); } catch (err) { db = JSON.parse(before); return alert('The import stopped because a row could not be understood. Nothing was changed.'); }
+  const tl = res.tally.technician || { added: 0, same: 0, moved: 0 };
+  const other = Object.keys(res.tally).filter(c => c !== 'technician');
+  if (other.length) { db = JSON.parse(before); return alert('Some rows did not belong to Technicians, so nothing was changed.'); }
+  const note = res.skipped.length ? '\n\nSkipped ' + res.skipped.length + ':\n' + res.skipped.slice(0, 8).join('\n') + (res.skipped.length > 8 ? '\n…' : '') : '';
+  const cols = '\n\nColumns read: ' + (ex.info.headers.join(', ') || 'none (guessed from the values)') + (ex.info.unused.length ? '\nNot used: ' + ex.info.unused.join(', ') : '') + '\nDetails the Excel does not have are saved as a dash.';
+  if (!tl.added && !tl.moved && !tl.same) { db = JSON.parse(before); return alert('Nothing was imported.' + note); }
+  if (!confirm('Import technicians?\n\n• ' + [tl.added && tl.added + ' new', tl.moved && tl.moved + ' moved here from another list', tl.same && tl.same + ' already there, not added again'].filter(Boolean).join('\n• ') + cols + note)) { db = JSON.parse(before); return; }
+  if (!save()) { db = JSON.parse(before); return; }
+  render(); toast((tl.added + tl.moved) + ' technician(s) imported, ' + tl.same + ' already existed');
+});
+
 /* ---------- GUARDS portal: Guards on Medication (goes to Clearance), Guards on Detention, Guards on Jail ---------- */
 const GP_LISTS = { det: ['gpDetention', 'GUARDS ON DETENTION'], jail: ['gpJail', 'GUARDS ON JAIL'] };
 const GP_MED = 'Sickness/illness';
@@ -2982,7 +3084,7 @@ function render() {
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
   $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
-  if (k !== 'overview') { addBackButtons(k); addImportBar(k); }
+  if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Security Management System').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
