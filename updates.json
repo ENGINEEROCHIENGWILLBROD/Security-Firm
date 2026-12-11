@@ -394,5 +394,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "dropdown-arrows",
+    "title": "All departments: small down arrow on the typing fields that opens the list for that field",
+    "notes": "Fields such as Assignment, Name, Reliever, Off duty, Designation, Division, Department, Client and Site get a small down arrow. Click it and the list for that field opens, and typing narrows the list. Assignment shows only the assignments of the Division chosen on the same form (Duty Roster, Monthly Returns). The old pick-lists that did not open on phones and in the Android app now work, and drop-down boxes show a down arrow too.",
+    "depts": [
+      "all"
+    ]
   }
 ]

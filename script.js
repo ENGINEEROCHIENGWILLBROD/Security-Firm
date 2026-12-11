@@ -6085,3 +6085,154 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
     send(URL.createObjectURL(new Blob([html], { type: 'text/html' })), 'print-' + Date.now() + '.html');
   };
 })();
+
+/* ---------- Update 'dropdown-arrows': a small down arrow on the typing fields of every department ----------
+   Click the arrow and the list for that field opens (Assignment shows the assignments of the Division chosen on the same form;
+   names, clients, sites, designations and days show their own lists). Typing still works and narrows the list.
+   This also makes the old browser pick-lists work on phones and the Android app, where they never opened. */
+(function () {
+  const K = 'dropdown-arrows', DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+  const norm = s => String(s == null ? '' : s).trim().toUpperCase();
+  const arr = k => (typeof db !== 'undefined' && db && Array.isArray(db[k])) ? db[k] : [];
+  const uniq = a => {
+    const seen = new Set(), out = [];
+    a.forEach(x => { const t = String(x == null ? '' : x).trim(); if (!t || t === '—' || t === '-' || /^total$/i.test(t) || seen.has(t.toUpperCase())) return; seen.add(t.toUpperCase()); out.push(t); });
+    return out.sort((p, q) => p.localeCompare(q, undefined, { numeric: true, sensitivity: 'base' }));
+  };
+  const divName = v => { v = String(v || '').trim(); if (!v) return ''; const a = arr('areas').find(x => x.id === v); return a ? a.name : v; };
+  const inMatch = (area, D) => !D || norm(area) === D;
+  /* the Division chosen on the same form (or the division page the form belongs to) */
+  function divFor(el) {
+    const scope = el.closest('#modalForm,form,#mrEd,.panel') || document;
+    const sel = scope.querySelector('select[name=area],select[name=areaId],select[name=division],select[name=g_area]');
+    let v = sel ? divName(sel.value) : '';
+    if (!v && el.closest('#mrEd') && state.mrArea) v = state.mrArea;
+    if (!v && scope.querySelector && scope.querySelector('[name=reliever]') && state.rosterArea) v = state.rosterArea;
+    return norm(v);
+  }
+  const isRoster = el => { const f = el.closest('form,#modalForm'); return !!(f && f.querySelector('[name=reliever]') && f.querySelector('[name=assignment]')); };
+  function kindOf(el) {
+    if (el.dataset.cbxList) return 'list';
+    const lab = el.closest('label'), lt = lab ? Array.from(lab.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(' ') : '';
+    const id = [el.name, el.id, el.getAttribute('aria-label'), el.placeholder, lt].join(' ').toLowerCase();
+    if (/assign/.test(id) || el.dataset.f === 'a') return 'assign';
+    if (isRoster(el) && /^(name|reliever)$/.test(el.name)) return 'person';
+    if (isRoster(el) && /^(off|relOff)$/.test(el.name)) return 'off';
+    if (/^(designation|desig)$/.test(el.name)) return 'desig';
+    if (/^(area|division|g_area)$/.test(el.name)) return 'div';
+    if (/^(dept|department)$/.test(el.name)) return 'dept';
+    return '';
+  }
+  function assignFor(D) {
+    const all = [];
+    arr('monthlyReturns').forEach(r => { if (inMatch(r.area, D)) (r.rows || []).forEach(x => all.push(x.assignment)); });
+    arr('dutyRows').forEach(r => { if (inMatch(r.area, D)) all.push(r.assignment); });
+    arr('clients').forEach(c => { if (!D || norm(areaName(c.areaId)) === D) { all.push(c.assignment); all.push(c.name); } });
+    arr('sites').forEach(s => { const c = arr('clients').find(x => x.id === s.clientId); if (!D || (c && norm(areaName(c.areaId)) === D)) all.push(s.name); });
+    return uniq(all);
+  }
+  function optsFor(el) {
+    const k = kindOf(el);
+    let out = [], hdr = '';
+    if (k === 'list') {
+      const dl = document.getElementById(el.dataset.cbxList);
+      if (dl) out = uniq(Array.from(dl.options).map(o => o.value || o.textContent));
+      if (out.length) return { out, hdr };
+    }
+    const kk = k === 'list' ? (el.dataset.f === 'a' ? 'assign' : '') : k, D = divFor(el);
+    if (kk === 'assign') { out = assignFor(D); hdr = D ? 'Assignments in ' + D + ' division' : 'All assignments'; }
+    else if (kk === 'person') {
+      out = uniq(arr('dutyRows').filter(r => inMatch(r.area, D)).flatMap(r => [r.name, r.reliever]).concat(arr('guards').map(g => g.name), arr('staff').map(s => typeof fullName === 'function' ? fullName(s) : s.name)));
+      hdr = D ? D + ' division roster and staff' : 'Names';
+    }
+    else if (kk === 'off') out = uniq(arr('dutyRows').flatMap(r => [r.off, r.relOff]).concat(DAYS));
+    else if (kk === 'desig') out = uniq(arr('staff').map(s => s.designation).concat(arr('guards').map(g => g.designation), ['Security Officer', 'Supervisor', 'Field Officer', 'Driver', 'Technician']));
+    else if (kk === 'div') out = uniq(['NORTHERN', 'CENTRAL', 'WESTERN'].concat(arr('areas').map(a => a.name)));
+    else if (kk === 'dept') out = uniq(arr('departments').map(d => d.name || d));
+    return { out, hdr };
+  }
+
+  let pop = null, cur = null, mute = false;
+  function close() { if (pop) { pop.remove(); pop = null; } cur = null; }
+  function place() {
+    if (!pop || !cur) return;
+    const r = cur.el.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth, below = vh - r.bottom - 8, w = Math.min(Math.max(r.width, 200), vw - 8);
+    pop.style.width = w + 'px'; pop.style.left = Math.max(4, Math.min(r.left, vw - w - 4)) + 'px';
+    const h = pop.scrollHeight;
+    if (below < Math.min(h, 150) && r.top > below) { pop.style.top = 'auto'; pop.style.bottom = (vh - r.top + 2) + 'px'; pop.style.maxHeight = Math.max(100, Math.min(260, r.top - 8)) + 'px'; }
+    else { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + 2) + 'px'; pop.style.maxHeight = Math.max(100, Math.min(260, below)) + 'px'; }
+  }
+  function fill() {
+    const q = cur.all ? '' : cur.el.value.trim().toLowerCase(), v = cur.el.value.trim().toLowerCase();
+    cur.shown = cur.opts.filter(o => !q || o.toLowerCase().includes(q)).slice(0, 300);
+    if (cur.act >= cur.shown.length) cur.act = -1;
+    pop.innerHTML = (cur.hdr ? `<div class="cbx-h">${esc(cur.hdr)}</div>` : '') +
+      (cur.shown.length ? cur.shown.map((o, i) => `<div class="cbx-i${o.toLowerCase() === v ? ' on' : ''}${i === cur.act ? ' act' : ''}" role="option" data-i="${i}">${esc(o)}</div>`).join('') : `<div class="cbx-e">${cur.opts.length ? 'No match. You can type it in.' : 'Nothing saved for this field yet. Type it in.'}</div>`);
+    place();
+  }
+  function open(el, all) {
+    close();
+    const o = optsFor(el);
+    pop = document.createElement('div'); pop.className = 'cbx-pop'; pop.setAttribute('role', 'listbox');
+    cur = { el, opts: o.out, hdr: o.hdr, all: !!all, act: -1, shown: [] };
+    document.body.appendChild(pop); fill();
+    const on = pop.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  function choose(i) {
+    if (!cur || cur.shown[i] == null) return;
+    const el = cur.el; el.value = cur.shown[i]; close();
+    mute = true; try { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } finally { mute = false; }
+  }
+
+  function attach(el) {
+    if (el.dataset.cbx || el.readOnly || el.disabled || el.closest('.cbx-pop')) return;
+    const t = (el.getAttribute('type') || 'text').toLowerCase();
+    if (t !== 'text' && t !== 'search') return;
+    const ls = el.getAttribute('list'); if (ls) el.dataset.cbxList = ls;
+    if (!kindOf(el)) return;
+    el.dataset.cbx = '1'; if (ls) el.removeAttribute('list');
+    const had = document.activeElement === el, cs = getComputedStyle(el), pc = el.parentElement ? getComputedStyle(el.parentElement) : null, w = document.createElement('span'), b = document.createElement('button');
+    w.className = 'cbx';
+    if (pc && /flex/.test(pc.display)) { w.style.flex = cs.flex === '0 1 auto' ? '1 1 auto' : cs.flex; w.style.minWidth = '0'; }
+    if (cs.maxWidth !== 'none') w.style.maxWidth = cs.maxWidth;
+    if (el.style.width && el.style.width !== '100%') w.style.width = el.style.width;
+    b.type = 'button'; b.className = 'cbx-btn'; b.tabIndex = -1; b.setAttribute('aria-label', 'Show the list'); b.textContent = '\u25BE';
+    el.parentNode.insertBefore(w, el); w.appendChild(el); w.appendChild(b);
+    if (had) el.focus();
+  }
+  let busy = false, timer = 0;
+  function pass() {
+    const live = !!feat(K);
+    document.documentElement.classList.toggle('cbx-on', live);
+    if (!live) return;
+    busy = true;
+    try {
+      document.querySelectorAll('input[list],input[name],input[data-f],input[aria-label]').forEach(attach);
+      document.querySelectorAll('select:not([multiple])').forEach(s => { if (!s.closest('.selbox') && !(s.size > 1)) s.classList.add('cbx-sel'); });
+    } finally { busy = false; }
+  }
+  const later = () => { clearTimeout(timer); timer = setTimeout(pass, 80); };
+  new MutationObserver(() => { if (!busy) later(); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.cbx-btn');
+    if (b) { e.preventDefault(); const el = b.parentNode.querySelector('input'); if (!el) return; if (cur && cur.el === el) close(); else open(el, true); return; }
+    const it = e.target.closest && e.target.closest('.cbx-i'); if (it) { choose(+it.dataset.i); return; }
+    if (pop && !(e.target.closest && e.target.closest('.cbx-pop'))) close();
+    later();
+  });
+  document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.cbx-btn,.cbx-pop')) e.preventDefault(); });
+  document.addEventListener('input', e => { const el = e.target; if (mute || !el.dataset || !el.dataset.cbx) return; if (cur && cur.el === el) { cur.all = false; cur.act = -1; fill(); } else open(el, false); });
+  document.addEventListener('keydown', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.cbx) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (!cur || cur.el !== el) { open(el, true); return; }
+      const n = cur.shown.length; if (!n) return; cur.act = e.key === 'ArrowDown' ? (cur.act + 1) % n : (cur.act <= 0 ? n - 1 : cur.act - 1);
+      fill(); const a = pop.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && cur && cur.el === el && cur.act >= 0) { e.preventDefault(); e.stopPropagation(); choose(cur.act); }
+    else if (e.key === 'Tab') close();
+    else if (e.key === 'Escape' && cur) { e.stopPropagation(); close(); }
+  }, true);
+  window.addEventListener('resize', close);
+  window.addEventListener('scroll', e => { if (pop && !(e.target.closest && e.target.closest('.cbx-pop'))) place(); }, true);
+  later();
+})();
