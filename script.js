@@ -5752,3 +5752,34 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
   new MutationObserver(() => { if (!busy) later(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   later();
 })();
+
+/* ---------- Update 'android-files': downloads, document viewing and printing inside the Android app ----------
+   Android's app window ignores file downloads, new tabs for files and window.print(). Here the file is written
+   to the app cache and handed to the phone's share sheet, to open, save or print it. PC and browsers are unchanged. */
+(() => {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+  const ready = () => feat('android-files') && C.Plugins && C.Plugins.Filesystem && C.Plugins.Share;
+  const isFile = u => /^(blob|data):/.test(String(u || ''));
+  const EXT = { 'application/pdf': 'pdf', 'text/html': 'html', 'text/csv': 'csv', 'application/json': 'json', 'image/jpeg': 'jpg', 'image/png': 'png' };
+  async function send(url, name) {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+      const file = String(name || 'document-' + Date.now() + '.' + (EXT[blob.type.split(';')[0]] || 'bin')).replace(/[\\/:*?"<>|]/g, '-');
+      const out = await C.Plugins.Filesystem.writeFile({ path: file, data, directory: 'CACHE' });
+      await C.Plugins.Share.share({ title: file, files: [out.uri] });
+    } catch (e) { if (!/cancel/i.test(String(e && e.message))) toast('Could not open the file on this phone.'); }
+  }
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { if (ready() && isFile(this.href)) send(this.href, this.download); else click.call(this); };
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && ready() && isFile(a.href)) { e.preventDefault(); send(a.href, a.download); } }, true);
+  const open = window.open.bind(window), print = window.print.bind(window);
+  window.open = (u, ...x) => { if (ready() && isFile(u)) { send(u); return window; } return open(u, ...x); };
+  window.print = () => {
+    if (!ready()) return print();
+    const css = Array.from(document.styleSheets).map(sh => { try { return Array.from(sh.cssRules).map(r => r.cssText).join('\n'); } catch (e) { return ''; } }).join('\n');
+    const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style><body>' + $('#page').innerHTML + '</body>';
+    send(URL.createObjectURL(new Blob([html], { type: 'text/html' })), 'print-' + Date.now() + '.html');
+  };
+})();

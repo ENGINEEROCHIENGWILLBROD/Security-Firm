@@ -322,5 +322,13 @@
     "depts": [
       "Transport Manager"
     ]
+  },
+  {
+    "key": "android-files",
+    "title": "Android app: downloads, document viewing and printing work",
+    "notes": "In the Android app, CSV exports, backups, templates, documents and printouts open the phone's share sheet. Needs the newly built APK.",
+    "depts": [
+      "all"
+    ]
   }
 ]
