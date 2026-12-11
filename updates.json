@@ -501,5 +501,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "divsup-simplify",
+    "title": "Division Supervisor: simpler menu, and All Security Officers limited to his own division",
+    "notes": "Division Supervisor menu no longer shows Clients, Deploy Security Officer, Occurrence Book, Patrol Management and Supervisors, and the main dashboard no longer has the VIEW SECURITY OFFICERS button. In All Security Officers he sees only the officers of his own division, with FULL NAME, PHONE, CURRENT ASSIGNMENT, DESIGNATION, ASSIGNMENT TYPE, DIVISION, SHIFT and STATUS. The JOB/NO is not shown, cannot be searched, and the Details, HR details, Export CSV and Add buttons are removed on that page for him. Needs the Division Supervisor's division to be set in the Supervisors portal.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
