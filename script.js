@@ -2796,7 +2796,7 @@ function impAllRun(sheets) {
       if (filled.length === 1 && filled[0].length < 60 && (impNrn(filled[0]) || impCat(filled[0]) || impClr(filled[0]) || impLv(filled[0]))) { nrn = impNrn(filled[0]); if (nrn) { clr = ''; lvs = ''; section = ''; return; } clr = impClr(filled[0]); lvs = clr ? '' : impLv(filled[0]); section = clr || lvs ? '' : impCat(filled[0]); return; } /* a layer title such as CREW */
       if (!head) return;
       const g = name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(cells[n] || '').trim(); };
-      let name = g('Full name'); if (/^total/i.test(name)) return;
+      let name = g('Full name'); if (/^total/i.test(name) || (feat('remove-heading-names') && TECH_BOGUS.test(name))) return;
       if (!name) { if (!(impLv(g('Category')) || lvs || sheetLv) || !(g('Security Officer number') || g('Job no'))) return; name = '-'; }
       const d = impCat(g('Designation')), k = impCat(g('Category')), spec = x => x && x !== 'officer' ? x : '';
       const cat = spec(d) || spec(k) || section || sheetCat || d || k || 'officer';
@@ -3117,6 +3117,8 @@ document.addEventListener('click', e => {
 function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
+  /* Update 'remove-heading-names': entries saved with a heading as the name (TECHNICIANS, SUSPENSION, DESERTERS, CREW ...) are not people and are removed */
+  if (isAdm() && !user.viewer && feat('remove-heading-names')) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
   $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');

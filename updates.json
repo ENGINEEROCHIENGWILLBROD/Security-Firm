@@ -258,5 +258,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "remove-heading-names",
+    "title": "Administration: removes headings saved as names (TECHNICIANS, SUSPENSION, DESERTERS ...) from every list",
+    "notes": "Entries such as TECHNICIANS, SUSPENSION, DESERTERS, CREW, DRIVERS, CONTROLLERS or TOTAL that an earlier Excel import saved as if they were people are removed from Controllers and every other list (with their leave and clearance lines). The Excel import no longer saves such headings as names. Only entries with no login are touched.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
