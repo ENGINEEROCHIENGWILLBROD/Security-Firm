@@ -346,5 +346,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "field-roster-central",
+    "title": "Field Officer: import a Duty Roster from a CSV file",
+    "notes": "Adds Import roster (CSV) to each division of the Duty Roster.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]

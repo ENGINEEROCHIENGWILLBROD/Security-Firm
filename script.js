@@ -3181,17 +3181,34 @@ document.addEventListener('click', e => {
 const ROSTER_AREAS = ['NORTHERN', 'CENTRAL', 'EASTERN'];
 function rosterTbody() {
   const q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'];
-  const rows = (db.dutyRows || []).filter(r => r.area === state.rosterArea && (!q || keys.some(k => String(r[k] || '').toLowerCase().includes(q))));
+  const rows = (db.dutyRows || []).filter(r => r.area === state.rosterArea && (!q || keys.some(k => String(r[k] || '').toLowerCase().includes(q)))).sort((x, y) => (x.n || 1e9) - (y.n || 1e9));
   return rows.map(r => `<tr>${keys.map(k => `<td>${esc(r[k] || '—')}</td>`).join('')}<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="dutyRows" data-id="${r.id}">Edit</button>` : ''}</td></tr>`).join('') ||
     `<tr><td class="empty" colspan="6">${q ? 'No matches for your search.' : 'No duty roster added yet.'}</td></tr>`;
 }
-const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment or reliever" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${can('add') ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}</div>` +
+const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment or reliever" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${can('add') ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}${can('add') && feat('field-roster-central') ? '<label class="btn">Import roster (CSV)<input type="file" id="rosterFile" accept=".csv" hidden></label>' : ''}</div>` +
   `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>ASSIGNMENT</th><th>OFF DUTY</th><th>RELIEVER</th><th>OFF DUTY</th><th></th></tr></thead><tbody id="rosterRows">${rosterTbody()}</tbody></table></div>`;
 document.addEventListener('input', e => { if (e.target.id === 'rosterQ') { state.q.roster = e.target.value; $('#rosterRows').innerHTML = rosterTbody(); } });
+/* Update 'field-roster-central': a division's roster is imported from a CSV file, so names are kept in the signed-in database and never in this public code.
+   Importing again replaces the earlier imported entries of that division; entries added by hand stay. */
+function rosterParse(text) {
+  const cells = l => (l.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g) || []).map(c => c.replace(/,$/, '').trim().replace(/^"|"$/g, '').replace(/""/g, '"'));
+  const lines = String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.replace(/,/g, '').trim()).map(cells);
+  if (!lines.length || String(lines[0][0]).toUpperCase() !== 'NAME') return [];
+  return lines.slice(1).filter(c => c[0]).map(c => ({ name: c[0], assignment: c[1] || '', off: c[2] || '', reliever: c[3] || '', relOff: c[4] || '' }));
+}
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'rosterFile' || !user || !can('add') || !allowed('dutyRoster')) return;
+  const file = e.target.files[0], area = state.rosterArea; e.target.value = ''; if (!file) return;
+  const rows = rosterParse(await file.text()); if (!rows.length) return toast('This file is not a duty roster. The first column must be NAME.');
+  if (!confirm('Load ' + rows.length + ' entries into the ' + area + ' duty roster?')) return;
+  const pre = 'ros-' + area + '-';
+  db.dutyRows = (db.dutyRows || []).filter(r => !String(r.id).startsWith(pre)).concat(rows.map((r, i) => Object.assign(r, { id: pre + (i + 1), n: i + 1, area })));
+  save(); render(); toast(rows.length + ' entries loaded');
+});
 function rosterPage() {
   const a = state.rosterArea;
   return head('dutyRoster') + `<div class="panel"><div class="toolbar">${ROSTER_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-roster="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>` +
-    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3>` + (feat('field-roster-list') ? rosterList() : '<p class="empty">No duty roster added yet.</p>') : '<p class="empty">Choose NORTHERN, CENTRAL or EASTERN.</p>') + '</div>';
+    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3>` + (feat('field-roster-list') || feat('field-roster-central') ? rosterList() : '<p class="empty">No duty roster added yet.</p>') : '<p class="empty">Choose NORTHERN, CENTRAL or EASTERN.</p>') + '</div>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-roster]'); if (!b || !user || !allowed('dutyRoster')) return;
