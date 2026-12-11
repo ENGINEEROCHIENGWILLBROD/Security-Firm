@@ -427,5 +427,13 @@
       "Administration",
       "HR Manager"
     ]
+  },
+  {
+    "key": "sup-checklist",
+    "title": "Area Supervisor: RECORD ATTENDANCE opens the CREST SECURITY SERVICE LTD CHECKLIST",
+    "notes": "In the Supervisor portal the RECORD ATTENDANCE button now opens the checklist: NO., NAMES, ASSIGNMENT, SIGN, TIME, SIGN, TIME and REMARKS for the Security Officers of the supervisor's area. Tick SIGN for round 1 and round 2 (the time fills in and can be changed), add remarks, pick another date if needed. It is saved as that day's attendance for Administration, and can be printed or saved as a PDF, or printed blank.",
+    "depts": [
+      "Area Supervisor"
+    ]
   }
 ]

@@ -471,6 +471,7 @@ document.addEventListener('change', e => {
 
 /* ---------- Pages ---------- */
 function dash(extra) {
+  if (state.supChk && supChkOn()) return supChkPage();
   const d = today(), att = db.attendance.filter(a => a.date === d), onDuty = a => a.status === 'Present' || a.status === 'Late';
   const sites = db.sites.filter(s => s.status === 'Active'), open = db.incidents.filter(i => i.status !== 'Closed').length;
   const cnt = f => new Set(att.filter(f).map(a => a.guardId)).size;
@@ -3810,9 +3811,9 @@ function del(k, id) {
 /* ---------- Events ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
-  if (b.dataset.page) { closeMenu(); const to = b.dataset.page; if (to !== state.page) { if (state.page !== 'overview' && to !== 'overview' && b.closest('#page') && !b.closest('.menu-wrap')) cameFrom[to] = state.page; else delete cameFrom[to]; } if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
+  if (b.dataset.page) { state.supChk = false; closeMenu(); const to = b.dataset.page; if (to !== state.page) { if (state.page !== 'overview' && to !== 'overview' && b.closest('#page') && !b.closest('.menu-wrap')) cameFrom[to] = state.page; else delete cameFrom[to]; } if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
   const { act, k, id } = b.dataset;
-  if (act === 'add') openForm(k); else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
+  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = today(); render(); window.scrollTo(0, 0); } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
   else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
   else if (act === 'dclear') { state.q[isTrain() ? 'trainees' : 'guards'] = ''; const i = $('#dq'); if (i) { i.value = ''; i.focus(); } }
   else if (act === 'trPeriod') { const f = $('#trPeriod'), a = f.elements.trFrom.value, e2 = f.elements.trTo.value; if (!a && !e2) return toast('Pick a From date and a To date'); if (a && e2 && e2 < a) return toast('The To date must be on or after the From date'); state.trFrom = a; state.trTo = e2; drawRows('trainees'); }
@@ -5024,6 +5025,69 @@ function attPdf(r) {
   tb(['Approval (HR Sign/Rep)', 'Name', 'Date'], [['Administration (approved and sent to HR)', r.adminBy || 'Not yet approved', r.adminAt ? fmtD(r.adminAt) : '-'], ['HR Manager (final approval)', r.hrBy || 'Pending', r.hrAt ? fmtD(r.hrAt) : '-']], [230, 171, 110]);
   return { name: 'hearing-attendance-register-' + String(r.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() };
 }
+/* Update 'sup-checklist': RECORD ATTENDANCE in the Area Supervisor portal opens the CHECKLIST (NO., NAMES, ASSIGNMENT, SIGN, TIME, SIGN, TIME, REMARKS).
+   Round 1 and round 2 are saved as the attendance record of that day, so Administration sees them in Attendance. */
+const supChkOn = () => !!user && feat('sup-checklist') && (user.dept === 'Area Supervisor' || (!!window.CSMS_DEMO && user.role === 'supervisor'));
+function supChkGuards() {
+  const me = user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null, area = me && me.areaId;
+  let gs = db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status));
+  const mine = area ? gs.filter(g => guardAreaId(g) === area) : [];
+  if (mine.length) gs = mine;
+  return gs.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+const supChkAsg = g => rsAsg(g.id, curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '')) || '—';
+function supChkRows() {
+  const d = state.chkDate || today(), q = String(state.q.chk || '').trim().toLowerCase();
+  return supChkGuards().map(g => ({ g, asg: supChkAsg(g), r: db.attendance.find(a => a.date === d && a.guardId === g.id) || null }))
+    .filter(x => !q || [x.g.name, x.asg, x.g.idno, x.g.jobNo].join(' ').toLowerCase().includes(q));
+}
+function supChkPage() {
+  const d = state.chkDate || today(), rows = supChkRows(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
+  const tr = (x, i) => `<tr data-chkg="${esc(x.g.id)}"><td>${i + 1}</td><td class="l">${esc(x.g.name)}</td><td class="l">${esc(x.asg)}</td>` +
+    `<td><input type="checkbox" data-chkf="s1" aria-label="Sign round 1"${x.r && x.r.sign1 ? ' checked' : ''}></td><td><input type="time" data-chkf="t1" value="${esc((x.r && x.r.timeIn) || '')}"></td>` +
+    `<td><input type="checkbox" data-chkf="s2" aria-label="Sign round 2"${x.r && x.r.sign2 ? ' checked' : ''}></td><td><input type="time" data-chkf="t2" value="${esc((x.r && x.r.timeOut) || '')}"></td>` +
+    `<td><input type="text" data-chkf="rem" autocomplete="off" value="${esc((x.r && x.r.remarks) || '')}" placeholder="Remarks"></td></tr>`;
+  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(cn)} CHECKLIST</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
+    `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button><button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
+    `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}"><label for="chkq">SEARCH:</label><input id="chkq" type="search" autocomplete="off" placeholder="Name or assignment" value="${esc(state.q.chk || '')}"></div>` +
+    `<p class="muted" style="margin:8px 0">Tick SIGN for round 1 and round 2; the TIME fills in by itself and can be changed. Everything is saved as today's attendance.</p>` +
+    `<div class="dsh-tbl tall wide"><table><thead><tr><th>NO.</th><th>NAMES</th><th>ASSIGNMENT</th><th>SIGN</th><th>TIME</th><th>SIGN</th><th>TIME</th><th>REMARKS</th></tr></thead><tbody id="chkBody">${rows.length ? rows.map(tr).join('') : '<tr><td colspan="8" class="empty">No Security Officers to list.</td></tr>'}</tbody></table></div></div>`;
+}
+function supChkPdf(blank) {
+  const d = state.chkDate || today(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
+  const doc = PdfDoc(true); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h); doc.rule();
+  doc.text(cn + ' CHECKLIST', { size: 13, bold: true, gap: 2 }); doc.text('Date: ' + fmtD(d) + '     Supervisor: ' + fullName(user), { size: 9, gap: 4 });
+  const rows = blank ? Array.from({ length: 25 }, (_, i) => [String(i + 1), '\n', '\n', '', '', '', '', ''])
+    : supChkRows().map((x, i) => { const r = x.r || {}; return [String(i + 1), x.g.name + '\n', x.asg, r.sign1 ? 'Signed' : '', r.timeIn || '', r.sign2 ? 'Signed' : '', r.timeOut || '', r.remarks || '']; });
+  doc.table(['NO.', 'NAMES', 'ASSIGNMENT', 'SIGN', 'TIME', 'SIGN', 'TIME', 'REMARKS'], rows, [34, 190, 170, 70, 55, 70, 55, 113]);
+  return { name: 'checklist-' + (blank ? 'blank' : d) + '.pdf', blob: doc.build() };
+}
+function supChkSave(el) {
+  const row = el.closest('tr'), gid = row && row.dataset.chkg, f = el.dataset.chkf, g = db.guards.find(x => x.id === gid); if (!g) return;
+  const d = state.chkDate || today(), q = k => row.querySelector('[data-chkf="' + k + '"]'), me = fullName(user);
+  let r = db.attendance.find(a => a.date === d && a.guardId === gid); const fresh = !r;
+  if (!r) { r = { id: uid(), created: new Date().toISOString(), date: d, guardId: gid, siteId: g.siteId || '', timeIn: '', timeOut: '', offDays: '', status: 'Present', by: me }; db.attendance.push(r); }
+  const snap = JSON.stringify(r);
+  if (f === 's1') { r.sign1 = el.checked ? me : ''; if (el.checked && !q('t1').value) q('t1').value = nowT(); if (!el.checked) q('t1').value = ''; r.timeIn = q('t1').value; }
+  else if (f === 't1') r.timeIn = el.value;
+  else if (f === 's2') { r.sign2 = el.checked ? me : ''; if (el.checked && !q('t2').value) q('t2').value = nowT(); if (!el.checked) q('t2').value = ''; r.timeOut = q('t2').value; }
+  else if (f === 't2') r.timeOut = el.value;
+  else if (f === 'rem') r.remarks = el.value.trim();
+  r.status = /\babsent\b/i.test(r.remarks || '') ? 'Absent' : /\boff\b/i.test(r.remarks || '') ? 'Off duty' : 'Present';
+  if (!r.sign1 && !r.sign2 && !r.timeIn && !r.timeOut && !r.remarks) db.attendance = db.attendance.filter(a => a.id !== r.id);
+  if (!save()) { if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); else Object.assign(r, JSON.parse(snap)); render(); }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-chk]'); if (!t || !user || !supChkOn()) return;
+  if (t.dataset.chk === 'back') { state.supChk = false; render(); window.scrollTo(0, 0); }
+  else try { cofShowPdf(supChkPdf(t.dataset.chk === 'blank'), 'PDF ready', 'The checklist is ready to print, save or share as a PDF.'); } catch (err) { toast('The PDF failed: ' + err.message); }
+});
+document.addEventListener('change', e => {
+  if (!user || !supChkOn()) return;
+  if (e.target.id === 'chkDate') { state.chkDate = e.target.value || today(); render(); }
+  else if (e.target.dataset && e.target.dataset.chkf) supChkSave(e.target);
+});
+document.addEventListener('input', e => { if (e.target.id === 'chkq' && user && supChkOn()) { state.q.chk = e.target.value; const b = $('#chkBody'); if (b) { const rows = supChkRows(); b.innerHTML = rows.length ? rows.map((x, i) => `<tr data-chkg="${esc(x.g.id)}"><td>${i + 1}</td><td class="l">${esc(x.g.name)}</td><td class="l">${esc(x.asg)}</td><td><input type="checkbox" data-chkf="s1" aria-label="Sign round 1"${x.r && x.r.sign1 ? ' checked' : ''}></td><td><input type="time" data-chkf="t1" value="${esc((x.r && x.r.timeIn) || '')}"></td><td><input type="checkbox" data-chkf="s2" aria-label="Sign round 2"${x.r && x.r.sign2 ? ' checked' : ''}></td><td><input type="time" data-chkf="t2" value="${esc((x.r && x.r.timeOut) || '')}"></td><td><input type="text" data-chkf="rem" autocomplete="off" value="${esc((x.r && x.r.remarks) || '')}" placeholder="Remarks"></td></tr>`).join('') : '<tr><td colspan="8" class="empty">No Security Officers to list.</td></tr>'; } } });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-atact],[data-atpdf],[data-atdel]'); if (!t || !user) return;
   const a = t.dataset.atact, hr = invHR();
