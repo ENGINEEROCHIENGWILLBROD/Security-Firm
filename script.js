@@ -22,7 +22,9 @@ const DEPTS = ['Area Supervisor', 'Field officer', 'Operation manager', 'Store o
 /* Old designations on saved accounts are renamed to the new ones when the app loads */
 const DESIG_RENAME = { 'Accountant': 'Accounts and Finance', 'Finance Manager': 'Accounts and Finance', 'Control Room Supervisor': 'Control Room' };
 const LOGIN_DEPTS = ['Administration'].concat(DEPTS);
-const ROLE_OF = { 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Main Admin': 'viewer' };
+const ROLE_OF = { 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Main Admin': 'viewer' };
+/* Update 'transport-manager': TRANSPORT MANAGER is added to the department list */
+const deptsNow = () => feat('transport-manager') ? DEPTS.concat('Transport Manager') : DEPTS;
 const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 'Rev.', 'Pastor', 'Sheikh', 'Capt.', 'Maj.', 'Col.', 'Lt.', 'Gen.', 'Amb.', 'Adv.', 'Sir', 'Madam'];
 let user = null;
 const state = { page: 'overview', q: {}, edit: null };
@@ -738,7 +740,7 @@ document.addEventListener('submit', e => {
   const f = new FormData(e.target), o = {}; ['salutation', 'name', 'idno', 'mno', 'phone', 'designation', 'email', 'startDate'].forEach(k => o[k] = String(f.get(k) || '').trim());
   o.email = o.email.toLowerCase(); const pass = String(f.get('pass') || '').trim();
   if (!SALUTES.includes(o.salutation)) return toast('Choose a salutation');
-  if (!DEPTS.includes(o.designation)) return toast('Choose a designation');
+  if (!deptsNow().includes(o.designation)) return toast('Choose a designation');
   if (!o.startDate) return toast('Choose a start date');
   const deptId = String(f.get('deptId') || ''), needDept = e.target.dataset.req === '1';
   if (needDept && !deptId) return toast('Choose a department');
@@ -791,7 +793,7 @@ function dpRegister(req) {
     `<form id="staffForm" class="panel dp-form" data-req="${req ? 1 : 0}">` +
     fld('Name', `<span class="namebox"><span class="selbox"><select name="salutation" required aria-label="Salutation"><option value="">Title</option>${SALUTES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span><input name="name" required autocomplete="off" placeholder="Full name"></span>`) +
     fld('ID No', '<input name="idno" required autocomplete="off">') + fld('M/No', '<input name="mno" required autocomplete="off">') + fld('Phone', '<input name="phone" type="tel" required>') +
-    fld('Designation', `<span class="selbox"><select name="designation" required><option value="">Select…</option>${DEPTS.map(d => `<option>${esc(d)}</option>`).join('')}</select></span>`) +
+    fld('Designation', `<span class="selbox"><select name="designation" required><option value="">Select…</option>${deptsNow().map(d => `<option>${esc(d)}</option>`).join('')}</select></span>`) +
     fld('Department', `<span class="selbox"><select name="deptId"${req ? ' required' : ''}><option value="">${req ? 'Select…' : 'Unassigned'}</option>${ds.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></span>`) +
     fld('Start date', `<input name="startDate" type="date" value="${today()}" required>`) + fld('Email (their login)', '<input name="email" type="email" required autocomplete="off">') +
     fld('Temporary password', `<input name="pass" value="${genPass()}" required minlength="6" autocomplete="off">`) +
@@ -2787,7 +2789,7 @@ function impAllRun(sheets) {
   const canon = r => r.map(c => { const n = impNorm(c); return al[n] || (/name/.test(n) && !/client|site|area|father|mother|kin|spouse|bank|company|contact|referee|next|leave|type/.test(n) ? 'fullname' : n); });
   const tally = {}, skipped = [], placed = {}, T = c => tally[c] = tally[c] || { added: 0, same: 0, moved: 0, movedFrom: {} };
   sheets.forEach(sh => {
-    const sheetCat = impCat(sh.name), sheetClr = impClr(sh.name), sheetLv = sheetClr ? '' : impLv(sh.name); let head = null, section = '', clr = '', lvs = '', nrn = impNrn(sh.name);
+    const sheetCat = impCat(sh.name), sheetClr = impClr(sh.name), sheetLv = sheetClr ? '' : impLv(sh.name); let head = null, section = '', clr = '', lvs = '', nrn = impNrn(sh.name), sigLeft = 0;
     sh.rows.forEach((r, i) => {
       const cells = r.map(x => String(x || '').trim()), filled = cells.filter(Boolean), at = (sh.name ? sh.name + ' ' : '') + 'row ' + (i + 1);
       if (!filled.length) return;
@@ -2796,7 +2798,10 @@ function impAllRun(sheets) {
       if (filled.length === 1 && filled[0].length < 60 && (impNrn(filled[0]) || impCat(filled[0]) || impClr(filled[0]) || impLv(filled[0]))) { nrn = impNrn(filled[0]); if (nrn) { clr = ''; lvs = ''; section = ''; return; } clr = impClr(filled[0]); lvs = clr ? '' : impLv(filled[0]); section = clr || lvs ? '' : impCat(filled[0]); return; } /* a layer title such as CREW */
       if (!head) return;
       const g = name => { const n = head.indexOf(impNorm(name)); return n < 0 ? '' : String(cells[n] || '').trim(); };
-      let name = g('Full name'); if (/^total/i.test(name) || (feat('remove-heading-names') && TECH_BOGUS.test(name))) return;
+      let name = g('Full name'); if (/^total/i.test(name)) return;
+      if (feat('clean-officers-list') && /^\W*(prepared|checked|approved|verified|reviewed|authori[sz]ed|signed)\s*by\b/i.test(name)) { sigLeft = 2; return; } /* the signature block under the list: PREPARED BY, the name, the title */
+      if (sigLeft > 0) { sigLeft--; return; }
+      if ((feat('remove-heading-names') || feat('clean-officers-list')) && headWord(name)) return;
       if (!name) { if (!(impLv(g('Category')) || lvs || sheetLv) || !(g('Security Officer number') || g('Job no'))) return; name = '-'; }
       const d = impCat(g('Designation')), k = impCat(g('Category')), spec = x => x && x !== 'officer' ? x : '';
       const cat = spec(d) || spec(k) || section || sheetCat || d || k || 'officer';
@@ -2901,12 +2906,15 @@ function techGuess(cells) {
   return used.name ? out : null;
 }
 /* Words that are headings, not people: never imported as a name, and removed if an earlier import saved them as one */
+/* Update 'clean-officers-list': signature lines and layer names that are not people (PREPARED BY, ADMIN OFFICER, INCHARGE, CREWS, PERMANENT ...) */
+const TECH_BOGUS2 = /^\W*(prepared\s*by|checked\s*by|approved\s*by|verified\s*by|reviewed\s*by|authori[sz]ed\s*by|signed\s*by|admin(istration)?\s*officer|halima\W*n\W*adam|crews|permanents?|in\s*-?\s*charges?|regular\s*security\s*officers?|relievers?)\W*$/i;
+const headWord = n => TECH_BOGUS.test(n) || (feat('clean-officers-list') && TECH_BOGUS2.test(n));
 const TECH_BOGUS = /^\W*(technicians?|technians?|controllers?|control\s*room|suspensions?|suspended|deserters?|desertions?|absconders?|resign(ed|ations?)|crew|in\s*-?\s*charge|permanent|drivers?|supervisors?|security\s*officers?|guards?|medications?|clearance|on\s*leave|upcoming\s*leave|extended\s*leave|back\s*from\s*leave|leave|total|names?)\W*$/i;
 function techCleanup() {
-  const bad = r => TECH_BOGUS.test(String(r.name || '').trim()) && !r.email && !r.pass, ids = new Set();
+  const bad = r => { const n = String(r.name || '').trim(); return headWord(n) && !r.email && !r.pass && (TECH_BOGUS.test(n) || r.imported); }, ids = new Set();
   let n = 0; ['staff', 'guards'].forEach(k => { const keep = (db[k] || []).filter(r => !bad(r)); (db[k] || []).forEach(r => { if (bad(r)) { ids.add(r.id); n++; } }); db[k] = keep; });
   if (!n) return 0;
-  ['leaves', 'clrRecs', 'deployment'].forEach(k => { if (db[k]) db[k] = db[k].filter(x => !ids.has(x.refId) && !ids.has(x.guardId) && !ids.has(x.staffId) && !(k !== 'deployment' && TECH_BOGUS.test(String(x.name || '').trim()))); });
+  ['leaves', 'clrRecs', 'deployment'].forEach(k => { if (db[k]) db[k] = db[k].filter(x => !ids.has(x.refId) && !ids.has(x.guardId) && !ids.has(x.staffId) && !(k !== 'deployment' && headWord(String(x.name || '').trim()))); });
   return n;
 }
 function techExtract(sheets, skipFn, re) {
@@ -2936,7 +2944,7 @@ function techExtract(sheets, skipFn, re) {
       let hd = head, vals = cells;
       if (!hd) { hd = techGuess(cells); if (!hd) return; }
       if (/^total/i.test(cells[hd.indexOf('Full name')] || '') ) return;
-      const nm = cells[hd.indexOf('Full name')] || ''; if (!nm || /^\d+$/.test(nm) || TECH_BOGUS.test(nm)) return;
+      const nm = cells[hd.indexOf('Full name')] || ''; if (!nm || /^\d+$/.test(nm) || headWord(nm)) return;
       if (skipFn && skipFn(hd, cells)) return;
       push(hd, vals); got = true; any = true;
     });
@@ -3125,7 +3133,7 @@ function render() {
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
   /* Update 'remove-heading-names': entries saved with a heading as the name (TECHNICIANS, SUSPENSION, DESERTERS, CREW ...) are not people and are removed */
-  if (isAdm() && !user.viewer && feat('remove-heading-names')) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
+  if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
   $('#page').innerHTML = k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
@@ -5208,7 +5216,7 @@ function maPick() {
   let el = document.getElementById('maPick');
   if (!el) { el = document.createElement('div'); el.className = 'login'; el.id = 'maPick'; document.body.appendChild(el); }
   if (!feat('main-admin')) { el.innerHTML = `<div class="login-card"><h1>MAIN ADMIN</h1><p class="muted">The Main Admin view is not switched on for your account yet. If an update banner appears, press Update, then sign in again.</p><button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`; el.hidden = false; return; }
-  el.innerHTML = `<div class="login-card ma-card"><h1>${esc((db.company && db.company.name) || 'SECURITY MANAGEMENT SYSTEM')}</h1><p class="muted">Main Admin: ${esc(fullName(user))}. Choose a department to view how it is running. View only.</p><div class="ma-grid">${LOGIN_DEPTS.map(d => `<button class="btn primary" type="button" data-ma="${esc(d)}">${esc(d.toUpperCase())}</button>`).join('')}</div><button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`;
+  el.innerHTML = `<div class="login-card ma-card"><h1>${esc((db.company && db.company.name) || 'SECURITY MANAGEMENT SYSTEM')}</h1><p class="muted">Main Admin: ${esc(fullName(user))}. Choose a department to view how it is running. View only.</p><div class="ma-grid">${['Administration'].concat(deptsNow()).map(d => `<button class="btn primary" type="button" data-ma="${esc(d)}">${esc(d.toUpperCase())}</button>`).join('')}</div><button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`;
   el.hidden = false;
 }
 function maOpen(d) {

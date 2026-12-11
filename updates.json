@@ -274,5 +274,21 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "clean-officers-list",
+    "title": "Administration: All Security Officers keeps only names (PREPARED BY, ADMIN OFFICER, INCHARGE, CREWS, PERMANENT removed)",
+    "notes": "Removes entries that are not people from All Security Officers and every other list: PREPARED BY, ADMIN OFFICER, the name written in the signature block (Halima N Adam), INCHARGE, CREWS, PERMANENT, RELIEVERS and similar. The Excel import also skips the PREPARED BY signature block and these words, so they do not come back. Only imported entries with no login are touched.",
+    "depts": [
+      "Administration"
+    ]
+  },
+  {
+    "key": "transport-manager",
+    "title": "Whole system: TRANSPORT MANAGER added to the department list (login department chooser and new management accounts)",
+    "notes": "Adds TRANSPORT MANAGER next to the other departments on the Main Admin department chooser and in the designation list when adding department staff. The Super Admin can register a Transport Manager account. It has the same standard access as the other department managers for now.",
+    "depts": [
+      "all"
+    ]
   }
 ]
