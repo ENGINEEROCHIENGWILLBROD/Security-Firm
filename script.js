@@ -39,7 +39,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -193,6 +193,7 @@ Object.assign(M, {
 const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a glance.', icon: '⌂' } }, M, {
   asgSop: { title: "Assignments SOP's", sub: 'Standard operating procedures for each assignment.', icon: '☰' },
   dutyRoster: { title: 'Duty Roster', sub: 'Duty rosters by region.', icon: '▦' },
+  monthly: { title: 'Monthly Returns', sub: 'Monthly return of each division: Northern, Central and Western.', icon: '▤' },
   management: { title: 'Management', sub: 'Department portal.', icon: '▦' },
   trReports: { title: 'Training Reports', sub: 'Training summary and results.', icon: '▥' },
   trCompleted: { title: 'Completed Training Programmes', sub: 'Open a finished session, select the trainees who completed it or were present, and transfer a copy of them to the Store Officer.', icon: '✔' },
@@ -222,7 +223,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -478,7 +479,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   if (isTM()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (TRANSPORT MANAGER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${(tmMods() ? TM_MODS : tmMenu()).map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
-    .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
+    .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => q[0] === 'occurrence' && isField() && feat('field-monthly') ? btn('MONTHLY RETURNS', 'data-page="monthly"') : btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
@@ -3357,6 +3358,85 @@ document.addEventListener('click', e => {
   state.rosterArea = b.dataset.roster; state.q.roster = ''; render();
 });
 
+/* Update 'field-monthly': MONTHLY RETURNS (replaces OCCURRENCE ENTRY for the Field Officer). One return per division and month, imported from Excel, searchable, downloadable and shareable. */
+const MR_AREAS = ['NORTHERN', 'CENTRAL', 'WESTERN'];
+const mrNum = x => Number(String(x == null ? '' : x).replace(/[^0-9.\-]/g, '')) || 0;
+function mrParse(rows) {
+  const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hi = rows.findIndex(r => (r || []).some(c => norm(c) === 'assignment')); if (hi < 0) return null;
+  const h = rows[hi].map(norm), at = h.indexOf('assignment'), find = f => h.findIndex(f);
+  const di = find(x => /^(d|day)(guards?)?$/.test(x)), ni = find(x => /^(n|night)(guards?)?$/.test(x)), ti = find(x => x === 'total'), oi = find(x => x === 'no' || x === 'number' || x === 'sno');
+  if (di < 0 || ni < 0) return null;
+  const title = rows.slice(0, hi).map(r => (r || []).map(c => String(c || '').trim()).filter(Boolean).join(' ')).filter(Boolean).pop() || '';
+  const out = [];
+  rows.slice(hi + 1).forEach(r => {
+    const a = String((r || [])[at] || '').trim(); if (!a || /^total$/i.test(a)) return;
+    const d = mrNum(r[di]), n = mrNum(r[ni]);
+    out.push({ no: oi >= 0 && String(r[oi] || '').trim() ? mrNum(r[oi]) : out.length + 1, assignment: a, day: d, night: n, total: ti >= 0 && String(r[ti] || '').trim() !== '' ? mrNum(r[ti]) : d + n });
+  });
+  return out.length ? { title, rows: out } : null;
+}
+const mrList = () => (db.monthlyReturns || []).filter(r => r.area === state.mrArea).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+const mrCur = () => { const l = mrList(); return l.find(r => r.id === state.mrId) || l[0] || null; };
+const mrSum = rows => rows.reduce((t, r) => ({ day: t.day + r.day, night: t.night + r.night, total: t.total + r.total }), { day: 0, night: 0, total: 0 });
+function mrTbody() {
+  const r = mrCur(); if (!r) return '<tr><td class="empty" colspan="5">No monthly return yet. Use Import from Excel.</td></tr>';
+  const q = (state.q.mr || '').toLowerCase(), rows = r.rows.filter(x => !q || x.assignment.toLowerCase().includes(q) || String(x.no) === q), t = mrSum(r.rows);
+  return (rows.map(x => `<tr><td>${x.no}</td><td>${esc(x.assignment)}</td><td>${x.day}</td><td>${x.night}</td><td>${x.total}</td></tr>`).join('') || `<tr><td class="empty" colspan="5">No matches for your search.</td></tr>`) +
+    `<tr><td></td><td><b>TOTAL</b></td><td><b>${t.day}</b></td><td><b>${t.night}</b></td><td><b>${t.total}</b></td></tr>`;
+}
+function monthlyPage() {
+  const a = state.mrArea, cur = a ? mrCur() : null;
+  let body = '<p class="empty">Choose NORTHERN, CENTRAL or WESTERN.</p>';
+  if (a) {
+    const l = mrList();
+    body = `<h3 class="sub-h">${a} DIVISION</h3><div class="toolbar no-print">` +
+      (l.length ? `<select id="mrSel" aria-label="Month">${l.map(r => `<option value="${esc(r.id)}"${cur && r.id === cur.id ? ' selected' : ''}>${esc(r.title)}</option>`).join('')}</select>` : '') +
+      `<input class="search" id="mrQ" type="search" placeholder="Search assignment" aria-label="Search assignment" value="${esc(state.q.mr || '')}"></div>` +
+      `<div class="toolbar no-print">${can('add') ? '<button type="button" class="btn primary" data-mr="pick">⇪ Import from Excel</button><input type="file" id="mrFile" accept=".xlsx,.csv" hidden><button type="button" class="btn" data-mr="template">Download template</button>' : ''}` +
+      (cur ? '<button type="button" class="btn" data-mr="dl">Download (Excel)</button><button type="button" class="btn" data-mr="share">Share</button><button type="button" class="btn" data-mr="print">Print</button>' + (can('delete') ? '<button type="button" class="btn" data-mr="del">Delete</button>' : '') : '') + `</div>` +
+      (cur ? `<h3 class="sub-h">${esc(cur.title)}</h3>` : '') +
+      `<div class="table-wrap"><table><thead><tr><th>NO</th><th>ASSIGNMENT</th><th>D/GUARDS</th><th>N/GUARDS</th><th>TOTAL</th></tr></thead><tbody id="mrRows">${mrTbody()}</tbody></table></div>`;
+  }
+  return head('monthly') + `<div class="panel"><div class="toolbar no-print">${MR_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-mr="area" data-area="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>${body}</div>`;
+}
+const mrCsv = r => [['', ''], ['', r ? r.title : 'MONTH DIVISION MONTHLY RETURN YEAR'], ['NO', 'ASSIGNMENT', 'D/GUARDS', 'N/GUARDS', 'TOTAL']].concat(r ? r.rows.map(x => [x.no, x.assignment, x.day, x.night, x.total]).concat([['', 'TOTAL', mrSum(r.rows).day, mrSum(r.rows).night, mrSum(r.rows).total]]) : [])
+  .map(l => l.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+const mrFile = r => (r ? r.title : 'monthly-return-template').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';
+document.addEventListener('input', e => { if (e.target.id === 'mrQ') { state.q.mr = e.target.value; $('#mrRows').innerHTML = mrTbody(); } });
+document.addEventListener('change', async e => {
+  if (!user || !allowed('monthly')) return;
+  if (e.target.id === 'mrSel') { state.mrId = e.target.value; render(); return; }
+  if (e.target.id !== 'mrFile' || !can('add')) return;
+  const file = e.target.files[0], area = state.mrArea; e.target.value = ''; if (!file || !area) return;
+  let rows; try {
+    if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
+    rows = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer()) : impCsv(await file.text());
+  } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
+  const r = mrParse(rows); if (!r) return alert('This is not a monthly return. The sheet needs the columns NO, ASSIGNMENT, D/GUARDS, N/GUARDS and TOTAL.');
+  let title = r.title; if (!title) { title = (prompt('Name of this return, e.g. AUGUST ' + area + ' DIVISION MONTHLY RETURN 2026') || '').trim(); if (!title) return; }
+  const old = (db.monthlyReturns || []).find(x => x.area === area && x.title.toLowerCase() === title.toLowerCase());
+  if (!confirm((old ? 'Replace the earlier return and load ' : 'Load ') + r.rows.length + ' assignments into the ' + area + ' division?\n\n' + title)) return;
+  const rec = { id: old ? old.id : uid(), area, title, rows: r.rows, by: user.name, created: new Date().toISOString() };
+  db.monthlyReturns = (db.monthlyReturns || []).filter(x => x !== old).concat(rec); state.mrId = rec.id; state.q.mr = '';
+  save(); render(); toast(r.rows.length + ' assignments loaded');
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-mr]'); if (!b || !user || !allowed('monthly')) return;
+  const a = b.dataset.mr, r = mrCur();
+  if (a === 'area') { state.mrArea = b.dataset.area; state.mrId = ''; state.q.mr = ''; render(); }
+  else if (a === 'pick') { if (can('add')) $('#mrFile').click(); }
+  else if (a === 'template') download('monthly-return-template.csv', '\ufeff' + mrCsv(null), 'text/csv');
+  else if (a === 'dl' && r) download(mrFile(r), '\ufeff' + mrCsv(r), 'text/csv');
+  else if (a === 'share' && r) {
+    const file = new File(['\ufeff' + mrCsv(r)], mrFile(r), { type: 'text/csv' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: r.title }); } catch (err) { /* cancelled */ } }
+    else { download(mrFile(r), '\ufeff' + mrCsv(r), 'text/csv'); toast('Downloaded. Attach the file to share it.'); }
+  }
+  else if (a === 'print') window.print();
+  else if (a === 'del' && r && can('delete') && confirm('Delete ' + r.title + '?')) { db.monthlyReturns = db.monthlyReturns.filter(x => x !== r); state.mrId = ''; save(); render(); }
+});
+
 /* ---------- Render and routing ---------- */
 function render() {
   const k = state.page; if (syncSessions()) save();
@@ -3365,7 +3445,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? reports() : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());

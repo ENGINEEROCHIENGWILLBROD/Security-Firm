@@ -370,5 +370,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "field-monthly",
+    "title": "Field Officer: OCCURRENCE ENTRY becomes MONTHLY RETURNS (Northern, Central, Western)",
+    "notes": "On the Field Officer dashboard the OCCURRENCE ENTRY button is renamed MONTHLY RETURNS. It opens NORTHERN, CENTRAL and WESTERN buttons. Each division shows its monthly return (NO, ASSIGNMENT, D/GUARDS, N/GUARDS, TOTAL) with a search box, Import from Excel (.xlsx or CSV), Download (opens in Excel), Share and Print.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
