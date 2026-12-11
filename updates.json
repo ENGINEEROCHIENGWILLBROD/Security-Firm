@@ -493,5 +493,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-secret",
+    "title": "Record Attendance: JOB/NO is typed in secret, then only the name shows; JOB/NO is shown to Administration only",
+    "notes": "Publish after the one-hour second visit update. In RECORD ATTENDANCE the JOB/NO is typed masked so nobody can read it. After SEND the JOB/NO part disappears and only the Security Officer's name shows with the time and Signed; for the second visit the officer types his JOB/NO again and the system checks it is the same officer. The JOB/NO column and the printed form no longer show the JOB/NO to supervisors. In Administration's Attendance list the JOB/NO is shown with the name, mobile, ID no, assignment, visits, signatures and remarks. Supervisors can no longer edit or delete a signed attendance line, so the times cannot be changed.",
+    "depts": [
+      "all"
+    ]
   }
 ]
