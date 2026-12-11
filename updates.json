@@ -422,7 +422,7 @@
   {
     "key": "assignment-detect",
     "title": "Administration: real assignments only, DESIGNATION and ASSIGNMENT TYPE added to every list, and Leave Pay list becomes ON LEAVE",
-    "notes": "Publish after the Leave Pay update. The Assignment column shows only the real assignment fed from the Leave sheet (or the Duty Roster); Driver and Reliever no longer appear under it. Every list with an Assignment column (All Security Officers, Deployment, Leave, Clearance, Contract ended, Non renewable notices, Guards on medication, Shifts) gets a DESIGNATION column (for example Driver) and an ASSIGNMENT TYPE column (Reliever or Regular). The LEAVE PAY button is removed. ON LEAVE now shows one list only: the people fed from the Excel leave sheet, people on leave in the leave records, and anyone whose leave form has been filled for today.",
+    "notes": "Publish after the Leave Pay update. The Assignment column shows only the real assignment fed from the Leave sheet (or the Duty Roster); Driver and Reliever no longer appear under it. Every list with an Assignment column (All Security Officers, Deployment, Leave, Clearance, Contract ended, Non renewable notices, Guards on medication, Shifts) gets a DESIGNATION column (for example Driver) and an ASSIGNMENT TYPE column (Reliever or Regular). The LEAVE PAY button is removed. ON LEAVE now shows one list only: the people fed from the Excel leave sheet, people on leave in the leave records, and anyone whose leave form has been filled for today. Lines that are not people (PREPARED BY SIGN DATE, APPROVED BY SIGN DATE, TOTAL) no longer show in the leave lists and are skipped when the leave sheet is imported.",
     "depts": [
       "Administration",
       "HR Manager"

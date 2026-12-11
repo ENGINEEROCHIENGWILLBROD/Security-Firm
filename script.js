@@ -683,6 +683,8 @@ function rosterOf(id) {
 }
 /* Update 'assignment-detect': an assignment shows only the real assignment. Driver / Reliever move to DESIGNATION and ASSIGNMENT TYPE, and assignments fed in the Leave sheet are picked up */
 const adOn = () => feat('assignment-detect');
+/* lines that are not people (PREPARED BY SIGN DATE, APPROVED BY SIGN DATE, TOTAL ...) are never listed */
+const adJunk = n => { n = String(n == null ? '' : n).trim(); return !n || /^\W*(prepared|checked|approved|verified|reviewed|authori[sz]ed|signed)\b/i.test(n) || /\bsign(ed|ature)?\s*(date)?\W*$/i.test(n) || /^\W*(total|name|date|signature|sign date)\W*$/i.test(n); };
 function adSplit(t) {
   t = String(t == null ? '' : t).trim(); let des = '', typ = '';
   if (/\breliev(?:er|ers)\b/i.test(t)) { typ = 'Reliever'; t = t.replace(/\(?\s*\breliev(?:er|ers)\b\s*\)?/ig, ' '); }
@@ -1183,9 +1185,9 @@ function findPerson(no) {
 const lvJob = l => { const r = l.kind === 'Guard' ? db.guards.find(x => x.id === l.refId) : db.staff.find(x => x.id === l.refId), v = r ? (l.kind === 'Guard' ? r.jobNo : r.mno) : ''; return v && v !== '-' ? v : '-'; };
 const LV_SOON = 5, kindLbl = k => k === 'Guard' ? 'Security Officer' : k;
 const lvIso = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
-const lvOn = () => db.leaves.filter(l => leaveStatus(l) === 'On leave').sort((a, b) => String(a.end).localeCompare(String(b.end)));
-const lvUp = () => db.leaves.filter(l => leaveStatus(l) === 'Upcoming').sort((a, b) => String(a.start).localeCompare(String(b.start)));
-const lvBack = () => db.leaves.filter(l => leaveStatus(l) === 'Completed').sort((a, b) => String(b.end).localeCompare(String(a.end)));
+const lvOn = () => db.leaves.filter(l => !(adOn() && adJunk(l.name)) && leaveStatus(l) === 'On leave').sort((a, b) => String(a.end).localeCompare(String(b.end)));
+const lvUp = () => db.leaves.filter(l => !(adOn() && adJunk(l.name)) && leaveStatus(l) === 'Upcoming').sort((a, b) => String(a.start).localeCompare(String(b.start)));
+const lvBack = () => db.leaves.filter(l => !(adOn() && adJunk(l.name)) && leaveStatus(l) === 'Completed').sort((a, b) => String(b.end).localeCompare(String(a.end)));
 function lvTable(heads, rows, cols) {
   return `<div class="dsh-tbl lv-tbl"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${cols}">Nothing to show here.</td></tr>`}</tbody></table></div>`;
 }
@@ -1310,13 +1312,13 @@ const lpCan = () => isAdm() || isHR();
 /* Update 'assignment-detect': ON LEAVE is one list = the fed leave list + people on leave in the leave records + filled leave forms that cover today */
 const lvListOn = () => adOn() && feat('leave-pay');
 function lvOnRows() {
-  const out = (db.leavePay || []).slice(), seen = new Set(), nk = r => 'n' + impNorm(r.name), ik = r => { const i = impLow(r.idno); return i && i !== '-' ? 'i' + i : ''; };
+  const out = (db.leavePay || []).filter(r => !adJunk(r.name)), seen = new Set(), nk = r => 'n' + impNorm(r.name), ik = r => { const i = impLow(r.idno); return i && i !== '-' ? 'i' + i : ''; };
   out.forEach(r => { seen.add(nk(r)); if (ik(r)) seen.add(ik(r)); });
   const add = r => { if (!r.name || seen.has(nk(r)) || (ik(r) && seen.has(ik(r)))) return; seen.add(nk(r)); if (ik(r)) seen.add(ik(r)); out.push(r); };
   lvOn().forEach(l => { const j = lvJob(l); add({ id: 'lv' + l.id, _src: 'leave', name: l.name, idno: liveId(l.refId, l.idno) || l.idno || '', job: j === '-' ? '' : j, mobile: l.phone || '', ass: l.site || '', sdate: l.start, edate: l.end, ldays: '', shift: '', lpay: '' }); });
   const t = today();
   (db.lvForms || []).forEach(f => {
-    if (!f.name || /not approved/i.test(f.appr || '')) return;
+    if (adJunk(f.name) || /not approved/i.test(f.appr || '')) return;
     const a = f.cFrom || f.from || '', b = f.cTo || f.to || '';
     if ((a && a > t) || (b && b < t)) return;
     add({ id: 'lf' + f.id, _src: 'form', name: f.name, idno: f.idno || f.no || '', job: '', mobile: f.mobile || '', ass: '', sdate: a, edate: b, ldays: f.days || '', shift: '', lpay: f.pay || '' });
@@ -1332,7 +1334,7 @@ function lpPanel() {
 }
 function drawLeavePay() {
   const body = $('#lpBody'); if (!body) return;
-  const q = String(state.q.lpp || '').toLowerCase(), all = lvListOn() ? lvOnRows() : (db.leavePay || []), can = lpCan();
+  const q = String(state.q.lpp || '').toLowerCase(), all = lvListOn() ? lvOnRows() : (db.leavePay || []).filter(r => !(adOn() && adJunk(r.name))), can = lpCan();
   const rows = all.map(r => ({ r, c: lpRow(r) })).filter(x => !q || x.c.some(v => String(v).toLowerCase().includes(q)) || [x.r.sdate, x.r.edate].some(d => String(d || '').includes(q)));
   const cnt = $('#lpCount'); if (cnt) cnt.textContent = rows.length + ' of ' + all.length;
   body.innerHTML = rows.length ? rows.map(x => `<tr>${x.c.map(v => `<td>${esc(v)}</td>`).join('')}${can ? `<td>${x.r._src ? '' : `<button type="button" class="btn sm danger" data-lpdel="${esc(x.r.id)}">Delete</button>`}</td>` : ''}</tr>`).join('')
@@ -1363,6 +1365,7 @@ document.addEventListener('change', async e => {
     if (!r.some(x => String(x).trim())) return;
     const o = {}; LP_KEYS.forEach(k => { const n = head.indexOf(k); o[k] = n < 0 ? '' : lpV(r[n]); });
     if (!o.name && !o.idno) return;
+    if (adOn() && adJunk(o.name)) return;
     ['sdate', 'edate'].forEach(k => { if (o[k]) { const d = impDate(o[k]); if (d) o[k] = d; } });
     const same = x => o.idno ? impLow(x.idno) === impLow(o.idno) : impNorm(x.name) === impNorm(o.name), ex = db.leavePay.find(same);
     if (ex) { LP_KEYS.forEach(k => { if (o[k]) ex[k] = o[k]; }); ex.updated = new Date().toISOString(); updated++; }
