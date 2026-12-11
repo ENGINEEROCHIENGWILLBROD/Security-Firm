@@ -330,5 +330,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "field-roster",
+    "title": "Field Officer: DUTY ROSTER button with Northern, Central and Eastern",
+    "notes": "Adds DUTY ROSTER to the Field Officer main dashboard. The portal has NORTHERN, CENTRAL and EASTERN buttons. Rosters are added in later updates.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
