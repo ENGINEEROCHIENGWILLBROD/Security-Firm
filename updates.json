@@ -509,5 +509,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "field-excel-assignment",
+    "title": "Field Officer: Import from Excel in Duty Roster, and Monthly Returns start with ASSIGNMENT",
+    "notes": "Publish after the Duty Roster import and Monthly Returns updates. The Duty Roster button is now Import from Excel (.xlsx or CSV). Monthly Returns no longer has the NO column. Both imports read every tab and find the headings in any column.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]

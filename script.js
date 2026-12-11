@@ -3299,7 +3299,7 @@ function rosterTbody() {
   return rows.map(r => `<tr>${keys.map(k => `<td>${esc(r[k] || '—')}</td>`).join('')}<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="dutyRows" data-id="${r.id}">Edit</button>` : ''}</td></tr>`).join('') ||
     `<tr><td class="empty" colspan="6">${q ? 'No matches for your search.' : 'No duty roster added yet.'}</td></tr>`;
 }
-const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment or reliever" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${can('add') ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}${can('add') && feat('field-roster-central') ? '<label class="btn">Import roster (CSV)<input type="file" id="rosterFile" accept=".csv" hidden></label>' : ''}</div>` +
+const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment or reliever" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${can('add') ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}${can('add') && feat('field-roster-central') ? `<label class="btn">${xlOn() ? '⇪ Import from Excel' : 'Import roster (CSV)'}<input type="file" id="rosterFile" accept="${xlOn() ? '.xlsx,.csv' : '.csv'}" hidden></label>` : ''}</div>` +
   `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>ASSIGNMENT</th><th>OFF DUTY</th><th>RELIEVER</th><th>OFF DUTY</th><th></th></tr></thead><tbody id="rosterRows">${rosterTbody()}</tbody></table></div>`;
 document.addEventListener('input', e => { if (e.target.id === 'rosterQ') { state.q.roster = e.target.value; $('#rosterRows').innerHTML = rosterTbody(); } });
 /* Update 'field-roster-central': a division's roster is imported from a CSV file, so names are kept in the signed-in database and never in this public code.
@@ -3316,8 +3316,11 @@ document.addEventListener('change', async e => {
   const file = e.target.files[0], area = state.rosterArea; e.target.value = ''; if (!file) return;
   if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
   let rows = [];
-  try { rows = /\.xlsx$/i.test(file.name) ? rosterParse('', await impXlsx(await file.arrayBuffer())) : rosterParse(await file.text()); } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
-  if (!rows.length) return toast('This file is not a duty roster. The first column must be NAME.');
+  try {
+    if (xlOn()) rows = (await xlSheets(file)).flatMap(s => rosterParseFlex(s.rows));
+    else rows = /\.xlsx$/i.test(file.name) ? rosterParse('', await impXlsx(await file.arrayBuffer())) : rosterParse(await file.text());
+  } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
+  if (!rows.length) return toast(xlOn() ? 'This file is not a duty roster. It needs a NAME column.' : 'This file is not a duty roster. The first column must be NAME.');
   if (!confirm('Load ' + rows.length + ' entries into the ' + area + ' duty roster?')) return;
   const pre = 'ros-' + area + '-';
   db.dutyRows = (db.dutyRows || []).filter(r => !String(r.id).startsWith(pre)).concat(rows.map((r, i) => Object.assign(r, { id: pre + (i + 1), n: i + 1, area })));
@@ -3477,6 +3480,38 @@ document.addEventListener('click', e => {
 /* Update 'field-monthly': MONTHLY RETURNS (replaces OCCURRENCE ENTRY for the Field Officer). One return per division and month, imported from Excel, searchable, downloadable and shareable. */
 const MR_AREAS = { map: f => divList().map(f) };
 const mrNum = x => Number(String(x == null ? '' : x).replace(/[^0-9.\-]/g, '')) || 0;
+/* Update 'field-excel-assignment': Excel import for Duty Roster and Monthly Returns. Every tab is read, the headings may be in any column and NO is not needed. */
+const xlOn = () => feat('field-excel-assignment');
+const xlNorm = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
+const xlSheets = async file => /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer(), true) : [{ name: '', rows: impCsv(await file.text()) }];
+function mrParseFlex(rows) {
+  const isAsg = x => /^(assignments?|nameofassignments?|assignmentname|site|sites|client|station)$/.test(x);
+  const hi = rows.findIndex(r => (r || []).some(c => isAsg(xlNorm(c)))); if (hi < 0) return null;
+  /* a second heading line (e.g. DAY / NIGHT under GUARDS) is read together with the first */
+  const top = Array.from(rows[hi] || [], xlNorm), sub = Array.from(rows[hi + 1] || [], xlNorm), at = top.findIndex(isAsg);
+  const find = re => { let i = top.findIndex(x => x && re.test(x)); return i >= 0 ? i : sub.findIndex(x => x && re.test(x)); };
+  const di = find(/^(d|day|days|dayshift)(guards?|gds?|g)?$|^noofdayguards?$/), ni = find(/^(n|night|nights|nightshift)(guards?|gds?|g)?$|^noofnightguards?$/), ti = find(/^(grand)?total(guards?)?$/);
+  if (di < 0 && ni < 0) return null;
+  const title = rows.slice(0, hi).map(r => (r || []).map(c => String(c || '').trim()).filter(Boolean).join(' ')).filter(Boolean).pop() || '';
+  const out = [];
+  rows.slice(hi + 1).forEach(r => {
+    const a = String((r || [])[at] || '').trim(); if (!a || /^(grand |sub ?)?total/i.test(a) || isAsg(xlNorm(a))) return;
+    const d = di >= 0 ? mrNum(r[di]) : 0, n = ni >= 0 ? mrNum(r[ni]) : 0;
+    out.push({ no: out.length + 1, assignment: a, day: d, night: n, total: ti >= 0 && String(r[ti] || '').trim() !== '' ? mrNum(r[ti]) : d + n });
+  });
+  return out.length ? { title, rows: out } : null;
+}
+function rosterParseFlex(rows) {
+  const isName = x => /^(name|names|guardname|nameofguard|officername|fullname)$/.test(x);
+  const hi = rows.findIndex(r => (r || []).some(c => isName(xlNorm(c)))); if (hi < 0) return [];
+  const h = Array.from(rows[hi], xlNorm), name = h.findIndex(isName);
+  const after = (re, from) => h.findIndex((x, i) => i > from && re.test(x || ''));
+  const asg = h.findIndex(x => /^(assignments?|site|station)$/.test(x || '')), rel = after(/^reliev/, name);
+  const off = after(/off/, name), relOff = rel >= 0 ? after(/off/, rel) : -1;
+  const val = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
+  return rows.slice(hi + 1).map(r => r || []).filter(r => val(r, name) && !isName(xlNorm(r[name])) && !adJunk(val(r, name)))
+    .map(r => ({ name: val(r, name), assignment: val(r, asg), off: val(r, off === relOff ? -1 : off), reliever: val(r, rel), relOff: val(r, relOff) }));
+}
 function mrParse(rows) {
   const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const hi = rows.findIndex(r => (r || []).some(c => norm(c) === 'assignment')); if (hi < 0) return null;
@@ -3496,10 +3531,10 @@ const mrList = () => (db.monthlyReturns || []).filter(r => r.area === state.mrAr
 const mrCur = () => { const l = mrList(); return l.find(r => r.id === state.mrId) || l[0] || null; };
 const mrSum = rows => rows.reduce((t, r) => ({ day: t.day + r.day, night: t.night + r.night, total: t.total + r.total }), { day: 0, night: 0, total: 0 });
 function mrTbody() {
-  const r = mrCur(); if (!r) return '<tr><td class="empty" colspan="5">No monthly return yet. Use Import from Excel.</td></tr>';
-  const q = (state.q.mr || '').toLowerCase(), rows = r.rows.filter(x => !q || x.assignment.toLowerCase().includes(q) || String(x.no) === q), t = mrSum(r.rows);
-  return (rows.map(x => `<tr><td>${x.no}</td><td>${esc(x.assignment)}</td><td>${x.day}</td><td>${x.night}</td><td>${x.total}</td></tr>`).join('') || `<tr><td class="empty" colspan="5">No matches for your search.</td></tr>`) +
-    `<tr><td></td><td><b>TOTAL</b></td><td><b>${t.day}</b></td><td><b>${t.night}</b></td><td><b>${t.total}</b></td></tr>`;
+  const r = mrCur(); if (!r) return `<tr><td class="empty" colspan="${xlOn() ? 4 : 5}">No monthly return yet. Use Import from Excel.</td></tr>`;
+  const q = (state.q.mr || '').toLowerCase(), rows = r.rows.filter(x => !q || x.assignment.toLowerCase().includes(q) || (!xlOn() && String(x.no) === q)), t = mrSum(r.rows);
+  return (rows.map(x => `<tr>${xlOn() ? '' : `<td>${x.no}</td>`}<td>${esc(x.assignment)}</td><td>${x.day}</td><td>${x.night}</td><td>${x.total}</td></tr>`).join('') || `<tr><td class="empty" colspan="${xlOn() ? 4 : 5}">No matches for your search.</td></tr>`) +
+    `<tr>${xlOn() ? '' : '<td></td>'}<td><b>TOTAL</b></td><td><b>${t.day}</b></td><td><b>${t.night}</b></td><td><b>${t.total}</b></td></tr>`;
 }
 function monthlyPage() {
   if (state.mrEdit) return mrEditor();
@@ -3513,7 +3548,7 @@ function monthlyPage() {
       `<div class="toolbar no-print">${can('add') ? '<button type="button" class="btn primary" data-mr="new">+ Add monthly return</button><button type="button" class="btn" data-mr="pick">⇪ Import from Excel</button><input type="file" id="mrFile" accept=".xlsx,.csv" hidden><button type="button" class="btn" data-mr="template">Download template</button>' : ''}` +
       (cur ? (can('edit') ? '<button type="button" class="btn" data-mr="edit">Edit</button>' : '') + '<button type="button" class="btn" data-mr="dl">Download (Excel)</button><button type="button" class="btn" data-mr="share">Share</button><button type="button" class="btn" data-mr="print">Print</button>' + (can('delete') ? '<button type="button" class="btn" data-mr="del">Delete</button>' : '') : '') + `</div>` +
       (cur ? `<h3 class="sub-h">${esc(cur.title)}</h3>` : '') +
-      `<div class="table-wrap"><table><thead><tr><th>NO</th><th>ASSIGNMENT</th><th>D/GUARDS</th><th>N/GUARDS</th><th>TOTAL</th></tr></thead><tbody id="mrRows">${mrTbody()}</tbody></table></div>`;
+      `<div class="table-wrap"><table><thead><tr>${xlOn() ? '' : '<th>NO</th>'}<th>ASSIGNMENT</th><th>D/GUARDS</th><th>N/GUARDS</th><th>TOTAL</th></tr></thead><tbody id="mrRows">${mrTbody()}</tbody></table></div>`;
   }
   return head('monthly') + `<div class="panel"><div class="toolbar no-print">${MR_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-mr="area" data-area="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>${body}</div>`;
 }
@@ -3523,9 +3558,9 @@ function mrEditor() {
   const num = (f, v) => `<input data-f="${f}" type="number" min="0" inputmode="numeric" value="${esc(v)}" style="width:80px" aria-label="${f === 'd' ? 'Day guards' : 'Night guards'}">`;
   return head('monthly') + `<div class="panel" id="mrEd"><h3 class="sub-h">${esc(state.mrArea)} DIVISION: ${e.id ? 'EDIT' : 'ADD'} MONTHLY RETURN</h3>` +
     `<div class="toolbar"><input class="search" id="mrTitle" type="text" value="${esc(e.title)}" aria-label="Title of the return" style="width:100%"></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>NO</th><th>ASSIGNMENT</th><th>D/GUARDS</th><th>N/GUARDS</th><th>TOTAL</th><th></th></tr></thead><tbody>` +
-    e.rows.map((r, i) => `<tr data-i="${i}"><td>${i + 1}</td><td><input data-f="a" type="text" value="${esc(r.assignment)}" aria-label="Assignment" style="width:100%;min-width:180px"></td><td>${num('d', r.day)}</td><td>${num('n', r.night)}</td><td class="mrT">${mrNum(r.day) + mrNum(r.night)}</td><td class="acts"><button type="button" class="btn sm" data-mr="delrow" data-i="${i}" aria-label="Remove row">✕</button></td></tr>`).join('') +
-    `<tr><td></td><td><b>TOTAL</b></td><td><b id="mrTD">${t.d}</b></td><td><b id="mrTN">${t.n}</b></td><td><b id="mrTT">${t.d + t.n}</b></td><td></td></tr></tbody></table></div>` +
+    `<div class="table-wrap"><table><thead><tr>${xlOn() ? '' : '<th>NO</th>'}<th>ASSIGNMENT</th><th>D/GUARDS</th><th>N/GUARDS</th><th>TOTAL</th><th></th></tr></thead><tbody>` +
+    e.rows.map((r, i) => `<tr data-i="${i}">${xlOn() ? '' : `<td>${i + 1}</td>`}<td><input data-f="a" type="text" value="${esc(r.assignment)}" aria-label="Assignment" style="width:100%;min-width:180px"></td><td>${num('d', r.day)}</td><td>${num('n', r.night)}</td><td class="mrT">${mrNum(r.day) + mrNum(r.night)}</td><td class="acts"><button type="button" class="btn sm" data-mr="delrow" data-i="${i}" aria-label="Remove row">✕</button></td></tr>`).join('') +
+    `<tr>${xlOn() ? '' : '<td></td>'}<td><b>TOTAL</b></td><td><b id="mrTD">${t.d}</b></td><td><b id="mrTN">${t.n}</b></td><td><b id="mrTT">${t.d + t.n}</b></td><td></td></tr></tbody></table></div>` +
     `<div class="toolbar"><button type="button" class="btn" data-mr="addrow">+ Add row</button><button type="button" class="btn primary" data-mr="save">Save return</button><button type="button" class="btn" data-mr="cancel">Cancel</button></div></div>`;
 }
 function mrSync() {
@@ -3538,8 +3573,12 @@ document.addEventListener('input', e => {
   let d = 0, n = 0; document.querySelectorAll('#mrEd tr[data-i]').forEach(tr => { const a = mrNum(tr.querySelector('[data-f=d]').value), b = mrNum(tr.querySelector('[data-f=n]').value); tr.querySelector('.mrT').textContent = a + b; d += a; n += b; });
   $('#mrTD').textContent = d; $('#mrTN').textContent = n; $('#mrTT').textContent = d + n;
 });
-const mrCsv = r => [['', ''], ['', r ? r.title : 'MONTH DIVISION MONTHLY RETURN YEAR'], ['NO', 'ASSIGNMENT', 'D/GUARDS', 'N/GUARDS', 'TOTAL']].concat(r ? r.rows.map(x => [x.no, x.assignment, x.day, x.night, x.total]).concat([['', 'TOTAL', mrSum(r.rows).day, mrSum(r.rows).night, mrSum(r.rows).total]]) : [])
-  .map(l => l.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+const mrCsv = r => {
+  const cut = l => xlOn() ? l.slice(1) : l;
+  const body = r ? r.rows.map(x => [x.no, x.assignment, x.day, x.night, x.total]).concat([['', 'TOTAL', mrSum(r.rows).day, mrSum(r.rows).night, mrSum(r.rows).total]]) : [];
+  return [['', ''], ['', r ? r.title : 'MONTH DIVISION MONTHLY RETURN YEAR'], ['NO', 'ASSIGNMENT', 'D/GUARDS', 'N/GUARDS', 'TOTAL']].concat(body)
+    .map(l => cut(l).map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+};
 const mrFile = r => (r ? r.title : 'monthly-return-template').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';
 document.addEventListener('input', e => { if (e.target.id === 'mrQ') { state.q.mr = e.target.value; $('#mrRows').innerHTML = mrTbody(); } });
 document.addEventListener('change', async e => {
@@ -3547,11 +3586,15 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'mrSel') { state.mrId = e.target.value; render(); return; }
   if (e.target.id !== 'mrFile' || !can('add')) return;
   const file = e.target.files[0], area = state.mrArea; e.target.value = ''; if (!file || !area) return;
-  let rows; try {
+  let r; try {
     if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
-    rows = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer()) : impCsv(await file.text());
+    if (xlOn()) {
+      const sheets = await xlSheets(file), found = sheets.map(s => ({ s, p: mrParseFlex(s.rows) })).filter(x => x.p);
+      /* the tab named after the division wins, otherwise the first tab that is a return */
+      const hit = found.find(x => xlNorm(x.s.name).includes(xlNorm(area))) || found[0]; r = hit ? hit.p : null;
+    } else r = mrParse(/\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer()) : impCsv(await file.text()));
   } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
-  const r = mrParse(rows); if (!r) return alert('This is not a monthly return. The sheet needs the columns NO, ASSIGNMENT, D/GUARDS, N/GUARDS and TOTAL.');
+  if (!r) return alert('This is not a monthly return. The sheet needs the columns ' + (xlOn() ? '' : 'NO, ') + 'ASSIGNMENT, D/GUARDS, N/GUARDS and TOTAL.');
   let title = r.title; if (!title) { title = (prompt('Name of this return, e.g. AUGUST ' + area + ' DIVISION MONTHLY RETURN 2026') || '').trim(); if (!title) return; }
   const old = (db.monthlyReturns || []).find(x => x.area === area && x.title.toLowerCase() === title.toLowerCase());
   if (!confirm((old ? 'Replace the earlier return and load ' : 'Load ') + r.rows.length + ' assignments into the ' + area + ' division?\n\n' + title)) return;
