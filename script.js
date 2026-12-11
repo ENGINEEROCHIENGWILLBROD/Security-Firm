@@ -506,16 +506,28 @@ function dash(extra) {
     `<div class="dsh-sec">RECENT DEPLOYMENTS</div><div class="dsh-tbl"><table><thead><tr><th>SECURITY OFFICER</th><th>SITE</th><th>TYPE</th><th>START</th><th>END</th><th>DAYS ON SITE</th></tr></thead><tbody>${dep}</tbody></table></div>${extra || ''}</div>`;
 }
 const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
+/* Update 'sup-attendance-list': the Division Supervisor's Attendance list shows DATE, NAME, ASSIGNMENT, SUPERVISOR FIRST VISIT, SUPERVISOR SECOND VISIT, FIRST SIGNATURE, SECOND SIGNATURE and REMARKS, with a RECORD ATTENDANCE button on top */
+const supAttOn = k => k === 'attendance' && supChkOn() && feat('sup-attendance-list');
+const SUP_ATT_COLS = [
+  { k: 'date', l: 'DATE', get: r => fmtD(r.date) },
+  { k: '_nm', l: 'NAME', get: r => nameOf('guards', r.guardId) },
+  { k: '_asg', l: 'ASSIGNMENT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g ? supChkAsg(g) : '—'; } },
+  { k: '_v1', l: 'SUPERVISOR FIRST VISIT', get: r => r.timeIn || '—' },
+  { k: '_v2', l: 'SUPERVISOR SECOND VISIT', get: r => r.timeOut || '—' },
+  { k: '_s1', l: 'FIRST SIGNATURE', get: r => r.sign1 || '—' },
+  { k: '_s2', l: 'SECOND SIGNATURE', get: r => r.sign2 || '—' },
+  { k: '_rm', l: 'REMARKS', get: r => r.remarks || '—' }];
+const colsOf = k => supAttOn(k) ? SUP_ATT_COLS : M[k].fields.filter(f => !f.nl);
 function list(k) {
   const m = M[k];
-  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '')) +
+  return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '')) +
     (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
-    `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? admCols() : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
+    `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? admCols() : colsOf(k)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
 }
 function drawRows(k) {
-  const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? admCols() : m.fields.filter(f => !f.nl), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
-  const rows = db[k].filter(r => !q || (depAdm ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).sort((a, b) => key(b).localeCompare(key(a)));
+  const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? admCols() : colsOf(k), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
+  const rows = db[k].filter(r => !q || (depAdm || supAttOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).sort((a, b) => key(b).localeCompare(key(a)));
   $('#count').textContent = rows.length + ' of ' + db[k].length;
   if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
     $('#periodNote').textContent = f || e ? `Sessions from ${f || 'the beginning'} to ${e || 'today onwards'}: ${ss.length ? ss.map(x => nameOf('trProgrammes', x.programmeId) + ' (' + x.startDate + ' to ' + x.endDate + ')').join('; ') : 'none'}. Only trainees on those sessions are listed.` : 'Pick a From date and a To date to list only the trainees who were on a session in that period. All trainees are shown until you search.'; }

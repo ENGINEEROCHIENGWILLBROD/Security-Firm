@@ -453,5 +453,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "sup-attendance-list",
+    "title": "Division Supervisor: Attendance list shows assignment, visits, signatures and remarks, with a RECORD ATTENDANCE button on top",
+    "notes": "Publish after the Division Supervisor update. In the Supervisor's Attendance list (the page with the search box) the columns are DATE, NAME, ASSIGNMENT, SUPERVISOR FIRST VISIT, SUPERVISOR SECOND VISIT, FIRST SIGNATURE, SECOND SIGNATURE and REMARKS. The first and second visit times and the signatures and remarks come from the checklist the supervisor fills, and the search box searches all of them. The button on top is now called RECORD ATTENDANCE and opens the checklist.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
