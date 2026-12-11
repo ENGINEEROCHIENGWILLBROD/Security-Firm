@@ -290,5 +290,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "transport-menu",
+    "title": "Transport Manager: menu and dashboard show only Supervisors, Crews, Crew Commanders and Drivers",
+    "notes": "Removes all other items from the Transport Manager menu and dashboard. Crews is a new list the Transport Manager can add to.",
+    "depts": [
+      "Transport Manager"
+    ]
   }
 ]

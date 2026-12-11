@@ -31,9 +31,12 @@ const state = { page: 'overview', q: {}, edit: null };
 const can = a => user.role === 'admin' || (user.role === 'supervisor' && a !== 'delete') || (user.role === 'guard' && a === 'add');
 const TRK = ['trainees', 'trRegister', 'trAttendance', 'trProgrammes', 'trAssess', 'trSkills', 'trSchedule', 'trCompleted', 'trReports'], isTrain = () => user && user.dept === 'Training Manager', isStore = () => user && user.dept === 'Store officer', isHR = () => user && user.dept === 'HR Manager', isOps = () => user && user.dept === 'Operation manager';
 const isField = () => user && user.dept === 'Field officer';
+/* Update 'transport-menu': the Transport Manager keeps only Supervisors, Crews, Crew Commanders and Drivers */
+const isTM = () => !!(user && user.dept === 'Transport Manager' && feat('transport-menu')), TM_PAGES = ['supervisors', 'crews', 'crew', 'drivers'];
+const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isTM() ? k === 'overview' || TM_PAGES.includes(k) : k === 'crews' ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Area Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -94,13 +97,14 @@ const M = {
 /* Administration side menu: IN CHARGE, CREW, PERMANENT, CONTROL ROOM and DRIVERS.
    Update 'staff-categories-2': Control Room is shown as CONTROLLERS (same list, same records) and TECHNICIAN is added.
    They use the same list, Add form and Details as Supervisors. Records are kept in db.staff with a "cat" key (no login account). */
-const STAFF_CATS = ['incharge', 'crew', 'permanent', 'controlroom', 'technician', 'drivers'];
+const STAFF_CATS = ['incharge', 'crews', 'crew', 'permanent', 'controlroom', 'technician', 'drivers'];
 const CAT_META = {
   incharge: { get title() { return feat('admin-crew-commanders') ? 'Incharges' : 'In Charge'; }, one: 'In Charge', desig: 'In Charge', icon: '★' },
+  crews: { title: 'Crews', one: 'Crew member', desig: 'Crew', icon: '☰' },
   crew: {
-    get title() { return feat('admin-crew-commanders') ? 'Crew Commanders' : 'Crew'; },
-    get one() { return feat('admin-crew-commanders') ? 'Crew Commander' : 'Crew member'; },
-    get desig() { return feat('admin-crew-commanders') ? 'Crew Commander' : 'Crew'; },
+    get title() { return isTM() || feat('admin-crew-commanders') ? 'Crew Commanders' : 'Crew'; },
+    get one() { return isTM() || feat('admin-crew-commanders') ? 'Crew Commander' : 'Crew member'; },
+    get desig() { return isTM() || feat('admin-crew-commanders') ? 'Crew Commander' : 'Crew'; },
     icon: '☷'
   },
   permanent: { title: 'Permanent', one: 'Permanent staff', desig: 'Permanent', icon: '◉' },
@@ -169,7 +173,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
 STAFF_CATS.forEach(k => { P[k] = { get title() { return CAT_META[k].title; }, get sub() { return CAT_META[k].title + ' staff records.'; }, icon: CAT_META[k].icon }; });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'guardsPortal', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'guards', 'guardsPortal', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crews', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings'];
 
 /* ---------- Storage ---------- */
 let db;
@@ -427,6 +431,7 @@ function dash(extra) {
   const dep = db.deployment.slice().sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))).slice(0, 8).map(r =>
     `<tr><td>${esc(nameOf('guards', r.guardId))}</td><td>${esc(nameOf('sites', r.siteId))}</td><td>${esc(r.assignType || '')}</td><td>${esc(r.startDate || '')}</td><td>${esc(r.endDate || 'None')}</td><td>${days(r.startDate)}</td></tr>`).join('') || '<tr><td colspan="6">No deployments yet</td></tr>';
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
+  if (isTM()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (TRANSPORT MANAGER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${TM_PAGES.map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
@@ -651,7 +656,7 @@ function indReset() {
 }
 document.addEventListener('change', e => { if (e.target.name === 'supId' && e.target.form && e.target.form.id === 'indForm') indSync(); });
 function supervisorPortal() {
-  const pg = state.page, cm = CAT_META[pg], adm = user.role === 'admin', one = cm ? cm.one.toUpperCase() : 'SUPERVISOR';
+  const pg = state.page, cm = CAT_META[pg], adm = canAddStaff(), one = cm ? cm.one.toUpperCase() : 'SUPERVISOR';
   return `<div class="page-head"><div><h1>${cm ? esc(cm.title.toUpperCase()) : 'SUPERVISOR'} PORTAL</h1><p class="muted">${cm ? 'Add each new ' + esc(cm.one) + ' here with their details, documents, area and shift. Open Details to see the full record.' : 'Add each new Area Supervisor here with their details, documents, area and shift. Attendance recorded by supervisors can be viewed here (view only).'}</p></div></div>` +
     `<div class="panel"><div class="toolbar"><input class="search" id="sq" type="search" placeholder="Search ${cm ? esc(cm.title.toLowerCase()) : 'supervisors'}" aria-label="Search" value="${esc(state.q.staff || '')}">${adm ? `<button class="btn primary" data-sact="indicate">ADD NEW ${esc(one)}</button>` + (cm ? '' : '<button class="btn" data-page="attendance">VIEW ATTENDANCE (RECORDED BY SUPERVISORS)</button>') : ''}${cm ? '' : '<button class="btn" data-supjd="toggle">JOB DESCRIPTION</button>'}<span class="muted" id="scount"></span></div>` +
     (!cm && state.supJd ? supJdPanel() : '') +
@@ -683,7 +688,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.sact, s = db.staff.find(x => x.id === b.dataset.id);
   if (a === 'details') { if (s) staffDetails(s); return; }
   if (a === 'close') { $('#sModal').hidden = true; return; }
-  if (user.role !== 'admin') return;
+  if (user.role !== 'admin' && !(canAddStaff() && (a === 'indicate' || a === 'indcancel'))) return;
   if (a === 'supd') { if (s) staffUpdateForm(s); return; }
   if (a === 'add') { state.mv = 'register'; render(); window.scrollTo(0, 0); }
   else if (a === 'cancel') { state.mv = 'home'; render(); window.scrollTo(0, 0); }
@@ -706,7 +711,7 @@ document.addEventListener('submit', e => {
     db.areas.push({ id: uid(), name: n, created: new Date().toISOString() }); save(); render(); toast('Area added'); return;
   }
   if (e.target.id === 'indForm') {
-    e.preventDefault(); if (!user || user.role !== 'admin') return;
+    e.preventDefault(); if (!canAddStaff()) return;
     const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), supId = g('supId');
     const ar = db.areas.find(x => x.id === f.get('area')), sh = g('shift'), cat = STAFF_CATS.includes(state.page) ? state.page : '', cm = cat ? CAT_META[cat] : null;
     if (supId !== '__new') {
