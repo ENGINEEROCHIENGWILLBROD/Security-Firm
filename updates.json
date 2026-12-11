@@ -298,5 +298,13 @@
     "depts": [
       "Transport Manager"
     ]
+  },
+  {
+    "key": "transport-modules",
+    "title": "Transport Manager: Technicians in the side menu and six transport buttons on the dashboard",
+    "notes": "Side menu: Drivers, Supervisors, Crews, Crew Commanders, Technicians. Dashboard: Vehicle, Driver, Inspection, Maintenance, Incident Reports and Fuel records.",
+    "depts": [
+      "Transport Manager"
+    ]
   }
 ]
