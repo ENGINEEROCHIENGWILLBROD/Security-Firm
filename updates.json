@@ -461,5 +461,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "sup-record-form",
+    "title": "Division Supervisor: RECORD ATTENDANCE is filled by assignment, number of Security Officers and JOB/NO",
+    "notes": "Publish after the Attendance list update. When the supervisor opens RECORD ATTENDANCE he chooses the ASSIGNMENT from the list of his division, then the NO. OF SECURITY OFFICERS. That many JOB/NO fields appear. Typing a JOB/NO brings the officer's name; the supervisor then fills the FIRST VISIT and SECOND VISIT times (they fill in by themselves when a signature is ticked), the FIRST SIGNATURE, SECOND SIGNATURE and REMARKS. Each line is saved as that day's attendance and shows in the Attendance list. PRINT / PDF and BLANK FORM follow the same columns.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]

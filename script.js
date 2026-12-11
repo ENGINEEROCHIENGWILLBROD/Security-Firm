@@ -5053,11 +5053,13 @@ function supChkGuards() {
 }
 const supChkAsg = g => rsAsg(g.id, curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '')) || '—';
 function supChkRows() {
+  if (srOn()) return (state.chkJobs || []).map(j => { const g = srFind(j); return g ? { g, asg: supChkAsg(g), r: db.attendance.find(a => a.date === (state.chkDate || today()) && a.guardId === g.id) || null } : null; }).filter(Boolean);
   const d = state.chkDate || today(), q = String(state.q.chk || '').trim().toLowerCase();
   return supChkGuards().map(g => ({ g, asg: supChkAsg(g), r: db.attendance.find(a => a.date === d && a.guardId === g.id) || null }))
     .filter(x => !q || [x.g.name, x.asg, x.g.idno, x.g.jobNo].join(' ').toLowerCase().includes(q));
 }
 function supChkPage() {
+  if (srOn()) return srPage();
   const d = state.chkDate || today(), rows = supChkRows(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
   const tr = (x, i) => `<tr data-chkg="${esc(x.g.id)}"><td>${i + 1}</td><td class="l">${esc(x.g.name)}</td><td class="l">${esc(x.asg)}</td>` +
     `<td><input type="checkbox" data-chkf="s1" aria-label="Sign round 1"${x.r && x.r.sign1 ? ' checked' : ''}></td><td><input type="time" data-chkf="t1" value="${esc((x.r && x.r.timeIn) || '')}"></td>` +
@@ -5069,20 +5071,72 @@ function supChkPage() {
     `<p class="muted" style="margin:8px 0">Tick SIGN for round 1 and round 2; the TIME fills in by itself and can be changed. Everything is saved as today's attendance.</p>` +
     `<div class="dsh-tbl tall wide"><table><thead><tr><th>NO.</th><th>NAMES</th><th>ASSIGNMENT</th><th>SIGN</th><th>TIME</th><th>SIGN</th><th>TIME</th><th>REMARKS</th></tr></thead><tbody id="chkBody">${rows.length ? rows.map(tr).join('') : '<tr><td colspan="8" class="empty">No Security Officers to list.</td></tr>'}</tbody></table></div></div>`;
 }
+/* Update 'sup-record-form': RECORD ATTENDANCE is filled by choosing the ASSIGNMENT of the supervisor's division, then the NO. OF SECURITY OFFICERS;
+   that many JOB/NO fields appear. Typing a JOB/NO brings the officer's name, then the visits, signatures and remarks are filled and saved as the day's attendance. */
+const srOn = () => supChkOn() && feat('sup-record-form');
+const srLow = x => String(x == null ? '' : x).trim().toLowerCase();
+function srAssignments() {
+  const me = user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null, dv = me && me.areaId ? srLow(areaName(me.areaId)) : '';
+  const rows = db.dutyRows || []; let list = rows.filter(r => !dv || srLow(r.area) === dv); if (!list.length) list = rows;
+  let names = list.map(r => adSplit(r.assignment).asg);
+  if (!names.length) names = (db.clients || []).map(c => c.assignment || c.name);
+  return Array.from(new Set(names.filter(n => n && n !== '-'))).sort((a, b) => String(a).localeCompare(String(b)));
+}
+const srOfficers = asg => (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status) && asg && srLow(adSplit(supChkAsg(g)).asg) === srLow(asg));
+const srFind = job => { const j = srLow(job); return j ? (db.guards || []).find(g => !['Terminated', 'Resigned'].includes(g.status) && (srLow(g.jobNo) === j || srLow(g.idno) === j)) || null : null; };
+function srRow(i, job) {
+  const g = srFind(job), d = state.chkDate || today(), r = g ? db.attendance.find(a => a.date === d && a.guardId === g.id) : null;
+  return `<tr data-chkg="${g ? esc(g.id) : ''}" data-i="${i}"><td>${i + 1}</td><td><input type="text" list="chkJobList" data-chkf="job" autocomplete="off" placeholder="Job/No" value="${esc(job || '')}"></td><td class="l" data-nm>${g ? esc(g.name) : '—'}</td>` +
+    `<td><input type="time" data-chkf="t1" value="${esc((r && r.timeIn) || '')}"></td><td><input type="time" data-chkf="t2" value="${esc((r && r.timeOut) || '')}"></td>` +
+    `<td><input type="checkbox" data-chkf="s1" aria-label="First signature"${r && r.sign1 ? ' checked' : ''}></td><td><input type="checkbox" data-chkf="s2" aria-label="Second signature"${r && r.sign2 ? ' checked' : ''}></td>` +
+    `<td><input type="text" data-chkf="rem" autocomplete="off" value="${esc((r && r.remarks) || '')}" placeholder="Remarks"></td></tr>`;
+}
+function srPage() {
+  const d = state.chkDate || today(), asg = state.chkAsg || '', n = state.chkN || 0, cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase(), jobs = state.chkJobs || [];
+  const asgs = srAssignments(), offs = srOfficers(asg), nOpts = Array.from(new Set(Array.from({ length: 40 }, (_, i) => i + 1).concat(offs.length || [], n || []))).sort((a, b) => a - b);
+  const body = asg && n ? Array.from({ length: n }, (_, i) => srRow(i, jobs[i] || '')).join('') : `<tr><td colspan="8" class="empty">${asg ? 'Select the number of Security Officers.' : 'Select the assignment first.'}</td></tr>`;
+  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(cn)} RECORD ATTENDANCE</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
+    `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button><button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
+    `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}"><label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></span>` +
+    `<label for="chkN">NO. OF SECURITY OFFICERS:</label><span class="selbox"><select id="chkN"${asg ? '' : ' disabled'}><option value="">Select…</option>${nOpts.map(x => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select></span></div>` +
+    `<datalist id="chkJobList">${offs.map(g => `<option value="${esc(g.jobNo || g.idno)}">${esc(g.name)}</option>`).join('')}</datalist>` +
+    `<p class="muted" style="margin:8px 0">Choose the assignment, then the number of Security Officers. Type each JOB/NO and the name fills in. Tick the signatures; the visit time fills in by itself and can be changed. Everything is saved as the day's attendance.</p>` +
+    `<div class="dsh-tbl tall wide"><table><thead><tr><th>NO.</th><th>JOB/NO</th><th>NAME</th><th>FIRST VISIT</th><th>SECOND VISIT</th><th>FIRST SIGNATURE</th><th>SECOND SIGNATURE</th><th>REMARKS</th></tr></thead><tbody id="chkBody">${body}</tbody></table></div></div>`;
+}
+document.addEventListener('change', e => {
+  if (!user || !srOn()) return;
+  if (e.target.id === 'chkAsg') { state.chkAsg = e.target.value; state.chkN = e.target.value ? srOfficers(e.target.value).length || 0 : 0; state.chkJobs = []; render(); }
+  else if (e.target.id === 'chkN') { state.chkN = parseInt(e.target.value, 10) || 0; state.chkJobs = (state.chkJobs || []).slice(0, state.chkN); render(); }
+});
 function supChkPdf(blank) {
   const d = state.chkDate || today(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
   const doc = PdfDoc(true); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h); doc.rule();
   doc.text(cn + ' CHECKLIST', { size: 13, bold: true, gap: 2 }); doc.text('Date: ' + fmtD(d) + '     Supervisor: ' + fullName(user), { size: 9, gap: 4 });
+  if (srOn()) {
+    doc.text('Assignment: ' + (blank ? '' : state.chkAsg || ''), { size: 9, gap: 4 });
+    const sr = blank ? Array.from({ length: 25 }, (_, i) => [String(i + 1), '\n', '\n', '', '', '', '', '']) : supChkRows().map((x, i) => { const r = x.r || {}; return [String(i + 1), x.g.jobNo || x.g.idno || '', x.g.name + '\n', r.timeIn || '', r.timeOut || '', r.sign1 ? 'Signed' : '', r.sign2 ? 'Signed' : '', r.remarks || '']; });
+    doc.table(['NO.', 'JOB/NO', 'NAMES', 'FIRST VISIT', 'SECOND VISIT', 'FIRST SIGNATURE', 'SECOND SIGNATURE', 'REMARKS'], sr, [30, 60, 130, 55, 55, 65, 65, 51]);
+    return { name: 'attendance-' + (blank ? 'blank' : d) + '.pdf', blob: doc.build() };
+  }
   const rows = blank ? Array.from({ length: 25 }, (_, i) => [String(i + 1), '\n', '\n', '', '', '', '', ''])
     : supChkRows().map((x, i) => { const r = x.r || {}; return [String(i + 1), x.g.name + '\n', x.asg, r.sign1 ? 'Signed' : '', r.timeIn || '', r.sign2 ? 'Signed' : '', r.timeOut || '', r.remarks || '']; });
   doc.table(['NO.', 'NAMES', 'ASSIGNMENT', 'SIGN', 'TIME', 'SIGN', 'TIME', 'REMARKS'], rows, [34, 190, 170, 70, 55, 70, 55, 113]);
   return { name: 'checklist-' + (blank ? 'blank' : d) + '.pdf', blob: doc.build() };
 }
 function supChkSave(el) {
-  const row = el.closest('tr'), gid = row && row.dataset.chkg, f = el.dataset.chkf, g = db.guards.find(x => x.id === gid); if (!g) return;
+  const row = el.closest('tr'), f = el.dataset.chkf;
+  if (srOn() && row && f === 'job') {
+    const i = parseInt(row.dataset.i, 10), v = el.value.trim(), g = srFind(v); state.chkJobs = state.chkJobs || []; state.chkJobs[i] = v;
+    if (v && !g) { row.dataset.chkg = ''; row.querySelector('[data-nm]').textContent = '—'; return toast('No Security Officer has the Job/No ' + v); }
+    if (g && state.chkJobs.some((x, j) => j !== i && srFind(x) && srFind(x).id === g.id)) { state.chkJobs[i] = ''; el.value = ''; row.dataset.chkg = ''; row.querySelector('[data-nm]').textContent = '—'; return toast(g.name + ' is already on this list'); }
+    const fresh = srRow(i, v), tmp = document.createElement('tbody'); tmp.innerHTML = fresh; row.replaceWith(tmp.firstElementChild); return;
+  }
+  const gid = row && row.dataset.chkg, g = db.guards.find(x => x.id === gid);
+  if (!g) { if (srOn() && row) { toast('Enter the Job/No first'); if (el.type === 'checkbox') el.checked = false; } return; }
   const d = state.chkDate || today(), q = k => row.querySelector('[data-chkf="' + k + '"]'), me = fullName(user);
   let r = db.attendance.find(a => a.date === d && a.guardId === gid); const fresh = !r;
   if (!r) { r = { id: uid(), created: new Date().toISOString(), date: d, guardId: gid, siteId: g.siteId || '', timeIn: '', timeOut: '', offDays: '', status: 'Present', by: me }; db.attendance.push(r); }
+  if (srOn() && state.chkAsg) r.asg = state.chkAsg;
   const snap = JSON.stringify(r);
   if (f === 's1') { r.sign1 = el.checked ? me : ''; if (el.checked && !q('t1').value) q('t1').value = nowT(); if (!el.checked) q('t1').value = ''; r.timeIn = q('t1').value; }
   else if (f === 't1') r.timeIn = el.value;
