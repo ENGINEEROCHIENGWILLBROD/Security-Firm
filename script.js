@@ -5106,6 +5106,12 @@ function srSend(i) {
   let r = db.attendance.find(a => a.date === d && a.guardId === g.id); const fresh = !r;
   if (!r) { r = { id: uid(), created: new Date().toISOString(), date: d, guardId: g.id, siteId: g.siteId || '', timeIn: '', timeOut: '', offDays: '', status: 'Present', by: me }; db.attendance.push(r); }
   const snap = JSON.stringify(r), t = nowT();
+  /* Update 'attendance-gap': the second visit can be signed only one hour or more after the first */
+  if (r.sign1 && !r.sign2 && r.timeIn && feat('attendance-gap')) {
+    const mm = x => { const p = String(x).split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); };
+    let diff = mm(t) - mm(r.timeIn); if (diff < 0) diff += 1440;
+    if (diff < 60) { const nx = (mm(r.timeIn) + 60) % 1440, hh = String(Math.floor(nx / 60)).padStart(2, '0') + ':' + String(nx % 60).padStart(2, '0'); if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); return toast('Rejected. ' + g.name + ' signed the first visit at ' + r.timeIn + '. The second visit can be signed from ' + hh + '.'); }
+  }
   if (!r.sign1) { r.sign1 = 'Signed'; r.timeIn = t; } else if (!r.sign2) { r.sign2 = 'Signed'; r.timeOut = t; } else return toast(g.name + ' has already signed both visits');
   r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.by = me;
   if (!save()) { if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); else Object.assign(r, JSON.parse(snap)); return render(); }

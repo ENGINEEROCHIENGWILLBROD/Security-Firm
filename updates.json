@@ -485,5 +485,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-gap",
+    "title": "Record Attendance: the second visit can be signed only one hour after the first",
+    "notes": "Publish after the Record Attendance SEND update. When a Security Officer has signed the first visit (for example at 10:00), the system rejects any second SEND earlier than one hour later (for example 10:30) and tells the supervisor the time from which the second visit can be signed (11:00). From that time the second visit is accepted and recorded with the time it was sent.",
+    "depts": [
+      "all"
+    ]
   }
 ]
