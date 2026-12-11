@@ -139,9 +139,12 @@ document.addEventListener('change', e => {
   const n = e.target.value.trim().toLowerCase(), p = (db.staff || []).find(x => String(fullName(x)).toLowerCase() === n || String(x.name).toLowerCase() === n), f = $('#modalForm').elements;
   if (p) { f.idno.value = p.idno || ''; f.jobNo.value = p.jobNo || p.mno || ''; f.designation.value = p.designation || ''; }
 });
+/* Update 'division-nairobi-diani': NAIROBI and DIANI are added after NORTHERN, CENTRAL and WESTERN in every division list */
+const divList = () => feat('division-nairobi-diani') ? ['NORTHERN', 'CENTRAL', 'WESTERN', 'NAIROBI', 'DIANI'] : ['NORTHERN', 'CENTRAL', 'WESTERN'];
+const divWords = () => { const d = divList(); return d.slice(0, -1).join(', ') + ' or ' + d[d.length - 1]; };
 /* Update 'field-roster-list': search and list for each division. The second OFF DUTY is the reliever's. */
 Object.assign(M, { dutyRows: { title: 'Duty Roster', sub: '', icon: '▦', noun: 'Roster entry', fields: [
-  { k: 'area', l: 'Division', type: 'sel', opts: ['NORTHERN', 'CENTRAL', 'WESTERN'], get def() { return state.rosterArea; } },
+  { k: 'area', l: 'Division', type: 'sel', get opts() { return divList(); }, get def() { return state.rosterArea; } },
   { k: 'name', l: 'Name', req: 1 }, { k: 'assignment', l: 'Assignment' }, { k: 'off', l: 'Off duty' },
   { k: 'reliever', l: 'Reliever' }, { k: 'relOff', l: "Reliever's off duty" }] } });
 /* Transport Manager records */
@@ -193,7 +196,7 @@ Object.assign(M, {
 const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a glance.', icon: '⌂' } }, M, {
   asgSop: { title: "Assignments SOP's", sub: 'Standard operating procedures for each assignment.', icon: '☰' },
   dutyRoster: { title: 'Duty Roster', sub: 'Duty rosters by region.', icon: '▦' },
-  monthly: { title: 'Monthly Returns', sub: 'Monthly return of each division: Northern, Central and Western.', icon: '▤' },
+  monthly: { title: 'Monthly Returns', get sub() { return feat('division-nairobi-diani') ? 'Monthly return of each division: Northern, Central, Western, Nairobi and Diani.' : 'Monthly return of each division: Northern, Central and Western.'; }, icon: '▤' },
   management: { title: 'Management', sub: 'Department portal.', icon: '▦' },
   trReports: { title: 'Training Reports', sub: 'Training summary and results.', icon: '▥' },
   trCompleted: { title: 'Completed Training Programmes', sub: 'Open a finished session, select the trainees who completed it or were present, and transfer a copy of them to the Store Officer.', icon: '✔' },
@@ -3200,7 +3203,7 @@ document.addEventListener('click', e => {
 });
 
 /* Update 'field-roster': Field Officer DUTY ROSTER portal. Each region's roster is added when supplied. */
-const ROSTER_AREAS = ['NORTHERN', 'CENTRAL', 'WESTERN'];
+const ROSTER_AREAS = { map: f => divList().map(f) };
 function rosterTbody() {
   const q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'];
   const rows = (db.dutyRows || []).filter(r => r.area === state.rosterArea && (!q || keys.some(k => String(r[k] || '').toLowerCase().includes(q)))).sort((x, y) => (x.n || 1e9) - (y.n || 1e9));
@@ -3371,7 +3374,7 @@ document.addEventListener('click', e => {
 function rosterPage() {
   const a = state.rosterArea;
   return head('dutyRoster') + `<div class="panel"><div class="toolbar">${ROSTER_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-roster="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>` +
-    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3>` + (feat('field-roster-list') || feat('field-roster-central') ? rosterList() : '<p class="empty">No duty roster added yet.</p>') : '<p class="empty">Choose NORTHERN, CENTRAL or WESTERN.</p>') + '</div>';
+    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3>` + (feat('field-roster-list') || feat('field-roster-central') ? rosterList() : '<p class="empty">No duty roster added yet.</p>') : '<p class="empty">Choose ' + divWords() + '.</p>') + '</div>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-roster]'); if (!b || !user || !allowed('dutyRoster')) return;
@@ -3379,7 +3382,7 @@ document.addEventListener('click', e => {
 });
 
 /* Update 'field-monthly': MONTHLY RETURNS (replaces OCCURRENCE ENTRY for the Field Officer). One return per division and month, imported from Excel, searchable, downloadable and shareable. */
-const MR_AREAS = ['NORTHERN', 'CENTRAL', 'WESTERN'];
+const MR_AREAS = { map: f => divList().map(f) };
 const mrNum = x => Number(String(x == null ? '' : x).replace(/[^0-9.\-]/g, '')) || 0;
 function mrParse(rows) {
   const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -3408,7 +3411,7 @@ function mrTbody() {
 function monthlyPage() {
   if (state.mrEdit) return mrEditor();
   const a = state.mrArea, cur = a ? mrCur() : null;
-  let body = '<p class="empty">Choose NORTHERN, CENTRAL or WESTERN.</p>';
+  let body = '<p class="empty">Choose ' + divWords() + '.</p>';
   if (a) {
     const l = mrList();
     body = `<h3 class="sub-h">${a} DIVISION</h3><div class="toolbar no-print">` +
@@ -6167,7 +6170,7 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
     }
     else if (kk === 'off') out = uniq(arr('dutyRows').flatMap(r => [r.off, r.relOff]).concat(DAYS));
     else if (kk === 'desig') out = uniq(arr('staff').map(s => s.designation).concat(arr('guards').map(g => g.designation), ['Security Officer', 'Supervisor', 'Field Officer', 'Driver', 'Technician']));
-    else if (kk === 'div') out = uniq(['NORTHERN', 'CENTRAL', 'WESTERN'].concat(arr('areas').map(a => a.name)));
+    else if (kk === 'div') out = uniq(divList().concat(arr('areas').map(a => a.name)));
     else if (kk === 'dept') out = uniq(arr('departments').map(d => d.name || d));
     return { out, hdr };
   }

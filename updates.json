@@ -410,5 +410,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "division-nairobi-diani",
+    "title": "NAIROBI and DIANI added to every Division list",
+    "notes": "NAIROBI and DIANI now appear after NORTHERN, CENTRAL and WESTERN on the Field Officer's Duty Roster and Monthly Returns pages, in the Division box of the roster form, and in the Division drop-down list. Rosters and returns can be loaded and added for them like the other divisions. Officers on a NAIROBI or DIANI roster show that Division in Administration (Duty Roster update).",
+    "depts": [
+      "all"
+    ]
   }
 ]
