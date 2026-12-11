@@ -46,7 +46,7 @@ const M = {
   guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
     { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1, jobCol: 1 }, { k: '_idnum', l: 'ID Number', nf: 1, get nl() { return !feat('admin-idno-parents'); }, get: r => natId(r) || '—' }, { k: 'jobNo', get l() { return feat('admin-job-no') ? 'JOB/NO' : 'Job no'; }, nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
-    { k: '_area', l: 'Area', nf: 1, get nl() { return !feat('admin-update-shift'); }, get: r => { const a = guardAreaId(r); return a ? areaName(a) : '—'; } },
+    { k: '_area', l: 'Area', nf: 1, get nl() { return !(feat('admin-update-shift') || feat('roster-sync')); }, get: r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; } },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
     { k: 'designation', l: 'Designation', nl: 1, hr: 1 },
@@ -277,7 +277,7 @@ let FB = null, firmId = '', synced = new Map(), dirty = false, flushT = null, fl
 const recKey = (c, i) => encodeURIComponent(c) + '__' + encodeURIComponent(i);
 function setNet() { const t = document.querySelector('.topbar .tag'); if (t) t.textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE - will sync'; }
 window.addEventListener('online', () => { setNet(); if (dirty) save(); }); window.addEventListener('offline', setNet);
-function save() { if (user && user.viewer) return false; dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
+function save() { if (user && user.viewer) return false; try { rsC.sig = ''; } catch (e) { } dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
 async function flush() {
   if (user && user.viewer) { dirty = false; return; }
   if (!FB || !firmId || !dirty) return;
@@ -365,7 +365,7 @@ const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
 function cell(f, v, plain, r) {
   if (f.jobCol && r && !plain && feat('admin-job-no')) return esc(r.jobNo || r.idno || '—'); /* All Security Officers: the first number column shows the JOB/NO from the profile */
   if (f.get && r) { const t = f.get(r); return plain ? t : esc(t); }
-  if (f.cur && r) { const t = curText(r.id) || (v ? nameOf('sites', v) : '—'); return plain ? t : esc(t); }
+  if (f.cur && r) { const t = rsAsg(r.id, curText(r.id) || (v ? nameOf('sites', v) : '—')); return plain ? t : esc(t); }
   if (f.type === 'session' && r) { const ss = db.trSchedule.find(x => x.id === v), t = ss ? nameOf('trProgrammes', ss.programmeId) : (r.programmeId ? nameOf('trProgrammes', r.programmeId) : '—'); return plain ? t : esc(t); }
   if (f.eff && r) { const t = trDates(r)[f.k] || ''; return plain ? t : esc(t || '—'); }
   if (f.type === 'ref') return plain ? nameOf(f.ref, v) : esc(nameOf(f.ref, v));
@@ -379,7 +379,7 @@ function download(name, text, type) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 function csv(k) {
-  const f = k === 'deployment' && isAdm() ? ADM_DEP_COLS : M[k].fields, rows = [f.map(x => x.tl || x.l)].concat(db[k].map(r => f.map(x => cell(x, r[x.k], 1, r))));
+  const f = k === 'deployment' && isAdm() ? admCols() : M[k].fields, rows = [f.map(x => x.tl || x.l)].concat(db[k].map(r => f.map(x => cell(x, r[x.k], 1, r))));
   download(`${k}-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
 }
 const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p class="muted">${P[k].sub}</p></div><div class="head-actions">${extra || ''}</div></div>`;
@@ -410,9 +410,11 @@ const ADM_DEP_COLS = [
   { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => r.assignType || 'Regular' }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
-  { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_area', l: 'AREA', get: r => { const a = depArea(r); return a ? areaName(a) : '—'; } },
+  { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_area', l: 'AREA', get: r => { const o = rosterOf(r.guardId); if (o) return o.area; const a = depArea(r); return a ? areaName(a) : '—'; } },
+  { k: '_asg', l: 'ASSIGNMENT', feat: 'roster-sync', get: r => rsAsg(r.guardId, '') || curText(r.guardId) || (r.siteId ? nameOf('sites', r.siteId) : '—') },
   { k: '_sup', l: 'AREA SUPERVISOR', get: r => { const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
   { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }, { k: '_cond', l: 'GOOD CONDUCT STATUS', get: r => depG(r).conduct || '—' }];
+const admCols = () => ADM_DEP_COLS.filter(f => !f.feat || feat(f.feat));
 const nextOfficerNo = () => { let n = 0; db.guards.forEach(g => { const m = /^CS-(\d+)$/i.exec(String(g.idno)); if (m) n = Math.max(n, +m[1]); }); let id; do { n++; id = 'CS-' + String(n).padStart(3, '0'); } while (db.guards.some(g => String(g.idno).toLowerCase() === id.toLowerCase())); return id; };
 function logDep(action, rec, old) {
   const ch = [], val = (f, v) => v ? String(cell(f, v, 1)) : '';
@@ -502,11 +504,11 @@ function list(k) {
   const m = M[k];
   return head(k, (can('edit') ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">+ ${m.addLabel || 'Add ' + m.noun.toLowerCase()}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '')) +
     (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
-    `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? ADM_DEP_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
+    `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? admCols() : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${m.fields.filter(f => !f.nl).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
 }
 function drawRows(k) {
-  const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? ADM_DEP_COLS : m.fields.filter(f => !f.nl), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
+  const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? admCols() : m.fields.filter(f => !f.nl), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
   const rows = db[k].filter(r => !q || (depAdm ? cols : m.fields).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).sort((a, b) => key(b).localeCompare(key(a)));
   $('#count').textContent = rows.length + ' of ' + db[k].length;
   if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
@@ -658,13 +660,31 @@ const isSup = s => s.designation === 'Area Supervisor';
 const areaName = id => (db.areas.find(a => a.id === id) || {}).name || '—';
 /* Update 'division-rename': Area is shown as DIVISION everywhere, and every SITE / AREA column becomes ASSIGNMENT + DIVISION */
 const divOn = () => feat('division-rename');
+/* Update 'roster-sync': the uploaded Duty Roster tells each Security Officer's Division and Assignment (matched by name), so Administration need not type them */
+const rsTok = x => String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+const rsKey = x => rsTok(x).sort().join(' ');
+let rsC = { sig: '', res: new Map(), idx: [] };
+function rosterOf(id) {
+  if (!id || !feat('roster-sync')) return null;
+  const rows = db.dutyRows || [], g = (db.guards || []).find(x => x.id === id); if (!rows.length || !g) return null;
+  if (rsC.sig !== 'ok') rsC = { sig: 'ok', res: new Map(), idx: rows.map(r => ({ r, k: rsKey(r.name), t: new Set(rsTok(r.name)), rk: rsKey(r.reliever), rt: new Set(rsTok(r.reliever)) })) };
+  const ck = id + '|' + g.name; if (rsC.res.has(ck)) return rsC.res.get(ck);
+  const k = rsKey(g.name), t = new Set(rsTok(g.name)), sub = (a, b) => { const sm = a.size <= b.size ? a : b, lg = a.size <= b.size ? b : a; return sm.size >= 2 && Array.from(sm).every(w => lg.has(w)); };
+  let hit = rsC.idx.find(x => x.k && x.k === k) || rsC.idx.find(x => x.t.size && sub(x.t, t)), rel = false;
+  if (!hit) { hit = rsC.idx.find(x => x.rk && x.rk === k) || rsC.idx.find(x => x.rt.size && sub(x.rt, t)); rel = !!hit; }
+  const ar = hit && hit.r.area ? (db.areas.find(a => String(a.name).toUpperCase() === String(hit.r.area).toUpperCase()) || {}).name || hit.r.area : '';
+  const out = hit && ar ? { area: ar, assignment: hit.r.assignment || '', rel } : null;
+  rsC.res.set(ck, out); return out;
+}
+const rsAsg = (id, old) => { const o = rosterOf(id); return o && o.assignment ? o.assignment + (o.rel ? ' (reliever)' : '') : old; };
 function divOf(id) {
   if (!id) return '';
+  { const o = rosterOf(id); if (o) return o.area; }
   const st = (db.staff || []).find(x => x.id === id); if (st) return st.areaId ? areaName(st.areaId) : '';
   const c = (db.clients || []).find(x => ['guardIds', 'dayGuardIds', 'nightGuardIds'].some(k => (x[k] || []).includes(id)));
   return c && c.areaId ? areaName(c.areaId) : '';
 }
-const divCells = (assign, id) => { if (!divOn()) return `<td>${esc(assign || '—')}</td>`; const dv = divOf(id); return `<td>${esc(assign && assign !== dv ? assign : '—')}</td><td>${esc(dv || '—')}</td>`; };
+const divCells = (assign, id) => { assign = rsAsg(id, assign); if (!divOn()) return `<td>${esc(assign || '—')}</td>`; const dv = divOf(id); return `<td>${esc(assign && assign !== dv ? assign : '—')}</td><td>${esc(dv || '—')}</td>`; };
 const SHIFTS = ['Day', 'Night'];
 const SUP_COLS = [
   { l: 'NAME', get: s => fullName(s) }, { l: 'ID NO', get: s => s.idno || '—' }, { l: 'JOB NO', get: s => s.jobNo || s.mno || '—' },
@@ -1969,7 +1989,7 @@ function guardDetails(id) {
     `<div class="gp-grid">` +
     card('Personal and statutory', (jobRef() ? '' : row('Security Officer number', esc(g.idno))) + (feat('admin-job-no') || jobRef() ? row('JOB/NO', esc(noV(g) === g.idno && !jobRef() ? g.jobNo : g.jobNo || g.idno)) : '') + (feat('admin-idno-parents') ? row('ID Number', esc(natId(g))) : '') + row('Phone', telLink(g.phone)) + row('Designation', esc(g.designation || 'Security Officer')) + row('Security Officer type', esc(guardKind(g))) + row('NSSF no', esc(g.nssf)) + row('SHIF no', esc(g.shif)) + row('KRA PIN', esc(g.kra))) +
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
-    card('Current assignment', row('Assignment', r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', guardAreaId(g) ? esc(areaName(guardAreaId(g))) : (r ? esc(r.areaName) : '')) + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
+    card('Current assignment', row('Assignment', rosterOf(id) && rosterOf(id).assignment ? esc(rsAsg(id, '')) + ' <small class="muted">(duty roster)</small>' : r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', rosterOf(id) ? esc(rosterOf(id).area) + ' <small class="muted">(duty roster)</small>' : guardAreaId(g) ? esc(areaName(guardAreaId(g))) : (r ? esc(r.areaName) : '')) + row('Area supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
     pdBox(g) + jdBox(g, 'g') + gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section></div>` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">Personal details form (PDF)</button>${can('edit') ? `<button type="button" class="btn" data-gpd="upd" data-id="${g.id}">Update</button>` : ''}<button type="button" class="btn" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false; gdocEnsurePhoto(g);

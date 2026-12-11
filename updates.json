@@ -402,5 +402,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "roster-sync",
+    "title": "Duty Roster fills each Security Officer's Division and Assignment in Administration",
+    "notes": "When a Duty Roster is uploaded, every name in it is matched to the Security Officers already in Administration. The officer then shows the roster's Division and Assignment by himself: in Deployment (new ASSIGNMENT column and the Area/Division column), in All Security Officers (Current assignment and Area), in the officer's file (marked duty roster), and in the Assignment and Division columns of the clearance and notice lists. A name that is only listed as a reliever shows the assignment with (reliever). Officers whose name is not on the roster stay as they were, so nothing has to be typed in Administration. Publish after the Duty Roster update.",
+    "depts": [
+      "all"
+    ]
   }
 ]
