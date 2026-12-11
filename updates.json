@@ -378,5 +378,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "division-western",
+    "title": "Divisions are Northern, Central and Western: Eastern is renamed Western",
+    "notes": "The DUTY ROSTER division buttons and the Division drop-down now show NORTHERN, CENTRAL and WESTERN. Anything already saved under Eastern moves to Western automatically.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]

@@ -141,7 +141,7 @@ document.addEventListener('change', e => {
 });
 /* Update 'field-roster-list': search and list for each division. The second OFF DUTY is the reliever's. */
 Object.assign(M, { dutyRows: { title: 'Duty Roster', sub: '', icon: '▦', noun: 'Roster entry', fields: [
-  { k: 'area', l: 'Division', type: 'sel', opts: ['NORTHERN', 'CENTRAL', 'EASTERN'], get def() { return state.rosterArea; } },
+  { k: 'area', l: 'Division', type: 'sel', opts: ['NORTHERN', 'CENTRAL', 'WESTERN'], get def() { return state.rosterArea; } },
   { k: 'name', l: 'Name', req: 1 }, { k: 'assignment', l: 'Assignment' }, { k: 'off', l: 'Off duty' },
   { k: 'reliever', l: 'Reliever' }, { k: 'relOff', l: "Reliever's off duty" }] } });
 /* Transport Manager records */
@@ -260,7 +260,7 @@ function inPeriod(t) {
   const d = trDates(t); if (!d.startDate && !d.endDate) return false;
   const a = d.startDate || d.endDate, b = d.endDate || d.startDate; return (!e || a <= e) && (!f || b >= f);
 }
-function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); db.staff.forEach(s => { if (DESIG_RENAME[s.designation]) s.designation = DESIG_RENAME[s.designation]; }); ensureRecurring(); purgeDemo(); ensureUniformStock(); syncSessions();
+function normalize() { COLS().forEach(k => { if (!Array.isArray(db[k])) db[k] = []; }); db.dutyRows.forEach(r => { if (r.area === 'EASTERN') { r.area = 'WESTERN'; r.id = String(r.id).replace('ros-EASTERN-', 'ros-WESTERN-'); } }); db.staff.forEach(s => { if (DESIG_RENAME[s.designation]) s.designation = DESIG_RENAME[s.designation]; }); ensureRecurring(); purgeDemo(); ensureUniformStock(); syncSessions();
   db.clients.forEach(c => { if (Array.isArray(c.guardIds)) return; const ss = db.sites.filter(x => x.clientId === c.id); c.names = c.names || [c.name]; c.assignment = c.assignment || (ss[0] ? ss[0].name : ''); c.areaId = c.areaId || '';
     c.guardIds = db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status) && ss.some(x => x.id === g.siteId)).map(g => g.id);
     c.guardIds.forEach(gid => { if (!db.gassign.some(r => r.guardId === gid && !r.to)) db.gassign.push({ id: uid(), guardId: gid, clientId: c.id, clientName: c.name, assignment: c.assignment, areaName: '—', from: String((db.guards.find(g => g.id === gid) || {}).created || '').slice(0, 10) || today(), to: '', by: 'System' }); }); }); db.deployment.forEach(d => { if (!d.assignType || d.assignType === 'Permanent') d.assignType = 'Regular'; }); db.depHistory.forEach(h => { if (h.assignType === 'Permanent') h.assignType = 'Regular'; });
@@ -538,7 +538,7 @@ function reports() {
 }
 const impAllSection = () => feat('import-all') ? `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import from Excel (whole file)</h2></div><p class="muted">Import the full Excel in one go. Each layer (Security Officers, Supervisors, In Charge, Crew, Permanent, ${feat('staff-categories-2') ? 'Controllers, Technician' : 'Control Room'}, Drivers) goes to its own list, by tab name, layer title row, Category or Designation column. Anyone already on a list is not added again: an officer who belongs under another layer is moved there, with the same records.</p><div class="head-actions" style="margin-top:12px"><button class="btn primary" data-impall="pick">⇪ Import from Excel</button><button class="btn" data-impall="template">Download template</button><input type="file" id="impAllFile" accept=".xlsx,.csv,.txt" hidden></div></section>` : '';
 /* Settings > Area: uses the same area list, Add and Delete as the rest of the system. No limit on how many. */
-const areaSection = () => isAdm() && feat('admin-settings-area') ? `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Area</h2><span class="muted">${db.areas.length} area${db.areas.length === 1 ? '' : 's'}</span></div><p class="muted">Add your areas, for example Eastern, Western or Central. They appear in every Area drop-down.</p>` +
+const areaSection = () => isAdm() && feat('admin-settings-area') ? `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Area</h2><span class="muted">${db.areas.length} area${db.areas.length === 1 ? '' : 's'}</span></div><p class="muted">Add your areas, for example Northern, Western or Central. They appear in every Area drop-down.</p>` +
   `<form id="areaForm" class="toolbar"><input class="search" name="area" placeholder="New area name" aria-label="Area name" required autocomplete="off"><button class="btn primary" type="submit">Add area</button></form>` +
   `<div class="table-wrap"><table><thead><tr><th>Area</th><th></th></tr></thead><tbody>${db.areas.map(a => `<tr><td>${esc(a.name)}</td><td class="acts"><button type="button" class="btn sm danger" data-sact="areadel" data-id="${a.id}">Delete</button></td></tr>`).join('') || '<tr><td class="empty" colspan="2">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></section>` : '';
 function settings() {
@@ -716,7 +716,7 @@ function areasPage() {
     const sp = sup.length ? sup.map(s => `<button type="button" class="lnk inline" data-asup="${s.id}">${esc(fullName(s))}</button>` + (s.shift ? ' <small class="muted">(' + esc(s.shift) + ')</small>' : '')).join('<br>') : none;
     return `<tr class="click-row" data-aopen="${a.id}"><td><button type="button" class="lnk">${esc(a.name)}</button></td><td>${asg}</td><td>${sp}</td><td class="acts"><button class="btn sm danger" data-sact="areadel" data-id="${a.id}">Delete</button></td></tr>`;
   }).join('');
-  return `<div class="page-head"><div><h1>AREAS</h1><p class="muted">List the areas here (for example Eastern, Western). They appear in the Area drop-down under Supervisors &gt; Add new supervisor and when adding a client. Each area shows its assignments and its supervisor. Click an area, an assignment or a supervisor to see the details and the Security Officers signed in.</p></div></div>` +
+  return `<div class="page-head"><div><h1>AREAS</h1><p class="muted">List the areas here (for example Northern, Western). They appear in the Area drop-down under Supervisors &gt; Add new supervisor and when adding a client. Each area shows its assignments and its supervisor. Click an area, an assignment or a supervisor to see the details and the Security Officers signed in.</p></div></div>` +
     `<div class="panel"><form id="areaForm" class="toolbar"><input class="search" name="area" placeholder="New area name" aria-label="Area name" required autocomplete="off"><button class="btn primary" type="submit">Add area</button></form>` +
     `<div class="table-wrap"><table><thead><tr><th>Area</th><th>Assignment (client, Security Officers)</th><th>Supervisor of the area</th><th></th></tr></thead><tbody>${rows || '<tr><td class="empty" colspan="4">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></div>`;
 }
@@ -3180,7 +3180,7 @@ document.addEventListener('click', e => {
 });
 
 /* Update 'field-roster': Field Officer DUTY ROSTER portal. Each region's roster is added when supplied. */
-const ROSTER_AREAS = ['NORTHERN', 'CENTRAL', 'EASTERN'];
+const ROSTER_AREAS = ['NORTHERN', 'CENTRAL', 'WESTERN'];
 function rosterTbody() {
   const q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'];
   const rows = (db.dutyRows || []).filter(r => r.area === state.rosterArea && (!q || keys.some(k => String(r[k] || '').toLowerCase().includes(q)))).sort((x, y) => (x.n || 1e9) - (y.n || 1e9));
@@ -3351,7 +3351,7 @@ document.addEventListener('click', e => {
 function rosterPage() {
   const a = state.rosterArea;
   return head('dutyRoster') + `<div class="panel"><div class="toolbar">${ROSTER_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-roster="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>` +
-    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3>` + (feat('field-roster-list') || feat('field-roster-central') ? rosterList() : '<p class="empty">No duty roster added yet.</p>') : '<p class="empty">Choose NORTHERN, CENTRAL or EASTERN.</p>') + '</div>';
+    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3>` + (feat('field-roster-list') || feat('field-roster-central') ? rosterList() : '<p class="empty">No duty roster added yet.</p>') : '<p class="empty">Choose NORTHERN, CENTRAL or WESTERN.</p>') + '</div>';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-roster]'); if (!b || !user || !allowed('dutyRoster')) return;
