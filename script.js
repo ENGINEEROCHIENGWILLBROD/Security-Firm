@@ -427,7 +427,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
+    + (allowed('guards') ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
@@ -2835,7 +2835,7 @@ function impAllRun(sheets) {
         impLeaveRow(g, 'Guard', guard); placed[guard.id] = cat; tl.added++; return;
       }
       const rec = impStamp({ name, idno: idno || '-', mno: jobNo, jobNo, phone: f.phone, designation: cat === 'supervisor' ? 'Area Supervisor' : CAT_META[cat].desig, empStatus: 'Active', nssf: f.nssf, shif: f.shif, kra: f.kra, cStart: f.cStart, cEnd: f.cEnd, age: f.age, conduct: f.conduct,
-        email: '', pass: '', deptId: '', startDate: f.enlisted || f.cStart || today(), areaId: ar ? ar.id : '', shift, status: 'Active', mustChange: false });
+        email: '', pass: '', deptId: '', startDate: f.enlisted || f.cStart || (impBlankDates ? '' : today()), areaId: ar ? ar.id : '', shift, status: 'Active', mustChange: false });
       impDash(rec, IMPALL_DASH); rec.mno = rec.mno || '-'; if (cat !== 'supervisor') rec.cat = cat; db.staff.push(rec); impLeaveRow(g, 'Management', rec); placed[rec.id] = cat; tl.added++;
     });
   });
@@ -2872,7 +2872,7 @@ const TECH_RE = /techni(c|an)/i;
 function techHead(cell) {
   const n = impNorm(cell); if (!n) return '';
   if (/^(sno|sn|no|slno|serialno|serial|item|number)$/.test(n)) return '';
-  if (/^(technicians?|technians?|names?|staffnames?|employeenames?|fullnames?|nameoftechnician|technicianname|nameoftechnicians|employee|staff)$/.test(n) || (/name/.test(n) && !/father|mother|kin|spouse|bank|company|contact|referee|next|client|site|area|type|leave/.test(n))) return 'Full name';
+  if (/^(technicians?|technians?|crews?|crewmembers?|crewnames?|names?|staffnames?|employeenames?|fullnames?|nameoftechnician|technicianname|nameoftechnicians|employee|staff)$/.test(n) || (/name/.test(n) && !/father|mother|kin|spouse|bank|company|contact|referee|next|client|site|area|type|leave/.test(n))) return 'Full name';
   if (/^(id|idno|idnumber|nationalid|nationalidno|nationalidnumber|identity|identityno|idnum)$/.test(n) || /^id(no|number)/.test(n)) return 'Security Officer number';
   if (/^(jobno|jobnumber|job|mno|mnumber|staffno|staffnumber|empno|employeeno|employeenumber|payrollno|pfno|pf)$/.test(n)) return 'Job no';
   if (/phone|^tel|mobile|cell|^contact(s|no)?$/.test(n)) return 'Phone';
@@ -2909,10 +2909,11 @@ function techCleanup() {
   ['leaves', 'clrRecs', 'deployment'].forEach(k => { if (db[k]) db[k] = db[k].filter(x => !ids.has(x.refId) && !ids.has(x.guardId) && !ids.has(x.staffId) && !(k !== 'deployment' && TECH_BOGUS.test(String(x.name || '').trim()))); });
   return n;
 }
-function techExtract(sheets, skipFn) {
+function techExtract(sheets, skipFn, re) {
+  re = re || TECH_RE;
   const rows = [], info = { found: 0, headers: [], unused: [], noName: false };
   sheets.forEach(sh => {
-    const sheetTech = TECH_RE.test(sh.name || '');
+    const sheetTech = re.test(sh.name || '');
     let on = sheetTech, head = null, got = false, any = false;
     let lastHd = null; const push = (hd, cells) => { if (hd !== lastHd) { rows.push(hd.map(h => h || '').concat(['Age'])); lastHd = hd; } rows.push(cells); }; /* the extra Age column keeps a name-only list readable as a header row */
     (sh.rows || []).forEach(r => {
@@ -2920,12 +2921,12 @@ function techExtract(sheets, skipFn) {
       if (!filled.length) { if (on && got && !sheetTech) { on = false; head = null; got = false; } return; } /* one skipped line ends the TECHNICIANS part */
       const first = filled[0];
       if (filled.length === 1 && first.length < 45) {
-        if (TECH_RE.test(first)) { on = true; head = null; got = false; return; }
+        if (re.test(first)) { on = true; head = null; got = false; return; }
         if (impNrn(first) || impCat(first) || impClr(first) || impLv(first)) { on = false; head = null; got = false; return; } /* the heading of another layer */
       }
       const mapped = cells.map(techHead), isHead = mapped.includes('Full name') && filled.length > 1;
       if (isHead) {
-        if (!on && cells.some(c => TECH_RE.test(c)) && !cells.some(c => /^(category|layer|designation|position|rank|title)$/i.test(c))) on = true; /* the Name column itself is called TECHNICIANS */
+        if (!on && cells.some(c => re.test(c)) && !cells.some(c => /^(category|layer|designation|position|rank|title)$/i.test(c))) on = true; /* the Name column itself is called TECHNICIANS */
         head = mapped; got = false;
         if (on) { info.found = info.found || 1; info.headers = info.headers.concat(cells.filter((c, i) => c && mapped[i])); info.unused = info.unused.concat(cells.filter((c, i) => c && !mapped[i] && !/^(s\.?\/?no\.?|no\.?|#)$/i.test(c))); }
         return;
@@ -2944,43 +2945,49 @@ function techExtract(sheets, skipFn) {
   info.headers = [...new Set(info.headers)]; info.unused = [...new Set(info.unused)];
   return { rows, info };
 }
+/* The same import, for the TECHNICIANS page (update 'technician-import') and the CREW page (update 'crew-import') */
+const TECH_IMP = { technician: { re: TECH_RE, key: 'technician-import', many: 'technicians', head: 'TECHNICIANS', tab: 'Technicians', one: 'technician' }, crew: { re: /crews?\b/i, key: 'crew-import', many: 'crew', head: 'CREW', tab: 'Crew', one: 'crew member' } };
+const techCfg = () => { const c = TECH_IMP[state.page]; return c && feat(c.key) && user && user.role === 'admin' && !user.viewer ? c : null; };
+let impBlankDates = false; /* the import leaves a missing date employed empty (shown as a dash) instead of using today's date */
 function addTechImportBar(k) {
-  if (k !== 'technician' || !feat('technician-import') || !user || user.role !== 'admin' || user.viewer || !$('#page .back-bar')) return;
-  $('#page .back-bar').insertAdjacentHTML('afterend', `<div class="back-bar no-print"><button type="button" class="btn primary" data-techimp="pick">⇪ Import technicians from Excel</button><button type="button" class="btn" data-techimp="template">Download template</button><span class="muted" style="margin-left:8px">Only the TECHNICIANS part of the Excel is read.</span><input type="file" id="techFile" accept=".xlsx,.csv,.txt" hidden></div>`);
+  const c = TECH_IMP[k]; if (!c || !feat(c.key) || !user || user.role !== 'admin' || user.viewer || !$('#page .back-bar')) return;
+  $('#page .back-bar').insertAdjacentHTML('afterend', `<div class="back-bar no-print"><button type="button" class="btn primary" data-techimp="pick">⇪ Import ${c.many} from Excel</button><button type="button" class="btn" data-techimp="template">Download template</button><span class="muted" style="margin-left:8px">Only the ${c.head} part of the Excel is read. Details the Excel does not have are saved as a dash, to fill in when updating the profile.</span><input type="file" id="techFile" accept=".xlsx,.csv,.txt" hidden></div>`);
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-techimp]'); if (!t || !user || user.role !== 'admin' || !feat('technician-import')) return;
+  const t = e.target.closest('[data-techimp]'), c = t && techCfg(); if (!t || !c) return;
   if (t.dataset.techimp === 'pick') return $('#techFile').click();
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + 'TECHNICIANS\r\n' + ['Full name', 'Security Officer number', 'Job no', 'Phone', 'Age', 'Date employed', 'Contract start date', 'Contract end date', 'NSSF no', 'SHIF no', 'KRA PIN', 'Good conduct'].join(',') + '\r\n'], { type: 'text/csv' })); a.download = 'technicians-import-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + c.head + '\r\n' + ['Full name', 'Security Officer number', 'Job no', 'Phone', 'Age', 'Date employed', 'Contract start date', 'Contract end date', 'NSSF no', 'SHIF no', 'KRA PIN', 'Good conduct'].join(',') + '\r\n'], { type: 'text/csv' })); a.download = c.many + '-import-template.csv'; document.body.appendChild(a); a.click(); a.remove();
 });
 document.addEventListener('change', async e => {
   if (e.target.id !== 'techFile') return;
-  const file = e.target.files[0]; e.target.value = ''; if (!file || !user || user.role !== 'admin' || !feat('technician-import')) return;
+  const file = e.target.files[0], c = techCfg(), cat = state.page; e.target.value = ''; if (!file || !c) return;
   let sheets;
   try {
     if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
     sheets = /\.xlsx$/i.test(file.name) ? await impXlsx(await file.arrayBuffer(), true) : [{ name: '', rows: impCsv(await file.text()) }];
   } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
-  const kept = [], skip = (hd, c) => { /* already on another list (for example Controllers): kept where they are */
-    const g = n => { const i = hd.indexOf(n); return i < 0 ? '' : String(c[i] || '').trim(); }, f = impPerson(g('Security Officer number'), g('Job no'), g('Full name'));
-    if (!f) return false; const loc = impLoc(f); if (loc === 'technician') return false;
+  const kept = [], skip = (hd, cl) => { /* already on another list (for example Controllers): kept where they are */
+    const g = n => { const i = hd.indexOf(n); return i < 0 ? '' : String(cl[i] || '').trim(); }, f = impPerson(g('Security Officer number'), g('Job no'), g('Full name'));
+    if (!f) return false; const loc = impLoc(f); if (loc === cat) return false;
     kept.push(g('Full name') + ' (' + (loc === 'dept' ? 'Department staff' : impCatLbl(loc)) + ')'); return true;
   };
-  const ex = techExtract(sheets, skip);
-  if (!ex.info.found) return alert('No TECHNICIANS heading was found in this Excel. Put the heading TECHNICIANS above the technicians list (or name the tab Technicians) and try again. Nothing was changed.');
-  if (!ex.rows.length && !kept.length) return alert('The TECHNICIANS heading was found, but no technician rows with a Name column were read under it. Check that the line under the heading has the column names (Name, ID no, Phone ...). Nothing was changed.');
+  const ex = techExtract(sheets, skip, c.re);
+  if (!ex.info.found) return alert('No ' + c.head + ' heading was found in this Excel. Put the heading ' + c.head + ' above the ' + c.many + ' list (or name the tab ' + c.tab + ') and try again. Nothing was changed.');
+  if (!ex.rows.length && !kept.length) return alert('The ' + c.head + ' heading was found, but no rows with a Name column were read under it. Check that the line under the heading has the column names (Name, ID no, Phone ...). Nothing was changed.');
   const before = JSON.stringify(db); let res;
-  try { res = ex.rows.length ? impAllRun([{ name: 'Technicians', rows: ex.rows }]) : { tally: {}, skipped: [] }; } catch (err) { db = JSON.parse(before); return alert('The import stopped because a row could not be understood. Nothing was changed.'); }
-  const tl = res.tally.technician || { added: 0, same: 0, moved: 0 };
-  const other = Object.keys(res.tally).filter(c => c !== 'technician');
-  if (other.length) { db = JSON.parse(before); return alert('Some rows did not belong to Technicians, so nothing was changed.'); }
+  impBlankDates = true;
+  try { res = ex.rows.length ? impAllRun([{ name: c.tab, rows: ex.rows }]) : { tally: {}, skipped: [] }; } catch (err) { impBlankDates = false; db = JSON.parse(before); return alert('The import stopped because a row could not be understood. Nothing was changed.'); }
+  impBlankDates = false;
+  const tl = res.tally[cat] || { added: 0, same: 0, moved: 0 };
+  const other = Object.keys(res.tally).filter(x => x !== cat);
+  if (other.length) { db = JSON.parse(before); return alert('Some rows did not belong to ' + c.tab + ', so nothing was changed.'); }
   const note = res.skipped.length ? '\n\nSkipped ' + res.skipped.length + ':\n' + res.skipped.slice(0, 8).join('\n') + (res.skipped.length > 8 ? '\n…' : '') : '';
   const cols = '\n\nColumns read: ' + (ex.info.headers.join(', ') || 'none (guessed from the values)') + (ex.info.unused.length ? '\nNot used: ' + ex.info.unused.join(', ') : '') + '\nDetails the Excel does not have are saved as a dash.';
   const cleaned = techCleanup();
   if (!tl.added && !tl.moved && !tl.same && !cleaned) { db = JSON.parse(before); return alert('Nothing was imported.' + (kept.length ? '\n\nAlready on another list, left where they are: ' + kept.join(', ') : '') + note); }
-  if (!confirm('Import technicians?\n\n• ' + ([tl.added && tl.added + ' new', tl.moved && tl.moved + ' moved here from another list', tl.same && tl.same + ' already there, not added again'].filter(Boolean).join('\n• ') || 'no new technicians') + cols + (kept.length ? '\n\nAlready on another list, left where they are (' + kept.length + '):\n' + kept.slice(0, 15).join('\n') + (kept.length > 15 ? '\n…' : '') : '') + (cleaned ? '\n\nCleaned up: ' + cleaned + ' entr' + (cleaned === 1 ? 'y' : 'ies') + ' saved with a heading as the name (Technicians, Suspension, Deserters …) will be removed.' : '') + note)) { db = JSON.parse(before); return; }
+  if (!confirm('Import ' + c.many + '?\n\n• ' + ([tl.added && tl.added + ' new', tl.moved && tl.moved + ' moved here from another list', tl.same && tl.same + ' already there, not added again'].filter(Boolean).join('\n• ') || 'no new ' + c.many) + cols + (kept.length ? '\n\nAlready on another list, left where they are (' + kept.length + '):\n' + kept.slice(0, 15).join('\n') + (kept.length > 15 ? '\n…' : '') : '') + (cleaned ? '\n\nCleaned up: ' + cleaned + ' entr' + (cleaned === 1 ? 'y' : 'ies') + ' saved with a heading as the name (Technicians, Suspension, Deserters …) will be removed.' : '') + note)) { db = JSON.parse(before); return; }
   if (!save()) { db = JSON.parse(before); return; }
-  render(); toast((tl.added + tl.moved) + ' technician(s) imported, ' + tl.same + ' already existed');
+  render(); toast((tl.added + tl.moved) + ' ' + c.one + '(s) imported, ' + tl.same + ' already existed');
 });
 
 /* ---------- GUARDS portal: Guards on Medication (goes to Clearance), Guards on Detention, Guards on Jail ---------- */

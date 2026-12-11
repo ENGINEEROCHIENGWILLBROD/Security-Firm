@@ -266,5 +266,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "crew-import",
+    "title": "Administration: CREW button on the main dashboard, and Import from Excel on the CREW portal that reads only the CREW part of the file",
+    "notes": "Adds a CREW button on the main dashboard that opens the CREW portal (same search, same list and ADD NEW CREW button as Supervisors). The CREW portal gets Import crew from Excel: only the CREW part of the file is read (heading CREW or a Crew tab, up to the first skipped line or the next layer heading). People already on another list stay there. Any detail the Excel does not have, including the date employed, is saved as a dash to fill in when updating the profile.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
