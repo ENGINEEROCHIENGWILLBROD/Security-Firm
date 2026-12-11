@@ -1245,7 +1245,7 @@ function leavePage() {
   if (v === 'home' || !['on', 'up', 'ext', 'back', 'form', 'pay'].includes(v)) {
     const card = (l, n, extra) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div>${extra || ''}</div>`;
     const btn = (k, l) => `<button type="button" class="dsh-btn" data-lv="${k}">${l}</button>`;
-    return `<div class="dsh">${head}<div class="dsh-cards lv4">${card('ON LEAVE', on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>` +
+    return `<div class="dsh">${head}<div class="dsh-cards lv4">${card('ON LEAVE', lvListOn() ? lvOnRows().length : on.length)}${card('UPCOMING LEAVE (1 MONTH)', up.length, soon ? `<span class="lv-sub">${soon} within ${LV_SOON} days</span>` : '')}${card('EXTENDED LEAVE', lvExtended().length)}${card('BACK FROM LEAVE', bk.length)}</div>` +
       `<div class="dsh-btns lv-btns">${btn('on', 'ON LEAVE')}${btn('up', 'UPCOMING LEAVE')}${btn('ext', 'EXTEND LEAVE')}${btn('back', 'BACK FROM LEAVE')}${btn('form', 'LEAVE FORM')}${feat('leave-pay') && !adOn() ? btn('pay', 'LEAVE PAY') : ''}<button type="button" class="dsh-btn" data-page="overview">BACK TO DASHBOARD</button></div></div>`;
   }
   const back = '<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-lv="home">‹ BACK TO LEAVE DASHBOARD</button><button type="button" class="dsh-btn" data-page="overview">MAIN DASHBOARD</button></div>';
@@ -1255,10 +1255,11 @@ function leavePage() {
   else {
     const title = v === 'on' ? 'ON LEAVE (' + on.length + ')' : v === 'up' ? 'UPCOMING LEAVE: STARTING WITHIN 1 MONTH (' + up.length + ')' : v === 'back' ? 'BACK FROM LEAVE (' + bk.length + ')' : 'EXTEND LEAVE';
     const alert = v === 'up' && up.length ? `<p class="lv-alert">${up.length} leave${up.length === 1 ? '' : 's'} starting within the next month${soon ? ', ' + soon + ' within ' + LV_SOON + ' days' : ''}. Plan cover for these Security Officers.</p>` : '';
+    if (v === 'on' && lvListOn()) return `<div class="dsh">${head}${back}${sec('ON LEAVE (' + lvOnRows().length + ')')}${lpPanel()}</div>`;
     body = sec(title) + alert + (v === 'ext' ? lvExtForm() + sec('EXTENDED LEAVE RECORDS') : '') +
       `<div class="panel"><div class="toolbar"><input class="search" id="lvq" type="search" placeholder="Search by name, number, phone, type, site, date…" aria-label="Search" value="${esc(state.q.lvp || '')}"><span class="muted" id="lvCount"></span></div>` +
       `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lvCols(v).map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody id="lvBody"></tbody></table></div></div>` +
-      (v === 'on' && adOn() && feat('leave-pay') ? sec('ON LEAVE LIST (FILLED FROM EXCEL)') + lpPanel() : '');
+      '';
   }
   return `<div class="dsh">${head}${back}${body}</div>`;
 }
@@ -1306,19 +1307,35 @@ function lpRow(r) {
   return out;
 }
 const lpCan = () => isAdm() || isHR();
+/* Update 'assignment-detect': ON LEAVE is one list = the fed leave list + people on leave in the leave records + filled leave forms that cover today */
+const lvListOn = () => adOn() && feat('leave-pay');
+function lvOnRows() {
+  const out = (db.leavePay || []).slice(), seen = new Set(), nk = r => 'n' + impNorm(r.name), ik = r => { const i = impLow(r.idno); return i && i !== '-' ? 'i' + i : ''; };
+  out.forEach(r => { seen.add(nk(r)); if (ik(r)) seen.add(ik(r)); });
+  const add = r => { if (!r.name || seen.has(nk(r)) || (ik(r) && seen.has(ik(r)))) return; seen.add(nk(r)); if (ik(r)) seen.add(ik(r)); out.push(r); };
+  lvOn().forEach(l => { const j = lvJob(l); add({ id: 'lv' + l.id, _src: 'leave', name: l.name, idno: liveId(l.refId, l.idno) || l.idno || '', job: j === '-' ? '' : j, mobile: l.phone || '', ass: l.site || '', sdate: l.start, edate: l.end, ldays: '', shift: '', lpay: '' }); });
+  const t = today();
+  (db.lvForms || []).forEach(f => {
+    if (!f.name || /not approved/i.test(f.appr || '')) return;
+    const a = f.cFrom || f.from || '', b = f.cTo || f.to || '';
+    if ((a && a > t) || (b && b < t)) return;
+    add({ id: 'lf' + f.id, _src: 'form', name: f.name, idno: f.idno || f.no || '', job: '', mobile: f.mobile || '', ass: '', sdate: a, edate: b, ldays: f.days || '', shift: '', lpay: f.pay || '' });
+  });
+  return out;
+}
 const lpHeads = () => adOn() ? LP_HEADS.slice(0, 5).concat(['DESIGNATION', 'ASSIGNMENT TYPE'], LP_HEADS.slice(5)) : LP_HEADS;
 function lpPanel() {
-  return `<p class="muted">${adOn() ? 'Guards and staff on leave. ' : ''}Import the Excel sheet to fill this list. Columns used: ${LP_XL.map(esc).join(', ')}. Anything the sheet does not have shows a dash and is filled from the person's profile once it is updated.</p>` +
+  return `<p class="muted">${adOn() ? 'Everyone on leave: the imported list, the leave records and the leave forms filled. ' : ''}Import the Excel sheet to fill this list. Columns used: ${LP_XL.map(esc).join(', ')}. Anything the sheet does not have shows a dash and is filled from the person's profile once it is updated.</p>` +
     `<div class="panel"><div class="toolbar"><input class="search" id="lpq" type="search" placeholder="Search name, ID no, job no, mobile, assignment, shift, dates…" aria-label="Search" value="${esc(state.q.lpp || '')}"><span class="muted" id="lpCount"></span>` +
     (lpCan() ? `<button type="button" class="btn primary" data-lpact="pick">⇪ Import from Excel</button><button type="button" class="btn" data-lpact="template">Download template</button><input type="file" id="lpFile" accept=".xlsx,.csv,.txt" hidden>` : '') + `</div>` +
     `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lpHeads().map(h => `<th>${h}</th>`).join('')}${lpCan() ? '<th></th>' : ''}</tr></thead><tbody id="lpBody"></tbody></table></div></div>`;
 }
 function drawLeavePay() {
   const body = $('#lpBody'); if (!body) return;
-  const q = String(state.q.lpp || '').toLowerCase(), all = db.leavePay || [], can = lpCan();
+  const q = String(state.q.lpp || '').toLowerCase(), all = lvListOn() ? lvOnRows() : (db.leavePay || []), can = lpCan();
   const rows = all.map(r => ({ r, c: lpRow(r) })).filter(x => !q || x.c.some(v => String(v).toLowerCase().includes(q)) || [x.r.sdate, x.r.edate].some(d => String(d || '').includes(q)));
   const cnt = $('#lpCount'); if (cnt) cnt.textContent = rows.length + ' of ' + all.length;
-  body.innerHTML = rows.length ? rows.map(x => `<tr>${x.c.map(v => `<td>${esc(v)}</td>`).join('')}${can ? `<td><button type="button" class="btn sm danger" data-lpdel="${esc(x.r.id)}">Delete</button></td>` : ''}</tr>`).join('')
+  body.innerHTML = rows.length ? rows.map(x => `<tr>${x.c.map(v => `<td>${esc(v)}</td>`).join('')}${can ? `<td>${x.r._src ? '' : `<button type="button" class="btn sm danger" data-lpdel="${esc(x.r.id)}">Delete</button>`}</td>` : ''}</tr>`).join('')
     : `<tr><td class="empty" colspan="${lpHeads().length + (can ? 1 : 0)}">${all.length ? 'No matches for your search.' : adOn() ? 'Nobody on the leave list yet. Use Import from Excel.' : 'No leave pay imported yet. Use Import from Excel.'}</td></tr>`;
 }
 document.addEventListener('input', e => { if (e.target.id === 'lpq') { state.q.lpp = e.target.value; drawLeavePay(); } });
