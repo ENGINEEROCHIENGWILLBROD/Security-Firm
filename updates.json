@@ -610,5 +610,13 @@
       "Field officer",
       "HR Manager"
     ]
+  },
+  {
+    "key": "main-admin-open-forms",
+    "title": "Main Admin: can open every department's new forms and screens to see how they work (view only)",
+    "notes": "Main Admin can now open buttons such as Report Incident, Record Attendance, Occurrence Entry, Report Upload, New Case, Stores Items & Equipments and Issue Uniform to see how each feature looks. Nothing can be saved, deleted or sent from them.",
+    "depts": [
+      "Main Admin"
+    ]
   }
 ]

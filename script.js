@@ -6326,7 +6326,10 @@ document.addEventListener('change', e => { const m = (e.target.name || '').match
 const MAIN_ADMIN = 'Main Admin';
 const isViewer = () => !!(user && user.viewer);
 const MA_BLOCK = /^(add|cadd|del|cdel|cedit|edit|wipe|regsave|regall|backup|final|send|cfile|cnadd|cnrm|crenew|file|save|fill|gen|delcase|delfile|editcase|newcase|upload|areadel|indicate|confirm|do|transfer|addstock|issue|retall|return)$/;
-const maBlocked = el => Array.prototype.some.call(el.attributes, a => /^data-.*act$/.test(a.name) && MA_BLOCK.test(a.value));
+/* Main Admin can OPEN a form or screen to see how a feature looks, but can never save, delete or send anything from it:
+   Save buttons stay hidden, every form submit is stopped, and file choosers are reset. */
+const MA_OPEN = /^(add|cadd|edit|cedit|newcase|upload|indicate|issue|return|addstock|crenew)$/;
+const maBlocked = el => Array.prototype.some.call(el.attributes, a => /^data-.*act$/.test(a.name) && MA_BLOCK.test(a.value) && !(MA_OPEN.test(a.value) && !el.closest('#modal, #sModal')));
 function maPick() {
   { const o = document.getElementById('maOut'); if (o) o.remove(); }
   user.dept = MAIN_ADMIN; user.role = 'viewer'; user.viewer = true;
