@@ -243,7 +243,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -502,7 +502,7 @@ function dash(extra) {
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   if (isTM()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (TRANSPORT MANAGER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${(tmMods() ? TM_MODS : tmMenu()).map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
-    .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => q[0] === 'occurrence' && isField() && feat('field-monthly') ? btn('MONTHLY RETURNS', 'data-page="monthly"') : btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
+    .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => q[0] === 'occurrence' && isField() && feat('field-monthly') ? btn('MONTHLY RETURNS', 'data-page="monthly"') : q[0] === 'occurrence' && obOn() ? btn(q[1], 'data-page="occurrence"') : btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') && !isDivSup() ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
@@ -3656,6 +3656,112 @@ document.addEventListener('click', async e => {
   else if (a === 'del' && r && can('delete') && confirm('Delete ' + r.title + '?')) { db.monthlyReturns = db.monthlyReturns.filter(x => x !== r); state.mrId = ''; save(); render(); }
 });
 
+/* ---------- Update 'cr-ob': Control Room O.B in the paper format (ADD ON, search, PDF) ---------- */
+const obOn = () => isCR() && feat('cr-ob');
+const obList = () => db.obSheets || (db.obSheets = []);
+const OB_SHIFTS = ['ALPHA SHIFT REPORTS', 'NIGHT SHIFT REPORT'];
+const obCanAdd = () => !!user && !user.viewer && can('add');
+const obPad = n => String(n).replace(/\D/g, '').padStart(2, '0');
+const obTime = v => { const d = String(v || '').replace(/\D/g, ''); return d ? d.padStart(4, '0').slice(-4) : ''; };
+const obNext = rows => rows.reduce((m, r) => Math.max(m, parseInt(String(r.no || '').replace(/\D/g, ''), 10) || 0), 0) + 1;
+function obLongDate(d) {
+  const x = new Date(d + 'T00:00:00'); if (isNaN(x)) return String(d || '').toUpperCase();
+  const n = x.getDate(), suf = n % 10 === 1 && n !== 11 ? 'ST' : n % 10 === 2 && n !== 12 ? 'ND' : n % 10 === 3 && n !== 13 ? 'RD' : 'TH';
+  return (x.toLocaleDateString('en-GB', { weekday: 'long' }) + ', ' + x.toLocaleDateString('en-GB', { month: 'long' }) + ' ' + n + suf + ', ' + x.getFullYear()).toUpperCase();
+}
+const obBlank = no => ({ code: '', out: '', in: '', no: obPad(no), title: '', text: '' });
+function obHay(r) { return [r.date, fmtD(r.date), obLongDate(r.date), r.shift, r.controllers, r.chief, r.by].join(' ').toLowerCase(); }
+function obRowHay(x) { return [x.code, x.out, x.in, x.no, x.title, x.text].join(' ').toLowerCase(); }
+function obHl(t, toks) {
+  t = String(t == null ? '' : t); if (!toks.length) return esc(t);
+  const re = new RegExp('(' + toks.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+  return t.split(re).map((p, i) => i % 2 ? '<mark>' + esc(p) + '</mark>' : esc(p)).join('');
+}
+function obPage() {
+  if (state.obEdit) return obEditor();
+  return head('occurrence', obCanAdd() ? '<button type="button" class="btn sm primary" data-ob="new">ADD ON</button>' : '') +
+    `<div class="panel"><div class="dsh-search no-print"><label for="obq">SEARCH:</label><input id="obq" type="search" autocomplete="off" placeholder="Search the O.B: incident, assignment, officer, OB no, code, controller, date or shift" value="${esc(state.q.ob || '')}"><button type="button" class="dsh-btn" data-ob="search">SEARCH</button></div><p class="muted no-print" id="obCount"></p><div id="obRes" class="aud-list"></div></div>`;
+}
+function obSheetHtml(r) {
+  return `<div class="ob-paper"><p class="ob-t"><b><u>CONTROL ROOM REPORTS</u></b></p><p><b>SHIFT: -</b> ${esc(r.shift)}<br><b>DUTY CONTROLLERS:</b> ${esc(r.controllers || '')}<br><b>DATE:</b> ${esc(obLongDate(r.date))}${r.chief ? `<br><b>CHIEF CONTROLLER: -</b> ${esc(r.chief)}` : ''}</p>` +
+    `<div class="table-wrap"><table class="ob-tab"><thead><tr><th>CODE</th><th>TIME OUT</th><th>TIME IN</th><th>OB NO</th><th>INCIDENT REPORT</th></tr></thead><tbody>` +
+    ((r.rows || []).map(x => `<tr><td>${esc(x.code)}</td><td>${esc(x.out)}</td><td>${esc(x.in)}</td><td>${esc(x.no)}</td><td><b><u>${esc(x.title)}</u></b>${x.text ? '<br>' + esc(x.text).replace(/\n/g, '<br>') : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No entries yet.</td></tr>') + '</tbody></table></div></div>';
+}
+function drawOb() {
+  const el = $('#obRes'); if (!el) return;
+  const q = String(state.q.ob || '').trim().toLowerCase(), toks = q.split(/\s+/).filter(Boolean), view = state.obView;
+  let sheets = obList().slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || OB_SHIFTS.indexOf(a.shift) - OB_SHIFTS.indexOf(b.shift) || String(b.created || '').localeCompare(String(a.created || '')));
+  if (view) {
+    const r = sheets.find(x => x.id === view);
+    if (r) { el.innerHTML = `<div class="aud-card"><div class="aud-head"><span><b>${esc(fmtD(r.date))}</b> · ${esc(r.shift)}</span><span class="aud-acts no-print">${obCanAdd() ? `<button type="button" class="btn sm primary" data-ob="edit" data-id="${r.id}">ADD ON</button>` : ''}<button type="button" class="btn sm" data-ob="pdf" data-id="${r.id}">PDF</button><button type="button" class="btn sm" data-ob="close">Close</button></span></div>${obSheetHtml(r)}</div>`; $('#obCount').textContent = ''; return; }
+    state.obView = '';
+  }
+  const hits = [];
+  sheets.forEach(r => {
+    const sh = obHay(r), rows = r.rows || [];
+    if (!toks.length) return hits.push({ r, rows: [] });
+    const m = rows.filter(x => { const h = sh + ' ' + obRowHay(x); return toks.every(t => h.includes(t)); });
+    if (m.length) hits.push({ r, rows: m }); else if (toks.every(t => sh.includes(t))) hits.push({ r, rows: [] });
+  });
+  $('#obCount').textContent = toks.length ? hits.length + ' O.B sheet' + (hits.length === 1 ? '' : 's') + ' found' : (sheets.length ? sheets.length + ' O.B sheet' + (sheets.length === 1 ? '' : 's') + ' on record' : '');
+  el.innerHTML = hits.map(({ r, rows }) => `<div class="aud-card"><div class="aud-head"><span><b>${obHl(fmtD(r.date), toks)}</b> · ${obHl(r.shift, toks)}<br><small class="muted">Duty controllers: ${obHl(r.controllers || '—', toks)}${r.chief ? ' · Chief controller: ' + obHl(r.chief, toks) : ''} · ${(r.rows || []).length} entr${(r.rows || []).length === 1 ? 'y' : 'ies'}</small></span><span class="aud-acts no-print"><button type="button" class="btn sm" data-ob="view" data-id="${r.id}">Open</button>${obCanAdd() ? `<button type="button" class="btn sm" data-ob="edit" data-id="${r.id}">ADD ON</button>` : ''}<button type="button" class="btn sm" data-ob="pdf" data-id="${r.id}">PDF</button></span></div>` +
+    (rows.length ? `<div class="table-wrap"><table class="ob-tab"><thead><tr><th>OB NO</th><th>TIME IN</th><th>INCIDENT REPORT</th></tr></thead><tbody>${rows.map(x => `<tr><td>${obHl(x.no, toks)}</td><td>${obHl(x.in, toks)}</td><td><b>${obHl(x.title, toks)}</b>${x.text ? '<br>' + obHl(x.text, toks).replace(/\n/g, '<br>') : ''}</td></tr>`).join('')}</tbody></table></div>` : '') + '</div>').join('') ||
+    `<p class="empty">${toks.length ? 'No O.B entry matches your search.' : 'No O.B written yet. Press ADD ON to write the first one.'}</p>`;
+}
+function obEditor() {
+  const e = state.obEdit, inp = (f, l, v, extra) => `<label>${l}<input data-f="${f}" value="${esc(v)}" ${extra || ''}></label>`;
+  return head('occurrence') + `<div class="panel mn-form" id="obEd"><h3 class="sub-h">${e.id ? 'ADD ON TO THE O.B' : 'NEW O.B'}</h3>` +
+    `<div class="ob-grid4"><label>DATE<input data-f="date" type="date" value="${esc(e.date)}"></label><label>SHIFT<select data-f="shift">${OB_SHIFTS.map(x => `<option${e.shift === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>${inp('controllers', 'DUTY CONTROLLERS', e.controllers)}${inp('chief', 'CHIEF CONTROLLER', e.chief)}</div>` +
+    e.rows.map((x, i) => `<fieldset class="ob-row" data-i="${i}"><legend>ENTRY ${i + 1}</legend><div class="ob-grid4">${['code|CODE', 'out|TIME OUT', 'in|TIME IN', 'no|OB NO'].map(z => { const [f, l] = z.split('|'); return `<label>${l}<input data-f="${f}" value="${esc(x[f])}" ${f === 'out' || f === 'in' ? 'inputmode="numeric" maxlength="5" placeholder="0700"' : ''}></label>`; }).join('')}</div>` +
+      `<label>HEADING<input data-f="title" value="${esc(x.title)}" placeholder="e.g. 1010 ON WAVE ABC LTD; ALARM-AUTOMATIC SYSTEM"></label><label>INCIDENT REPORT<textarea data-f="text" rows="4">${esc(x.text)}</textarea></label><button type="button" class="btn sm" data-ob="delrow" data-i="${i}">Remove entry</button></fieldset>`).join('') +
+    `<div class="toolbar"><button type="button" class="btn" data-ob="addrow">+ Add entry</button><button type="button" class="btn primary" data-ob="save">Save O.B</button><button type="button" class="btn" data-ob="cancel">Cancel</button></div></div>`;
+}
+function obSync() {
+  const e = state.obEdit, box = $('#obEd'); if (!e || !box) return;
+  box.querySelectorAll(':scope > .ob-grid4 [data-f]').forEach(i => { e[i.dataset.f] = i.value; });
+  e.rows = Array.from(box.querySelectorAll('.ob-row')).map(f => { const o = {}; f.querySelectorAll('[data-f]').forEach(i => { o[i.dataset.f] = i.value; }); return o; });
+}
+function obOpen(id) {
+  let r = id ? obList().find(x => x.id === id) : null;
+  if (!r && !id) { const h = new Date().getHours(), shift = h >= 7 && h < 19 ? OB_SHIFTS[0] : OB_SHIFTS[1], d = today(); r = obList().find(x => x.date === d && x.shift === shift); if (!r) { const last = obList().filter(x => x.shift === shift).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; state.obEdit = { id: '', date: d, shift, controllers: last ? last.controllers : '', chief: last ? last.chief : '', rows: [obBlank(obNext(obList().filter(x => x.date === d).reduce((a, x) => a.concat(x.rows || []), [])))] }; return; } }
+  if (!r) return;
+  state.obEdit = { id: r.id, date: r.date, shift: r.shift, controllers: r.controllers || '', chief: r.chief || '', rows: (r.rows || []).map(x => Object.assign({}, x)).concat(obBlank(obNext(obList().filter(x => x.date === r.date).reduce((a, x) => a.concat(x.rows || []), [])))) };
+}
+function obPdf(r) {
+  const doc = PdfDoc(true); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, false);
+  doc.heading('CONTROL ROOM REPORTS');
+  doc.text('SHIFT: - ' + r.shift, { size: 10, bold: true, gap: 1 }); doc.text('DUTY CONTROLLERS: ' + (r.controllers || '').toUpperCase(), { size: 10, bold: true, gap: 1 });
+  doc.text('DATE: ' + obLongDate(r.date), { size: 10, bold: true, gap: 1 }); if (r.chief) doc.text('CHIEF CONTROLLER: - ' + r.chief.toUpperCase(), { size: 10, bold: true, gap: 6 });
+  doc.table(['CODE', 'TIME OUT', 'TIME IN', 'OB NO', 'INCIDENT REPORT'], (r.rows || []).map(x => [x.code || '', x.out || '', x.in || '', x.no || '', { h: String(x.title || '').toUpperCase(), t: x.text || '' }]), [48, 52, 52, 42, 563]);
+  return { name: 'occurrence-book-' + (r.date || today()) + '-' + (r.shift.indexOf('NIGHT') === 0 ? 'night' : 'alpha') + '.pdf', blob: doc.build() };
+}
+document.addEventListener('input', e => { if (e.target.id === 'obq') { state.q.ob = e.target.value; state.obView = ''; drawOb(); } });
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-ob]'); if (!t || !user || !obOn()) return;
+  const a = t.dataset.ob, id = t.dataset.id;
+  if (a === 'search') { state.obView = ''; state.q.ob = ($('#obq') || {}).value || ''; drawOb(); }
+  else if (a === 'view') { state.obView = id; drawOb(); window.scrollTo(0, 0); }
+  else if (a === 'close') { state.obView = ''; drawOb(); }
+  else if (a === 'new' || a === 'edit') { if (!obCanAdd()) return; obOpen(a === 'edit' ? id : ''); state.obView = ''; render(); window.scrollTo(0, 0); }
+  else if (a === 'cancel') { state.obEdit = null; render(); }
+  else if (a === 'addrow') { obSync(); const e2 = state.obEdit; e2.rows.push(obBlank(obNext(e2.rows.concat(obList().filter(x => x.date === e2.date && x.id !== e2.id).reduce((s, x) => s.concat(x.rows || []), []))))); render(); const f = document.querySelectorAll('#obEd .ob-row'); if (f.length && f[f.length - 1].scrollIntoView) f[f.length - 1].scrollIntoView({ block: 'center' }); }
+  else if (a === 'delrow') { obSync(); state.obEdit.rows.splice(+t.dataset.i, 1); render(); }
+  else if (a === 'pdf') { const r = obList().find(x => x.id === id); if (r) try { cofShowPdf(obPdf(r), 'PDF ready', 'The O.B is ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
+  else if (a === 'save') {
+    if (!obCanAdd()) return; obSync(); const e2 = state.obEdit;
+    const rows = e2.rows.map(x => ({ code: x.code.trim(), out: obTime(x.out), in: obTime(x.in), no: x.no.trim(), title: x.title.trim(), text: x.text.trim() })).filter(x => x.title || x.text || x.code || x.out || x.in);
+    if (!e2.date) return toast('Choose the date'); if (!rows.length) return toast('Write at least one entry');
+    if (rows.some(x => !x.title && !x.text)) return toast('Every entry needs a heading or an incident report');
+    const old = e2.id ? obList().find(x => x.id === e2.id) : null, dup = !old && obList().find(x => x.date === e2.date && x.shift === e2.shift);
+    if (dup && !confirm('An O.B for this date and shift already exists. Add these entries to it?')) return;
+    const rec = old || dup || { id: uid(), created: new Date().toISOString() };
+    if (dup) rows.forEach(x => { x.no = x.no || obPad(obNext(rec.rows || [])); });
+    Object.assign(rec, { date: e2.date, shift: e2.shift, controllers: e2.controllers.trim(), chief: e2.chief.trim(), rows: dup ? (rec.rows || []).concat(rows) : rows, by: user.name, updated: new Date().toISOString() });
+    if (!old && !dup) obList().push(rec);
+    state.obEdit = null; state.obView = rec.id; save(); render(); toast('O.B saved');
+  }
+});
+
 /* ---------- Render and routing ---------- */
 function render() {
   const k = state.page; if (syncSessions()) save();
@@ -3664,13 +3770,13 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Security Management System').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
-  if (k === 'clients') drawClients(); else if (M[k] && k !== 'supervisors') drawRows(k);
+  if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
   if (k === 'uniform') { drawUResults(); drawURows(); drawSE(); }
   if (k === 'disciplinary') drawDisc();
@@ -4538,14 +4644,14 @@ function PdfDoc(land) {
     table(head, rows, widths) {
       const size = 8, lead = 11;
       const draw = (cells, bold, isHead) => {
-        const cols = cells.map((t, i) => wrap(t, size, bold, widths[i] - 8)), n = Math.max(...cols.map(c => c.length));
+        const cols = cells.map((t, i) => t && typeof t === 'object' ? (t.h ? wrap(t.h, size, true, widths[i] - 8).map(l => ({ l, b: 1, u: 1 })) : []).concat(t.t ? wrap(t.t, size, false, widths[i] - 8).map(l => ({ l })) : []) : wrap(t, size, bold, widths[i] - 8).map(l => ({ l, b: bold }))), n = Math.max(...cols.map(c => c.length));
         let k = 0;
         while (k < n) {
           if (y - lead - 8 < M + 14) { np(); if (!isHead) draw(head, true, true); }
           const take = Math.min(n - k, Math.max(1, Math.floor((y - M - 22) / lead))), h = take * lead + 6; let x = M;
           cols.forEach((c, i) => {
             cur.ops.push(`0.4 w ${x.toFixed(2)} ${(y - h).toFixed(2)} ${widths[i]} ${h} re S`);
-            c.slice(k, k + take).forEach((l, j) => cur.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${(x + 4).toFixed(2)} ${(y - (j + 1) * lead).toFixed(2)} Td <${hex(l)}> Tj ET`));
+            c.slice(k, k + take).forEach((l, j) => { cur.ops.push(`BT /${l.b ? 'F2' : 'F1'} ${size} Tf ${(x + 4).toFixed(2)} ${(y - (j + 1) * lead).toFixed(2)} Td <${hex(l.l)}> Tj ET`); if (l.u && l.l) cur.ops.push(`0.5 w ${(x + 4).toFixed(2)} ${(y - (j + 1) * lead - 1.5).toFixed(2)} m ${(x + 4 + wid(l.l, size, true)).toFixed(2)} ${(y - (j + 1) * lead - 1.5).toFixed(2)} l S`); });
             x += widths[i];
           });
           y -= h; k += take;

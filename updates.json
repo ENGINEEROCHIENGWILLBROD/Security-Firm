@@ -545,5 +545,13 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "cr-ob",
+    "title": "Control Room: O.B in the paper format with ADD ON, search and PDF",
+    "notes": "Publish after the Control Room REPORTS update. O.B REPORTS now opens the Occurrence Book in the Control Room report layout: a small ADD ON button opens the form (date, shift, duty controllers, chief controller and entries with CODE, TIME OUT, TIME IN, OB NO, heading and incident report; OB numbers continue by themselves). A search box looks through everything written in the O.B (incident, assignment, officer, OB no, code, controllers, date, shift). Each O.B can be opened, added on to and generated as a PDF with the Crest letterhead.",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]
