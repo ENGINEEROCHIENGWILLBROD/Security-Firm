@@ -3728,7 +3728,7 @@ function obOpen(id) {
   state.obEdit = { id: r.id, date: r.date, shift: r.shift, controllers: r.controllers || '', chief: r.chief || '', rows: (r.rows || []).map(x => Object.assign({}, x)).concat(obBlank(obNext(obList().filter(x => x.date === r.date).reduce((a, x) => a.concat(x.rows || []), [])))) };
 }
 function obPdf(r) {
-  const doc = PdfDoc(true); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, false);
+  const doc = PdfDoc(true); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, false); doc.watermark((db.company && db.company.name) || co().name);
   doc.heading('CONTROL ROOM REPORTS');
   doc.text('SHIFT: - ' + r.shift, { size: 10, bold: true, gap: 1 }); doc.text('DUTY CONTROLLERS: ' + (r.controllers || '').toUpperCase(), { size: 10, bold: true, gap: 1 });
   doc.text('DATE: ' + obLongDate(r.date), { size: 10, bold: true, gap: 1 }); if (r.chief) doc.text('CHIEF CONTROLLER: - ' + r.chief.toUpperCase(), { size: 10, bold: true, gap: 6 });
@@ -4622,7 +4622,7 @@ function discImg(cid, fid) {
 }
 /* Minimal PDF writer: standard fonts and JPEG images, no external library, works offline */
 function PdfDoc(land) {
-  const W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, M = 42, pages = [], imgs = []; let cur, y, head = null, repeat = false;
+  const W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, M = 42, pages = [], imgs = []; let cur, y, head = null, repeat = false, mark = '';
   const cx = document.createElement('canvas').getContext('2d');
   const wid = (t, size, bold) => { cx.font = (bold ? 'bold ' : '') + size + 'px Helvetica, Arial, sans-serif'; return cx.measureText(t).width; };
   const clean = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[•·]/g, '*').replace(/×/g, 'x').replace(/→/g, '->').replace(/✓/g, 'v');
@@ -4666,6 +4666,7 @@ function PdfDoc(land) {
       head = { id, w, h: w * ih / iw, x: M };
       if (pages.length === 1 && !cur.ops.length) y = putHead(cur);
     },
+    watermark(t) { mark = clean(t).trim(); },
     ensure(h) { need(h); },
     imgHeight(iw, ih) { const maxW = W - 2 * M; let w = Math.min(maxW, iw), h = w * ih / iw; const mh = maxImgH(); return h > mh ? mh : h; },
     pageBreak() { np(); },
@@ -4678,7 +4679,7 @@ function PdfDoc(land) {
       obj(3, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'); obj(4, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>');
       imgs.forEach((im, i) => { const bin = atob(im.url.split(',')[1]), b = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) b[k] = bin.charCodeAt(k); obj(5 + i, `<</Type/XObject/Subtype/Image/Width ${im.iw}/Height ${im.ih}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${b.length}>>`, b); });
       pages.forEach((p, i) => {
-        const ft = (i + 1) + ' | Page', foot = `0.5 G 0.5 w ${M} 36 m ${W - M} 36 l S 0 G BT /F1 9 Tf ${(W - M - wid(ft, 9)).toFixed(2)} 24 Td <${hex(ft)}> Tj ET`, content = p.ops.concat(foot).join('\n'), cb = enc.encode(content);
+        const ft = (i + 1) + ' | Page', foot = `0.5 G 0.5 w ${M} 36 m ${W - M} 36 l S 0 G BT /F1 9 Tf ${(W - M - wid(ft, 9)).toFixed(2)} 24 Td <${hex(ft)}> Tj ET`, wm = (() => { if (!mark) return []; const a = Math.atan2(H, W) * 0.62, c = Math.cos(a), sn = Math.sin(a); let sz = 70; const w0 = wid(mark, sz, false), maxW = Math.hypot(W, H) * 0.62; if (w0 > maxW) sz = sz * maxW / w0; const w = wid(mark, sz, false); return [`q 0.86 g BT /F1 ${sz.toFixed(1)} Tf ${c.toFixed(4)} ${sn.toFixed(4)} ${(-sn).toFixed(4)} ${c.toFixed(4)} ${(W / 2 - (w / 2) * c + (sz * 0.3) * sn).toFixed(2)} ${(H / 2 - (w / 2) * sn - (sz * 0.3) * c).toFixed(2)} Tm <${hex(mark)}> Tj ET Q`]; })(), content = wm.concat(p.ops, foot).join('\n'), cb = enc.encode(content);
         obj(base + 2 * i, `<</Length ${cb.length}>>`, cb);
         obj(base + 2 * i + 1, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>/XObject<<${p.imgs.map(k => `/Im${k} ${5 + k} 0 R`).join('')}>>>>/Contents ${base + 2 * i} 0 R>>`);
       });
