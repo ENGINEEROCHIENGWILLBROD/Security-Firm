@@ -43,7 +43,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -503,7 +503,7 @@ function dash(extra) {
   if (isTM()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (TRANSPORT MANAGER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${(tmMods() ? TM_MODS : tmMenu()).map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => q[0] === 'occurrence' && isField() && feat('field-monthly') ? btn('MONTHLY RETURNS', 'data-page="monthly"') : q[0] === 'occurrence' && obOn() ? btn(q[1], 'data-page="occurrence"') : btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
-    + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') && !isDivSup() ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
+    + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') && !isDivSup() ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (rrOn() ? btn('REPORTED REPORTS', 'data-page="rrep"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
@@ -3891,6 +3891,69 @@ document.addEventListener('click', e => {
   state.crtV = t.dataset.crt; render(); window.scrollTo(0, 0);
 });
 
+/* ---------- Update 'incident-file': ADD FILE on REPORT INCIDENT (Division Supervisor) ---------- */
+const incFileOn = () => !!user && user.dept === 'Division Supervisor' && feat('incident-file');
+function incFileHtml(r) {
+  const f = r && r.file;
+  state.incFile = undefined; state.incBusy = false;
+  return `<div class="inc-file" style="grid-column:1/-1"><label class="btn" style="display:inline-block;cursor:pointer;width:auto">ADD FILE<input type="file" id="incFile" accept="image/*,.pdf,.doc,.docx" hidden></label> <button type="button" class="btn sm" data-incfile="remove"${f ? '' : ' hidden'}>Remove file</button><br><small class="muted" id="incFileName">${f ? 'Current file: ' + esc(f.name) + '. Choose a file to replace it.' : 'Choose a photo from your gallery or a file (PDF or Word). It is sent when you press Save.'}</small></div>`;
+}
+function incPick(file) {
+  const nm = $('#incFileName'), rm = document.querySelector('[data-incfile="remove"]'); if (!file) return;
+  state.incBusy = true;
+  const bad = m => { state.incBusy = false; toast(m); }, done = f => { state.incBusy = false; state.incFile = f; if (nm) nm.textContent = 'Selected: ' + f.name; if (rm) rm.hidden = false; };
+  if (/^image\//.test(file.type)) dCompress(file).then(o => done({ name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: o.data, at: new Date().toISOString() })).catch(err => bad(err.message));
+  else if (/\.(pdf|docx?)$/i.test(file.name) || /pdf|msword|wordprocessingml/.test(file.type)) {
+    const rd = new FileReader(); rd.onerror = () => bad('That file could not be read');
+    rd.onload = () => { if (rd.result.length > 600000) return bad('That file is too large (about 400 KB maximum). Send it as a photo or use a smaller file'); done({ name: file.name, type: file.type || 'application/octet-stream', data: rd.result, at: new Date().toISOString() }); };
+    rd.readAsDataURL(file);
+  } else bad('Choose a photo, a PDF or a Word file');
+}
+function incStamp(o) {
+  if (state.incBusy) { toast('Wait a moment, the file is still loading'); return false; }
+  if (state.incFile) o.file = state.incFile; else if (state.incFile === false) o.file = null;
+  const me = dsMe(), dv = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; if (dv) o.division = dv;
+  return true;
+}
+document.addEventListener('change', e => { if (e.target.id === 'incFile') { incPick(e.target.files && e.target.files[0]); e.target.value = ''; } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-incfile]'); if (!b) return;
+  state.incFile = false; b.hidden = true; const nm = $('#incFileName'); if (nm) nm.textContent = 'The file will be removed when you press Save.';
+});
+
+/* ---------- Update 'reported-reports': REPORTED REPORTS (Field officer and HR Manager) with CENTRAL, NORTHERN, WESTERN, NAIROBI and DIANI REPORTS ---------- */
+const rrOn = () => !!user && (isField() || isHR()) && feat('reported-reports');
+const RR_T = { CENTRAL: 'CENTRAL REPORTS', NORTHERN: 'NORTHERN REPORTS', WESTERN: 'WESTERN REPORTS', NAIROBI: 'NAIROBI REPORTS', DIANI: 'DIANI REPORTS' };
+P.rrep = { title: 'Reported Reports', sub: 'Incident reports reported by the Division Supervisors, by division.', icon: '▤' };
+function incDiv(r) {
+  if (r.division) return String(r.division).toUpperCase();
+  const s = (db.staff || []).find(x => x.areaId && String(x.name || '').toLowerCase() === String(r.by || '').toLowerCase());
+  return s ? String(areaName(s.areaId)).toUpperCase() : '';
+}
+function incHay(r) { return [r.title, r.date, fmtD(r.date), r.time, nameOf('sites', r.siteId), r.by, r.severity, r.status, r.description, r.action, r.file && r.file.name].join(' ').toLowerCase(); }
+function rrPage() {
+  const v = RR_T[state.rrV] ? state.rrV : '', bt = (t, a, on) => `<button type="button" class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  return `<div class="dsh">${dshTop('REPORTED REPORTS')}<div class="dsh-btns op-tabs">${Object.keys(RR_T).map(k => bt(RR_T[k], `data-rr="${k}"`, v === k)).join('')}</div>` +
+    (v ? `<div class="panel"><h3 class="sub-h">${RR_T[v]}</h3><div class="dsh-search no-print"><label for="rrq">SEARCH:</label><input id="rrq" type="search" autocomplete="off" placeholder="Search date, heading, site, supervisor or details" value="${esc(state.q.rr || '')}"><button type="button" class="dsh-btn" data-rrs="search">SEARCH</button></div><p class="muted no-print" id="rrCount"></p><div id="rrRes" class="aud-list"></div></div>` : '') + '</div>';
+}
+function drawRr() {
+  const el = $('#rrRes'); if (!el) return;
+  const toks = String(state.q.rr || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const all = (db.incidents || []).filter(r => incDiv(r) === state.rrV).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.time || '').localeCompare(String(a.time || '')));
+  const hits = all.filter(r => { const h = incHay(r); return toks.every(t => h.includes(t)); });
+  $('#rrCount').textContent = toks.length ? hits.length + ' report' + (hits.length === 1 ? '' : 's') + ' found' : (all.length ? all.length + ' report' + (all.length === 1 ? '' : 's') + ' on record' : '');
+  el.innerHTML = hits.map(r => `<div class="aud-card"><div class="aud-head"><span><b>${obHl(r.title || '', toks)}</b><br><small class="muted">${obHl(fmtD(r.date), toks)}${r.time ? ' · ' + esc(r.time) : ''} · Site: ${obHl(nameOf('sites', r.siteId) || '—', toks)} · Reported by: ${obHl(r.by || '—', toks)} · ${esc(r.severity || '')} · ${esc(r.status || '')}</small></span></div>` +
+    (r.description ? `<p><b>What happened:</b><br>${obHl(r.description, toks).replace(/\n/g, '<br>')}</p>` : '') + (r.action ? `<p><b>Action taken:</b><br>${obHl(r.action, toks).replace(/\n/g, '<br>')}</p>` : '') +
+    (r.file ? (/^image\//.test(r.file.type) ? `<p><img src="${esc(r.file.data)}" alt="${esc(r.file.name)}" style="max-width:100%;max-height:420px;border:1px solid #bbb"></p>` : '') + `<p><a class="btn sm" href="${esc(r.file.data)}" download="${esc(r.file.name)}">Download ${esc(r.file.name)}</a></p>` : '') + '</div>').join('') ||
+    `<p class="empty">${toks.length ? 'No report matches your search.' : 'No report has been reported from this division yet.'}</p>`;
+}
+document.addEventListener('input', e => { if (e.target.id === 'rrq') { state.q.rr = e.target.value; drawRr(); } });
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-rr],[data-rrs]'); if (!t || !user || !rrOn()) return;
+  if (t.dataset.rrs) { state.q.rr = ($('#rrq') || {}).value || ''; drawRr(); return; }
+  state.rrV = t.dataset.rr; state.q.rr = ''; render(); window.scrollTo(0, 0);
+});
+
 /* ---------- Update 'cr-morning-report': MORNING REPORT FORM (Control Room Report Form: equipment, mobiles and kilometres; ADD ON, search, PDF) ---------- */
 const mrfOn = () => croOn() && feat('cr-morning-report');
 const mrfList = () => db.morningForms || (db.morningForms = []);
@@ -4004,13 +4067,13 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Security Management System').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
-  if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (k === 'crOps' && croOn()) { if (state.croV === 'sup' && sprOn()) drawSpr(); else if (state.croV === 'morn' && mrfOn()) drawMrf(); } else if (M[k] && k !== 'supervisors') drawRows(k);
+  if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (k === 'rrep' && rrOn()) { if (state.rrV) drawRr(); } else if (k === 'crOps' && croOn()) { if (state.croV === 'sup' && sprOn()) drawSpr(); else if (state.croV === 'morn' && mrfOn()) drawMrf(); } else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
   if (k === 'uniform') { drawUResults(); drawURows(); drawSE(); }
   if (k === 'disciplinary') drawDisc();
@@ -4034,7 +4097,7 @@ function route() {
   winHorizApply();
   let k = location.hash.slice(1);
   if (!P[k] || !allowed(k)) k = 'overview';
-  if (state.page !== k) { state.croV = ''; state.crtV = ''; state.mrfEdit = null; state.mrfView = ''; state.sprEdit = null; state.sprView = ''; state.q.staff = ''; state.gpv = ''; state.supChk = false; }
+  if (state.page !== k) { state.croV = ''; state.crtV = ''; state.rrV = ''; state.mrfEdit = null; state.mrfView = ''; state.sprEdit = null; state.sprView = ''; state.q.staff = ''; state.gpv = ''; state.supChk = false; }
   state.page = k;
   document.querySelectorAll('#nav .nav-item').forEach(b => { const on = b.dataset.page === k; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#crumb').textContent = P[k].title; closeMenu(); render(); window.scrollTo(0, 0);
@@ -4072,7 +4135,7 @@ function openForm(k, id) {
   const ng = k === 'deployment' && !r ? (isAdm() ? M.guards.fields.filter(f => !f.nf && !['siteId', 'enlisted', 'cExt', 'gtype'].includes(f.k)).map(gFld).join('')
     : m.newGuard.map(f => `<label data-ng="1">${f.l}${f.req ? ' *' : ''}${input(f)}</label>`).join('')) + gdocsFormHtml() + pdFormHtml({}, 'pd_', true) : '';
   $('#modalForm').innerHTML = `<h2>${r ? 'Edit' : (k === 'deployment' ? 'Deploy' : 'Add')} ${r || k !== 'deployment' ? m.noun.toLowerCase() : 'security officer'}</h2>` + m.fields.filter(f => !f.nf && !(k === 'deployment' && isAdm() && f.k === 'siteId')).map(f => fh(f) + (f.newOpt ? ng : '')).join('') +
-    `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
+    (k === 'incidents' && incFileOn() ? incFileHtml(r) : '') + `<div class="form-acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save ${m.noun.toLowerCase()}</button></div>`;
   $('#modal').hidden = false;
   if (k === 'deployment') syncDep();
   const first = $('#modalForm input,#modalForm select,#modalForm textarea'); if (first) first.focus();
@@ -4320,6 +4383,7 @@ $('#modalForm').addEventListener('submit', e => {
   }
   if (k === 'trainees' && db.trainees.some(t => t.id !== id && String(t.idno).toLowerCase() === String(o.idno).toLowerCase())) { toast('ID No ' + o.idno + ' is already registered to another trainee'); return; }
   Object.keys(o).forEach(n => { if (n.indexOf('g_') === 0 || n.indexOf('pd_') === 0) delete o[n]; });
+  if (k === 'incidents' && incFileOn() && incStamp(o) === false) return;
   let rec, old = null;
   if (id) { rec = db[k].find(x => x.id === id); old = Object.assign({}, rec); Object.assign(rec, o, { updated: new Date().toISOString() }); }
   else { rec = Object.assign({ id: uid() }, o, { created: new Date().toISOString(), by: user.name }); db[k].push(rec); }

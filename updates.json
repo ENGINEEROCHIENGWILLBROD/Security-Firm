@@ -593,5 +593,22 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "incident-file",
+    "title": "Division Supervisor: ADD FILE on REPORT INCIDENT (choose a photo from the gallery or a file)",
+    "notes": "REPORT INCIDENT now has an ADD FILE button. The Division Supervisor chooses a photo from the gallery or camera, or a PDF or Word file, and presses Save to send it with the incident. Photos are made smaller automatically. The report is marked with the supervisor's division so it appears under that division in REPORTED REPORTS.",
+    "depts": [
+      "Division Supervisor"
+    ]
+  },
+  {
+    "key": "reported-reports",
+    "title": "Field Officer and HR Manager: REPORTED REPORTS with CENTRAL, NORTHERN, WESTERN, NAIROBI and DIANI REPORTS",
+    "notes": "A new REPORTED REPORTS button on the dashboard opens five buttons: CENTRAL REPORTS, NORTHERN REPORTS, WESTERN REPORTS, NAIROBI REPORTS and DIANI REPORTS. Each lists the incident reports reported by the Division Supervisors of that division, newest first, with the attached file or photo and a search box. Publish it together with the Division Supervisor ADD FILE update.",
+    "depts": [
+      "Field officer",
+      "HR Manager"
+    ]
   }
 ]
