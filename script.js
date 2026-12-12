@@ -510,6 +510,10 @@ function dash(extra) {
 const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
 /* Update 'sup-attendance-list': the Division Supervisor's Attendance list shows DATE, NAME, ASSIGNMENT, SUPERVISOR FIRST VISIT, SUPERVISOR SECOND VISIT, FIRST SIGNATURE, SECOND SIGNATURE and REMARKS, with a RECORD ATTENDANCE button on top */
 const supAttOn = k => k === 'attendance' && !!user && (feat('sup-attendance-list') || attAll());
+/* Update 'attendance-shift-cat': Attendance shows SHIFT and JOB CATEGORY. The Division Supervisor picks the JOB CATEGORY (RELIEVER, STAND BY or REGULAR) when recording attendance;
+   Administration, Field officer, Operation manager and HR Manager only see what was picked. */
+const catOn = () => feat('attendance-shift-cat');
+const JOB_CATS = ['RELIEVER', 'STAND BY', 'REGULAR'];
 const SUP_ATT_COLS = [
   { k: 'date', l: 'DATE', get: r => fmtD(r.date) },
   { k: '_nm', l: 'NAME', get: r => nameOf('guards', r.guardId) },
@@ -517,6 +521,8 @@ const SUP_ATT_COLS = [
   { k: '_mob', l: 'MOBILE', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g && g.phone ? g.phone : '—'; } },
   { k: '_idn', l: 'ID NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g ? (natId(g) || '—') : '—'; } },
   { k: '_asg', l: 'ASSIGNMENT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return (g && supChkAsg(g) !== '—' ? supChkAsg(g) : r.asg) || '—'; } },
+  { k: '_shf', l: 'SHIFT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return r.shift || (g ? shiftOf(g.id) : '—'); } },
+  { k: '_cat', l: 'JOB CATEGORY', get: r => r.jobCat || '—' },
   { k: '_v1', l: 'SUPERVISOR FIRST VISIT', get: r => r.timeIn || '—' },
   { k: '_v2', l: 'SUPERVISOR SECOND VISIT', get: r => r.timeOut || '—' },
   { k: '_s1', l: 'FIRST SIGNATURE', get: r => r.sign1 ? 'Signed' : '—' },
@@ -529,7 +535,7 @@ const DS_G_COLS = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { 
   { k: '_dv', l: 'DIVISION', get: dsDiv }, { k: '_sh', l: 'SHIFT', get: r => shiftOf(r.id) }, { k: 'status', l: 'Status', type: 'sel', pill: 1 }];
 const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => String(dsDiv(g)).toUpperCase() === a) : []; };
 const dsOn = k => k === 'guards' && isDivSup();
-const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c => c.k !== '_job' || isAdm()) : M[k].fields.filter(f => !f.nl);
+const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (!['_shf', '_cat'].includes(c.k) || catOn())) : M[k].fields.filter(f => !f.nl);
 function list(k) {
   const m = M[k];
   return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '')) +
@@ -5145,6 +5151,7 @@ function srRow(i) {
   const job = (state.chkJobs || [])[i] || '', g = srFind(job), d = state.chkDate || today(), r = g ? db.attendance.find(a => a.date === d && a.guardId === g.id) : null, sent = !!(r && (r.sign1 || r.sign2)), both = !!(r && r.sign1 && r.sign2);
   /* the JOB/NO is secret while recording: it is typed masked, never shown back, and the line shows only the name */
   return `<tr data-chkg="${g && sent ? esc(g.id) : ''}" data-i="${i}"><td>${i + 1}</td><td class="sr-job">${both ? 'Done' : `<input type="password" data-chkf="job" autocomplete="new-password" placeholder="Job/No" style="width:120px;min-width:100px;font-size:16px;padding:6px" value=""> <button type="button" class="btn sm primary" data-srsend="${i}">SEND</button>`}</td><td class="l" data-nm>${g && sent ? esc(g.name) : '—'}</td>` +
+    (catOn() ? `<td>${g && sent ? esc(r.shift || shiftOf(g.id)) : '—'}</td><td><span class="selbox"><select data-chkf="cat" aria-label="Job category" style="font-size:16px;padding:6px"><option value="">Select…</option>${JOB_CATS.map(c => `<option${r && r.jobCat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></span></td>` : '') +
     `<td>${esc((r && r.timeIn) || '—')}</td><td>${esc((r && r.timeOut) || '—')}</td><td>${r && r.sign1 ? 'Signed' : '—'}</td><td>${r && r.sign2 ? 'Signed' : '—'}</td>` +
     `<td>${sent ? `<input type="text" data-chkf="rem" autocomplete="off" value="${esc((r && r.remarks) || '')}" placeholder="Supervisor remarks" style="font-size:16px;padding:6px">` : '—'}</td></tr>`;
 }
@@ -5152,6 +5159,8 @@ function srSend(i) {
   const row = document.querySelector('#chkBody tr[data-i="' + i + '"]'); if (!row) return;
   const v = row.querySelector('[data-chkf="job"]').value.trim(), g = srFind(v), d = state.chkDate || today(), me = fullName(user);
   if (!v) return toast('Enter the Job/No');
+  const catEl = catOn() ? row.querySelector('[data-chkf="cat"]') : null;
+  if (catEl && !catEl.value) return toast('Select the job category: RELIEVER, STAND BY or REGULAR');
   if (!g) return toast('No Security Officer has the Job/No ' + v);
   state.chkJobs = state.chkJobs || [];
   const known = srFind(state.chkJobs[i]); if (known && known.id !== g.id) return toast('This Job/No is not the Security Officer on this line');
@@ -5167,6 +5176,7 @@ function srSend(i) {
   }
   if (!r.sign1) { r.sign1 = 'Signed'; r.timeIn = t; } else if (!r.sign2) { r.sign2 = 'Signed'; r.timeOut = t; } else return toast(g.name + ' has already signed both visits');
   r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.by = me;
+  if (catEl) { r.jobCat = catEl.value; r.shift = shiftOf(g.id); }
   if (!save()) { if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); else Object.assign(r, JSON.parse(snap)); return render(); }
   state.chkJobs[i] = v;
   const tmp = document.createElement('tbody'); tmp.innerHTML = srRow(i); const nr = tmp.firstElementChild; row.replaceWith(nr);
@@ -5178,13 +5188,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.da
 function srPage() {
   const d = state.chkDate || today(), asg = state.chkAsg || '', n = state.chkN || 0, cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase(), jobs = state.chkJobs || [];
   const asgs = srAssignments(), offs = srOfficers(asg), nOpts = Array.from(new Set(Array.from({ length: 40 }, (_, i) => i + 1).concat(offs.length || [], n || []))).sort((a, b) => a - b);
-  const body = asg && n ? Array.from({ length: n }, (_, i) => srRow(i)).join('') : `<tr><td colspan="8" class="empty">${asg ? 'Select the number of Security Officers.' : 'Select the assignment first.'}</td></tr>`;
+  const body = asg && n ? Array.from({ length: n }, (_, i) => srRow(i)).join('') : `<tr><td colspan="${catOn() ? 10 : 8}" class="empty">${asg ? 'Select the number of Security Officers.' : 'Select the assignment first.'}</td></tr>`;
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(cn)} RECORD ATTENDANCE</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button><button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
     `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}"><label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></span>` +
     `<label for="chkN">NO. OF SECURITY OFFICERS:</label><span class="selbox"><select id="chkN"${asg ? '' : ' disabled'}><option value="">Select…</option>${nOpts.map(x => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select></span></div>` +
     `<p class="muted" style="margin:8px 0">Choose the assignment, then the number of Security Officers. Each Security Officer types his JOB/NO and presses SEND. The system picks his name and the time, marks the signature as Signed, and the supervisor then writes his remarks. The second SEND is the second visit.</p>` +
-    `<div class="dsh-tbl tall wide"><table><thead><tr><th>NO.</th><th>JOB/NO</th><th>NAME</th><th>FIRST VISIT</th><th>SECOND VISIT</th><th>FIRST SIGNATURE</th><th>SECOND SIGNATURE</th><th>SUPERVISOR REMARKS</th></tr></thead><tbody id="chkBody">${body}</tbody></table></div></div>`;
+    `<div class="dsh-tbl tall wide"><table><thead><tr><th>NO.</th><th>JOB/NO</th><th>NAME</th>${catOn() ? '<th>SHIFT</th><th>JOB CATEGORY</th>' : ''}<th>FIRST VISIT</th><th>SECOND VISIT</th><th>FIRST SIGNATURE</th><th>SECOND SIGNATURE</th><th>SUPERVISOR REMARKS</th></tr></thead><tbody id="chkBody">${body}</tbody></table></div></div>`;
 }
 document.addEventListener('change', e => {
   if (!user || !srOn()) return;
@@ -5210,6 +5220,10 @@ function supChkSave(el) {
   const row = el.closest('tr'), f = el.dataset.chkf;
   if (srOn() && row && f === 'job') return;
   const gid = row && row.dataset.chkg, g = db.guards.find(x => x.id === gid);
+  if (f === 'cat') { /* job category: kept on the line until SEND; once sent, it is saved on the day's record */
+    const rc = g && catOn() ? db.attendance.find(a => a.date === (state.chkDate || today()) && a.guardId === gid) : null;
+    if (rc && el.value) { rc.jobCat = el.value; save(); } return;
+  }
   if (!g) { if (srOn() && row) { toast('Enter the Job/No first'); if (el.type === 'checkbox') el.checked = false; } return; }
   const d = state.chkDate || today(), q = k => row.querySelector('[data-chkf="' + k + '"]'), me = fullName(user);
   let r = db.attendance.find(a => a.date === d && a.guardId === gid); const fresh = !r;

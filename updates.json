@@ -525,5 +525,17 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-shift-cat",
+    "title": "Attendance: SHIFT and JOB CATEGORY (Division Supervisor picks Reliever, Stand by or Regular)",
+    "notes": "In RECORD ATTENDANCE the Division Supervisor sees the officer's SHIFT and chooses the JOB CATEGORY from a drop-down list (RELIEVER, STAND BY, REGULAR) before pressing SEND. Administration, Field officer, Operation manager and HR Manager see SHIFT and JOB CATEGORY in their Attendance list, view only, showing what the supervisor chose. Attendance recorded before this update shows a dash for the job category. Needs the attendance format update (attendance-all) to be live.",
+    "depts": [
+      "Division Supervisor",
+      "Administration",
+      "Field officer",
+      "Operation manager",
+      "HR Manager"
+    ]
   }
 ]
