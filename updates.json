@@ -618,5 +618,13 @@
     "depts": [
       "Main Admin"
     ]
+  },
+  {
+    "key": "leave-pdf-total",
+    "title": "Administration: Leave list PDF download and automatic total of LEAVE PAY at the bottom",
+    "notes": "The Leave list gets a Download PDF button that saves the list (with the search applied) as a PDF. A TOTAL LEAVE PAY line at the bottom of the LEAVE PAY column is added up automatically.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

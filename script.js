@@ -1378,13 +1378,32 @@ const lpHeads = () => adOn() ? LP_HEADS.slice(0, 5).concat(['DESIGNATION', 'ASSI
 function lpPanel() {
   return `<p class="muted">${adOn() ? 'Everyone on leave: the imported list, the leave records and the leave forms filled. ' : ''}Import the Excel sheet to fill this list. Columns used: ${LP_XL.map(esc).join(', ')}. Anything the sheet does not have shows a dash and is filled from the person's profile once it is updated.</p>` +
     `<div class="panel"><div class="toolbar"><input class="search" id="lpq" type="search" placeholder="Search name, ID no, job no, mobile, assignment, shift, dates…" aria-label="Search" value="${esc(state.q.lpp || '')}"><span class="muted" id="lpCount"></span>` +
-    (lpCan() ? `<button type="button" class="btn primary" data-lpact="pick">⇪ Import from Excel</button><button type="button" class="btn" data-lpact="template">Download template</button><input type="file" id="lpFile" accept=".xlsx,.csv,.txt" hidden>` : '') + `</div>` +
-    `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lpHeads().map(h => `<th>${h}</th>`).join('')}${lpCan() ? '<th></th>' : ''}</tr></thead><tbody id="lpBody"></tbody></table></div></div>`;
+    (feat('leave-pdf-total') ? `<button type="button" class="btn" data-lpact="pdf">⇩ Download PDF</button>` : '') + (lpCan() ? `<button type="button" class="btn primary" data-lpact="pick">⇪ Import from Excel</button><button type="button" class="btn" data-lpact="template">Download template</button><input type="file" id="lpFile" accept=".xlsx,.csv,.txt" hidden>` : '') + `</div>` +
+    `<div class="lv-hscroll"><table class="lv-wide"><thead><tr>${lpHeads().map(h => `<th>${h}</th>`).join('')}${lpCan() ? '<th></th>' : ''}</tr></thead><tbody id="lpBody"></tbody><tfoot id="lpFoot"></tfoot></table></div></div>`;
+}
+/* Update 'leave-pdf-total': PDF of the leave list, and the LEAVE PAY total (calculated automatically) at the bottom of the list */
+function lpData() {
+  const q = String(state.q.lpp || '').toLowerCase(), all = lvListOn() ? lvOnRows() : (db.leavePay || []).filter(r => !(adOn() && adJunk(r.name)));
+  return { all, rows: all.map(r => ({ r, c: lpRow(r) })).filter(x => !q || x.c.some(v => String(v).toLowerCase().includes(q)) || [x.r.sdate, x.r.edate].some(d => String(d || '').includes(q))) };
+}
+const lpNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; };
+const lpTotal = rows => rows.reduce((n, x) => n + lpNum(x.c[x.c.length - 1]), 0);
+const lpMoney = n => n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+async function lpPdf() {
+  const { rows } = lpData(), heads = lpHeads(), doc = PdfDoc(true);
+  await pdfHead(doc);
+  doc.rule(); doc.text('LEAVE LIST', { size: 13, bold: true });
+  doc.text('Date: ' + fmtD(today()) + '   Total people: ' + rows.length + (state.q.lpp ? '   Search: ' + state.q.lpp : ''), { gap: 8 });
+  const W = 757, wt = heads.map(h => /NAME|ASSIGNMENT|DESIGNATION/.test(h) ? 2 : /MOBILE|START|END|LEAVE PAY|TYPE/.test(h) ? 1.4 : 1), sum = wt.reduce((a, b) => a + b, 0), widths = wt.map(x => x * W / sum);
+  const body = rows.map(x => x.c.map(v => String(v)));
+  if (feat('leave-pdf-total')) { const tot = heads.map(() => ''); tot[0] = 'TOTAL'; tot[tot.length - 1] = lpMoney(lpTotal(rows)); body.push(tot.map(v => v ? { h: v } : '')); }
+  doc.table(heads, body, widths);
+  return { name: 'leave-list-' + today() + '.pdf', blob: doc.build() };
 }
 function drawLeavePay() {
   const body = $('#lpBody'); if (!body) return;
-  const q = String(state.q.lpp || '').toLowerCase(), all = lvListOn() ? lvOnRows() : (db.leavePay || []).filter(r => !(adOn() && adJunk(r.name))), can = lpCan();
-  const rows = all.map(r => ({ r, c: lpRow(r) })).filter(x => !q || x.c.some(v => String(v).toLowerCase().includes(q)) || [x.r.sdate, x.r.edate].some(d => String(d || '').includes(q)));
+  const { all, rows } = lpData(), can = lpCan();
+  const ft = $('#lpFoot'); if (ft) ft.innerHTML = feat('leave-pdf-total') && rows.length ? `<tr class="lp-total"><td colspan="${lpHeads().length - 1}" style="text-align:right"><b>TOTAL LEAVE PAY</b></td><td><b>${esc(lpMoney(lpTotal(rows)))}</b></td>${can ? '<td></td>' : ''}</tr>` : '';
   const cnt = $('#lpCount'); if (cnt) cnt.textContent = rows.length + ' of ' + all.length;
   body.innerHTML = rows.length ? rows.map(x => `<tr>${x.c.map(v => `<td>${esc(v)}</td>`).join('')}${can ? `<td>${x.r._src ? '' : `<button type="button" class="btn sm danger" data-lpdel="${esc(x.r.id)}">Delete</button>`}</td>` : ''}</tr>`).join('')
     : `<tr><td class="empty" colspan="${lpHeads().length + (can ? 1 : 0)}">${all.length ? 'No matches for your search.' : adOn() ? 'Nobody on the leave list yet. Use Import from Excel.' : 'No leave pay imported yet. Use Import from Excel.'}</td></tr>`;
@@ -1392,7 +1411,9 @@ function drawLeavePay() {
 document.addEventListener('input', e => { if (e.target.id === 'lpq') { state.q.lpp = e.target.value; drawLeavePay(); } });
 document.addEventListener('click', e => {
   const del = e.target.closest('[data-lpdel]'); if (del) { if (lpCan()) opsAskDelete([del.dataset.lpdel], 'this leave pay entry', 'leavePay'); return; }
-  const t = e.target.closest('[data-lpact]'); if (!t || !user || !lpCan()) return;
+  const t = e.target.closest('[data-lpact]'); if (!t || !user) return;
+  if (t.dataset.lpact === 'pdf') { lpPdf().then(o => pdfAct('save', o)).catch(err => toast('PDF problem: ' + err.message)); return; }
+  if (!lpCan()) return;
   if (t.dataset.lpact === 'pick') return $('#lpFile').click();
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + LP_XL.join(',') + '\r\n'], { type: 'text/csv' })); a.download = 'leave-pay-import-template.csv'; document.body.appendChild(a); a.click(); a.remove();
 });
