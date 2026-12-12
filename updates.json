@@ -517,5 +517,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "attendance-reset",
+    "title": "Clear Attendance test data (one time)",
+    "notes": "Erases every record in Attendance, including all attendance recorded by supervisors with RECORD ATTENDANCE. Runs once for the whole firm the first time someone signs in after you publish it, then never again, so real attendance recorded afterwards is safe. Publish it to the whole system, and only when you are sure the current attendance is test data.",
+    "depts": [
+      "all"
+    ]
   }
 ]

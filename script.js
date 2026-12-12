@@ -6084,10 +6084,22 @@ function winHorizApply() {
 }
 window.addEventListener('resize', winHorizApply);
 function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))); try { localStorage.setItem(relStore(), JSON.stringify([...relApplied])); } catch (e) { } }
+/* Update 'attendance-reset': clears the test data in Attendance, which includes everything the supervisors recorded with RECORD ATTENDANCE.
+   It runs ONCE for the whole firm. It writes a marker (db.resetDone) so later attendance is never touched, even if the update is published again. */
+function attReset() {
+  try {
+    if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || !firmId || !db || !feat('attendance-reset')) return;
+    if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+    if (db.resetDone['attendance-reset']) return;
+    const n = (db.attendance || []).length;
+    db.attendance = []; db.resetDone['attendance-reset'] = today();
+    if (save()) { try { logAct('save', 'Attendance test data cleared (' + n + ' records)'); } catch (e) { } toast('Attendance test data cleared'); }
+  } catch (e) { console.error(e); }
+}
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); attReset(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }
