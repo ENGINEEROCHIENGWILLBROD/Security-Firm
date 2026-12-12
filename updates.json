@@ -585,5 +585,13 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "cr-tech-buttons",
+    "title": "Control Room: TECHNICAL DEPARTMENT REPORTS opens INACTIVE TXS PDF, FTT PDF and BATTERY LOW REPORT buttons",
+    "notes": "TECHNICAL DEPARTMENT REPORTS now opens three buttons: INACTIVE TXS PDF, FTT PDF and BATTERY LOW REPORT. Each button opens its own section, which will be set up with its fields, search and PDF when the form is sent.",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]

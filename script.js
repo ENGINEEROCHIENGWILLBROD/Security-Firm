@@ -3878,6 +3878,19 @@ document.addEventListener('click', e => {
   }
 });
 
+/* ---------- Update 'cr-tech-buttons': TECHNICAL DEPARTMENT REPORTS opens three buttons: INACTIVE TXS PDF, FTT PDF and BATTERY LOW REPORT ---------- */
+const crtOn = () => crOn() && feat('cr-tech-buttons');
+const CRT_T = { inactive: 'INACTIVE TXS PDF', ftt: 'FTT PDF', batt: 'BATTERY LOW REPORT' };
+function crtPage() {
+  const v = CRT_T[state.crtV] ? state.crtV : '', bt = (t, a, on) => `<button type="button" class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  return `<div class="dsh">${dshTop('TECHNICAL DEPARTMENT REPORTS')}<div class="dsh-btns op-tabs">${Object.keys(CRT_T).map(k => bt(CRT_T[k], `data-crt="${k}"`, v === k)).join('')}</div>` +
+    (v ? `<div class="panel"><h3>${CRT_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form or a sample PDF to add its fields, search and PDF.</p></div>` : '') + '</div>';
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-crt]'); if (!t || !user || !crtOn()) return;
+  state.crtV = t.dataset.crt; render(); window.scrollTo(0, 0);
+});
+
 /* ---------- Update 'cr-morning-report': MORNING REPORT FORM (Control Room Report Form: equipment, mobiles and kilometres; ADD ON, search, PDF) ---------- */
 const mrfOn = () => croOn() && feat('cr-morning-report');
 const mrfList = () => db.morningForms || (db.morningForms = []);
@@ -3991,7 +4004,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'crOps' && croOn() ? croPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -4021,7 +4034,7 @@ function route() {
   winHorizApply();
   let k = location.hash.slice(1);
   if (!P[k] || !allowed(k)) k = 'overview';
-  if (state.page !== k) { state.croV = ''; state.sprEdit = null; state.sprView = ''; state.q.staff = ''; state.gpv = ''; state.supChk = false; }
+  if (state.page !== k) { state.croV = ''; state.crtV = ''; state.mrfEdit = null; state.mrfView = ''; state.sprEdit = null; state.sprView = ''; state.q.staff = ''; state.gpv = ''; state.supChk = false; }
   state.page = k;
   document.querySelectorAll('#nav .nav-item').forEach(b => { const on = b.dataset.page === k; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#crumb').textContent = P[k].title; closeMenu(); render(); window.scrollTo(0, 0);
