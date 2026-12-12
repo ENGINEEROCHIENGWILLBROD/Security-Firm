@@ -561,5 +561,13 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "cr-sup-report",
+    "title": "Control Room: SUPERVISION REPORT in the paper format with ADD ON, search and PDF",
+    "notes": "Publish after the Operations buttons update. SUPERVISION REPORT opens the night or day supervision report: a small ADD ON button opens the form (date, controllers, supervisors on duty by division with phone numbers, entries with S/NO, time, heading and report, and the supervisors of the next shift). A search box looks through everything written. Each report can be opened, added on to and generated as a PDF with the Crest letterhead and the company name across the page.",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]

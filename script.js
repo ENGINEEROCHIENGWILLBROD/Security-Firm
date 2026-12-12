@@ -243,7 +243,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -3768,11 +3768,114 @@ const CRO_T = { sup: 'SUPERVISION REPORT', morn: 'MORNING REPORT FORM' };
 function croPage() {
   const v = CRO_T[state.croV] ? state.croV : '', bt = (t, a, on) => `<button type="button" class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   return `<div class="dsh">${dshTop('OPERATIONS DEPARTMENT REPORTS')}<div class="dsh-btns op-tabs">${Object.keys(CRO_T).map(k => bt(CRO_T[k], `data-cro="${k}"`, v === k)).join('')}</div>` +
-    (v ? `<div class="panel"><h3>${CRO_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search and PDF.</p></div>` : '') + '</div>';
+    (v === 'sup' && sprOn() ? sprPage() : v ? `<div class="panel"><h3>${CRO_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search and PDF.</p></div>` : '') + '</div>';
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-cro]'); if (!t || !user || !croOn()) return;
   state.croV = t.dataset.cro; render(); window.scrollTo(0, 0);
+});
+
+/* ---------- Update 'cr-sup-report': SUPERVISION REPORT in the paper format (ADD ON, search, PDF) ---------- */
+const sprOn = () => croOn() && feat('cr-sup-report');
+const sprList = () => db.supReports || (db.supReports = []);
+const SPR_SHIFTS = ['NIGHT SUPERVISION REPORT', 'DAY SUPERVISION REPORT'];
+const sprBlankP = () => ({ area: '', name: '', phone: '' }), sprBlankR = n => ({ no: obPad(n), time: '', title: '', text: '' });
+const sprOther = r => r.shift === SPR_SHIFTS[0] ? 'DAY SHIFT SUPERVISORS' : 'NIGHT SHIFT SUPERVISORS';
+const sprPLine = x => (x.area ? x.area + ': ' : '') + [x.name, x.phone].filter(Boolean).join(' - ');
+function sprHay(r) { return [r.date, fmtD(r.date), obLongDate(r.date), r.shift, r.controllers, (r.supers || []).concat(r.next || []).map(x => [x.area, x.name, x.phone].join(' ')).join(' ')].join(' ').toLowerCase(); }
+const sprRowHay = x => [x.no, x.time, x.title, x.text].join(' ').toLowerCase();
+function sprPage() {
+  if (state.sprEdit) return sprEditor();
+  return `<div class="panel"><div class="toolbar no-print"><h3 class="sub-h" style="margin:0;flex:1">SUPERVISION REPORT</h3>${obCanAdd() ? '<button type="button" class="btn sm primary" data-spr="new">ADD ON</button>' : ''}</div>` +
+    `<div class="dsh-search no-print"><label for="sprq">SEARCH:</label><input id="sprq" type="search" autocomplete="off" placeholder="Search the supervision reports: supervisor, division, assignment, patrol, dog, time, date or shift" value="${esc(state.q.spr || '')}"><button type="button" class="dsh-btn" data-spr="search">SEARCH</button></div><p class="muted no-print" id="sprCount"></p><div id="sprRes" class="aud-list"></div></div>`;
+}
+function sprSheetHtml(r) {
+  const ul = a => a.length ? '<ul>' + a.map(x => `<li><b>${esc(x.area)}${x.area ? ': ' : ''}</b>${esc([x.name, x.phone].filter(Boolean).join(' - '))}</li>`).join('') + '</ul>' : '';
+  return `<div class="ob-paper"><p class="ob-t"><b><u>${esc(r.shift)}</u></b></p><p><b>CONTROLLERS: -</b> ${esc(r.controllers || '')} <b>DATE:</b> ${esc(obLongDate(r.date))}</p>${ul(r.supers || [])}` +
+    `<div class="table-wrap"><table class="ob-tab"><thead><tr><th>S/NO</th><th>TIME</th><th>INCIDENT REPORT</th></tr></thead><tbody>` +
+    ((r.rows || []).map(x => `<tr><td>${esc(x.no)}</td><td>${esc(x.time)}</td><td><b><u>${esc(x.title)}</u></b>${x.text ? '<br>' + esc(x.text).replace(/\n/g, '<br>') : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">No entries yet.</td></tr>') + '</tbody></table></div>' +
+    ((r.next || []).length ? `<p><b><u>${sprOther(r)}</u></b></p>${ul(r.next)}` : '') + '</div>';
+}
+function drawSpr() {
+  const el = $('#sprRes'); if (!el) return;
+  const toks = String(state.q.spr || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const sheets = sprList().slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || SPR_SHIFTS.indexOf(a.shift) - SPR_SHIFTS.indexOf(b.shift) || String(b.created || '').localeCompare(String(a.created || '')));
+  if (state.sprView) {
+    const r = sheets.find(x => x.id === state.sprView);
+    if (r) { el.innerHTML = `<div class="aud-card"><div class="aud-head"><span><b>${esc(fmtD(r.date))}</b> · ${esc(r.shift)}</span><span class="aud-acts no-print">${obCanAdd() ? `<button type="button" class="btn sm primary" data-spr="edit" data-id="${r.id}">ADD ON</button>` : ''}<button type="button" class="btn sm" data-spr="pdf" data-id="${r.id}">PDF</button><button type="button" class="btn sm" data-spr="close">Close</button></span></div>${sprSheetHtml(r)}</div>`; $('#sprCount').textContent = ''; return; }
+    state.sprView = '';
+  }
+  const hits = [];
+  sheets.forEach(r => {
+    const sh = sprHay(r), rows = r.rows || [];
+    if (!toks.length) return hits.push({ r, rows: [] });
+    const m = rows.filter(x => { const h = sh + ' ' + sprRowHay(x); return toks.every(t => h.includes(t)); });
+    if (m.length) hits.push({ r, rows: m }); else if (toks.every(t => sh.includes(t))) hits.push({ r, rows: [] });
+  });
+  $('#sprCount').textContent = toks.length ? hits.length + ' report' + (hits.length === 1 ? '' : 's') + ' found' : (sheets.length ? sheets.length + ' report' + (sheets.length === 1 ? '' : 's') + ' on record' : '');
+  el.innerHTML = hits.map(({ r, rows }) => `<div class="aud-card"><div class="aud-head"><span><b>${obHl(fmtD(r.date), toks)}</b> · ${obHl(r.shift, toks)}<br><small class="muted">Controllers: ${obHl(r.controllers || '—', toks)} · ${(r.rows || []).length} entr${(r.rows || []).length === 1 ? 'y' : 'ies'}</small></span><span class="aud-acts no-print"><button type="button" class="btn sm" data-spr="view" data-id="${r.id}">Open</button>${obCanAdd() ? `<button type="button" class="btn sm" data-spr="edit" data-id="${r.id}">ADD ON</button>` : ''}<button type="button" class="btn sm" data-spr="pdf" data-id="${r.id}">PDF</button></span></div>` +
+    (rows.length ? `<div class="table-wrap"><table class="ob-tab"><thead><tr><th>S/NO</th><th>TIME</th><th>INCIDENT REPORT</th></tr></thead><tbody>${rows.map(x => `<tr><td>${obHl(x.no, toks)}</td><td>${obHl(x.time, toks)}</td><td><b>${obHl(x.title, toks)}</b>${x.text ? '<br>' + obHl(x.text, toks).replace(/\n/g, '<br>') : ''}</td></tr>`).join('')}</tbody></table></div>` : '') + '</div>').join('') ||
+    `<p class="empty">${toks.length ? 'No supervision report matches your search.' : 'No supervision report written yet. Press ADD ON to write the first one.'}</p>`;
+}
+function sprEditor() {
+  const e = state.sprEdit, inp = (g, f, l, v, ex) => `<label>${l}<input data-f="${f}" value="${esc(v)}" ${ex || ''}></label>`;
+  const people = (g, list) => `<div class="sr-grp" data-g="${g}">${list.map((x, i) => `<fieldset class="ob-row sr-item"><legend>${i + 1}</legend><div class="ob-grid4">${inp(g, 'area', 'DIVISION / AREA', x.area)}${inp(g, 'name', 'SUPERVISOR', x.name)}${inp(g, 'phone', 'PHONE', x.phone, 'inputmode="tel"')}</div><button type="button" class="btn sm" data-spr="del" data-g="${g}" data-i="${i}">Remove</button></fieldset>`).join('')}</div><button type="button" class="btn sm" data-spr="add" data-g="${g}">+ Add supervisor</button>`;
+  return `<div class="panel mn-form" id="sprEd"><h3 class="sub-h">${e.id ? 'ADD ON TO THE SUPERVISION REPORT' : 'NEW SUPERVISION REPORT'}</h3>` +
+    `<div class="ob-grid4"><label>DATE<input data-f="date" type="date" value="${esc(e.date)}"></label><label>REPORT<select data-f="shift">${SPR_SHIFTS.map(x => `<option${e.shift === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>${inp('', 'controllers', 'CONTROLLERS', e.controllers)}</div>` +
+    '<h3 class="sub-h">SUPERVISORS ON DUTY</h3>' + people('supers', e.supers) + '<h3 class="sub-h">ENTRIES</h3><div class="sr-grp" data-g="rows">' +
+    e.rows.map((x, i) => `<fieldset class="ob-row sr-item"><legend>ENTRY ${i + 1}</legend><div class="ob-grid4">${inp('rows', 'no', 'S/NO', x.no)}${inp('rows', 'time', 'TIME', x.time, 'inputmode="numeric" maxlength="5" placeholder="2028"')}</div><label>HEADING<input data-f="title" value="${esc(x.title)}" placeholder="e.g. DIANI AREA FIRST PATROL"></label><label>INCIDENT REPORT<textarea data-f="text" rows="4">${esc(x.text)}</textarea></label><button type="button" class="btn sm" data-spr="del" data-g="rows" data-i="${i}">Remove entry</button></fieldset>`).join('') + '</div><button type="button" class="btn sm" data-spr="add" data-g="rows">+ Add entry</button>' +
+    `<h3 class="sub-h">${sprOther(e)}</h3>` + people('next', e.next) + '<div class="toolbar"><button type="button" class="btn primary" data-spr="save">Save report</button><button type="button" class="btn" data-spr="cancel">Cancel</button></div></div>';
+}
+function sprSync() {
+  const e = state.sprEdit, box = $('#sprEd'); if (!e || !box) return;
+  box.querySelectorAll(':scope > .ob-grid4 [data-f]').forEach(i => { e[i.dataset.f] = i.value; });
+  ['supers', 'rows', 'next'].forEach(g => { e[g] = Array.from(box.querySelectorAll('.sr-grp[data-g="' + g + '"] .sr-item')).map(it => { const o = {}; it.querySelectorAll('[data-f]').forEach(i => { o[i.dataset.f] = i.value; }); return o; }); });
+}
+function sprOpen(id) {
+  let r = id ? sprList().find(x => x.id === id) : null;
+  if (!r && !id) {
+    const h = new Date().getHours(), shift = h >= 18 || h < 7 ? SPR_SHIFTS[0] : SPR_SHIFTS[1], d = today();
+    r = sprList().find(x => x.date === d && x.shift === shift);
+    if (!r) { const last = sprList().filter(x => x.shift === shift).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; state.sprEdit = { id: '', date: d, shift, controllers: last ? last.controllers : '', supers: last ? (last.supers || []).map(x => Object.assign({}, x)) : [sprBlankP()], rows: [sprBlankR(1)], next: last ? (last.next || []).map(x => Object.assign({}, x)) : [] }; return; }
+  }
+  if (!r) return;
+  state.sprEdit = { id: r.id, date: r.date, shift: r.shift, controllers: r.controllers || '', supers: (r.supers || []).map(x => Object.assign({}, x)), rows: (r.rows || []).map(x => Object.assign({}, x)).concat(sprBlankR((r.rows || []).length + 1)), next: (r.next || []).map(x => Object.assign({}, x)) };
+}
+function sprPdf(r) {
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, false); doc.watermark((db.company && db.company.name) || co().name);
+  doc.heading(r.shift);
+  doc.text('CONTROLLERS: - ' + (r.controllers || '').toUpperCase() + '     DATE: ' + obLongDate(r.date), { size: 10, bold: true, gap: 6 });
+  (r.supers || []).forEach(x => doc.cols(['- ' + (x.area || ''), [x.name, x.phone].filter(Boolean).join(' - ')], [190, 321], true));
+  doc.text('', { gap: 4 });
+  doc.table(['S/NO', 'TIME', 'INCIDENT REPORT'], (r.rows || []).map(x => [x.no || '', x.time || '', { h: String(x.title || '').toUpperCase(), t: x.text || '' }]), [40, 45, 426]);
+  if ((r.next || []).length) { doc.text('', { gap: 4 }); doc.ensure(60); doc.heading(sprOther(r)); r.next.forEach(x => doc.cols([x.area || '', [x.name, x.phone].filter(Boolean).join(' - ')], [190, 321], true)); }
+  return { name: 'supervision-report-' + (r.date || today()) + '-' + (r.shift.indexOf('NIGHT') === 0 ? 'night' : 'day') + '.pdf', blob: doc.build() };
+}
+document.addEventListener('input', e => { if (e.target.id === 'sprq') { state.q.spr = e.target.value; state.sprView = ''; drawSpr(); } });
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-spr]'); if (!t || !user || !sprOn()) return;
+  const a = t.dataset.spr, id = t.dataset.id;
+  if (a === 'search') { state.sprView = ''; state.q.spr = ($('#sprq') || {}).value || ''; drawSpr(); }
+  else if (a === 'view') { state.sprView = id; drawSpr(); window.scrollTo(0, 0); }
+  else if (a === 'close') { state.sprView = ''; drawSpr(); }
+  else if (a === 'new' || a === 'edit') { if (!obCanAdd()) return; sprOpen(a === 'edit' ? id : ''); state.sprView = ''; render(); window.scrollTo(0, 0); }
+  else if (a === 'cancel') { state.sprEdit = null; render(); }
+  else if (a === 'add') { sprSync(); const e2 = state.sprEdit, g = t.dataset.g; e2[g].push(g === 'rows' ? sprBlankR(e2.rows.length + 1) : sprBlankP()); render(); }
+  else if (a === 'del') { sprSync(); state.sprEdit[t.dataset.g].splice(+t.dataset.i, 1); render(); }
+  else if (a === 'pdf') { const r = sprList().find(x => x.id === id); if (r) try { cofShowPdf(sprPdf(r), 'PDF ready', 'The supervision report is ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
+  else if (a === 'save') {
+    if (!obCanAdd()) return; sprSync(); const e2 = state.sprEdit, cl = x => ({ area: x.area.trim(), name: x.name.trim(), phone: x.phone.trim() });
+    const rows = e2.rows.map(x => ({ no: x.no.trim(), time: obTime(x.time), title: x.title.trim(), text: x.text.trim() })).filter(x => x.title || x.text || x.time);
+    if (!e2.date) return toast('Choose the date'); if (!rows.length) return toast('Write at least one entry');
+    if (rows.some(x => !x.title && !x.text)) return toast('Every entry needs a heading or an incident report');
+    const old = e2.id ? sprList().find(x => x.id === e2.id) : null, dup = !old && sprList().find(x => x.date === e2.date && x.shift === e2.shift);
+    if (dup && !confirm('A report for this date already exists. Add these entries to it?')) return;
+    const rec = old || dup || { id: uid(), created: new Date().toISOString() };
+    if (dup) rows.forEach(x => { x.no = x.no || obPad((rec.rows || []).length + 1); });
+    Object.assign(rec, { date: e2.date, shift: e2.shift, controllers: e2.controllers.trim(), supers: e2.supers.map(cl).filter(x => x.area || x.name || x.phone), next: e2.next.map(cl).filter(x => x.area || x.name || x.phone), rows: dup ? (rec.rows || []).concat(rows) : rows, by: user.name, updated: new Date().toISOString() });
+    if (!old && !dup) sprList().push(rec);
+    state.sprEdit = null; state.sprView = rec.id; save(); render(); toast('Supervision report saved');
+  }
 });
 
 /* ---------- Render and routing ---------- */
@@ -3789,7 +3892,7 @@ function render() {
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Security Management System').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
-  if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (k === 'crOps' && croOn()) { /* two buttons, no list */ } else if (M[k] && k !== 'supervisors') drawRows(k);
+  if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (k === 'crOps' && croOn()) { if (state.croV === 'sup' && sprOn()) drawSpr(); } else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
   if (k === 'uniform') { drawUResults(); drawURows(); drawSE(); }
   if (k === 'disciplinary') drawDisc();
@@ -3813,7 +3916,7 @@ function route() {
   winHorizApply();
   let k = location.hash.slice(1);
   if (!P[k] || !allowed(k)) k = 'overview';
-  if (state.page !== k) { state.croV = ''; state.q.staff = ''; state.gpv = ''; state.supChk = false; }
+  if (state.page !== k) { state.croV = ''; state.sprEdit = null; state.sprView = ''; state.q.staff = ''; state.gpv = ''; state.supChk = false; }
   state.page = k;
   document.querySelectorAll('#nav .nav-item').forEach(b => { const on = b.dataset.page === k; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#crumb').textContent = P[k].title; closeMenu(); render(); window.scrollTo(0, 0);
