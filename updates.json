@@ -569,5 +569,13 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "cr-pdf-fix",
+    "title": "Control Room: PDFs open properly (Supervision Report, O.B and every PDF button)",
+    "notes": "Publish after the Supervision Report update. The Open / Print PDF button no longer depends on a pop-up tab. On a computer the PDF opens inside the app with Print, Save PDF and Close. On a phone the PDF is saved to the phone to open from Downloads or Files. If a PDF still fails, the message now says why.",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]

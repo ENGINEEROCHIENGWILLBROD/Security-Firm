@@ -3733,7 +3733,7 @@ function obPdf(r) {
   doc.text('SHIFT: - ' + r.shift, { size: 10, bold: true, gap: 1 }); doc.text('DUTY CONTROLLERS: ' + (r.controllers || '').toUpperCase(), { size: 10, bold: true, gap: 1 });
   doc.text('DATE: ' + obLongDate(r.date), { size: 10, bold: true, gap: 1 }); if (r.chief) doc.text('CHIEF CONTROLLER: - ' + r.chief.toUpperCase(), { size: 10, bold: true, gap: 6 });
   doc.table(['CODE', 'TIME OUT', 'TIME IN', 'OB NO', 'INCIDENT REPORT'], (r.rows || []).map(x => [x.code || '', x.out || '', x.in || '', x.no || '', { h: String(x.title || '').toUpperCase(), t: x.text || '' }]), [48, 52, 52, 42, 563]);
-  return { name: 'occurrence-book-' + (r.date || today()) + '-' + (r.shift.indexOf('NIGHT') === 0 ? 'night' : 'alpha') + '.pdf', blob: doc.build() };
+  return { name: 'occurrence-book-' + (r.date || today()) + '-' + (String(r.shift || '').indexOf('NIGHT') === 0 ? 'night' : 'alpha') + '.pdf', blob: doc.build() };
 }
 document.addEventListener('input', e => { if (e.target.id === 'obq') { state.q.ob = e.target.value; state.obView = ''; drawOb(); } });
 document.addEventListener('click', e => {
@@ -3849,7 +3849,7 @@ function sprPdf(r) {
   doc.text('', { gap: 4 });
   doc.table(['S/NO', 'TIME', 'INCIDENT REPORT'], (r.rows || []).map(x => [x.no || '', x.time || '', { h: String(x.title || '').toUpperCase(), t: x.text || '' }]), [40, 45, 426]);
   if ((r.next || []).length) { doc.text('', { gap: 4 }); doc.ensure(60); doc.heading(sprOther(r)); r.next.forEach(x => doc.cols([x.area || '', [x.name, x.phone].filter(Boolean).join(' - ')], [190, 321], true)); }
-  return { name: 'supervision-report-' + (r.date || today()) + '-' + (r.shift.indexOf('NIGHT') === 0 ? 'night' : 'day') + '.pdf', blob: doc.build() };
+  return { name: 'supervision-report-' + (r.date || today()) + '-' + (String(r.shift || '').indexOf('NIGHT') === 0 ? 'night' : 'day') + '.pdf', blob: doc.build() };
 }
 document.addEventListener('input', e => { if (e.target.id === 'sprq') { state.q.spr = e.target.value; state.sprView = ''; drawSpr(); } });
 document.addEventListener('click', e => {
@@ -5076,7 +5076,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-opspdf]'); if (!b || !user) return;
   const a = b.dataset.opspdf; if (a === 'make') return opsPdfShow(b.dataset.opsk);
   if (!opsOut) return;
-  try { await pdfAct(a, opsOut); } catch (err) { if (err && err.name !== 'AbortError') toast('Could not share the PDF'); }
+  try { await pdfAct(a, opsOut); } catch (err) { if (err && err.name !== 'AbortError') toast('Could not open the PDF' + (feat('cr-pdf-fix') && err.message ? ': ' + err.message : '')); }
 });
 /* ---- Client Confirmation of Order Form: fill, search, PDF, blank form ---- */
 const F_ = (k, l, o) => Object.assign({ k, l }, o || {});
@@ -5766,9 +5766,29 @@ async function repPdf() {
   doc.table(REP_HEAD, rows.map(repCells), [100, 85, 160, 140, 140, 132]);
   return { name: state.cs + '-report-' + today() + '.pdf', blob: doc.build() };
 }
+/* Update 'cr-pdf-fix': PDFs open inside the app (no pop-up tab), phones save the file, errors say why */
+function pdfViewer(name, blob) {
+  const old = document.getElementById('pdfView'); if (old) old.remove();
+  const u = URL.createObjectURL(blob), el = document.createElement('div'); el.id = 'pdfView';
+  el.style.cssText = 'position:fixed;inset:0;z-index:90;background:#000c;display:flex;flex-direction:column';
+  el.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-bottom:2px solid #999"><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><button type="button" class="btn primary" data-pv="print">Print</button><button type="button" class="btn" data-pv="save">Save PDF</button><button type="button" class="btn" data-pv="close">Close</button></div><iframe title="PDF" style="flex:1;border:0;background:#fff"></iframe>';
+  el.querySelector('b').textContent = name; el.querySelector('iframe').src = u;
+  const close = () => { el.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-pv]'); if (!b) return; const v = b.dataset.pv;
+    if (v === 'close') close();
+    else if (v === 'save') { const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    else { try { const f = el.querySelector('iframe'); f.contentWindow.focus(); f.contentWindow.print(); } catch (err) { toast('Press Save PDF, then print the saved file.'); } }
+  });
+  document.body.appendChild(el);
+}
 async function pdfAct(a, out) {
   const { name, blob } = out, keep = () => download(name, blob, 'application/pdf');
   if (a === 'save') return keep();
+  if (a === 'print' && feat('cr-pdf-fix') && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
+    if (navigator.pdfViewerEnabled !== false && !/Android|iPhone|iPod/i.test(navigator.userAgent || '')) return pdfViewer(name, blob);
+    keep(); return toast('PDF saved. Open it from your Downloads or Files app.');
+  }
   if (a === 'print') { const u = URL.createObjectURL(blob), w = window.open(u, '_blank'); if (!w) keep(); setTimeout(() => URL.revokeObjectURL(u), 60000); return; }
   const file = new File([blob], name, { type: 'application/pdf' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
