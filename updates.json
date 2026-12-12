@@ -537,5 +537,13 @@
       "Operation manager",
       "HR Manager"
     ]
+  },
+  {
+    "key": "cr-reports",
+    "title": "Control Room: REPORTS with O.B, Operations and Technical Department reports",
+    "notes": "On the Control Room dashboard the REPORTS button now opens three buttons: O.B REPORTS (the Occurrence Book), OPERATIONS DEPARTMENT REPORTS and TECHNICAL DEPARTMENT REPORTS. The last two are new report lists where the Control Room adds, searches and edits reports (date, time, subject, site, reported by, status, report and action taken).",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]
