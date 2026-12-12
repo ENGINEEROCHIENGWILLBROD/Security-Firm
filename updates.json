@@ -553,5 +553,13 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "cr-ops-buttons",
+    "title": "Control Room: OPERATIONS DEPARTMENT REPORTS opens SUPERVISION REPORT and MORNING REPORT FORM",
+    "notes": "Publish after the Control Room REPORTS update. Pressing OPERATIONS DEPARTMENT REPORTS now shows two buttons: SUPERVISION REPORT and MORNING REPORT FORM. Their forms are added in later updates.",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]
