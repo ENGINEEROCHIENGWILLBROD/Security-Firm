@@ -243,7 +243,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -3768,7 +3768,7 @@ const CRO_T = { sup: 'SUPERVISION REPORT', morn: 'MORNING REPORT FORM' };
 function croPage() {
   const v = CRO_T[state.croV] ? state.croV : '', bt = (t, a, on) => `<button type="button" class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   return `<div class="dsh">${dshTop('OPERATIONS DEPARTMENT REPORTS')}<div class="dsh-btns op-tabs">${Object.keys(CRO_T).map(k => bt(CRO_T[k], `data-cro="${k}"`, v === k)).join('')}</div>` +
-    (v === 'sup' && sprOn() ? sprPage() : v ? `<div class="panel"><h3>${CRO_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search and PDF.</p></div>` : '') + '</div>';
+    (v === 'sup' && sprOn() ? sprPage() : v === 'morn' && mrfOn() ? mrfPage() : v ? `<div class="panel"><h3>${CRO_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form to add its fields, search and PDF.</p></div>` : '') + '</div>';
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-cro]'); if (!t || !user || !croOn()) return;
@@ -3878,6 +3878,111 @@ document.addEventListener('click', e => {
   }
 });
 
+/* ---------- Update 'cr-morning-report': MORNING REPORT FORM (Control Room Report Form: equipment, mobiles and kilometres; ADD ON, search, PDF) ---------- */
+const mrfOn = () => croOn() && feat('cr-morning-report');
+const mrfList = () => db.morningForms || (db.morningForms = []);
+const MRF_EQUIP = ['PABX system [2 desktop phones inclusive].', 'One small analogue ITEL mobile phones (model IT-5027)', 'Main computer: -Hosting the Listener software (Server)', 'First Workstation computer: -Alarm signals Monitoring', 'Second computer - Typing/emailing of reports [all in one Elite one computer bought in April 2026].', 'One Lithium Ion Solar battery [48 V]-(INSTALLED-13/08/2026)', 'One Hybrid Inverter Deye model 6KW (INSTALLED-13/08/2026)', 'Four solar panels at roof top (bought-13/01/2024)', 'One power interchange switch, cut-out switch, mains switch & load switch.', 'Air conditioner-BOSCH', 'Emergency wall Fan', 'Two RDC D-20 Base Station receivers for VHF alarm signals transmission & monitoring (one connected and one on standby) with one 12V/17Ah battery and Power Supply Unit (PSU).', 'Two RDC C-20 Receiver-GTX (0799 810 349/0734 992 953) complete with one Power Supply Unit (PSU100); one blade antenna and one 12V/17Ah battery for GSM alarm signals transmission and monitoring (one connected and one on standby)', 'Maestro 3G SMS Module (0746 120 811).', 'One Motorola VHF Voice Base Radio complete with one microphone', 'Water dispenser', 'Fire extinguisher', '3 Office chairs'];
+const mrfBlankV = () => ({ mobile: '', crew: '', alarm: '', other: '', patrol: '', deploy: '', fuel: '', status: '' });
+const mrfN = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; };
+const mrfShow = n => n ? String(Math.round(n * 100) / 100) : '-';
+const mrfTot = v => mrfN(v.alarm) + mrfN(v.other) + mrfN(v.patrol) + mrfN(v.deploy);
+const mrfDmy = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(d || ''); };
+const mrfTitle = r => { const x = new Date((r.toDate || '') + 'T00:00:00'); return isNaN(x) ? 'MORNING' : (x.toLocaleDateString('en-GB', { weekday: 'long' }) + ' MORNING ' + mrfDmy(r.toDate).replace(/\//g, '-')).toUpperCase(); };
+const mrfHrs = t => t ? t + ' Hours' : '';
+function mrfSums(vs) { const s = { crew: 0, alarm: 0, other: 0, patrol: 0, deploy: 0, total: 0 }; vs.forEach(v => { s.crew += mrfN(v.crew); s.alarm += mrfN(v.alarm); s.other += mrfN(v.other); s.patrol += mrfN(v.patrol); s.deploy += mrfN(v.deploy); s.total += mrfTot(v); }); return s; }
+function mrfHay(r) { return [r.fromDate, r.toDate, mrfDmy(r.fromDate), mrfDmy(r.toDate), fmtD(r.toDate), mrfTitle(r), r.controllers, r.chief, (r.equip || []).join(' '), r.notes, (r.veh || []).map(v => [v.mobile, v.fuel, v.status].join(' ')).join(' ')].join(' ').toLowerCase(); }
+function mrfPage() {
+  if (state.mrfEdit) return mrfEditor();
+  return `<div class="panel"><div class="toolbar no-print"><h3 class="sub-h" style="margin:0;flex:1">MORNING REPORT FORM</h3>${obCanAdd() ? '<button type="button" class="btn sm primary" data-mrf="new">ADD ON</button>' : ''}</div>` +
+    `<div class="dsh-search no-print"><label for="mrfq">SEARCH:</label><input id="mrfq" type="search" autocomplete="off" placeholder="Search the morning reports: date, controller, mobile, registration, status or equipment" value="${esc(state.q.mrf || '')}"><button type="button" class="dsh-btn" data-mrf="search">SEARCH</button></div><p class="muted no-print" id="mrfCount"></p><div id="mrfRes" class="aud-list"></div></div>`;
+}
+function mrfSheetHtml(r) {
+  const vs = r.veh || [], s = mrfSums(vs);
+  return `<div class="ob-paper"><p class="ob-t"><b><u>CONTROL ROOM REPORT FORM</u></b></p><p><b>${esc(mrfTitle(r))}</b></p>` +
+    `<div class="table-wrap"><table class="ob-tab"><tbody><tr><th>From</th><th></th><th>To</th><th></th><th>Report by</th><th></th></tr><tr><td><b>Date</b></td><td>${esc(mrfDmy(r.fromDate))}</td><td><b>Date</b></td><td>${esc(mrfDmy(r.toDate))}</td><td><b>Controller(s)</b></td><td>${esc(r.controllers || '')}</td></tr><tr><td></td><td>${esc(mrfHrs(r.fromTime))}</td><td><b>Time</b></td><td>${esc(mrfHrs(r.toTime))}</td><td><b>Chief Controller</b></td><td>${esc(r.chief || '')}</td></tr></tbody></table></div>` +
+    ((r.equip || []).length ? `<p><b><u>Control Room Equipment: -</u></b></p><ul>${r.equip.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+    `<div class="table-wrap"><table class="ob-tab"><thead><tr><th>MOBILE</th><th>CREW</th><th>ALARM KMS</th><th>OTHER KMS</th><th>PATROL KMS</th><th>DEPLOYMENT [KMS]</th><th>TOTAL KMS</th><th>FUEL</th><th>STATUS</th></tr></thead><tbody>` +
+    (vs.map(v => `<tr><td><b>${esc(v.mobile)}</b></td><td>${esc(mrfShow(mrfN(v.crew)))}</td><td>${esc(mrfShow(mrfN(v.alarm)))}</td><td>${esc(mrfShow(mrfN(v.other)))}</td><td>${esc(mrfShow(mrfN(v.patrol)))}</td><td>${esc(mrfShow(mrfN(v.deploy)))}</td><td><b>${esc(mrfShow(mrfTot(v)))}</b></td><td><b>${esc(v.fuel || '')}</b></td><td>${esc(v.status || '')}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">No mobiles entered.</td></tr>') +
+    `<tr><th>TOTAL</th><th>${esc(mrfShow(s.crew))}</th><th>${esc(mrfShow(s.alarm))}</th><th>${esc(mrfShow(s.other))}</th><th>${esc(mrfShow(s.patrol))}</th><th>${esc(mrfShow(s.deploy))}</th><th>${esc(mrfShow(s.total))}</th><th>-</th><th>-</th></tr></tbody></table></div>` +
+    (r.notes ? `<p>${esc(r.notes).replace(/\n/g, '<br>')}</p>` : '') + '</div>';
+}
+function drawMrf() {
+  const el = $('#mrfRes'); if (!el) return;
+  const toks = String(state.q.mrf || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const sheets = mrfList().slice().sort((a, b) => String(b.toDate).localeCompare(String(a.toDate)) || String(b.created || '').localeCompare(String(a.created || '')));
+  if (state.mrfView) {
+    const r = sheets.find(x => x.id === state.mrfView);
+    if (r) { el.innerHTML = `<div class="aud-card"><div class="aud-head"><span><b>${esc(mrfTitle(r))}</b></span><span class="aud-acts no-print">${obCanAdd() ? `<button type="button" class="btn sm primary" data-mrf="edit" data-id="${r.id}">ADD ON</button>` : ''}<button type="button" class="btn sm" data-mrf="pdf" data-id="${r.id}">PDF</button><button type="button" class="btn sm" data-mrf="close">Close</button></span></div>${mrfSheetHtml(r)}</div>`; $('#mrfCount').textContent = ''; return; }
+    state.mrfView = '';
+  }
+  const hits = sheets.filter(r => { const h = mrfHay(r); return toks.every(t => h.includes(t)); });
+  $('#mrfCount').textContent = toks.length ? hits.length + ' report' + (hits.length === 1 ? '' : 's') + ' found' : (sheets.length ? sheets.length + ' report' + (sheets.length === 1 ? '' : 's') + ' on record' : '');
+  el.innerHTML = hits.map(r => `<div class="aud-card"><div class="aud-head"><span><b>${obHl(mrfTitle(r), toks)}</b><br><small class="muted">Controllers: ${obHl(r.controllers || '—', toks)} · Chief controller: ${obHl(r.chief || '—', toks)} · ${(r.veh || []).length} mobile${(r.veh || []).length === 1 ? '' : 's'} · ${esc(mrfShow(mrfSums(r.veh || []).total))} km</small></span><span class="aud-acts no-print"><button type="button" class="btn sm" data-mrf="view" data-id="${r.id}">Open</button>${obCanAdd() ? `<button type="button" class="btn sm" data-mrf="edit" data-id="${r.id}">ADD ON</button>` : ''}<button type="button" class="btn sm" data-mrf="pdf" data-id="${r.id}">PDF</button></span></div></div>`).join('') ||
+    `<p class="empty">${toks.length ? 'No morning report matches your search.' : 'No morning report written yet. Press ADD ON to write the first one.'}</p>`;
+}
+function mrfEditor() {
+  const e = state.mrfEdit, t = (f, l, v, type, ex) => `<label>${l}<input data-t="${f}" type="${type || 'text'}" value="${esc(v)}" ${ex || ''}></label>`, vi = (f, l, v, ex) => `<label>${l}<input data-f="${f}" value="${esc(v)}" ${ex || ''}></label>`;
+  return `<div class="panel mn-form" id="mrfEd"><h3 class="sub-h">${e.id ? 'ADD ON TO THE MORNING REPORT' : 'NEW MORNING REPORT'}</h3>` +
+    `<div class="ob-grid4">${t('fromDate', 'FROM DATE', e.fromDate, 'date')}${t('fromTime', 'FROM TIME', e.fromTime, 'text', 'inputmode="numeric" maxlength="5" placeholder="1900"')}${t('toDate', 'TO DATE', e.toDate, 'date')}${t('toTime', 'TO TIME', e.toTime, 'text', 'inputmode="numeric" maxlength="5" placeholder="0700"')}</div>` +
+    `<div class="ob-grid4">${t('controllers', 'CONTROLLER(S)', e.controllers)}${t('chief', 'CHIEF CONTROLLER', e.chief)}</div>` +
+    '<h3 class="sub-h">CONTROL ROOM EQUIPMENT</h3><div class="sr-grp" data-g="equip">' + e.equip.map((x, i) => `<fieldset class="ob-row sr-item"><legend>${i + 1}</legend>${vi('v', 'ITEM', x)}<button type="button" class="btn sm" data-mrf="del" data-g="equip" data-i="${i}">Remove</button></fieldset>`).join('') + '</div><button type="button" class="btn sm" data-mrf="add" data-g="equip">+ Add equipment</button>' +
+    '<h3 class="sub-h">MOBILES</h3><p class="muted">Total kms is worked out from Alarm, Other, Patrol and Deployment kms. The totals row is added by itself.</p><div class="sr-grp" data-g="veh">' +
+    e.veh.map((x, i) => `<fieldset class="ob-row sr-item"><legend>MOBILE ${i + 1}</legend><div class="ob-grid4">${vi('mobile', 'MOBILE', x.mobile, 'placeholder="B1-KDV 917N"')}${vi('crew', 'CREW', x.crew, 'inputmode="numeric"')}${vi('alarm', 'ALARM KMS', x.alarm, 'inputmode="decimal"')}${vi('other', 'OTHER KMS', x.other, 'inputmode="decimal"')}${vi('patrol', 'PATROL KMS', x.patrol, 'inputmode="decimal"')}${vi('deploy', 'DEPLOYMENT [KMS]', x.deploy, 'inputmode="decimal"')}${vi('fuel', 'FUEL', x.fuel, 'placeholder="E ¾"')}</div><label>STATUS<textarea data-f="status" rows="2">${esc(x.status)}</textarea></label><button type="button" class="btn sm" data-mrf="del" data-g="veh" data-i="${i}">Remove mobile</button></fieldset>`).join('') + '</div><button type="button" class="btn sm" data-mrf="add" data-g="veh">+ Add mobile</button>' +
+    `<h3 class="sub-h">NOTES</h3><label>Notes under the table (one per line, e.g. KBD 626Y is parked at Kilo base.)<textarea data-t="notes" rows="3">${esc(e.notes)}</textarea></label>` +
+    '<div class="toolbar"><button type="button" class="btn primary" data-mrf="save">Save report</button><button type="button" class="btn" data-mrf="cancel">Cancel</button></div></div>';
+}
+function mrfSync() {
+  const e = state.mrfEdit, box = $('#mrfEd'); if (!e || !box) return;
+  box.querySelectorAll('[data-t]').forEach(i => { e[i.dataset.t] = i.value; });
+  e.equip = Array.from(box.querySelectorAll('.sr-grp[data-g="equip"] .sr-item')).map(it => it.querySelector('[data-f="v"]').value);
+  e.veh = Array.from(box.querySelectorAll('.sr-grp[data-g="veh"] .sr-item')).map(it => { const o = {}; it.querySelectorAll('[data-f]').forEach(i => { o[i.dataset.f] = i.value; }); return o; });
+}
+function mrfOpen(id) {
+  let r = id ? mrfList().find(x => x.id === id) : null;
+  if (!r && id) return;
+  if (r) { state.mrfEdit = { id: r.id, fromDate: r.fromDate || '', fromTime: r.fromTime || '', toDate: r.toDate || '', toTime: r.toTime || '', controllers: r.controllers || '', chief: r.chief || '', equip: (r.equip || []).slice(), veh: (r.veh || []).map(x => Object.assign(mrfBlankV(), x)), notes: r.notes || '' }; return; }
+  const last = mrfList().slice().sort((a, b) => String(b.toDate).localeCompare(String(a.toDate)))[0], d = today(), y = new Date(d + 'T00:00:00'); y.setDate(y.getDate() - 1);
+  const yd = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+  state.mrfEdit = { id: '', fromDate: yd, fromTime: '1900', toDate: d, toTime: '0700', controllers: last ? last.controllers : '', chief: last ? last.chief : '', equip: last && (last.equip || []).length ? last.equip.slice() : MRF_EQUIP.slice(), veh: last && (last.veh || []).length ? last.veh.map(x => Object.assign(mrfBlankV(), { mobile: x.mobile })) : [mrfBlankV()], notes: '' };
+}
+function mrfPdf(r) {
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, false);
+  doc.heading('CONTROL ROOM REPORT FORM'); doc.text(mrfTitle(r), { size: 11, bold: true, gap: 6 });
+  doc.table(['From', '', 'To', '', 'Report by', ''], [['Date', mrfDmy(r.fromDate), 'Date', mrfDmy(r.toDate), 'Controller(s)', r.controllers || ''], ['', mrfHrs(r.fromTime), 'Time', mrfHrs(r.toTime), 'Chief Controller', r.chief || '']], [48, 82, 40, 82, 92, 167]);
+  if ((r.equip || []).length) { doc.text('', { gap: 4 }); doc.ensure(40); doc.heading('Control Room Equipment: -'); r.equip.forEach(x => doc.text('* ' + x, { size: 9.5, gap: 2 })); }
+  doc.text('', { gap: 6 }); doc.ensure(60);
+  const vs = r.veh || [], s = mrfSums(vs), W = [84, 34, 42, 42, 46, 68, 42, 38, 115], sh = n => mrfShow(n);
+  doc.table(['MOBILE', 'CREW', 'ALARM KMS', 'OTHER KMS', 'PATROL KMS', 'DEPLOYMENT [KMS]', 'TOTAL KMS', 'FUEL', 'STATUS'], vs.map(v => [v.mobile || '', sh(mrfN(v.crew)), sh(mrfN(v.alarm)), sh(mrfN(v.other)), sh(mrfN(v.patrol)), sh(mrfN(v.deploy)), sh(mrfTot(v)), v.fuel || '', v.status || '']), W);
+  doc.table(['TOTAL', sh(s.crew), sh(s.alarm), sh(s.other), sh(s.patrol), sh(s.deploy), sh(s.total), '-', '-'], [], W);
+  if (r.notes) { doc.text('', { gap: 4 }); String(r.notes).split('\n').filter(x => x.trim()).forEach(x => doc.text('* ' + x.trim(), { size: 10, gap: 2 })); }
+  return { name: 'control-room-morning-report-' + (r.toDate || today()) + '.pdf', blob: doc.build() };
+}
+document.addEventListener('input', e => { if (e.target.id === 'mrfq') { state.q.mrf = e.target.value; state.mrfView = ''; drawMrf(); } });
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-mrf]'); if (!t || !user || !mrfOn()) return;
+  const a = t.dataset.mrf, id = t.dataset.id;
+  if (a === 'search') { state.mrfView = ''; state.q.mrf = ($('#mrfq') || {}).value || ''; drawMrf(); }
+  else if (a === 'view') { state.mrfView = id; drawMrf(); window.scrollTo(0, 0); }
+  else if (a === 'close') { state.mrfView = ''; drawMrf(); }
+  else if (a === 'new' || a === 'edit') { if (!obCanAdd()) return; mrfOpen(a === 'edit' ? id : ''); state.mrfView = ''; render(); window.scrollTo(0, 0); }
+  else if (a === 'cancel') { state.mrfEdit = null; render(); }
+  else if (a === 'add') { mrfSync(); const e2 = state.mrfEdit; if (t.dataset.g === 'equip') e2.equip.push(''); else e2.veh.push(mrfBlankV()); render(); }
+  else if (a === 'del') { mrfSync(); state.mrfEdit[t.dataset.g].splice(+t.dataset.i, 1); render(); }
+  else if (a === 'pdf') { const r = mrfList().find(x => x.id === id); if (r) try { cofShowPdf(mrfPdf(r), 'PDF ready', 'The morning report is ready to print, save or share.'); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
+  else if (a === 'save') {
+    if (!obCanAdd()) return; mrfSync(); const e2 = state.mrfEdit;
+    const veh = e2.veh.map(v => { const o = {}; Object.keys(mrfBlankV()).forEach(k => { o[k] = String(v[k] || '').trim(); }); return o; }).filter(v => Object.values(v).some(Boolean));
+    if (!e2.toDate) return toast('Choose the To date'); if (!veh.length) return toast('Enter at least one mobile');
+    if (veh.some(v => !v.mobile)) return toast('Every row needs the mobile name or registration');
+    const old = e2.id ? mrfList().find(x => x.id === e2.id) : null, dup = !old && mrfList().find(x => x.toDate === e2.toDate);
+    if (dup && !confirm('A morning report for this date already exists. Replace it with this one?')) return;
+    const rec = old || dup || { id: uid(), created: new Date().toISOString() };
+    Object.assign(rec, { fromDate: e2.fromDate, fromTime: obTime(e2.fromTime), toDate: e2.toDate, toTime: obTime(e2.toTime), controllers: e2.controllers.trim(), chief: e2.chief.trim(), equip: e2.equip.map(x => x.trim()).filter(Boolean), veh, notes: e2.notes.trim(), by: user.name, updated: new Date().toISOString() });
+    if (!old && !dup) mrfList().push(rec);
+    state.mrfEdit = null; state.mrfView = rec.id; save(); render(); toast('Morning report saved');
+  }
+});
+
 /* ---------- Render and routing ---------- */
 function render() {
   const k = state.page; if (syncSessions()) save();
@@ -3892,7 +3997,7 @@ function render() {
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Security Management System').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
-  if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (k === 'crOps' && croOn()) { if (state.croV === 'sup' && sprOn()) drawSpr(); } else if (M[k] && k !== 'supervisors') drawRows(k);
+  if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (k === 'crOps' && croOn()) { if (state.croV === 'sup' && sprOn()) drawSpr(); else if (state.croV === 'morn' && mrfOn()) drawMrf(); } else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
   if (k === 'uniform') { drawUResults(); drawURows(); drawSE(); }
   if (k === 'disciplinary') drawDisc();

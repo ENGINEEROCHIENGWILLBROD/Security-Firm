@@ -577,5 +577,13 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "cr-morning-report",
+    "title": "Control Room: MORNING REPORT FORM in the Control Room Report Form format with ADD ON, search and PDF",
+    "notes": "Publish after the Supervision Report update. MORNING REPORT FORM opens the Control Room Report Form: From and To date and time, controllers and chief controller, the Control Room equipment list, and the mobiles table (crew, alarm, other, patrol and deployment kms, total kms, fuel and status) with a totals row and notes. A small ADD ON button opens the form, which remembers the last equipment, controllers and mobiles. A search box looks through everything written. Each report can be opened, added on to and generated as a PDF with the Crest letterhead.",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]
