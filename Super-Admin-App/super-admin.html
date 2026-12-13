@@ -221,7 +221,7 @@ function start() {
     onSnapshot(query(collection(db, 'staff'), orderBy('createdAt')), s => { staff = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'releases'), s => { releases = {}; s.docs.forEach(d => releases[d.id] = d.data()); render(); }, e => { console.error(e); msg('Updates are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(1000)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
-    onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
+    onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); renderAdoption(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { plog = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.plog = true; renderDuty(); renderRuns(); renderLive(); renderAlerts(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); renderDuty(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'activityLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { alog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderLive(); }, e => { console.error(e); msg('Live activity is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
@@ -729,13 +729,31 @@ function renderUpdates() {
   if (st) { st.className = 'badge ' + (listInfo.ok ? '' : 'suspended'); st.textContent = listInfo.ok ? waitN + ' waiting · ' + liveN + ' live · checked ' + listInfo.at : 'Could not load the update list. ' + (listInfo.err || '') + ' Press Refresh list.'; }
   const opts = u => ['<option value="planned">As planned (' + esc(u.depts.length ? deptLabel(u.depts) : 'Whole system') + ')</option>', '<option value="all">Whole system (every department)</option>'].concat(DEPT_NAMES.map(d => '<option value="' + esc(d) + '">Only ' + esc(d) + '</option>')).join('');
   const row = (u, i) => { const r = releases[u.key] || {}, isL = r.status === 'Live';
-    const stt = isL ? '<span class="badge">LIVE</span> ' + esc(deptLabel(r.depts)) : r.status === 'Withdrawn' ? '<span class="badge pending">WITHDRAWN</span>' : '<span class="badge pending">WAITING</span>';
+    const stt = isL ? '<span class="badge">LIVE</span> ' + esc(deptLabel(r.depts)) + '<div class="adopt" data-adopt="' + esc(u.key) + '"></div>' : r.status === 'Withdrawn' ? '<span class="badge pending">WITHDRAWN</span>' : '<span class="badge pending">WAITING</span>';
     return `<tr><td><b>${i + 1}</b></td><td><b>${esc(u.title)}</b><br><small>${esc(u.notes)}</small></td><td>${esc(u.depts.length ? deptLabel(u.depts) : 'Whole system')}</td><td>${stt}</td><td><div class="rowacts">${isL ? `<span class="badge" style="align-self:center">&#10003; Published</span>` : ''}<select id="to-${i}" data-key="${esc(u.key)}">${opts(u)}</select><button class="primary" onclick="publishUpdate(${i})">${isL ? 'Publish again' : 'Publish live'}</button>${isL ? `<button class="danger" onclick="withdrawUpdate(${i})">Withdraw</button>` : ''}</div></td></tr>`; };
   const head = '<tr><th>No.</th><th>Update</th><th>Built for</th><th>Status</th><th>Publish</th></tr>';
   const order = L.map((u, i) => ({ u, i })).sort((a, b) => (isLive(a.u) - isLive(b.u)) || (a.i - b.i));
   $('updatesTable').innerHTML = (waitN ? `<div class="note"><b>${waitN} update${waitN > 1 ? 's' : ''} waiting to be published. Choose where it goes, then press Publish live.</b></div>` : '<div class="note">No updates are waiting. Everything built so far is already live (listed below).</div>')
     + (L.length ? `<div style="overflow-x:auto"><table>${head}${order.map(x => row(x.u, x.i)).join('')}</table></div>` : '');
   document.querySelectorAll('#updatesTable select[data-key]').forEach(x => { if (keep[x.dataset.key]) x.value = keep[x.dataset.key]; });
+  renderAdoption();
+}
+/* Update adoption: for each published update, who has pressed Update and who is still waiting.
+   People come from the live presence records (everyone who has signed in); each one reports the updates they have applied. */
+function renderAdoption() {
+  const boxes = document.querySelectorAll('[data-adopt]'); if (!boxes.length) return;
+  const people = Object.values(pres).filter(p => p && p.name && p.dept && p.dept !== 'Main Admin');
+  boxes.forEach(box => {
+    const r = releases[box.dataset.adopt]; if (!r || r.status !== 'Live') { box.innerHTML = ''; return; }
+    const tok = box.dataset.adopt + '@' + (r.rev || 0), all = (r.depts || []).includes('all');
+    const who = people.filter(p => all || (r.depts || []).includes(p.dept) || (p.dept === 'Division Supervisor' && (r.depts || []).includes('Area Supervisor')));
+    const done = who.filter(p => Array.isArray(p.applied) && p.applied.includes(tok)), wait = who.filter(p => !done.includes(p));
+    const open = !!(box.querySelector('details') || {}).open, ts = p => { const t = p.lastSeen && p.lastSeen.toMillis ? p.lastSeen.toMillis() : 0; return t ? new Date(t).toLocaleString() : 'never'; };
+    const pct = who.length ? Math.round(done.length * 100 / who.length) : 0;
+    box.innerHTML = '<div style="margin-top:6px"><b>' + (who.length ? 'Received by ' + done.length + ' of ' + who.length + ' (' + pct + '%)' : 'Nobody in these departments has signed in yet') + '</b>' +
+      (who.length ? '<div style="height:6px;background:#dfe6ee;border-radius:4px;margin:4px 0;max-width:220px"><div style="height:6px;width:' + pct + '%;background:#2e7d32;border-radius:4px"></div></div>' : '') + '</div>' +
+      (wait.length ? '<details' + (open ? ' open' : '') + '><summary>' + wait.length + ' still waiting</summary><table><tr><th>Name</th><th>Department</th><th>Last seen</th><th>Update</th></tr>' + wait.sort((a, b) => String(a.dept).localeCompare(String(b.dept)) || String(a.name).localeCompare(String(b.name))).map(p => '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.dept) + '</td><td>' + esc(ts(p)) + '</td><td>' + (Array.isArray(p.applied) ? 'Not pressed yet' : 'Not reported yet (has not signed in since this was added)') + '</td></tr>').join('') + '</table></details>' : '');
+  });
 }
 async function loadPlanned() {
   const stamp = Date.now(); let ok = false, err = '', fromCode = 0;
