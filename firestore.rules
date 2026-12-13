@@ -7,6 +7,9 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == 'nYvEvAudgpdz8Qku0Qk4qwhNxdE2';
     }
     function signedIn() { return request.auth != null; }
+    // A read-only Super Admin: an account the Super Admin has listed in "superViewers". It can watch everything the Super Admin sees, and change nothing.
+    function isViewerAdmin() { return signedIn() && exists(/databases/$(database)/documents/superViewers/$(request.auth.uid)); }
+    function canWatch() { return isSuper() || isViewerAdmin(); }
     function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function firmIsActive(firmId) { return get(/databases/$(database)/documents/firms/$(firmId)).data.status == 'Active'; }
@@ -17,24 +20,24 @@ service cloud.firestore {
 
     // Security firms: Super Admin manages them; a firm's own people can read their firm (to see its status)
     match /firms/{firmId} {
-      allow read: if isSuper() || (hasUser() && userDoc().firmId == firmId);
+      allow read: if canWatch() || (hasUser() && userDoc().firmId == firmId);
       allow write: if isSuper();
     }
 
     // Each firm's working data (used by the main app in the next update)
     match /firms/{firmId}/{document=**} {
-      allow read: if isSuper() || isMember(firmId);
+      allow read: if canWatch() || isMember(firmId);
       // Main Admin (role 'viewer') can only view, never change
       allow write: if isSuper() || (isMember(firmId) && userDoc().role != 'viewer');
     }
 
     // Departments and management staff are registered by the Super Admin; the firm can read its own
     match /departments/{id} {
-      allow read: if isSuper() || isMember(resource.data.firmId);
+      allow read: if canWatch() || isMember(resource.data.firmId);
       allow write: if isSuper();
     }
     match /staff/{id} {
-      allow read: if isSuper() || isMember(resource.data.firmId);
+      allow read: if canWatch() || isMember(resource.data.firmId);
       allow write: if isSuper();
       // a person may only clear their own "mustChange" flag after creating their own password
       allow update: if signedIn() && request.auth.uid == id &&
@@ -60,25 +63,25 @@ service cloud.firestore {
     // Live presence (Super Admin > Runs): each person writes only their own sign-in / heartbeat record; only the Super Admin reads
     match /presence/{uid} {
       // the Super Admin reads everyone; a person reads only their own record (so a remote sign-out can reach them)
-      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow read: if canWatch() || (signedIn() && request.auth.uid == uid);
       allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.uid == request.auth.uid;
       // the Super Admin can only stamp "forceOut" (remote sign-out of that person)
       allow update: if isSuper() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['forceOut']);
     }
     match /presenceLog/{id} {
-      allow read: if isSuper();
+      allow read: if canWatch();
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.event in ['login', 'logout'];
     }
 
     // Live activity feed (Super Admin > Live activity): pages opened and saves, written by the person themselves; only the Super Admin reads
     match /activityLog/{id} {
-      allow read: if isSuper();
+      allow read: if canWatch();
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.event in ['page', 'save'];
     }
 
     // Failed / blocked sign-in attempts (Super Admin > Alerts): anyone may report an attempt (they are not signed in yet); only the Super Admin reads
     match /loginAttempts/{id} {
-      allow read: if isSuper();
+      allow read: if canWatch();
       allow create: if request.resource.data.keys().hasOnly(['email', 'reason', 'device', 'time']) &&
         request.resource.data.email is string && request.resource.data.email.size() < 200 &&
         request.resource.data.device is string && request.resource.data.device.size() < 300 &&
@@ -86,10 +89,16 @@ service cloud.firestore {
         request.resource.data.time == request.time;
     }
     // Alerts the Super Admin has acknowledged
-    match /alertAck/{id} { allow read, write: if isSuper(); }
+    match /alertAck/{id} { allow read: if canWatch(); allow write: if isSuper(); }
+
+    // Read-only Super Admin accounts: the Super Admin lists them; each one may read only its own entry (to learn it is read-only)
+    match /superViewers/{uid} {
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow write: if isSuper();
+    }
 
     match /portals/{id} { allow read, write: if isSuper(); }
-    match /audit/{id}   { allow read, create: if isSuper(); }
+    match /audit/{id}   { allow read: if canWatch(); allow create: if isSuper(); }
 
     match /{document=**} { allow read, write: if false; }
   }
