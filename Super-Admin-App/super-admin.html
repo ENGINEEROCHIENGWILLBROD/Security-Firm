@@ -212,6 +212,9 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
 let firms = [], depts = [], staff = [], releases = {}, planned = [], audit = [], unsubs = [], me = null;
+/* Declared here, before any code runs, so the first screen draw cannot reach them too early */
+let gT = null;
+let gAct = { rows: null, loading: false, at: 0, err: '', cut: false };
 const ROLE_OF = { 'Administration': 'admin', 'Division Supervisor': 'supervisor', 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Main Admin': 'viewer' };
 const genPass = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, n => c[n % c.length]).join(''); };
 const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -1072,7 +1075,6 @@ GRAPHS.push({
 
 
 /* ---- Graph 3: User activity analytics. Reads up to 5,000 sign-ins from the last 30 days once when the Graphs page opens (kept for 5 minutes). ---- */
-let gAct = { rows: null, loading: false, at: 0, err: '', cut: false };
 function gActReset() { gAct = { rows: null, loading: false, at: 0, err: '', cut: false }; }
 function gLoadAct() {
   return; /* the activity graph now reads the live 32-day sign-in feed, no extra reads */
@@ -1748,7 +1750,6 @@ setInterval(() => { if (gLiveOn()) { try { renderGraphs(); } catch (e) { console
 setInterval(() => { if (gLiveOn()) hLiveKick(); }, 20000);
 
 let gOpenId = null;
-let gT = null;
 function gSoon() { if (gT) return; gT = setTimeout(() => { gT = null; try { renderGraphs(); } catch (e) { console.error(e); } }, 400); }
 document.querySelector('.tab[data-tab="graphs"]').addEventListener('click', () => setTimeout(renderGraphs, 0));
 function renderGraphs() {
