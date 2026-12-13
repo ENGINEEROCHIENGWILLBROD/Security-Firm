@@ -5608,7 +5608,8 @@ function srAssignments() {
   return Array.from(new Set(names.filter(n => n && n !== '-'))).sort((a, b) => String(a).localeCompare(String(b)));
 }
 const srOfficers = asg => (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status) && asg && srLow(adSplit(supChkAsg(g)).asg) === srLow(asg));
-/* Update 'attendance-idno': a Security Officer who does not know his JOB/NO can type his ID NO (the ID Number in his profile) instead */
+/* Update 'attendance-idno': a Security Officer who does not know his JOB/NO can type his ID NO (the ID Number in his profile) instead.
+   The ID Number is read straight from the profile: natId() is switched on for Administration only, so the Division Supervisor would not see it. */
 const srIdOn = () => feat('attendance-idno');
 const srLbl = () => srIdOn() ? 'Job/No or ID No' : 'Job/No';
 const srFind = job => {
@@ -5617,7 +5618,7 @@ const srFind = job => {
   const hit = gs.find(g => srLow(g.jobNo) === j || srLow(g.idno) === j);
   if (hit || !srIdOn()) return hit || null;
   const k = j.replace(/\s+/g, '');
-  return gs.find(g => { const n = srLow(natId(g)).replace(/\s+/g, ''); return n && n !== '-' && n === k; }) || null;
+  return gs.find(g => { const n = srLow((g.pd && g.pd.idNumber) || '').replace(/\s+/g, ''); return n && n !== '-' && n === k; }) || null;
 };
 function srRow(i) {
   const job = (state.chkJobs || [])[i] || '', g = srFind(job), d = state.chkDate || today(), r = g ? db.attendance.find(a => a.date === d && a.guardId === g.id) : null, sent = !!(r && (r.sign1 || r.sign2)), both = !!(r && r.sign1 && r.sign2);

@@ -638,7 +638,7 @@
   {
     "key": "attendance-idno",
     "title": "Record Attendance: a Security Officer can sign with his ID NO as well as his JOB/NO",
-    "notes": "In RECORD ATTENDANCE the Security Officer can type either his JOB/NO or his ID NO (the ID Number saved in his profile) and press SEND. The system finds him, records the time, marks him Signed and records the attendance exactly as before. The box is still typed in secret. If an officer has no ID Number saved yet, update his profile first. Needs the ID Number update (admin-idno-parents) to be live.",
+    "notes": "In RECORD ATTENDANCE the Security Officer can type either his JOB/NO or his ID NO (the ID Number saved in his profile) and press SEND. The system finds him, records the time, marks him Signed and records the attendance exactly as before. The box is still typed in secret. If an officer has no ID Number saved yet, update his profile first.",
     "depts": [
       "all"
     ]
