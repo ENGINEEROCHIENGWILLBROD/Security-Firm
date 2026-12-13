@@ -101,6 +101,12 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <div class="actions"><button type="button" id="hRecheck">Check now</button></div>
 <h2 style="margin-top:22px">Server and database status</h2><div id="hComponents"></div>
 <h2 style="margin-top:22px">System uptime</h2><div class="grid" id="hUptime"></div><div id="hIncidents" style="margin-top:10px"></div>
+<h2 style="margin-top:22px">Firebase connection</h2><p>Whether this window is connected to Firebase and receiving live data.</p><div id="hFirebase"></div>
+<h2 style="margin-top:22px">Authentication failures</h2><p>Failed, blocked and rate-limited sign-in attempts over the last 48 hours.</p><div class="grid" id="hAuthStats"></div><div id="hAuthList" style="margin-top:10px"></div>
+<h2 style="margin-top:22px">Application version across firms</h2><p>The version each person last signed in with, compared with the newest published version. People on an older version have not pressed Update yet.</p><div id="hVersions"></div>
+<h2 style="margin-top:22px">Database usage and storage</h2><p>How many records each firm holds and roughly how much space they use. Measuring reads every record once, so it is done only when you press the button.</p>
+<div class="actions"><button type="button" id="hUsageBtn">Measure database usage</button><span id="hUsageNote" class="muted"></span></div><div id="hUsage" style="margin-top:10px"></div>
+<h2 style="margin-top:22px">Failed background operations</h2><p>Saves that could not be stored and unexpected errors reported by the apps in use (last 48 hours), and audit entries waiting to be saved.</p><div class="grid" id="hFailStats"></div><div id="hFailList" style="margin-top:10px"></div>
 <h2 style="margin-top:22px">Data backups</h2><p>A backup is one file holding every firm, department, management account, published update, the activity log and all the firms' records. Keep it safe, and back up at least once a week.</p>
 <div class="grid" id="hBackupStats"></div>
 <div class="actions"><button type="button" class="primary" id="backupBtn">Back up all data now</button></div><p id="backupStatus"></p></section>
@@ -136,7 +142,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, deleteUser, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, getDocFromServer, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, getDoc, getDocFromServer, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAfZuKRG5W_ptbVsPnVhLatAw-05XdBtS4",
@@ -221,7 +227,7 @@ document.addEventListener('click', e => {
 
 function start() {
   audFlush();
-  const onErr = e => { fail(e); if (e && e.code === 'permission-denied') { stop(); signOut(auth); } };
+  const onErr = e => { lsErr.push({ name: 'Live data', code: (e && e.code) || 'error', t: Date.now() }); fail(e); if (e && e.code === 'permission-denied') { stop(); signOut(auth); } };
   unsubs = [
     onSnapshot(query(collection(db, 'firms'), orderBy('createdAt')), s => { firms = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(query(collection(db, 'departments'), orderBy('createdAt')), s => { depts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
@@ -233,11 +239,12 @@ function start() {
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); renderDuty(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'activityLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { alog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderLive(); renderToday(); }, e => { console.error(e); msg('Live activity is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'loginAttempts'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { atts = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.att = true; renderAlerts(); }, e => { console.error(e); alertReady.att = true; msg('Alerts for sign-in attempts are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
+    onSnapshot(query(collection(db, 'clientErrors'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(200)), s => { cerrs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderHealthMore(); }, e => { console.error(e); lsErr.push({ name: 'Failed operations feed', code: e.code || 'error', t: Date.now() }); }),
     onSnapshot(collection(db, 'superViewers'), s => { viewers = s.docs.map(d => ({ id: d.id, ...d.data() })); renderViewers(); }, () => { }),
     onSnapshot(collection(db, 'alertAck'), s => { acks = {}; s.docs.forEach(d => acks[d.id] = d.data()); alertReady.ack = true; renderAlerts(); }, e => { console.error(e); alertReady.ack = true; })
   ];
 }
-function stop() { incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
+function stop() { cerrs = []; lsErr = []; incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
 
 /* Read-only Super Admin: an account listed in 'superViewers' sees everything and can change nothing (the rules enforce it; the screen just hides the controls). */
 let viewerOnly = false;
@@ -661,8 +668,10 @@ async function runHealth() {
     const server = await timed(async () => { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); });
     const database = await timed(async () => { try { await getDocFromServer(doc(db, 'systemHealth', 'ping')); } catch (e) { if (!e || e.code !== 'permission-denied') throw e; } });
     const login = await timed(() => auth.currentUser.getIdToken());
+    const dbread = await timed(async () => { await getDocs(query(collection(db, 'firms'), limit(1))); });
+    let mainVer = ''; try { const r = await fetch('../version.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) mainVer = String((await r.json()).v || ''); } catch (e) { }
     const status = !net || !database.ok ? 'down' : (!server.ok || !login.ok || server.ms > 3000 || database.ms > 3000 ? 'degraded' : 'healthy');
-    hNow = { t: Date.now(), net, server, database, login, status };
+    hNow = { t: Date.now(), net, server, database, login, status, dbread, mainVer };
     hHist.push({ t: hNow.t, ok: net && server.ok && database.ok });
     const cut = Date.now() - 7 * 86400000; hHist = hHist.filter(x => x.t >= cut).slice(-3000);
     try { localStorage.setItem(HH_KEY, JSON.stringify(hHist)); } catch (e) { }
@@ -678,6 +687,7 @@ function hIncidents() {
 }
 const lastBackup = () => { try { return JSON.parse(localStorage.getItem(BK_KEY) || 'null'); } catch (e) { return null; } };
 function renderHealth() {
+  renderHealthMore();
   const n = hNow, bk = lastBackup(), age = bk ? Date.now() - bk.t : null;
   const label = !n ? 'CHECKING…' : n.status === 'healthy' ? 'ALL SYSTEMS OK' : n.status === 'degraded' ? 'DEGRADED' : 'DOWN';
   const b = $('hBadge'); b.textContent = label; b.className = 'badge' + (n && n.status === 'down' ? ' suspended' : n && n.status === 'degraded' ? ' pending' : '');
@@ -732,6 +742,56 @@ async function runBackup() {
   } catch (e) { st.textContent = ''; fail(e); }
   finally { hBackupBusy = false; btn.disabled = false; renderHealth(); }
 }
+/* ---------- More health monitoring: Firebase connection, sign-in failures, versions, usage, failed operations ---------- */
+let cerrs = [], lsErr = [], hUsage = null; try { hUsage = JSON.parse(localStorage.getItem('sa_usage') || 'null'); } catch (e) { }
+const hAgo = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+const hKb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
+function renderHealthMore() {
+  if (!me || !$('hFirebase')) return; const now = Date.now(), n = hNow;
+  /* Firebase connection */
+  const recentErr = lsErr.filter(x => now - x.t < 3600000), listeners = unsubs.length;
+  $('hFirebase').innerHTML = '<table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>' + [
+    ['Signed-in session', n ? (n.login.ok ? hPill('on', 'Valid') : hPill('bad', 'Problem')) : hPill('none', 'Checking'), me ? esc(me.email) : ''],
+    ['Live data connection', !listeners ? hPill('none', 'Not started') : recentErr.length ? hPill('warn', recentErr.length + ' error' + (recentErr.length > 1 ? 's' : '') + ' in the last hour') : hPill('on', 'Connected'), listeners + ' live feeds open' + (recentErr.length ? '. Last problem: ' + esc(recentErr[recentErr.length - 1].name) + ' (' + esc(recentErr[recentErr.length - 1].code) + ') ' + hAgo(recentErr[recentErr.length - 1].t) : '')],
+    ['Database read test', n && n.dbread ? (n.dbread.ok ? (n.dbread.ms > 3000 ? hPill('warn', 'Slow') : hPill('on', 'Working')) : hPill('bad', 'Failed')) : hPill('none', 'Checking'), n && n.dbread ? (n.dbread.ok ? n.dbread.ms + ' ms to read the firms list' : 'Could not read the firms list') : '—'],
+    ['Database availability (24 h / 7 days)', hAvail(86400000) === null ? hPill('none', 'No data yet') : hAvail(86400000) >= 99 ? hPill('on', hAvail(86400000) + '%') : hPill('warn', hAvail(86400000) + '%'), (hAvail(7 * 86400000) === null ? '—' : hAvail(7 * 86400000) + '% over 7 days') + ' (measured while this window is open)']
+  ].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>').join('') + '</table>';
+  /* Authentication failures */
+  const A = atts.filter(a => now - tms(a.time) < 86400000), by = k => A.filter(a => a.reason === k).length, emails = {}; A.forEach(a => { const e = String(a.email || 'unknown'); emails[e] = (emails[e] || 0) + 1; });
+  const c = alertCfg ? alertCfg() : { fails: 3 }, hot = Object.keys(emails).filter(e => emails[e] >= (c.fails || 3));
+  $('hAuthStats').innerHTML = [['Failed (24 h)', by('failed')], ['Blocked accounts (24 h)', by('blocked')], ['Too many attempts (24 h)', by('too-many-requests')], ['Accounts with repeated failures', hot.length]].map(x => '<div class="stat ' + (x[1] ? 'out' : 'none') + '">' + x[0] + '<b>' + x[1] + '</b></div>').join('');
+  const RS = { failed: 'Wrong email or password', blocked: 'Account blocked or closed', 'too-many-requests': 'Too many attempts', other: 'Other' };
+  $('hAuthList').innerHTML = atts.length ? '<table><tr><th>Time</th><th>Email tried</th><th>Reason</th><th>Device</th></tr>' + atts.slice(0, 10).map(a => '<tr><td>' + esc(stamp(tms(a.time))) + '</td><td>' + esc(a.email) + (emails[a.email] >= (c.fails || 3) ? ' ' + hPill('bad', 'repeated') : '') + '</td><td>' + esc(RS[a.reason] || a.reason) + '</td><td><small>' + esc(String(a.device || '').slice(0, 70)) + '</small></td></tr>').join('') + '</table>' : '<div class="note">No failed sign-in attempts in the last 48 hours.</div>';
+  /* Application version across firms */
+  const latest = n && n.mainVer || '', people = Object.values(pres).filter(p => p && p.name && p.dept !== 'Main Admin'), short = v => v ? String(v).slice(0, 12) : '—';
+  const rows = firms.map(f => { const ps = people.filter(p => p.firmId === f.id), cur = ps.filter(p => latest && p.ver === latest), old = ps.filter(p => p.ver && latest && p.ver !== latest), unk = ps.filter(p => !p.ver); return { f, ps, cur, old, unk }; });
+  $('hVersions').innerHTML = (latest ? '<p>Newest published version: <b>' + esc(short(latest)) + '</b></p>' : '<p class="muted">Could not read the newest version number yet.</p>') + (rows.length ? '<table><tr><th>Firm</th><th>People seen</th><th>On newest</th><th>On an older version</th><th>Not reported yet</th></tr>' + rows.map(r => '<tr><td>' + esc(r.f.name) + '</td><td>' + r.ps.length + '</td><td>' + r.cur.length + '</td><td>' + (r.old.length ? hPill('warn', r.old.length) + '<br><small>' + esc(r.old.slice(0, 5).map(p => p.name + ' (' + short(p.ver) + ')').join(', ')) + (r.old.length > 5 ? ' …' : '') + '</small>' : '0') + '</td><td>' + r.unk.length + '</td></tr>').join('') + '</table>' : '<div class="note">No firms registered yet.</div>');
+  /* Database usage (measured on request) */
+  $('hUsageNote').textContent = hUsage ? 'Last measured ' + hAgo(hUsage.t) + ' (' + new Date(hUsage.t).toLocaleString() + ')' : 'Not measured yet.';
+  $('hUsage').innerHTML = hUsage ? '<div class="grid"><div class="stat">Firms<b>' + hUsage.firms.length + '</b></div><div class="stat">Records stored<b>' + hUsage.totalDocs.toLocaleString() + '</b></div><div class="stat">Approximate size<b>' + hKb(hUsage.totalBytes) + '</b></div><div class="stat">Other system records<b>' + hUsage.sys.toLocaleString() + '</b></div></div><table style="margin-top:10px"><tr><th>Firm</th><th>Records</th><th>Approx. size</th><th>Share</th><th>Biggest section</th></tr>' + hUsage.firms.slice().sort((a, b) => b.bytes - a.bytes).map(r => '<tr><td>' + esc(r.name) + '</td><td>' + r.docs.toLocaleString() + '</td><td>' + hKb(r.bytes) + '</td><td>' + (hUsage.totalBytes ? Math.round(100 * r.bytes / hUsage.totalBytes) : 0) + '%</td><td>' + esc(r.top ? r.top + ' (' + hKb(r.topBytes) + ')' : '—') + '</td></tr>').join('') + '</table><p class="muted">Sizes are estimates of the stored text. For your exact plan, storage and daily reads, open the Firebase console > Usage.</p>' : '';
+  /* Failed background operations */
+  const E = cerrs, K = k => E.filter(x => x.kind === k).length, pend = audPend().length, today = E.filter(x => now - tms(x.time) < 86400000).length;
+  $('hFailStats').innerHTML = [['Reported (24 h)', today], ['Failed saves (48 h)', K('save')], ['Unexpected errors (48 h)', K('script') + K('background')], ['Audit entries waiting to save', pend]].map(x => '<div class="stat ' + (x[1] ? 'out' : 'none') + '">' + x[0] + '<b>' + x[1] + '</b></div>').join('');
+  const KT = { save: 'Could not save', script: 'Screen error', background: 'Background error' };
+  $('hFailList').innerHTML = E.length ? '<table><tr><th>Time</th><th>Firm</th><th>Person</th><th>Problem</th><th>Detail</th><th>Version</th></tr>' + E.slice(0, 15).map(x => '<tr><td>' + esc(stamp(tms(x.time))) + '</td><td>' + esc(firmName(x.firmId)) + '</td><td>' + esc(x.name) + '<br><small>' + esc(x.dept) + '</small></td><td>' + hPill(x.kind === 'save' ? 'bad' : 'warn', KT[x.kind] || x.kind) + '</td><td><small>' + esc(x.message) + '</small></td><td><small>' + esc(short(x.ver)) + '</small></td></tr>').join('') + '</table>' : '<div class="note">No failed operations reported in the last 48 hours.</div>';
+}
+async function measureUsage() {
+  const btn = $('hUsageBtn'), note = $('hUsageNote'); if (!me || btn.disabled) return; btn.disabled = true;
+  try {
+    const out = { t: Date.now(), firms: [], totalDocs: 0, totalBytes: 0, sys: 0 };
+    for (const c of ['firms', 'departments', 'staff', 'releases', 'audit', 'presence']) { note.textContent = 'Counting ' + c + '…'; out.sys += (await getDocs(collection(db, c))).size; }
+    for (const f of firms) {
+      note.textContent = 'Reading the records of ' + (f.name || f.id) + '…';
+      const sec = {}; let docs = 0, bytes = 0;
+      (await getDocs(collection(db, 'firms', f.id, 'records'))).docs.forEach(d => { const x = d.data(), b = String(x.j || '').length + 80; docs++; bytes += b; sec[x.c || '?'] = (sec[x.c || '?'] || 0) + b; });
+      const top = Object.keys(sec).sort((a, b) => sec[b] - sec[a])[0];
+      out.firms.push({ id: f.id, name: f.name, docs, bytes, top: top || '', topBytes: top ? sec[top] : 0 }); out.totalDocs += docs; out.totalBytes += bytes;
+    }
+    hUsage = out; try { localStorage.setItem('sa_usage', JSON.stringify(out)); } catch (e) { }
+    await log('Database usage measured', out.totalDocs + ' records');
+  } catch (e) { fail(e); } finally { btn.disabled = false; renderHealthMore(); }
+}
+$('hUsageBtn').addEventListener('click', measureUsage);
 $('hRecheck').addEventListener('click', runHealth);
 $('backupBtn').addEventListener('click', runBackup);
 document.querySelector('.tab[data-tab="health"]').addEventListener('click', () => { renderHealth(); runHealth(); });
