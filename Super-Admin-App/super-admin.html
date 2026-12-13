@@ -56,41 +56,46 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 
 /* ===== Graphs ===== */
 .gGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
-.gCard{background:#0d1b2e;color:#dbe7f5;border:1px solid #1f3552;border-radius:10px;padding:12px;min-height:calc((100vh - 230px)/2);min-height:max(210px,calc((100svh - 230px)/2));display:flex;flex-direction:column;cursor:pointer;position:relative;overflow:hidden;text-align:left;font:inherit}
-.gCard:hover{border-color:#2fb8d6}.gCard:focus-visible{outline:2px solid #2fb8d6}
-.gCard h3{margin:0;padding-right:22px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#fff}.gCard small{color:#8aa3bf;font-size:11px}
+.gCard{background:#ffffff;color:#26364b;border:1px solid #d7dee7;box-shadow:0 1px 3px rgba(23,41,67,.07);border-radius:10px;padding:12px;min-height:calc((100vh - 230px)/2);min-height:max(210px,calc((100svh - 230px)/2));display:flex;flex-direction:column;cursor:pointer;position:relative;overflow:hidden;text-align:left;font:inherit}
+.gCard:hover{border-color:#1e88e5}.gCard:focus-visible{outline:2px solid #2fb8d6}
+.gCard h3{margin:0;padding-right:22px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#172943}.gCard small{color:#657386;font-size:11px}
 .gCard .gOpen{position:absolute;top:8px;right:10px;font-size:16px;color:#2fb8d6;font-weight:bold}
 .gCard.gEmpty{background:#f6f8fa;color:#657386;border:2px dashed #c6d0dc;cursor:default;align-items:center;justify-content:center;text-align:center}.gCard.gEmpty h3{color:#657386}
 .gMini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0;flex:0 0 auto}
-.gKpi{background:#12243b;border:1px solid #1f3552;border-radius:7px;padding:5px 7px;min-width:0}.gKpi span{display:block;font-size:9px;color:#8aa3bf;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gKpi b{font-size:16px;color:#fff}
+.gKpi{background:#f6f8fa;border:1px solid #d7dee7;border-radius:7px;padding:5px 7px;min-width:0}.gKpi span{display:block;font-size:9px;color:#657386;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gKpi b{font-size:16px;color:#172943}
 .gMiniChart{flex:1;min-height:60px}.gMiniChart svg{width:100%;height:100%;display:block}
-#gFull{position:fixed;inset:0;z-index:250;background:#07111f;color:#dbe7f5;overflow:auto;padding:max(14px,env(safe-area-inset-top)) 18px 24px}
+#gFull{position:fixed;inset:0;z-index:250;background:#edf1f5;color:#26364b;overflow:auto;padding:max(14px,env(safe-area-inset-top)) 18px 24px}
 #gFull[hidden]{display:none}
-.gTop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}.gTop h2{margin:0;color:#fff;font-size:20px;letter-spacing:1px;text-transform:uppercase}.gTop p{margin:4px 0 0;color:#8aa3bf}
-#gClose{background:#12243b;color:#fff;border:1px solid #2a4468;border-radius:8px;padding:10px 16px;font-size:15px}
+.gTop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}.gTop h2{margin:0;color:#172943;font-size:20px;letter-spacing:1px;text-transform:uppercase}.gTop p{margin:4px 0 0;color:#657386}
+#gClose{background:#fff;color:#172943;border:1px solid #c6d0dc;border-radius:8px;padding:10px 16px;font-size:15px}
 .gKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
-.gKpiBig{background:#0d1b2e;border:1px solid #1f3552;border-radius:10px;padding:12px 14px}.gKpiBig span{font-size:11px;color:#8aa3bf;text-transform:uppercase;letter-spacing:.6px}.gKpiBig b{display:block;font-size:30px;color:#fff;margin:2px 0}.gKpiBig svg{width:100%;height:38px;display:block}
+.gKpiBig{box-shadow:0 1px 3px rgba(23,41,67,.05);background:#ffffff;border:1px solid #d7dee7;border-radius:10px;padding:12px 14px}.gKpiBig span{font-size:11px;color:#657386;text-transform:uppercase;letter-spacing:.6px}.gKpiBig b{display:block;font-size:30px;color:#172943;margin:2px 0}.gKpiBig svg{width:100%;height:38px;display:block}
 .gPanels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:760px){.gPanels{grid-template-columns:minmax(0,1fr)}}
-.gPanel{background:#0d1b2e;border:1px solid #1f3552;border-radius:10px;padding:14px}.gPanel.wide{grid-column:1/-1}.gPanel h3{margin:0 0 2px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:#fff}.gPanel p{margin:0 0 8px;color:#8aa3bf;font-size:12px}
+.gPanel{box-shadow:0 1px 3px rgba(23,41,67,.05);background:#ffffff;border:1px solid #d7dee7;border-radius:10px;padding:14px}.gPanel.wide{grid-column:1/-1}.gPanel h3{margin:0 0 2px;font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:#172943}.gPanel p{margin:0 0 8px;color:#657386;font-size:12px}
 .gPanel svg{width:100%;display:block}.gPanel.wide svg{max-height:300px}
-.gLeg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#b6c8dc;margin-top:6px}.gLeg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
+.gLeg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#3a4a5f;margin-top:6px}.gLeg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
 .gDonutWrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center}.gDonutWrap svg{width:190px;max-width:55%}
 .gTip{position:fixed;pointer-events:none;background:#0a1626;border:1px solid #2fb8d6;border-radius:6px;padding:5px 9px;font-size:12px;color:#fff;z-index:400;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.gAnim{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:gDraw 1.2s ease-out forwards}@keyframes gDraw{to{stroke-dashoffset:0}}}
 
 @media(max-width:600px){.gKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.gKpiBig b{font-size:24px}.gTop h2{font-size:16px}}.gHb text{font-size:11px}.gHb{max-width:560px}
-.gNote{color:#8aa3bf;font-size:12px;margin:8px 0 0}
-.gFm{display:flex;align-items:center;gap:6px;font-size:10px;margin:4px 0;color:#b6c8dc}.gFm span{width:74px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gFm i{position:relative;flex:1;height:9px;display:block}.gFm i b,.gFm i u{position:absolute;left:0;display:block;text-decoration:none}.gFm i b{top:0;height:9px;background:#5b6572;border-radius:2px}.gFm i u{top:3px;height:3px;background:#1fb4e0}
-.gFm em{font-style:normal;width:20px;flex:none;text-align:right;color:#fff;font-weight:bold}
-.ccRow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #12243b}.ccRow:last-child{border-bottom:0}.ccRow>div:first-child{flex:0 0 46%;min-width:0}.ccRow small{display:block;color:#8aa3bf;font-size:11px}.ccRow b{font-size:20px;color:#fff}.ccRow .ccD{font-size:12px;font-weight:bold;margin-left:6px}.ccRow .ccS{flex:1;min-width:0;height:34px}.ccRow .ccS svg{width:100%;height:34px;display:block}
-.ccUp{color:#e5646f}.ccDn{color:#4caf50}.ccEq{color:#8aa3bf}
+.gNote{color:#657386;font-size:12px;margin:8px 0 0}
+.gFm{display:flex;align-items:center;gap:6px;font-size:10px;margin:4px 0;color:#3a4a5f}.gFm span{width:74px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gFm i{position:relative;flex:1;height:9px;display:block}.gFm i b,.gFm i u{position:absolute;left:0;display:block;text-decoration:none}.gFm i b{top:0;height:9px;background:#5b6572;border-radius:2px}.gFm i u{top:3px;height:3px;background:#1fb4e0}
+.gFm em{font-style:normal;width:20px;flex:none;text-align:right;color:#172943;font-weight:bold}
+.ccRow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f6f8fa}.ccRow:last-child{border-bottom:0}.ccRow>div:first-child{flex:0 0 46%;min-width:0}.ccRow small{display:block;color:#657386;font-size:11px}.ccRow b{font-size:20px;color:#172943}.ccRow .ccD{font-size:12px;font-weight:bold;margin-left:6px}.ccRow .ccS{flex:1;min-width:0;height:34px}.ccRow .ccS svg{width:100%;height:34px;display:block}
+.ccUp{color:#e5646f}.ccDn{color:#4caf50}.ccEq{color:#657386}
 .ccSev{display:inline-block;padding:2px 9px;border-radius:3px;font-size:11px;font-weight:bold;color:#fff}
-.ccSt{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;background:#12243b;color:#8aa3bf;border:1px solid #2a4468}.ccSt.open{color:#ffd37a;border-color:#8a6a1f;background:#2a2210}.ccSt.investigating{color:#9fd0ff;border-color:#2c6aa8;background:#102a44}.ccSt.ack{color:#c9b8ff;border-color:#5a46a8;background:#1d1a3a}.ccSt.closed{color:#7fd3a0;border-color:#2e7a52;background:#0f2a1d}
-.ccBtn{background:#12243b;color:#fff;border:1px solid #2a4468;border-radius:6px;padding:5px 9px;font-size:12px;margin:0 4px 4px 0;cursor:pointer;white-space:nowrap}.ccBtn:hover{border-color:#2fb8d6}.ccBtn.go{background:#1e88e5;border-color:#1e88e5}.ccBtn.ok{background:#1f7a4d;border-color:#1f7a4d}
-.ccSel{background:#12243b;color:#fff;border:1px solid #2a4468;border-radius:6px;padding:6px 8px;font-size:13px;width:auto}
+.ccSt{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;background:#f6f8fa;color:#657386;border:1px solid #c6d0dc}.ccSt.open{color:#8a5a00;border-color:#f0d089;background:#fff4d6}.ccSt.investigating{color:#0b5cab;border-color:#a9d0f5;background:#e3f1ff}.ccSt.ack{color:#5a46a8;border-color:#cfc4f5;background:#eeeaff}.ccSt.closed{color:#1f7a4d;border-color:#a6dcbc;background:#e5f6ec}
+.ccBtn{background:#f6f8fa;color:#172943;border:1px solid #c6d0dc;border-radius:6px;padding:5px 9px;font-size:12px;margin:0 4px 4px 0;cursor:pointer;white-space:nowrap}.ccBtn:hover{border-color:#2fb8d6}.ccBtn.go{background:#1e88e5;border-color:#1e88e5;color:#fff}.ccBtn.ok{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+.ccSel{background:#f6f8fa;color:#172943;border:1px solid #c6d0dc;border-radius:6px;padding:6px 8px;font-size:13px;width:auto}
 .gTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.gTile{border-radius:4px;padding:10px;color:#fff;min-height:64px}.gTile span{display:block;font-size:11px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gTile b{font-size:20px}.gTile small{font-size:11px;opacity:.85;margin-left:4px}
-.hGraph{background:#07111f;color:#dbe7f5;border-radius:10px;padding:14px;margin:14px 0}.hGraph>h2{margin:0 0 4px;color:#fff;font-size:16px;letter-spacing:1px;text-transform:uppercase}.hGraph>p{margin:0 0 12px;color:#8aa3bf}
-.gTblWrap{overflow-x:auto}.gTbl{width:100%;border-collapse:collapse;font-size:12px;color:#dbe7f5}.gTbl th{color:#8aa3bf;font-size:10px;text-transform:uppercase;letter-spacing:.5px;text-align:right;padding:6px 8px;border-bottom:1px solid #1f3552;white-space:nowrap;background:transparent}.gTbl th:first-child,.gTbl td:first-child{text-align:left}.gTbl td{text-align:right;padding:7px 8px;border-bottom:1px solid #12243b;background:transparent;color:#dbe7f5}.gTbl td:first-child{color:#fff;font-weight:bold;white-space:nowrap}.gTbl tr:last-child td{border-bottom:0}.gTbl tfoot td{border-top:1px solid #2a4468;color:#fff;font-weight:bold}
+.hGraph{background:#edf1f5;border:1px solid #d7dee7;color:#26364b;border-radius:10px;padding:14px;margin:14px 0}.hGraph>h2{margin:0 0 4px;color:#172943;font-size:16px;letter-spacing:1px;text-transform:uppercase}.hGraph>p{margin:0 0 12px;color:#657386}
+.gTblWrap{overflow-x:auto}.gTbl{width:100%;border-collapse:collapse;font-size:12px;color:#26364b}.gTbl th{color:#657386;font-size:10px;text-transform:uppercase;letter-spacing:.5px;text-align:right;padding:6px 8px;border-bottom:1px solid #d7dee7;white-space:nowrap;background:transparent}.gTbl th:first-child,.gTbl td:first-child{text-align:left}.gTbl td{text-align:right;padding:7px 8px;border-bottom:1px solid #f6f8fa;background:transparent;color:#26364b}.gTbl td:first-child{color:#172943;font-weight:bold;white-space:nowrap}.gTbl tr:last-child td{border-bottom:0}.gTbl tfoot td{border-top:1px solid #c6d0dc;color:#172943;font-weight:bold}
+.drPill{display:inline-block;padding:4px 12px;border-radius:14px;font-weight:bold;font-size:13px}.drPill.ok{background:#e5f6ec;color:#1f7a4d;border:1px solid #a6dcbc}.drPill.warn{background:#fff4d6;color:#8a5a00;border:1px solid #f0d089}.drPill.bad{background:#fbe5e7;color:#a51f2d;border:1px solid #f0b4ba}
+.drHero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:2px 0 8px}.drHero b{font-size:22px;color:#172943}.drHero small{color:#657386;display:block;font-size:12px}
+.drChk{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #eef2f6;font-size:13px;color:#26364b}.drChk:last-child{border-bottom:0}.drChk i{font-style:normal;font-weight:bold;width:18px;flex:none}.drChk.ok i{color:#1f7a4d}.drChk.no i{color:#c9505c}
+.drIn{padding:7px 9px;border:1px solid #c6d0dc;border-radius:6px;font:inherit;font-size:13px;background:#fff;color:#26364b;width:auto}.drForm{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.drForm input.drIn{flex:1;min-width:160px}
+.drSteps{margin:8px 0 0;padding-left:20px;color:#3a4a5f;line-height:1.55;font-size:13px}.drSteps li{margin-bottom:7px}.drSteps b{color:#172943}details.drDet{border:1px solid #d7dee7;border-radius:8px;padding:8px 12px;margin:8px 0;background:#f9fbfd}details.drDet summary{cursor:pointer;font-weight:bold;color:#172943;font-size:13px}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -940,22 +945,22 @@ function gSpark(vals, color, h) {
 }
 function gArea(sr, color) {
   const w = 720, h = 260, pad = 34, vals = sr.firmCum, mx = Math.max(4, Math.ceil(Math.max.apply(null, vals) * 1.1 / 4) * 4), p = gPath(vals, w, h, pad, mx), id = 'ga' + (++gUid);
-  let g = ''; for (let t = 0; t <= 4; t++) { const v = Math.round(mx * t / 4), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
-  const labs = sr.ms.map((m, i) => '<text x="' + p.pts[i][0] + '" y="' + (h - 10) + '" text-anchor="middle" fill="#8aa3bf" font-size="11">' + m.label + '</text>').join('');
-  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="5" fill="' + color + '" stroke="#0d1b2e" stroke-width="2" data-tip="' + sr.ms[i].label + ' ' + sr.ms[i].year + ': ' + vals[i] + ' firm' + (vals[i] === 1 ? '' : 's') + '"/>').join('');
+  let g = ''; for (let t = 0; t <= 4; t++) { const v = Math.round(mx * t / 4), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
+  const labs = sr.ms.map((m, i) => '<text x="' + p.pts[i][0] + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="11">' + m.label + '</text>').join('');
+  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="5" fill="' + color + '" stroke="#ffffff" stroke-width="2" data-tip="' + sr.ms[i].label + ' ' + sr.ms[i].year + ': ' + vals[i] + ' firm' + (vals[i] === 1 ? '' : 's') + '"/>').join('');
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".4"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + p.area + '" fill="url(#' + id + ')"/><path class="gAnim" style="--len:2000" pathLength="2000" d="' + p.d + '" fill="none" stroke="' + color + '" stroke-width="3"/>' + dots + labs + '</svg>';
 }
 function gDonut(parts, centerTop, centerSub) {
   const total = parts.reduce((a, x) => a + x.v, 0), r = 70, c = 2 * Math.PI * r; let off = 0, segs = '';
-  if (!total) segs = '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="#1f3552" stroke-width="26"/>';
+  if (!total) segs = '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="#e3e9f0" stroke-width="26"/>';
   parts.forEach(x => { if (!x.v) return; const len = x.v / total * c; segs += '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="' + x.color + '" stroke-width="26" stroke-dasharray="' + Math.max(0, len - 2).toFixed(2) + ' ' + (c - Math.max(0, len - 2)).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 100 100)" data-tip="' + x.label + ': ' + x.v + '"/>'; off += len; });
-  return '<svg viewBox="0 0 200 200">' + segs + '<text x="100" y="104" text-anchor="middle" fill="#fff" font-size="30" font-weight="bold">' + centerTop + '</text><text x="100" y="124" text-anchor="middle" fill="#8aa3bf" font-size="11">' + centerSub + '</text></svg>';
+  return '<svg viewBox="0 0 200 200">' + segs + '<text x="100" y="104" text-anchor="middle" fill="#172943" font-size="30" font-weight="bold">' + centerTop + '</text><text x="100" y="124" text-anchor="middle" fill="#657386" font-size="11">' + centerSub + '</text></svg>';
 }
 function gBars(sr) {
   const w = 720, h = 260, pad = 34, n = sr.ms.length, mx = Math.max(3, Math.max.apply(null, sr.firmNew.concat(sr.deptNew, sr.acctNew))), slot = (w - 2 * pad) / n, bw = Math.min(14, slot / 4);
-  let g = ''; for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
+  let g = ''; for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
   const cols = [['firmNew', '#2fb8d6', 'new firms'], ['deptNew', '#8b6cf0', 'new departments'], ['acctNew', '#f0a43a', 'new management accounts']];
-  let bars = ''; sr.ms.forEach((m, i) => { const cx = pad + slot * i + slot / 2; cols.forEach((c, j) => { const v = sr[c[0]][i], bh = (v / mx) * (h - 2 * pad), x = cx + (j - 1) * (bw + 3) - bw / 2; bars += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="3" fill="' + c[1] + '" data-tip="' + m.label + ' ' + m.year + ': ' + v + ' ' + c[2] + '"/>'; }); bars += '<text x="' + cx + '" y="' + (h - 10) + '" text-anchor="middle" fill="#8aa3bf" font-size="11">' + m.label + '</text>'; });
+  let bars = ''; sr.ms.forEach((m, i) => { const cx = pad + slot * i + slot / 2; cols.forEach((c, j) => { const v = sr[c[0]][i], bh = (v / mx) * (h - 2 * pad), x = cx + (j - 1) * (bw + 3) - bw / 2; bars += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="3" fill="' + c[1] + '" data-tip="' + m.label + ' ' + m.year + ': ' + v + ' ' + c[2] + '"/>'; }); bars += '<text x="' + cx + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="11">' + m.label + '</text>'; });
   return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + g + bars + '</svg>';
 }
 const GRAPHS = [{
@@ -1006,13 +1011,13 @@ function gHourLabel(t0, i) { const d = new Date(t0 + i * gHour); return d.toLoca
 function gStack(d, mini) {
   const w = 720, h = mini ? 70 : 260, pad = mini ? 2 : 34, n = G48, slot = (w - 2 * pad) / n, bw = Math.max(2, slot * .68), tot = d.ok.map((v, i) => v + d.bad[i]), mx = Math.max(3, Math.max.apply(null, tot));
   let g = '', bars = '', labs = '';
-  if (!mini) for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - 6 - (v / mx) * (h - 2 * pad - 6); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
+  if (!mini) for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - 6 - (v / mx) * (h - 2 * pad - 6); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
   const base = h - pad - (mini ? 0 : 6), hh = h - 2 * pad - (mini ? 0 : 6);
   for (let i = 0; i < n; i++) {
     const x = pad + slot * i + (slot - bw) / 2, okH = d.ok[i] / mx * hh, bdH = d.bad[i] / mx * hh, tip = gHourLabel(d.t0, i) + ': ' + d.ok[i] + ' successful, ' + d.bad[i] + ' failed';
     if (d.ok[i]) bars += '<rect x="' + x.toFixed(1) + '" y="' + (base - okH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + okH.toFixed(1) + '" fill="#4caf50" data-tip="' + esc(tip) + '"/>';
     if (d.bad[i]) bars += '<rect x="' + x.toFixed(1) + '" y="' + (base - okH - bdH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bdH.toFixed(1) + '" fill="#d9534f" data-tip="' + esc(tip) + '"/>';
-    if (!mini && i % 6 === 0) { const dt = new Date(d.t0 + i * gHour), hh2 = String(dt.getHours()).padStart(2, '0') + ':00', first = i === 0 || dt.getHours() === 0; labs += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + (first ? dt.getDate() + ' ' + MON[dt.getMonth()] + ' ' : '') + hh2 + '</text>'; }
+    if (!mini && i % 6 === 0) { const dt = new Date(d.t0 + i * gHour), hh2 = String(dt.getHours()).padStart(2, '0') + ':00', first = i === 0 || dt.getHours() === 0; labs += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#657386" font-size="10">' + (first ? dt.getDate() + ' ' + MON[dt.getMonth()] + ' ' : '') + hh2 + '</text>'; }
   }
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"' + (mini ? ' preserveAspectRatio="none"' : '') + '>' + g + bars + labs + '</svg>';
 }
@@ -1020,7 +1025,7 @@ function gHBars(rows, empty) {
   const w = 360, rh = 28, mx = Math.max(1, Math.max.apply(null, rows.map(r => r.v))), lw = 175, h = Math.max(rows.length, 1) * rh + 6;
   if (!rows.some(r => r.v)) return '<p class="gNote">' + (empty || 'Nothing recorded in the last 48 hours.') + '</p>';
   let o = '<svg class="gHb" viewBox="0 0 ' + w + ' ' + h + '">';
-  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#b6c8dc">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.tip || (r.label + ': ' + r.v)) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#fff" font-weight="bold">' + (r.txt || r.v) + '</text>'; });
+  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#3a4a5f">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.tip || (r.label + ': ' + r.v)) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#172943" font-weight="bold">' + (r.txt || r.v) + '</text>'; });
   return o + '</svg>';
 }
 function gDonutBlock(parts, top, sub) { return '<div class="gDonutWrap">' + gDonut(parts, top, sub) + '<div class="gLeg" style="flex-direction:column;gap:8px">' + parts.map(x => '<span><i style="--c:' + x.color + '"></i>' + x.label + ': <b>' + x.v + '</b></span>').join('') + '</div></div>'; }
@@ -1086,22 +1091,22 @@ function gActData() {
 }
 function gLines(d) {
   const w = 720, h = 260, pad = 34, n = d.days.length, mx = Math.max(4, Math.ceil(Math.max.apply(null, d.dau.concat(d.wau)) * 1.1 / 4) * 4), pa = gPath(d.dau, w, h, pad, mx), pb = gPath(d.wau, w, h, pad, mx), idl = 'gl' + (++gUid);
-  let g = ''; for (let t = 0; t <= 4; t++) { const v = Math.round(mx * t / 4), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
+  let g = ''; for (let t = 0; t <= 4; t++) { const v = Math.round(mx * t / 4), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
   const dl = i => { const x = new Date(d.days[i]); return x.getDate() + ' ' + MON[x.getMonth()]; };
   let labs = '', hov = ''; const step = (w - 2 * pad) / (n - 1);
-  for (let i = 0; i < n; i++) { if (i % 5 === 0 || i === n - 1) labs += '<text x="' + pa.pts[i][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + dl(i) + '</text>'; hov += '<rect x="' + (pa.pts[i][0] - step / 2).toFixed(1) + '" y="' + pad + '" width="' + step.toFixed(1) + '" height="' + (h - 2 * pad) + '" fill="transparent" data-tip="' + dl(i) + ': ' + d.dau[i] + ' daily, ' + d.wau[i] + ' weekly active users"/>'; }
+  for (let i = 0; i < n; i++) { if (i % 5 === 0 || i === n - 1) labs += '<text x="' + pa.pts[i][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="10">' + dl(i) + '</text>'; hov += '<rect x="' + (pa.pts[i][0] - step / 2).toFixed(1) + '" y="' + pad + '" width="' + step.toFixed(1) + '" height="' + (h - 2 * pad) + '" fill="transparent" data-tip="' + dl(i) + ': ' + d.dau[i] + ' daily, ' + d.wau[i] + ' weekly active users"/>'; }
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + idl + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fb8d6" stop-opacity=".35"/><stop offset="1" stop-color="#2fb8d6" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + pa.area + '" fill="url(#' + idl + ')"/><path d="' + pb.d + '" fill="none" stroke="#8b6cf0" stroke-width="2.5" stroke-dasharray="6 4"/><path d="' + pa.d + '" fill="none" stroke="#2fb8d6" stroke-width="3"/>' + labs + hov + '</svg>';
 }
 function gHourBars(hours) {
   const w = 720, h = 220, pad = 34, mx = Math.max(3, Math.max.apply(null, hours)), slot = (w - 2 * pad) / 24, bw = slot * .66; let o = '';
-  for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - (v / mx) * (h - 2 * pad); o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
-  hours.forEach((v, i) => { const bh = v / mx * (h - 2 * pad), x = pad + slot * i + (slot - bw) / 2; o += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="2" fill="#2fb8d6" data-tip="' + String(i).padStart(2, '0') + ':00 – ' + String(i).padStart(2, '0') + ':59 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"/>'; if (i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + String(i).padStart(2, '0') + ':00</text>'; });
+  for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - (v / mx) * (h - 2 * pad); o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
+  hours.forEach((v, i) => { const bh = v / mx * (h - 2 * pad), x = pad + slot * i + (slot - bw) / 2; o += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="2" fill="#2fb8d6" data-tip="' + String(i).padStart(2, '0') + ':00 – ' + String(i).padStart(2, '0') + ':59 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"/>'; if (i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="10">' + String(i).padStart(2, '0') + ':00</text>'; });
   return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
 }
 function gHeat(heat) {
   const w = 720, lw = 44, cw = (w - lw - 6) / 24, rh = 26, h = 7 * rh + 28, mx = Math.max(1, Math.max.apply(null, heat.map(r => Math.max.apply(null, r)))), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; let o = '';
-  heat.forEach((r, y) => { o += '<text x="' + (lw - 8) + '" y="' + (y * rh + 17) + '" text-anchor="end" fill="#b6c8dc" font-size="11">' + DN[y] + '</text>'; r.forEach((v, x) => { o += '<rect x="' + (lw + x * cw + 1).toFixed(1) + '" y="' + (y * rh + 2) + '" width="' + (cw - 2).toFixed(1) + '" height="' + (rh - 4) + '" rx="3" fill="' + (v ? '#2fb8d6' : '#12243b') + '" fill-opacity="' + (v ? (.2 + .8 * v / mx).toFixed(2) : 1) + '" data-tip="' + DN[y] + ' ' + String(x).padStart(2, '0') + ':00 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"/>'; }); });
-  for (let x = 0; x < 24; x += 3) o += '<text x="' + (lw + x * cw + cw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + String(x).padStart(2, '0') + ':00</text>';
+  heat.forEach((r, y) => { o += '<text x="' + (lw - 8) + '" y="' + (y * rh + 17) + '" text-anchor="end" fill="#3a4a5f" font-size="11">' + DN[y] + '</text>'; r.forEach((v, x) => { o += '<rect x="' + (lw + x * cw + 1).toFixed(1) + '" y="' + (y * rh + 2) + '" width="' + (cw - 2).toFixed(1) + '" height="' + (rh - 4) + '" rx="3" fill="' + (v ? '#2fb8d6' : '#eef2f6') + '" fill-opacity="' + (v ? (.2 + .8 * v / mx).toFixed(2) : 1) + '" data-tip="' + DN[y] + ' ' + String(x).padStart(2, '0') + ':00 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"/>'; }); });
+  for (let x = 0; x < 24; x += 3) o += '<text x="' + (lw + x * cw + cw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#657386" font-size="10">' + String(x).padStart(2, '0') + ':00</text>';
   return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
 }
 GRAPHS.push({
@@ -1120,7 +1125,7 @@ GRAPHS.push({
       + '<div class="gKpiBig"><span>Daily active users (today)</span><b>' + d.dauNow + '</b>' + gSpark(d.dau, '#2fb8d6') + '</div>'
       + '<div class="gKpiBig"><span>Weekly active users (7 days)</span><b>' + d.wauNow + '</b>' + gSpark(d.wau, '#8b6cf0') + '</div>'
       + '<div class="gKpiBig"><span>Monthly active users (30 days)</span><b>' + d.mauNow + '</b>' + gSpark(d.cum, '#f0a43a') + '</div>'
-      + '<div class="gKpiBig"><span>Firms active (30 days)</span><b>' + d.activeFirms + ' <small style="font-size:14px;color:#8aa3bf">of ' + d.firmsN + '</small></b>' + gSpark(d.dau, '#2e9e6b') + '</div></div>'
+      + '<div class="gKpiBig"><span>Firms active (30 days)</span><b>' + d.activeFirms + ' <small style="font-size:14px;color:#657386">of ' + d.firmsN + '</small></b>' + gSpark(d.dau, '#2e9e6b') + '</div></div>'
       + '<div class="gPanels">'
       + '<div class="gPanel wide"><h3>Daily and weekly active users</h3><p>People who signed in each day, and in the 7 days up to each day.</p>' + gLines(d) + '<div class="gLeg"><span><i style="--c:#2fb8d6"></i>Daily active</span><span><i style="--c:#8b6cf0"></i>Weekly active (rolling)</span></div></div>'
       + '<div class="gPanel"><h3>Login activity by hour</h3><p>Sign-ins by hour of the day, last 30 days' + (d.total ? '. Busiest hour: ' + String(pk).padStart(2, '0') + ':00.' : '.') + '</p>' + gHourBars(d.hours) + '</div>'
@@ -1149,13 +1154,13 @@ function gOver(items, empty) {
   const w = 420, lw = 118, rh = 26, top = 20, aw = w - lw - 44, mx = gNiceMax(Math.max.apply(null, items.map(r => r.big))), h = top + items.length * rh + 4;
   const fmt = v => v >= 1000 ? (v / 1000) + 'K' : String(v);
   let o = '<svg class="gHb" viewBox="0 0 ' + w + ' ' + h + '">';
-  [0, 1, 2].forEach(t => { const v = Math.round(mx * t / 2), x = lw + aw * t / 2; o += '<line x1="' + x + '" x2="' + x + '" y1="' + (top - 4) + '" y2="' + (h - 2) + '" stroke="#1f3552"/><text x="' + x + '" y="11" text-anchor="' + (t === 0 ? 'start' : t === 2 ? 'end' : 'middle') + '" fill="#8aa3bf" font-size="10">' + fmt(v) + '</text>'; });
+  [0, 1, 2].forEach(t => { const v = Math.round(mx * t / 2), x = lw + aw * t / 2; o += '<line x1="' + x + '" x2="' + x + '" y1="' + (top - 4) + '" y2="' + (h - 2) + '" stroke="#e3e9f0"/><text x="' + x + '" y="11" text-anchor="' + (t === 0 ? 'start' : t === 2 ? 'end' : 'middle') + '" fill="#657386" font-size="10">' + fmt(v) + '</text>'; });
   items.forEach((r, i) => {
     const y = top + i * rh, bw = r.big / mx * aw, sw = r.small / mx * aw, lab = String(r.label).length > 18 ? String(r.label).slice(0, 17) + '…' : r.label;
-    o += '<text x="' + (lw - 8) + '" y="' + (y + 16) + '" text-anchor="end" fill="#b6c8dc">' + esc(lab) + '</text>'
+    o += '<text x="' + (lw - 8) + '" y="' + (y + 16) + '" text-anchor="end" fill="#3a4a5f">' + esc(lab) + '</text>'
       + '<rect x="' + lw + '" y="' + (y + 4) + '" width="' + Math.max(bw, r.big ? 3 : 0).toFixed(1) + '" height="16" rx="2" fill="#5b6572"/>'
       + '<rect x="' + lw + '" y="' + (y + 10) + '" width="' + Math.max(sw, r.small ? 3 : 0).toFixed(1) + '" height="4" fill="#1fb4e0"/>'
-      + '<text x="' + (lw + Math.max(bw, 3) + 6).toFixed(1) + '" y="' + (y + 16) + '" fill="#fff" font-weight="bold">' + r.small + ' / ' + r.big + '</text>'
+      + '<text x="' + (lw + Math.max(bw, 3) + 6).toFixed(1) + '" y="' + (y + 16) + '" fill="#172943" font-weight="bold">' + r.small + ' / ' + r.big + '</text>'
       + '<rect x="0" y="' + y + '" width="' + w + '" height="' + rh + '" fill="transparent" data-tip="' + esc(r.tip) + '"/>';
   });
   return o + '</svg>';
@@ -1287,9 +1292,9 @@ GRAPHS.push({
     const sevRows = d.sev.map(r => '<div class="ccRow"><div><small>' + r.label + '</small><b>' + r.active + '</b></div><div style="flex:1"><span class="ccSev" style="background:' + SEV_COL[r.label] + '">' + r.label + '</span> <small style="display:inline">' + r.open + ' open · ' + r.inv + ' investigating</small></div></div>').join('');
     const curRows = d.cats.map(r => '<div class="ccRow"><div><small>' + esc(r.c.label) + '</small><b>' + r.active + '</b>' + ccDelta(r.delta) + '</div><div class="ccS">' + gSpark(r.vals, r.delta > 0 ? '#e5646f' : '#4caf50', 34) + '</div></div>').join('');
     const mxT = Math.max(1, Math.max.apply(null, d.tiles.map(t => t.n)));
-    const tiles = d.tiles.length ? '<div class="gTiles">' + d.tiles.map(t => '<div class="gTile" style="background:rgba(30,136,229,' + (.25 + .65 * t.n / mxT).toFixed(2) + ')" data-tip="' + esc(t.name + ': ' + t.n + ' active alerts, ' + t.hi + ' critical or high') + '"><span>' + esc(t.name) + '</span><b>' + t.n + '</b><small>' + t.hi + ' critical/high</small></div>').join('') + '</div>' : '<p class="gNote">No active alerts for any firm.</p>';
+    const tiles = d.tiles.length ? '<div class="gTiles">' + d.tiles.map(t => '<div class="gTile" style="background:rgba(30,136,229,' + (.18 + .72 * t.n / mxT).toFixed(2) + ');color:' + (t.n / mxT > .5 ? '#fff' : '#0d2a4d') + '" data-tip="' + esc(t.name + ': ' + t.n + ' active alerts, ' + t.hi + ' critical or high') + '"><span>' + esc(t.name) + '</span><b>' + t.n + '</b><small>' + t.hi + ' critical/high</small></div>').join('') + '</div>' : '<p class="gNote">No active alerts for any firm.</p>';
     const table = rows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>ID</th><th style="text-align:left">Alert</th><th style="text-align:left">Firm</th><th>Last activity</th><th>Severity</th><th>Status</th><th style="text-align:left">Action</th></tr></thead><tbody>'
-      + rows.map(x => '<tr><td>' + ccHash(x.id) + '</td><td style="text-align:left;font-weight:normal;white-space:normal;min-width:240px"><b>' + esc(x.title) + '</b><br><small style="color:#8aa3bf">' + esc(x.who ? x.who + ' · ' : '') + esc(x.text) + '</small></td><td style="text-align:left;white-space:nowrap">' + esc(x.firmId ? firmName(x.firmId) : '—') + '</td><td style="white-space:nowrap">' + (x.time ? esc(stamp(x.time)) : 'Still suspended') + '</td><td><span class="ccSev" style="background:' + SEV_COL[CC_SEV[x.sev]] + '">' + CC_SEV[x.sev] + '</span></td><td><span class="ccSt ' + x.state + '">' + CC_ST[x.state] + '</span></td><td style="text-align:left">' + ccActions(x) + '</td></tr>').join('')
+      + rows.map(x => '<tr><td>' + ccHash(x.id) + '</td><td style="text-align:left;font-weight:normal;white-space:normal;min-width:240px"><b>' + esc(x.title) + '</b><br><small style="color:#657386">' + esc(x.who ? x.who + ' · ' : '') + esc(x.text) + '</small></td><td style="text-align:left;white-space:nowrap">' + esc(x.firmId ? firmName(x.firmId) : '—') + '</td><td style="white-space:nowrap">' + (x.time ? esc(stamp(x.time)) : 'Still suspended') + '</td><td><span class="ccSev" style="background:' + SEV_COL[CC_SEV[x.sev]] + '">' + CC_SEV[x.sev] + '</span></td><td><span class="ccSt ' + x.state + '">' + CC_ST[x.state] + '</span></td><td style="text-align:left">' + ccActions(x) + '</td></tr>').join('')
       + '</tbody></table></div>' + (shown.length > rows.length ? '<p class="gNote">Showing the first ' + rows.length + ' of ' + shown.length + ' alerts.</p>' : '')
       : '<p class="gNote" style="font-size:14px">No alerts in this list. Suspicious sign-ins, suspended firms, repeated failures, administrator changes and unusual activity appear here by themselves.</p>';
     return '<div class="gKpis">'
@@ -1334,31 +1339,31 @@ function gSysData() {
 function gUpBars(u, mini) {
   const w = 720, h = mini ? 60 : 200, pad = mini ? 2 : 34, n = u.pct.length, slot = (w - 2 * pad) / n, bw = slot * .7, base = h - pad - (mini ? 0 : 6), hh = h - 2 * pad - (mini ? 0 : 6);
   let o = '';
-  if (!mini) [0, 50, 100].forEach(v => { const y = base - v / 100 * hh; o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '%</text>'; });
+  if (!mini) [0, 50, 100].forEach(v => { const y = base - v / 100 * hh; o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '%</text>'; });
   u.pct.forEach((v, i) => {
     const x = pad + slot * i + (slot - bw) / 2, d = new Date(u.t0 + i * gHour), lab = String(d.getHours()).padStart(2, '0') + ':00';
-    if (v === null) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" fill="#1f3552" data-tip="' + lab + ': no checks (window was closed)"/>';
+    if (v === null) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" fill="#e3e9f0" data-tip="' + lab + ': no checks (window was closed)"/>';
     else { const bh = Math.max(3, v / 100 * hh); o += '<rect x="' + x.toFixed(1) + '" y="' + (base - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="2" fill="' + (v >= 99.9 ? '#4caf50' : v >= 95 ? '#e0a526' : '#d9534f') + '" data-tip="' + lab + ': ' + v + '% available"/>'; }
-    if (!mini && i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + lab + '</text>';
+    if (!mini && i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#657386" font-size="10">' + lab + '</text>';
   });
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"' + (mini ? ' preserveAspectRatio="none"' : '') + '>' + o + '</svg>';
 }
 function gTrend(pts, color, fmt) {
   const w = 720, h = 220, pad = 34, vals = pts.map(p => p.v), mx = Math.max(1, Math.max.apply(null, vals) * 1.15), p = gPath(vals, w, h, pad, mx), id = 'gt' + (++gUid);
-  let g = ''; for (let t = 0; t <= 3; t++) { const v = mx * t / 3, y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="10">' + fmt(v) + '</text>'; }
+  let g = ''; for (let t = 0; t <= 3; t++) { const v = mx * t / 3, y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="10">' + fmt(v) + '</text>'; }
   const dl = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
-  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="5" fill="' + color + '" stroke="#0d1b2e" stroke-width="2" data-tip="' + esc(new Date(pts[i].t).toLocaleString() + ': ' + fmt(vals[i])) + '"/>').join('');
-  return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".4"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + p.area + '" fill="url(#' + id + ')"/><path d="' + p.d + '" fill="none" stroke="' + color + '" stroke-width="3"/>' + dots + '<text x="' + p.pts[0][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="start" fill="#8aa3bf" font-size="10">' + dl(pts[0].t) + '</text><text x="' + p.pts[p.pts.length - 1][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="end" fill="#8aa3bf" font-size="10">' + dl(pts[pts.length - 1].t) + '</text></svg>';
+  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="5" fill="' + color + '" stroke="#ffffff" stroke-width="2" data-tip="' + esc(new Date(pts[i].t).toLocaleString() + ': ' + fmt(vals[i])) + '"/>').join('');
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".4"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + p.area + '" fill="url(#' + id + ')"/><path d="' + p.d + '" fill="none" stroke="' + color + '" stroke-width="3"/>' + dots + '<text x="' + p.pts[0][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="start" fill="#657386" font-size="10">' + dl(pts[0].t) + '</text><text x="' + p.pts[p.pts.length - 1][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="end" fill="#657386" font-size="10">' + dl(pts[pts.length - 1].t) + '</text></svg>';
 }
 function gWeekBars(b) {
   const w = 720, h = 220, pad = 34, n = b.W, slot = (w - 2 * pad) / n, bw = Math.min(46, slot * .6), mx = Math.max(2, Math.max.apply(null, b.okW.map((v, i) => v + b.badW[i]))), base = h - pad, hh = h - 2 * pad; let o = '';
-  for (let t = 0; t <= 2; t++) { const v = Math.round(mx * t / 2), y = base - v / mx * hh; o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
+  for (let t = 0; t <= 2; t++) { const v = Math.round(mx * t / 2), y = base - v / mx * hh; o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
   for (let i = 0; i < n; i++) {
     const x = pad + slot * i + (slot - bw) / 2, oh = b.okW[i] / mx * hh, bh = b.badW[i] / mx * hh, start = new Date(Date.now() - (n - i) * 7 * 86400000), lab = start.getDate() + ' ' + MON[start.getMonth()], tip = 'Week from ' + lab + ': ' + b.okW[i] + ' successful, ' + b.badW[i] + ' failed';
     if (b.okW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - oh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + oh.toFixed(1) + '" fill="#4caf50" data-tip="' + esc(tip) + '"/>';
     if (b.badW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - oh - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#d9534f" data-tip="' + esc(tip) + '"/>';
     if (!b.okW[i] && !b.badW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" fill="#d9534f" data-tip="' + esc('Week from ' + lab + ': no backup') + '"/>';
-    o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + lab + '</text>';
+    o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="10">' + lab + '</text>';
   }
   return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
 }
@@ -1373,18 +1378,18 @@ GRAPHS.push({
   },
   full(d) {
     const U = d.usage, B = d.bk, s = d.sec, R = s.reasons;
-    const measureBtn = viewerOnly ? '' : '<p><button type="button" class="ccBtn go" data-hm="usage">' + (U ? 'Measure again' : 'Measure database usage') + '</button> <small style="color:#8aa3bf">Reads every record once, so it runs only when you press it.</small></p>';
+    const measureBtn = viewerOnly ? '' : '<p><button type="button" class="ccBtn go" data-hm="usage">' + (U ? 'Measure again' : 'Measure database usage') + '</button> <small style="color:#657386">Reads every record once, so it runs only when you press it.</small></p>';
     const firmsU = U ? U.firms.slice().sort((a, b) => b.docs - a.docs) : [];
     const dbPanel = '<div class="gPanel"><h3>Database usage</h3><p>' + (U ? U.totalDocs.toLocaleString() + ' records held by ' + U.firms.length + ' firm' + (U.firms.length === 1 ? '' : 's') + ' plus ' + U.sys.toLocaleString() + ' system records. Measured ' + hAgo(U.t) + '.' : 'Not measured yet.') + '</p>'
       + (U ? gHBars(firmsU.map(r => ({ label: r.name, v: r.docs, txt: r.docs.toLocaleString(), color: '#2fb8d6', tip: r.name + ': ' + r.docs.toLocaleString() + ' records' })), 'No firms registered yet.') : '') + measureBtn + '</div>';
     const pctFree = U ? U.totalBytes / G_FREE_BYTES * 100 : 0, trend = d.hist.map(x => ({ t: x.t, v: x.bytes }));
     const stPanel = '<div class="gPanel"><h3>Storage consumption</h3><p>' + (U ? 'About ' + hKb(U.totalBytes) + ' of stored text, ' + (pctFree < 0.1 ? 'under 0.1' : pctFree.toFixed(1)) + '% of 1 GB (the free Firebase allowance, for reference).' : 'Measure the database to see how much space is used.') + '</p>'
-      + (U ? '<div style="background:#12243b;border-radius:6px;height:12px;overflow:hidden;margin:4px 0 12px"><div style="width:' + Math.max(1, Math.min(100, pctFree)).toFixed(1) + '%;height:100%;background:' + (pctFree > 80 ? '#d9534f' : pctFree > 50 ? '#e0a526' : '#2e9e6b') + '"></div></div>'
+      + (U ? '<div style="background:#eef2f6;border-radius:6px;height:12px;overflow:hidden;margin:4px 0 12px"><div style="width:' + Math.max(1, Math.min(100, pctFree)).toFixed(1) + '%;height:100%;background:' + (pctFree > 80 ? '#d9534f' : pctFree > 50 ? '#e0a526' : '#2e9e6b') + '"></div></div>'
         + gHBars(firmsU.slice().sort((a, b) => b.bytes - a.bytes).map(r => ({ label: r.name, v: r.bytes, txt: hKb(r.bytes), color: '#8b6cf0', tip: r.name + ': ' + hKb(r.bytes) + (r.top ? ', biggest section ' + r.top + ' (' + hKb(r.topBytes) + ')' : '') })), 'No firms registered yet.')
         + (trend.length > 1 ? '<h3 style="margin:14px 0 4px;font-size:12px">Growth between measurements</h3>' + gTrend(trend, '#8b6cf0', hKb) : '<p class="gNote">Each time you measure, a point is added here to show how storage grows.</p>') : '') + '<p class="gNote">Sizes are estimates. For the exact plan and storage, open the Firebase console &gt; Usage.</p></div>';
     const authPanel = '<div class="gPanel wide"><h3>Authentication failures</h3><p>' + s.nBad + ' failed sign-in attempt' + (s.nBad === 1 ? '' : 's') + ' in the last 48 hours, ' + s.nLock + ' lockout' + (s.nLock === 1 ? '' : 's') + '.</p>' + gStack(s, false) + '<div class="gLeg"><span><i style="--c:#d9534f"></i>Failed</span><span><i style="--c:#4caf50"></i>Successful</span></div>'
       + '<div class="gPanels" style="margin-top:12px"><div><h3 style="font-size:12px;margin:0 0 6px">By reason</h3>' + gHBars([{ label: 'Wrong email or password', v: R.failed, color: '#d9534f' }, { label: 'Blocked or closed account', v: R.blocked, color: '#e0a526' }, { label: 'Too many attempts', v: R['too-many-requests'], color: '#8b6cf0' }, { label: 'Other', v: R.other, color: '#5b8fd1' }]) + '</div><div><h3 style="font-size:12px;margin:0 0 6px">Accounts with most failures</h3>' + gHBars(s.top.map(x => ({ label: x.label, v: x.v, color: '#2fb8d6' }))) + '</div></div></div>';
-    const upPanel = '<div class="gPanel wide"><h3>System uptime</h3><p>Availability for each of the last 24 hours. The system is checked every minute while a Super Admin window is open, on this device.</p>' + gUpBars(d.up, false) + '<div class="gLeg"><span><i style="--c:#4caf50"></i>100%</span><span><i style="--c:#e0a526"></i>95% or more</span><span><i style="--c:#d9534f"></i>below 95%</span><span><i style="--c:#1f3552"></i>No checks</span></div><p class="gNote">' + (d.outages ? d.outages + ' outage' + (d.outages === 1 ? '' : 's') + ' in the last 7 days, ' + esc(fmtDur(d.outMs)) + ' in total.' : 'No outages recorded in the last 7 days.') + '</p></div>';
+    const upPanel = '<div class="gPanel wide"><h3>System uptime</h3><p>Availability for each of the last 24 hours. The system is checked every minute while a Super Admin window is open, on this device.</p>' + gUpBars(d.up, false) + '<div class="gLeg"><span><i style="--c:#4caf50"></i>100%</span><span><i style="--c:#e0a526"></i>95% or more</span><span><i style="--c:#d9534f"></i>below 95%</span><span><i style="--c:#e3e9f0"></i>No checks</span></div><p class="gNote">' + (d.outages ? d.outages + ' outage' + (d.outages === 1 ? '' : 's') + ' in the last 7 days, ' + esc(fmtDur(d.outMs)) + ' in total.' : 'No outages recorded in the last 7 days.') + '</p></div>';
     const bkPanel = '<div class="gPanel wide"><h3>Backup success rate</h3><p>' + (B.last ? 'Last successful backup ' + hAgo(B.last) + '.' : 'No backup has been taken yet.') + (B.last && Date.now() - B.last > 7 * 86400000 ? ' A backup is overdue (weekly is recommended).' : '') + '</p><div class="gPanels"><div>'
       + (B.ok + B.bad ? gDonutBlock([{ v: B.ok, color: '#4caf50', label: 'Successful' }, { v: B.bad, color: '#d9534f', label: 'Failed' }], B.rate + '%', 'LAST 30 DAYS') : '<p class="gNote">No backups in the last 30 days.</p>') + '</div><div><h3 style="font-size:12px;margin:0 0 6px">Backups per week, last 8 weeks</h3>' + gWeekBars(B) + '</div></div><p class="gNote">Counted from the audit log: each backup download and each failed backup is recorded there.</p></div>';
     return '<div class="gKpis">'
@@ -1403,6 +1408,84 @@ function renderHealthGraph() {
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-hm]'); if (b && b.dataset.hm === 'usage') measureUsage(); });
 
+/* ---- Graph 7: Backup & Disaster Recovery. Backups are the files taken with "Back up all data now" (each one is recorded in the audit log). Recovery records are audit entries too. ---- */
+const DR_ACT = ['Backup downloaded', 'Backup failed', 'Restore test', 'Restore performed', 'Backup check'];
+const DR_TXT = { 'Backup downloaded': 'Backup taken', 'Backup failed': 'Backup failed', 'Restore test': 'Restore test', 'Restore performed': 'Restore performed', 'Backup check': 'Firebase backup checked' };
+const DR_DAY = 86400000;
+function gDRData() {
+  const now = Date.now(), b = gBackupData();
+  const recs = audit.filter(a => DR_ACT.indexOf(a.action) >= 0).map(a => ({ id: a.id, action: a.action, t: ccAuditMs(a), by: a.by || '', detail: String(a.detail || '') })).sort((x, y) => y.t - x.t);
+  const lastOk = recs.find(r => r.action === 'Backup downloaded'), lastBad = recs.find(r => r.action === 'Backup failed'), bk = lastBackup();
+  const lastT = Math.max(lastOk ? lastOk.t : 0, bk ? bk.t : 0), fromLocal = bk && bk.t >= (lastOk ? lastOk.t : 0);
+  const lastRecords = fromLocal ? bk.records : lastOk ? parseInt(lastOk.detail, 10) || null : null;
+  const fails = recs.filter(r => r.action === 'Backup failed' && now - r.t < 30 * DR_DAY);
+  const within = (act, days) => recs.some(r => r.action === act && now - r.t < days * DR_DAY);
+  const cov = b.okW.slice(-4).filter(n => n > 0).length;
+  const checks = [
+    { ok: !!lastT && now - lastT < 7 * DR_DAY, text: 'A backup was taken in the last 7 days' },
+    { ok: cov >= 3, text: 'Backups were taken in at least 3 of the last 4 weeks (' + cov + ' of 4)' },
+    { ok: !recs.some(r => r.action === 'Backup failed' && now - r.t < 7 * DR_DAY), text: 'No failed backups in the last 7 days' },
+    { ok: within('Restore test', 90), text: 'A restore test was recorded in the last 90 days' },
+    { ok: within('Backup check', 90), text: 'Firebase\u2019s own scheduled backup was checked in the last 90 days' }
+  ];
+  const failing = lastBad && (!lastT || lastBad.t > lastT), state = !lastT ? 'none' : failing ? 'failing' : now - lastT > 7 * DR_DAY ? 'overdue' : 'ok';
+  return { b, recs, lastT, lastBy: fromLocal ? (me ? me.email : '') : lastOk ? lastOk.by : '', lastRecords, fails, lastBad, checks, score: checks.filter(c => c.ok).length, state, total30: b.ok + b.bad };
+}
+const DR_STATE = { ok: ['ok', 'Protected'], overdue: ['warn', 'Backup overdue'], failing: ['bad', 'Last backup failed'], none: ['bad', 'No backup yet'] };
+const DR_STEPS = [
+  ['Decide what is lost', 'Note the time the problem started and whether it is the whole system, one firm, or one record. If only a few records are wrong, fix them in the app instead of restoring.'],
+  ['Protect what is left', 'If the database still opens, press <b>Back up all data now</b> first and keep that file safe. Do not delete anything else.'],
+  ['Choose the backup', 'In <b>Recovery records</b> pick the newest backup taken before the problem. The file is named <b>security-system-backup-DATE.json</b>. Open it in a text editor and check it starts with the application name and that its record count matches the record.'],
+  ['If Firebase\u2019s own backup exists', 'If you switched on Firebase scheduled backups or point-in-time recovery (paid Blaze plan), open the Firebase console &gt; Firestore Database &gt; Disaster recovery and restore from there. That brings back everything, including sign-in profile documents.'],
+  ['Restore from the backup file', 'The file holds every firm, department, management account, published update, audit entry and each firm\u2019s records. It does not hold passwords or Firebase sign-in accounts. Send the file to your developer and ask for the restore script: it writes each item back under its <b>own ID</b>, so nothing is duplicated, firms first, then departments and staff, then each firm\u2019s records.'],
+  ['Bring back sign-ins', 'Management accounts whose Firebase sign-in account still exists work again at once. For any that were lost, register the person again under Management and send a password reset.'],
+  ['Redeploy the app if needed', 'The app itself is in your GitHub repository. If hosting was lost, redeploy it from there, and publish the saved <b>firestore.rules</b> again in the Firebase console.'],
+  ['Check the result', 'Sign in as Super Admin and compare the Registered firms, Departments and Management staff counts with the backup. Press <b>Measure database usage</b> and compare the records total, press <b>Check now</b> in System health, and open one firm to look at its data.'],
+  ['Record it', 'Add a <b>Restore performed</b> record below with the reason and which backup was used, then take a fresh backup and tell the firms they can continue.']
+];
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-hm]'); if (!b) return;
+  if (b.dataset.hm === 'backup') { if (viewerOnly) return msg('This account is read-only.', true); runBackup(); }
+  if (b.dataset.hm === 'addrec') {
+    if (viewerOnly || !me) return msg('This account is read-only.', true);
+    const t = $('drType'), n = $('drNote'); if (!t || !n) return; const note = n.value.trim();
+    if (!note) return msg('Write a short note first, for example which backup was used or what was checked.', true);
+    n.value = ''; log(t.value, note).then(() => { msg('Recovery record added.'); gSoon(); });
+  }
+});
+GRAPHS.push({
+  id: 'backup',
+  title: 'Backup & Disaster Recovery',
+  sub: 'Backups, failures, recovery records and how to restore the system',
+  data: gDRData,
+  card(d) {
+    const st = DR_STATE[d.state];
+    return '<div class="gMini"><div class="gKpi"><span>Last backup</span><b>' + (d.lastT ? esc(fmtDur(Date.now() - d.lastT).split(' ').slice(0, 2).join(' ')) + ' ago' : 'Never') + '</b></div><div class="gKpi"><span>Success rate</span><b>' + (d.b.rate === null ? '—' : d.b.rate + '%') + '</b></div><div class="gKpi"><span>Failures (30 d)</span><b>' + d.fails.length + '</b></div><div class="gKpi"><span>Readiness</span><b>' + d.score + ' / ' + d.checks.length + '</b></div></div><div class="gMiniChart"><span class="drPill ' + st[0] + '">' + st[1] + '</span><p class="gNote" style="margin-top:10px">' + (d.lastT ? 'Last successful backup ' + esc(stamp(d.lastT)) : 'Press Back up all data now in System health.') + '</p></div>';
+  },
+  full(d) {
+    const B = d.b, st = DR_STATE[d.state], ro = viewerOnly;
+    const hero = '<div class="gPanel wide"><h3>Last successful backup</h3><div class="drHero"><span class="drPill ' + st[0] + '">' + st[1] + '</span><div><b>' + (d.lastT ? esc(new Date(d.lastT).toLocaleString()) : 'No backup has been taken yet') + '</b><small>' + (d.lastT ? esc(hAgo(d.lastT)) + (d.lastRecords ? ' · ' + Number(d.lastRecords).toLocaleString() + ' records' : '') + (d.lastBy ? ' · by ' + esc(d.lastBy) : '') : 'Take the first backup now.') + '</small></div></div>'
+      + (d.state === 'failing' && d.lastBad ? '<p class="gNote" style="color:#a51f2d">The latest attempt failed on ' + esc(stamp(d.lastBad.t)) + ': ' + esc(d.lastBad.detail || 'no reason recorded') + '. Try again.</p>' : '')
+      + (ro ? '' : '<p><button type="button" class="ccBtn go" data-hm="backup">Back up all data now</button> <small style="color:#657386">Downloads one file with every firm, department, account, update and record.</small></p>')
+      + '<p class="gNote">This monitors the backups taken from this app. Firebase\u2019s own scheduled backups live in the Firebase console and cannot be read from here, so record when you check them (below).</p></div>';
+    const health = '<div class="gPanel"><h3>Backup success</h3><p>Last 30 days, from the audit log.</p>' + (d.total30 ? gDonutBlock([{ v: B.ok, color: '#4caf50', label: 'Successful' }, { v: B.bad, color: '#d9534f', label: 'Failed' }], B.rate + '%', 'SUCCESS') : '<p class="gNote">No backups in the last 30 days.</p>') + '</div>'
+      + '<div class="gPanel"><h3>Backups per week</h3><p>Last 8 weeks. A red stub means no backup that week.</p>' + gWeekBars(B) + '</div>';
+    const failRows = d.fails.slice(0, 10), failP = '<div class="gPanel"><h3>Backup failures</h3><p>' + (d.fails.length ? d.fails.length + ' failed in the last 30 days.' : 'No failed backups in the last 30 days.') + '</p>'
+      + (failRows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>When</th><th style="text-align:left">Reason</th></tr></thead><tbody>' + failRows.map(r => '<tr><td style="white-space:nowrap">' + esc(stamp(r.t)) + '</td><td style="text-align:left;font-weight:normal;white-space:normal">' + esc(r.detail || '—') + '</td></tr>').join('') + '</tbody></table></div>' : '') + '</div>';
+    const readyP = '<div class="gPanel"><h3>Recovery readiness</h3><p>' + d.score + ' of ' + d.checks.length + ' checks passed.</p>' + d.checks.map(c => '<div class="drChk ' + (c.ok ? 'ok' : 'no') + '"><i>' + (c.ok ? '✔' : '✖') + '</i><span>' + c.text + '</span></div>').join('') + '</div>';
+    const rows = d.recs.slice(0, 15), form = ro ? '' : '<div class="drForm"><select id="drType" class="drIn" data-keep><option value="Restore test">Restore test done</option><option value="Restore performed">Restore performed</option><option value="Backup check">Firebase backup checked</option></select><input id="drNote" class="drIn" data-keep maxlength="200" placeholder="Note, e.g. backup used, what was checked"><button type="button" class="ccBtn go" data-hm="addrec">Add record</button></div>';
+    const recP = '<div class="gPanel wide"><h3>Recovery records</h3><p>Every backup, failure, restore test and restore, newest first. Records are kept in the Audit log.</p>' + form
+      + (rows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>When</th><th style="text-align:left">Record</th><th style="text-align:left">By</th><th style="text-align:left">Details</th></tr></thead><tbody>' + rows.map(r => '<tr><td style="white-space:nowrap">' + esc(stamp(r.t)) + '</td><td style="text-align:left;white-space:nowrap">' + esc(DR_TXT[r.action]) + '</td><td style="text-align:left;font-weight:normal">' + esc(r.by) + '</td><td style="text-align:left;font-weight:normal;white-space:normal">' + esc(r.detail) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="gNote">No records yet.</p>') + '</div>';
+    const proc = '<div class="gPanel wide"><h3>Restoration procedure</h3><p>Follow these steps in order if data is lost or damaged.</p><details class="drDet"><summary>Show the step-by-step procedure</summary><ol class="drSteps">' + DR_STEPS.map(x => '<li><b>' + x[0] + '.</b> ' + x[1] + '</li>').join('') + '</ol></details><p class="gNote">Restoring writes over live data, so it is done by the developer from the backup file and not from a button here. Ask for the restore script when you need it.</p></div>';
+    return '<div class="gKpis">'
+      + '<div class="gKpiBig"><span>Last successful backup</span><b style="font-size:22px">' + (d.lastT ? esc(fmtDur(Date.now() - d.lastT).split(' ').slice(0, 2).join(' ')) + ' ago' : 'Never') + '</b></div>'
+      + '<div class="gKpiBig"><span>Backup success (30 d)</span><b>' + (B.rate === null ? '—' : B.rate + '%') + '</b></div>'
+      + '<div class="gKpiBig"><span>Failures (30 d)</span><b>' + d.fails.length + '</b></div>'
+      + '<div class="gKpiBig"><span>Recovery readiness</span><b>' + d.score + ' / ' + d.checks.length + '</b></div></div>'
+      + '<div class="gPanels">' + hero + health + failP + readyP + recP + proc + '</div>';
+  }
+});
+
 let gOpenId = null;
 let gT = null;
 function gSoon() { if (gT) return; gT = setTimeout(() => { gT = null; try { renderGraphs(); } catch (e) { console.error(e); } }, 400); }
@@ -1416,9 +1499,12 @@ function renderGraphs() {
 }
 function openGraph(id, keepScroll) {
   const g = GRAPHS.find(x => x.id === id); if (!g) return; gOpenId = id;
-  const box = $('gFull'), top = box.scrollTop;
+  const box = $('gFull'), top = box.scrollTop, kv = {}; box.querySelectorAll('[data-keep]').forEach(el => { kv[el.id] = el.value; });
+  const ae = document.activeElement, fid = ae && ae.id && box.contains(ae) ? ae.id : '', fpos = fid && ae.selectionStart !== undefined ? ae.selectionStart : null;
   box.innerHTML = '<div class="gTop"><div><h2>' + g.title + '</h2><p>' + g.sub + ' · live data</p></div><button type="button" id="gClose">✕ Close</button></div>' + g.full(g.data());
+  Object.keys(kv).forEach(k => { const el = $(k); if (el) el.value = kv[k]; });
   box.hidden = false; document.body.style.overflow = 'hidden'; if (keepScroll) box.scrollTop = top; else { box.scrollTop = 0; $('gClose').focus(); }
+  if (keepScroll && fid) { const el = $(fid); if (el) { el.focus(); try { if (fpos !== null) el.setSelectionRange(fpos, fpos); } catch (e) { } } }
 }
 function closeGraph() { gOpenId = null; $('gFull').hidden = true; document.body.style.overflow = ''; }
 document.addEventListener('click', e => {
