@@ -6430,6 +6430,7 @@ async function enterInner(fu) {
     if (!ud.exists()) { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr('This account is not linked to a security firm. Please contact the Super Admin.'); return; }
     const u = ud.data();
     if (u.status === 'Resigned') { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr('This account is closed. Please contact the administrator.'); return; }
+    if (u.status === 'Locked') { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr('This account is locked. Please contact the Super Admin.'); return; }
     const fm = await FB.getDoc(FB.doc(FB.fdb, 'firms', u.firmId));
     const fd = fm.exists() ? fm.data() : null;
     if (!fd || fd.status !== 'Active') { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr(fd ? 'Access for ' + fd.name + ' is ' + String(fd.status).toLowerCase() + '. Please contact the Super Admin.' : 'This firm is no longer registered.'); return; }
@@ -6472,7 +6473,16 @@ $('#pwForm').addEventListener('submit', async e => {
    signing out (or closing the app) marks them Inactive. If a device just dies, the Super Admin
    treats a person with no heartbeat for 3 minutes as Inactive. */
 const PRES_BEAT = 60000;
-let presT = null, presOn = false;
+let presT = null, presOn = false, presUnsub = null;
+/* The Super Admin can sign a person out remotely: it stamps 'forceOut' on their presence record. A session that started before that stamp signs out. */
+function presWatchForce() {
+  try { if (presUnsub) presUnsub(); presUnsub = null; if (!FB || !FB.onSnapshot || window.CSMS_DEMO) return;
+    presUnsub = FB.onSnapshot(presRef(), snap => {
+      if (!user || !snap.exists() || snap.metadata.hasPendingWrites) return; const d = snap.data(), ms = t => t && t.toMillis ? t.toMillis() : 0;
+      if (ms(d.forceOut) && ms(d.lastLogin) && ms(d.forceOut) > ms(d.lastLogin) && d.online !== false) { toast('You were signed out by the Super Admin.'); setTimeout(() => $('#logout').click(), 600); }
+    }, () => { });
+  } catch (e) { }
+}
 const presRef = () => FB.doc(FB.fdb, 'presence', user.staffId);
 /* 'applied' lists the updates this person has pressed Update for, so the Super Admin can see who has received each published update */
 const presBase = () => ({ uid: user.staffId, firmId: user.firmId, deptId: user.deptId || '', name: fullName(user), email: user.email || '', dept: user.dept || '', applied: (typeof relApplied !== 'undefined' && !user.viewer) ? [...relApplied].slice(-300) : [] });
@@ -6493,10 +6503,10 @@ async function presenceStart() {
       await FB.addDoc(FB.collection(FB.fdb, 'presenceLog'), Object.assign(presBase(), { event: 'login', time: FB.serverTimestamp() }));
     }
   } catch (e) { console.error(e); }
-  presT = setInterval(presBeat, PRES_BEAT);
+  presT = setInterval(presBeat, PRES_BEAT); presWatchForce();
 }
 async function presenceStop() {
-  clearInterval(presT); presT = null;
+  clearInterval(presT); presT = null; try { if (presUnsub) presUnsub(); } catch (e) { } presUnsub = null;
   if (!presOn || !user || !FB || !FB.setDoc) { presOn = false; return; }
   presOn = false;
   const job = (async () => {

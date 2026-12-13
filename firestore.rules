@@ -59,8 +59,11 @@ service cloud.firestore {
 
     // Live presence (Super Admin > Runs): each person writes only their own sign-in / heartbeat record; only the Super Admin reads
     match /presence/{uid} {
-      allow read: if isSuper();
+      // the Super Admin reads everyone; a person reads only their own record (so a remote sign-out can reach them)
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
       allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.uid == request.auth.uid;
+      // the Super Admin can only stamp "forceOut" (remote sign-out of that person)
+      allow update: if isSuper() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['forceOut']);
     }
     match /presenceLog/{id} {
       allow read: if isSuper();
