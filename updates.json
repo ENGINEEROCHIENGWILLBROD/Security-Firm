@@ -658,5 +658,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "divsup-details",
+    "title": "Division Supervisor: division and shift set by the Super Admin, shown on his portal and matched in the deployment list",
+    "notes": "The Super Admin gives each Division Supervisor a Division and a Shift when registering him, and can change them later without stopping his job. The Division Supervisor sees his name, division and shift at the top of his portal. In the Deployment list the DIVISION SUPERVISOR column shows the supervisor of the Security Officer's division and shift (for example a night shift officer in Central shows the night shift supervisor of Central).",
+    "depts": [
+      "all"
+    ]
   }
 ]

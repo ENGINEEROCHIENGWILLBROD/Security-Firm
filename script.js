@@ -343,6 +343,7 @@ function applySA() {
   saStaff.forEach(x => {
     let r = db.staff.find(y => y.id === x.id); if (!r) { r = { id: x.id }; db.staff.push(r); }
     SA_STAFF_KEYS.forEach(k => { if (x[k] === undefined || x[k] === null || x[k] === '') { if (k === 'resignDate') delete r[k]; else r[k] = k === 'mustChange' ? false : ''; } else r[k] = x[k]; });
+    if (x.areaId) r.areaId = x.areaId; if (x.shift) r.shift = x.shift; /* Update 'divsup-details': the Division and Shift set by the Super Admin */
     r.sa = true; r.pass = '';
   });
 }
@@ -444,9 +445,25 @@ const ADM_DEP_COLS = [
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
   { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_area', l: 'AREA', get: r => { const o = rosterOf(r.guardId); if (o) return o.area; const a = depArea(r); return a ? areaName(a) : '—'; } },
   { k: '_asg', l: 'ASSIGNMENT', feat: 'roster-sync', get: r => rsAsg(r.guardId, '') || curText(r.guardId) || (r.siteId ? nameOf('sites', r.siteId) : '—') },
-  { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
+  { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { if (feat('divsup-details')) return depSupText(r); const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' },
   { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }, { k: '_cond', l: 'GOOD CONDUCT STATUS', get: r => depG(r).conduct || '—' }];
 const admCols = () => ADM_DEP_COLS.filter(f => !f.feat || feat(f.feat));
+/* Update 'divsup-details': the Super Admin gives each Division Supervisor a DIVISION and a SHIFT (and can change them later).
+   The Division Supervisor sees his name, division and shift at the top of his portal, and the DIVISION SUPERVISOR column of the deployment list shows the supervisor
+   of the Security Officer's division AND shift (a night shift officer in Central shows the night shift supervisor of Central). */
+function depSupText(r) {
+  const o = rosterOf(r.guardId); let a = depArea(r);
+  if (o && o.area) { const ar = db.areas.find(x => String(x.name).toUpperCase() === String(o.area).toUpperCase()); if (ar) a = ar.id; }
+  const sp = a ? supOfArea(a) : []; if (!sp.length) return '—';
+  const sh = r.shift || shiftOf(r.guardId), same = sp.filter(s => s.shift === sh), pick = same.length ? same : sp.filter(s => !s.shift);
+  return pick.length ? pick.map(fullName).join(', ') : '—';
+}
+function divSupBadge() {
+  if (!feat('divsup-details') || !user || user.dept !== 'Division Supervisor') return;
+  const me = user.staffId ? (db.staff || []).find(x => x.id === user.staffId) : null; if (!me) return;
+  const t = 'DIVISION: ' + (me.areaId ? String(areaName(me.areaId)).toUpperCase() : 'NOT SET') + '   |   SHIFT: ' + (me.shift ? String(me.shift).toUpperCase() : 'NOT SET');
+  document.querySelectorAll('#page .dsh-user').forEach(el => { if (!el.querySelector('.ds-div')) el.insertAdjacentHTML('beforeend', '<div class="ds-div"><b>' + esc(t) + '</b></div>'); });
+}
 const nextOfficerNo = () => { let n = 0; db.guards.forEach(g => { const m = /^CS-(\d+)$/i.exec(String(g.idno)); if (m) n = Math.max(n, +m[1]); }); let id; do { n++; id = 'CS-' + String(n).padStart(3, '0'); } while (db.guards.some(g => String(g.idno).toLowerCase() === id.toLowerCase())); return id; };
 function logDep(action, rec, old) {
   const ch = [], val = (f, v) => v ? String(cell(f, v, 1)) : '';
@@ -720,12 +737,14 @@ function staffUpdateForm(s) {
     `<label>Shift${need ? ' *' : ''}<span class="selbox"><select name="shift"><option value="">${need ? 'Select…' : 'None'}</option>${SHIFTS.map(x => `<option${s.shift === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label></div>${pdFormHtml(s.pd, 'pd_', false)}` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="back" data-id="${s.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
   if (s.sa) SA_STAFF_KEYS.forEach(k => { const el = $('#sUpdForm [name="' + k + '"]'); if (el) { el.disabled = true; el.title = 'Changed by the Super Admin'; } });
+  if (s.sa && feat('divsup-details')) { const sx = saStaff.find(x => x.id === s.id) || {}; [['area', sx.areaId], ['shift', sx.shift]].forEach(([n, v]) => { const el = v && $('#sUpdForm [name="' + n + '"]'); if (el) { el.disabled = true; el.title = 'Set by the Super Admin'; } }); }
   $('#sModal').hidden = false; const c = $('#sCard'); if (c) c.scrollTop = 0;
 }
 document.addEventListener('submit', e => {
   if (e.target.id !== 'sUpdForm') return; e.preventDefault(); if (!user || user.role !== 'admin') return;
   const s = db.staff.find(x => x.id === e.target.dataset.id); if (!s) return;
   const o = {}; if (s.sa) SA_STAFF_KEYS.forEach(k => { o[k] = String(s[k] || ''); }); new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
+  if (s.sa && feat('divsup-details')) { const sx = saStaff.find(x => x.id === s.id) || {}; if (sx.areaId) o.area = sx.areaId; if (sx.shift) o.shift = sx.shift; }
   const ar = db.areas.find(x => x.id === o.area), sh = o.shift || '';
   if (!o.name) return toast('Enter the full name');
   if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
@@ -4134,6 +4153,7 @@ function render() {
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Security Management System').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
+  divSupBadge();
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
   if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (k === 'rrep' && rrOn()) { if (state.rrV) drawRr(); } else if (k === 'crOps' && croOn()) { if (state.croV === 'sup' && sprOn()) drawSpr(); else if (state.croV === 'morn' && mrfOn()) drawMrf(); } else if (M[k] && k !== 'supervisors') drawRows(k);
   if (k === 'storeTrainees') storeRows();
