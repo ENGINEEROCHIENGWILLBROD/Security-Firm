@@ -96,6 +96,17 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 .drChk{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #eef2f6;font-size:13px;color:#26364b}.drChk:last-child{border-bottom:0}.drChk i{font-style:normal;font-weight:bold;width:18px;flex:none}.drChk.ok i{color:#1f7a4d}.drChk.no i{color:#c9505c}
 .drIn{padding:7px 9px;border:1px solid #c6d0dc;border-radius:6px;font:inherit;font-size:13px;background:#fff;color:#26364b;width:auto}.drForm{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.drForm input.drIn{flex:1;min-width:160px}
 .drSteps{margin:8px 0 0;padding-left:20px;color:#3a4a5f;line-height:1.55;font-size:13px}.drSteps li{margin-bottom:7px}.drSteps b{color:#172943}details.drDet{border:1px solid #d7dee7;border-radius:8px;padding:8px 12px;margin:8px 0;background:#f9fbfd}details.drDet summary{cursor:pointer;font-weight:bold;color:#172943;font-size:13px}
+
+/* ===== Live graphs and tap-for-details ===== */
+.gLiveTag{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:bold;letter-spacing:.8px;color:#1f7a4d;background:#e5f6ec;border:1px solid #a6dcbc;border-radius:10px;padding:1px 8px;vertical-align:middle}.gLiveTag i{width:7px;height:7px;border-radius:50%;background:#2e9e6b;animation:gPulse 1.4s infinite}@keyframes gPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.7)}}
+#gFull.gRe .gAnim{animation:none!important;stroke-dashoffset:0!important}
+[data-dd]{cursor:pointer}svg [data-dd]:hover{opacity:.78}.gKpiBig[data-dd]:hover,.ccRow[data-dd]:hover,.gTile[data-dd]:hover{border-color:#2fb8d6;box-shadow:0 0 0 2px rgba(47,184,214,.35)}.gKpiBig[data-dd]:after{content:"Tap for details ›";display:block;font-size:10px;color:#2fb8d6;margin-top:2px}.ccRow[data-dd]:hover,tr[data-dd]:hover td{background:#eef6fb}.gLeg span[data-dd]{text-decoration:underline dotted}
+#gDD{position:fixed;inset:0;z-index:280;background:rgba(10,22,38,.55);display:flex;align-items:flex-end;justify-content:center}#gDD[hidden]{display:none}
+.ddSheet{background:#edf1f5;color:#26364b;width:min(940px,100%);max-height:90vh;max-height:90svh;border-radius:14px 14px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.35)}@media(min-width:760px){#gDD{align-items:center}.ddSheet{border-radius:14px;max-height:84vh}}
+.ddHead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:14px 16px 10px;border-bottom:1px solid #d7dee7}.ddHead h2{margin:0 0 4px;font-size:16px;color:#172943}.ddHead small{color:#657386;font-size:11px}#ddClose{background:#fff;color:#172943;border:1px solid #c6d0dc;border-radius:8px;padding:8px 14px;font-size:14px;flex:none}
+.ddBody{overflow:auto;padding:10px 16px 24px;-webkit-overflow-scrolling:touch}.ddH{margin:16px 0 6px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#172943}
+.ddK{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:6px 0 10px}.ddK div{background:#fff;border:1px solid #d7dee7;border-radius:8px;padding:8px 10px}.ddK span{display:block;font-size:10px;color:#657386;text-transform:uppercase;letter-spacing:.4px}.ddK b{font-size:18px;color:#172943}
+.gTbl.dd th,.gTbl.dd td{text-align:left;white-space:normal;vertical-align:top;font-weight:normal}.gTbl.dd th{font-weight:bold}.gTbl.dd td:first-child{font-weight:bold}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -106,7 +117,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <div class="grid"><button type="button" class="stat" data-stat="firms">Registered firms<b id="firmCount">0</b></button><button type="button" class="stat" data-stat="depts">Departments<b id="deptCount">0</b></button><button type="button" class="stat" data-stat="staff">Management staff<b id="staffCount">0</b></button><button type="button" class="stat" data-stat="live">Live updates<b id="liveCount">0</b></button><button type="button" class="stat" data-stat="active">Active now<b id="onlineCount">0</b></button></div><div id="statDetail" class="hidden" style="margin-top:14px"></div></section>
 <nav class="panel"><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="graphs">Graphs</button><button class="tab" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="incidents">Security incidents</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="duty">Duty monitoring</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
 <section id="today" class="panel tabpage"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Today at a glance</h2><p>Sign-ins, failed attempts, alerts and quiet firms for today, and what needs your attention.</p></div><span class="badge" id="todayDate"></span></div><div id="todayBody"></div></section>
-<section id="graphs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Graphs</h2><p>Tap a graph to open it on the whole screen. New graphs are added below as you scroll.</p></div></div>
+<section id="graphs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Graphs</h2><p>Tap a graph to open it on the whole screen, then tap any part of it for the details behind it. <span class="gLiveTag"><i></i>LIVE</span> <small>updated <span id="gLive">…</span></small></p></div></div>
 <div id="gGrid" class="gGrid"></div></section>
 <div id="gFull" hidden role="dialog" aria-modal="true" aria-label="Graph"></div>
 <section id="firms" class="panel tabpage hidden"><h2>Register security firm</h2><form id="firmForm" class="grid"><label>Firm name<input name="name" required></label><label>Registration / reference number<input name="ref"></label><label>Contact email<input name="email" type="email"></label><label>Status<select name="status"><option>Pending</option><option>Active</option><option>Suspended</option></select></label><div class="actions"><button class="primary">Add firm</button></div></form><h2 style="margin-top:22px">Registered firms</h2><div id="firmTable"></div>
@@ -283,7 +294,7 @@ function start() {
     onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(1000)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); renderAdoption(); renderDormant(); renderToday(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { plog = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.plog = true; renderDuty(); renderRuns(); renderLive(); renderAlerts(); }, e => console.error(e)),
-    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); renderDuty(); gSoon(); }, e => console.error(e)),
+    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); plogAttReady = true; renderAttendance(); renderDuty(); gSoon(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'activityLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { alog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderLive(); renderToday(); }, e => { console.error(e); msg('Live activity is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'loginAttempts'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { atts = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.att = true; renderAlerts(); }, e => { console.error(e); alertReady.att = true; msg('Alerts for sign-in attempts are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'clientErrors'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(200)), s => { cerrs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderHealthMore(); }, e => { console.error(e); lsErr.push({ name: 'Failed operations feed', code: e.code || 'error', t: Date.now() }); }),
@@ -291,7 +302,7 @@ function start() {
     onSnapshot(collection(db, 'alertAck'), s => { acks = {}; s.docs.forEach(d => acks[d.id] = d.data()); alertReady.ack = true; renderAlerts(); }, e => { console.error(e); alertReady.ack = true; })
   ];
 }
-function stop() { gActReset(); cerrs = []; lsErr = []; incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
+function stop() { gActReset(); cerrs = []; lsErr = []; incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; plogAttReady = false; hCount = null; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
 
 /* Read-only Super Admin: an account listed in 'superViewers' sees everything and can change nothing (the rules enforce it; the screen just hides the controls). */
 let viewerOnly = false;
@@ -719,8 +730,9 @@ async function runHealth() {
     let mainVer = ''; try { const r = await fetch('../version.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) mainVer = String((await r.json()).v || ''); } catch (e) { }
     const status = !net || !database.ok ? 'down' : (!server.ok || !login.ok || server.ms > 3000 || database.ms > 3000 ? 'degraded' : 'healthy');
     hNow = { t: Date.now(), net, server, database, login, status, dbread, mainVer };
+    hLive.push({ t: hNow.t, net, st: status, ok: net && server.ok && database.ok, s: server.ms, sok: server.ok, d: database.ms, dok: database.ok, l: login.ms, lok: login.ok, r: dbread.ms, rok: dbread.ok }); if (hLive.length > 60) hLive = hLive.slice(-60);
     hHist.push({ t: hNow.t, ok: net && server.ok && database.ok });
-    const cut = Date.now() - 7 * 86400000; hHist = hHist.filter(x => x.t >= cut).slice(-3000);
+    const cut = Date.now() - 7 * 86400000; hHist = hHist.filter(x => x.t >= cut).slice(-21000);
     try { localStorage.setItem(HH_KEY, JSON.stringify(hHist)); } catch (e) { }
   } finally { hBusy = false; }
   renderHealth();
@@ -845,7 +857,7 @@ $('hRecheck').addEventListener('click', runHealth);
 $('backupBtn').addEventListener('click', runBackup);
 document.querySelector('.tab[data-tab="health"]').addEventListener('click', () => { renderHealth(); runHealth(); });
 window.addEventListener('online', runHealth); window.addEventListener('offline', runHealth);
-setInterval(runHealth, 60000); setTimeout(runHealth, 4000);
+setInterval(runHealth, 30000); setTimeout(runHealth, 4000);
 setInterval(() => { const u = $('hUp'); if (u && !$('health').classList.contains('hidden')) u.textContent = fmtDur(Date.now() - SESSION_START); }, 1000);
 renderHealth();
 /* ---------- Read-only accounts: list, add, remove (Super Admin only) and the screen guard ---------- */
@@ -947,20 +959,20 @@ function gArea(sr, color) {
   const w = 720, h = 260, pad = 34, vals = sr.firmCum, mx = Math.max(4, Math.ceil(Math.max.apply(null, vals) * 1.1 / 4) * 4), p = gPath(vals, w, h, pad, mx), id = 'ga' + (++gUid);
   let g = ''; for (let t = 0; t <= 4; t++) { const v = Math.round(mx * t / 4), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
   const labs = sr.ms.map((m, i) => '<text x="' + p.pts[i][0] + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="11">' + m.label + '</text>').join('');
-  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="5" fill="' + color + '" stroke="#ffffff" stroke-width="2" data-tip="' + sr.ms[i].label + ' ' + sr.ms[i].year + ': ' + vals[i] + ' firm' + (vals[i] === 1 ? '' : 's') + '"/>').join('');
+  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="5" fill="' + color + '" stroke="#ffffff" stroke-width="2" data-tip="' + sr.ms[i].label + ' ' + sr.ms[i].year + ': ' + vals[i] + ' firm' + (vals[i] === 1 ? '' : 's') + '"' + gDda('cum', sr.ms[i].k) + '/>').join('');
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".4"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + p.area + '" fill="url(#' + id + ')"/><path class="gAnim" style="--len:2000" pathLength="2000" d="' + p.d + '" fill="none" stroke="' + color + '" stroke-width="3"/>' + dots + labs + '</svg>';
 }
 function gDonut(parts, centerTop, centerSub) {
   const total = parts.reduce((a, x) => a + x.v, 0), r = 70, c = 2 * Math.PI * r; let off = 0, segs = '';
   if (!total) segs = '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="#e3e9f0" stroke-width="26"/>';
-  parts.forEach(x => { if (!x.v) return; const len = x.v / total * c; segs += '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="' + x.color + '" stroke-width="26" stroke-dasharray="' + Math.max(0, len - 2).toFixed(2) + ' ' + (c - Math.max(0, len - 2)).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 100 100)" data-tip="' + x.label + ': ' + x.v + '"/>'; off += len; });
+  parts.forEach(x => { if (!x.v) return; const len = x.v / total * c; segs += '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="' + x.color + '" stroke-width="26" stroke-dasharray="' + Math.max(0, len - 2).toFixed(2) + ' ' + (c - Math.max(0, len - 2)).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 100 100)" data-tip="' + x.label + ': ' + x.v + '"' + (x.dd ? ' data-dd="' + esc(x.dd) + '"' : '') + '/>'; off += len; });
   return '<svg viewBox="0 0 200 200">' + segs + '<text x="100" y="104" text-anchor="middle" fill="#172943" font-size="30" font-weight="bold">' + centerTop + '</text><text x="100" y="124" text-anchor="middle" fill="#657386" font-size="11">' + centerSub + '</text></svg>';
 }
 function gBars(sr) {
   const w = 720, h = 260, pad = 34, n = sr.ms.length, mx = Math.max(3, Math.max.apply(null, sr.firmNew.concat(sr.deptNew, sr.acctNew))), slot = (w - 2 * pad) / n, bw = Math.min(14, slot / 4);
   let g = ''; for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
   const cols = [['firmNew', '#2fb8d6', 'new firms'], ['deptNew', '#8b6cf0', 'new departments'], ['acctNew', '#f0a43a', 'new management accounts']];
-  let bars = ''; sr.ms.forEach((m, i) => { const cx = pad + slot * i + slot / 2; cols.forEach((c, j) => { const v = sr[c[0]][i], bh = (v / mx) * (h - 2 * pad), x = cx + (j - 1) * (bw + 3) - bw / 2; bars += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="3" fill="' + c[1] + '" data-tip="' + m.label + ' ' + m.year + ': ' + v + ' ' + c[2] + '"/>'; }); bars += '<text x="' + cx + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="11">' + m.label + '</text>'; });
+  let bars = ''; sr.ms.forEach((m, i) => { const cx = pad + slot * i + slot / 2; cols.forEach((c, j) => { const v = sr[c[0]][i], bh = (v / mx) * (h - 2 * pad), x = cx + (j - 1) * (bw + 3) - bw / 2; bars += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="3" fill="' + c[1] + '" data-tip="' + m.label + ' ' + m.year + ': ' + v + ' ' + c[2] + '"' + gDda('new', c[0] + '|' + m.k) + '/>'; }); bars += '<text x="' + cx + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="11">' + m.label + '</text>'; });
   return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + g + bars + '</svg>';
 }
 const GRAPHS = [{
@@ -977,13 +989,13 @@ const GRAPHS = [{
   full(d) {
     const sr = d.sr, last = a => a[a.length - 1] || 0, grow = last(sr.firmNew) + last(sr.deptNew) + last(sr.acctNew);
     return '<div class="gKpis">'
-      + '<div class="gKpiBig"><span>Registered firms</span><b>' + d.firmsN + '</b>' + gSpark(sr.firmCum, '#2fb8d6') + '</div>'
-      + '<div class="gKpiBig"><span>Total departments</span><b>' + d.deptsN + '</b>' + gSpark(sr.deptCum, '#8b6cf0') + '</div>'
-      + '<div class="gKpiBig"><span>Management accounts</span><b>' + d.acctN + '</b>' + gSpark(sr.acctCum, '#f0a43a') + '</div>'
-      + '<div class="gKpiBig"><span>Added this month</span><b>' + grow + '</b>' + gSpark(sr.ms.map((m, i) => sr.firmNew[i] + sr.deptNew[i] + sr.acctNew[i]), '#2e9e6b') + '</div></div>'
+      + '<div class="gKpiBig"' + gDda('kpi', 'firms') + '><span>Registered firms</span><b>' + d.firmsN + '</b>' + gSpark(sr.firmCum, '#2fb8d6') + '</div>'
+      + '<div class="gKpiBig"' + gDda('kpi', 'depts') + '><span>Total departments</span><b>' + d.deptsN + '</b>' + gSpark(sr.deptCum, '#8b6cf0') + '</div>'
+      + '<div class="gKpiBig"' + gDda('kpi', 'accts') + '><span>Management accounts</span><b>' + d.acctN + '</b>' + gSpark(sr.acctCum, '#f0a43a') + '</div>'
+      + '<div class="gKpiBig"' + gDda('kpi', 'month') + '><span>Added this month</span><b>' + grow + '</b>' + gSpark(sr.ms.map((m, i) => sr.firmNew[i] + sr.deptNew[i] + sr.acctNew[i]), '#2e9e6b') + '</div></div>'
       + '<div class="gPanels">'
       + '<div class="gPanel wide"><h3>Registered firms over time</h3><p>Total firms registered at the end of each month.</p>' + gArea(sr, '#2fb8d6') + '</div>'
-      + '<div class="gPanel"><h3>Active vs suspended firms</h3><p>Status of every registered firm.</p><div class="gDonutWrap">' + gDonut([{ v: d.act, color: '#2e9e6b', label: 'Active' }, { v: d.sus, color: '#c9505c', label: 'Suspended' }, { v: d.pen, color: '#e0a526', label: 'Pending' }], d.firmsN, 'FIRMS') + '<div class="gLeg" style="flex-direction:column;gap:8px"><span><i style="--c:#2e9e6b"></i>Active: <b>' + d.act + '</b></span><span><i style="--c:#c9505c"></i>Suspended: <b>' + d.sus + '</b></span><span><i style="--c:#e0a526"></i>Pending: <b>' + d.pen + '</b></span></div></div></div>'
+      + '<div class="gPanel"><h3>Active vs suspended firms</h3><p>Status of every registered firm. Tap a part to see the firms.</p>' + gDonutBlock([{ v: d.act, color: '#2e9e6b', label: 'Active', dd: 'status|Active' }, { v: d.sus, color: '#c9505c', label: 'Suspended', dd: 'status|Suspended' }, { v: d.pen, color: '#e0a526', label: 'Pending', dd: 'status|Pending' }], d.firmsN, 'FIRMS') + '</div>'
       + '<div class="gPanel"><h3>Monthly system growth</h3><p>New firms, departments and management accounts each month.</p>' + gBars(sr) + '<div class="gLeg"><span><i style="--c:#2fb8d6"></i>Firms</span><span><i style="--c:#8b6cf0"></i>Departments</span><span><i style="--c:#f0a43a"></i>Management accounts</span></div></div>'
       + '</div>';
   }
@@ -1017,6 +1029,7 @@ function gStack(d, mini) {
     const x = pad + slot * i + (slot - bw) / 2, okH = d.ok[i] / mx * hh, bdH = d.bad[i] / mx * hh, tip = gHourLabel(d.t0, i) + ': ' + d.ok[i] + ' successful, ' + d.bad[i] + ' failed';
     if (d.ok[i]) bars += '<rect x="' + x.toFixed(1) + '" y="' + (base - okH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + okH.toFixed(1) + '" fill="#4caf50" data-tip="' + esc(tip) + '"/>';
     if (d.bad[i]) bars += '<rect x="' + x.toFixed(1) + '" y="' + (base - okH - bdH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bdH.toFixed(1) + '" fill="#d9534f" data-tip="' + esc(tip) + '"/>';
+    if (!mini) bars += '<rect x="' + (pad + slot * i).toFixed(1) + '" y="' + pad + '" width="' + slot.toFixed(1) + '" height="' + (h - 2 * pad - 6) + '" fill="transparent" data-tip="' + esc(tip) + '"' + gDda('hour', i) + '/>';
     if (!mini && i % 6 === 0) { const dt = new Date(d.t0 + i * gHour), hh2 = String(dt.getHours()).padStart(2, '0') + ':00', first = i === 0 || dt.getHours() === 0; labs += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#657386" font-size="10">' + (first ? dt.getDate() + ' ' + MON[dt.getMonth()] + ' ' : '') + hh2 + '</text>'; }
   }
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"' + (mini ? ' preserveAspectRatio="none"' : '') + '>' + g + bars + labs + '</svg>';
@@ -1025,10 +1038,10 @@ function gHBars(rows, empty) {
   const w = 360, rh = 28, mx = Math.max(1, Math.max.apply(null, rows.map(r => r.v))), lw = 175, h = Math.max(rows.length, 1) * rh + 6;
   if (!rows.some(r => r.v)) return '<p class="gNote">' + (empty || 'Nothing recorded in the last 48 hours.') + '</p>';
   let o = '<svg class="gHb" viewBox="0 0 ' + w + ' ' + h + '">';
-  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#3a4a5f">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.tip || (r.label + ': ' + r.v)) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#172943" font-weight="bold">' + (r.txt || r.v) + '</text>'; });
+  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#3a4a5f">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.tip || (r.label + ': ' + r.v)) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#172943" font-weight="bold">' + (r.txt || r.v) + '</text>' + (r.dd ? '<rect x="0" y="' + y + '" width="' + w + '" height="' + rh + '" fill="transparent" data-tip="' + esc(r.tip || (r.label + ': ' + r.v)) + '" data-dd="' + esc(r.dd) + '"/>' : ''); });
   return o + '</svg>';
 }
-function gDonutBlock(parts, top, sub) { return '<div class="gDonutWrap">' + gDonut(parts, top, sub) + '<div class="gLeg" style="flex-direction:column;gap:8px">' + parts.map(x => '<span><i style="--c:' + x.color + '"></i>' + x.label + ': <b>' + x.v + '</b></span>').join('') + '</div></div>'; }
+function gDonutBlock(parts, top, sub) { return '<div class="gDonutWrap">' + gDonut(parts, top, sub) + '<div class="gLeg" style="flex-direction:column;gap:8px">' + parts.map(x => '<span' + (x.dd ? ' data-dd="' + esc(x.dd) + '"' : '') + '><i style="--c:' + x.color + '"></i>' + x.label + ': <b>' + x.v + '</b></span>').join('') + '</div></div>'; }
 const SEV_COL = { Critical: '#c9505c', High: '#e0a526', Medium: '#5b8fd1', Low: '#2e9e6b' };
 GRAPHS.push({
   id: 'security',
@@ -1041,18 +1054,18 @@ GRAPHS.push({
   full(d) {
     const R = d.reasons, S = d.sk;
     return '<div class="gKpis">'
-      + '<div class="gKpiBig"><span>Successful logins</span><b>' + d.nOk + '</b>' + gSpark(d.ok, '#4caf50') + '</div>'
-      + '<div class="gKpiBig"><span>Failed login attempts</span><b>' + d.nBad + '</b>' + gSpark(d.bad, '#d9534f') + '</div>'
-      + '<div class="gKpiBig"><span>Suspicious access attempts</span><b>' + d.nSus + '</b>' + gSpark(d.sus, '#e0a526') + '</div>'
-      + '<div class="gKpiBig"><span>Account lockouts</span><b>' + d.nLock + '</b>' + gSpark(d.lock, '#8b6cf0') + '</div></div>'
+      + '<div class="gKpiBig"' + gDda('ok', '') + '><span>Successful logins</span><b>' + d.nOk + '</b>' + gSpark(d.ok, '#4caf50') + '</div>'
+      + '<div class="gKpiBig"' + gDda('bad', '') + '><span>Failed login attempts</span><b>' + d.nBad + '</b>' + gSpark(d.bad, '#d9534f') + '</div>'
+      + '<div class="gKpiBig"' + gDda('sus', '') + '><span>Suspicious access attempts</span><b>' + d.nSus + '</b>' + gSpark(d.sus, '#e0a526') + '</div>'
+      + '<div class="gKpiBig"' + gDda('lock', '') + '><span>Account lockouts</span><b>' + d.nLock + '</b>' + gSpark(d.lock, '#8b6cf0') + '</div></div>'
       + '<div class="gPanels">'
       + '<div class="gPanel wide"><h3>Authentication events</h3><p>Successful and failed sign-ins for each hour, last 48 hours.</p>' + gStack(d, false) + '<div class="gLeg"><span><i style="--c:#d9534f"></i>Failed</span><span><i style="--c:#4caf50"></i>Successful</span></div></div>'
-      + '<div class="gPanel"><h3>Passed vs failed</h3><p>All sign-in attempts in the last 48 hours.</p>' + gDonutBlock([{ v: d.nOk, color: '#4caf50', label: 'Successful' }, { v: d.nBad, color: '#d9534f', label: 'Failed' }], d.nOk + d.nBad, 'ATTEMPTS') + '</div>'
-      + '<div class="gPanel"><h3>Security incidents by severity</h3><p>All incidents reported by the firms (' + d.incOpen + ' of ' + d.incN + ' not closed).</p>' + gDonutBlock(['Critical', 'High', 'Medium', 'Low'].map(k => ({ v: d.sev[k], color: SEV_COL[k], label: k })), d.incN, 'INCIDENTS') + '</div>'
-      + '<div class="gPanel"><h3>Failed attempts by reason</h3><p>Why sign-ins were refused.</p>' + gHBars([{ label: 'Wrong email or password', v: R.failed, color: '#d9534f' }, { label: 'Blocked or closed account', v: R.blocked, color: '#e0a526' }, { label: 'Too many attempts', v: R['too-many-requests'], color: '#8b6cf0' }, { label: 'Other', v: R.other, color: '#5b8fd1' }]) + '</div>'
-      + '<div class="gPanel"><h3>Suspicious access attempts</h3><p>Flagged by the alert rules.</p>' + gHBars([{ label: 'Repeated failed sign-ins', v: S.brute, color: '#d9534f' }, { label: 'Blocked account tried', v: S.blocked, color: '#e0a526' }, { label: 'Unregistered email', v: S.unknown, color: '#5b8fd1' }, { label: 'Outside normal hours', v: S.odd, color: '#8b6cf0' }]) + '</div>'
-      + '<div class="gPanel"><h3>Top accounts by failed attempts</h3><p>Emails with the most failed sign-ins.</p>' + gHBars(d.top.map(x => ({ label: x.label, v: x.v, color: '#2fb8d6' }))) + '</div>'
-      + '<div class="gPanel"><h3>Account lockouts</h3><p>' + d.lockedNow + ' account' + (d.lockedNow === 1 ? ' is' : 's are') + ' locked right now.</p>' + gHBars([{ label: 'Locked by Super Admin', v: d.manual, color: '#8b6cf0' }, { label: 'Too many attempts', v: d.tooMany, color: '#d9534f' }], 'No lockouts in the last 48 hours.') + '</div>'
+      + '<div class="gPanel"><h3>Passed vs failed</h3><p>All sign-in attempts in the last 48 hours.</p>' + gDonutBlock([{ v: d.nOk, color: '#4caf50', label: 'Successful', dd: 'ok|' }, { v: d.nBad, color: '#d9534f', label: 'Failed', dd: 'bad|' }], d.nOk + d.nBad, 'ATTEMPTS') + '</div>'
+      + '<div class="gPanel"><h3>Security incidents by severity</h3><p>All incidents reported by the firms (' + d.incOpen + ' of ' + d.incN + ' not closed).</p>' + gDonutBlock(['Critical', 'High', 'Medium', 'Low'].map(k => ({ v: d.sev[k], color: SEV_COL[k], label: k, dd: 'sev|' + k })), d.incN, 'INCIDENTS') + '</div>'
+      + '<div class="gPanel"><h3>Failed attempts by reason</h3><p>Why sign-ins were refused.</p>' + gHBars([{ label: 'Wrong email or password', v: R.failed, color: '#d9534f', dd: 'reason|failed' }, { label: 'Blocked or closed account', v: R.blocked, color: '#e0a526', dd: 'reason|blocked' }, { label: 'Too many attempts', v: R['too-many-requests'], color: '#8b6cf0', dd: 'reason|too-many-requests' }, { label: 'Other', v: R.other, color: '#5b8fd1', dd: 'reason|other' }]) + '</div>'
+      + '<div class="gPanel"><h3>Suspicious access attempts</h3><p>Flagged by the alert rules.</p>' + gHBars([{ label: 'Repeated failed sign-ins', v: S.brute, color: '#d9534f', dd: 'susp|brute' }, { label: 'Blocked account tried', v: S.blocked, color: '#e0a526', dd: 'susp|blocked' }, { label: 'Unregistered email', v: S.unknown, color: '#5b8fd1', dd: 'susp|unknown' }, { label: 'Outside normal hours', v: S.odd, color: '#8b6cf0', dd: 'susp|odd' }]) + '</div>'
+      + '<div class="gPanel"><h3>Top accounts by failed attempts</h3><p>Emails with the most failed sign-ins.</p>' + gHBars(d.top.map(x => ({ label: x.label, v: x.v, color: '#2fb8d6', dd: 'email|' + x.label }))) + '</div>'
+      + '<div class="gPanel"><h3>Account lockouts</h3><p>' + d.lockedNow + ' account' + (d.lockedNow === 1 ? ' is' : 's are') + ' locked right now.</p>' + gHBars([{ label: 'Locked by Super Admin', v: d.manual, color: '#8b6cf0', dd: 'lockk|manual' }, { label: 'Too many attempts', v: d.tooMany, color: '#d9534f', dd: 'lockk|toomany' }], 'No lockouts in the last 48 hours.') + '</div>'
       + '</div><p class="gNote">Sign-in graphs use the last 48 hours of activity. Incidents show everything reported.</p>';
   }
 });
@@ -1062,6 +1075,7 @@ GRAPHS.push({
 let gAct = { rows: null, loading: false, at: 0, err: '', cut: false };
 function gActReset() { gAct = { rows: null, loading: false, at: 0, err: '', cut: false }; }
 function gLoadAct() {
+  return; /* the activity graph now reads the live 32-day sign-in feed, no extra reads */
   if (!me || gAct.loading) return;
   if (gAct.at && Date.now() - gAct.at < (gAct.err ? 60000 : 300000)) return;
   gAct.loading = true;
@@ -1071,12 +1085,12 @@ function gLoadAct() {
     .finally(() => { gAct.loading = false; gAct.at = Date.now(); gSoon(); });
 }
 function gActData() {
-  if (!gAct.rows) return { state: gAct.err || 'Loading the last 30 days of sign-ins…' };
+  if (!plogAttReady) return { state: 'Loading the last 30 days of sign-ins…' };
   const N = 30, base = new Date(); base.setHours(0, 0, 0, 0);
   const days = [], idx = {}; for (let i = N - 1; i >= 0; i--) { const ms = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i).getTime(); idx[ms] = days.length; days.push(ms); }
   const sets = days.map(() => new Set()), hours = new Array(24).fill(0), heat = Array.from({ length: 7 }, () => new Array(24).fill(0)), byFirm = {}, all = new Set();
   let oldest = Infinity, total = 0;
-  gAct.rows.forEach(e => {
+  plogAtt.filter(e => e.event === 'login').forEach(e => {
     const t = tms(e.time); if (!t) return; if (t < oldest) oldest = t;
     const dt = new Date(t), key = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime(), i = idx[key]; if (i === undefined) return;
     const u = e.uid || e.email || e.name || '?'; sets[i].add(u); all.add(u); total++;
@@ -1085,27 +1099,27 @@ function gActData() {
   });
   const dau = sets.map(x => x.size), wau = days.map((_, i) => { const u = new Set(); for (let k = Math.max(0, i - 6); k <= i; k++) sets[k].forEach(v => u.add(v)); return u.size; });
   const seen = new Set(), cum = sets.map(x => { x.forEach(v => seen.add(v)); return seen.size; });
-  const firmRows = Object.keys(byFirm).sort((a, b) => byFirm[b].n - byFirm[a].n).slice(0, 8).map(k => ({ label: firmName(k), v: byFirm[k].n, color: '#2fb8d6', tip: firmName(k) + ': ' + byFirm[k].n + ' sign-ins by ' + byFirm[k].users.size + ' user' + (byFirm[k].users.size === 1 ? '' : 's') }));
-  const cutNote = gAct.cut && oldest > days[0] ? 'Showing sign-ins since ' + new Date(oldest).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' (the 5,000 sign-in limit was reached).' : '';
-  return { days, dau, wau, cum, hours, heat, firmRows, total, dauNow: dau[N - 1], wauNow: wau[N - 1], mauNow: all.size, activeFirms: Object.keys(byFirm).filter(k => firms.some(f => f.id === k)).length, firmsN: firms.length, cutNote, at: gAct.at };
+  const firmRows = Object.keys(byFirm).sort((a, b) => byFirm[b].n - byFirm[a].n).slice(0, 8).map(k => ({ label: firmName(k), v: byFirm[k].n, color: '#2fb8d6', dd: 'afirm|' + k, tip: firmName(k) + ': ' + byFirm[k].n + ' sign-ins by ' + byFirm[k].users.size + ' user' + (byFirm[k].users.size === 1 ? '' : 's') }));
+  const cutNote = plogAtt.length >= 8000 && oldest > days[0] ? 'Showing sign-ins since ' + new Date(oldest).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' (the 8,000 sign-in limit was reached).' : '';
+  return { days, dau, wau, cum, hours, heat, firmRows, total, dauNow: dau[N - 1], wauNow: wau[N - 1], mauNow: all.size, activeFirms: Object.keys(byFirm).filter(k => firms.some(f => f.id === k)).length, firmsN: firms.length, cutNote, at: Date.now() };
 }
 function gLines(d) {
   const w = 720, h = 260, pad = 34, n = d.days.length, mx = Math.max(4, Math.ceil(Math.max.apply(null, d.dau.concat(d.wau)) * 1.1 / 4) * 4), pa = gPath(d.dau, w, h, pad, mx), pb = gPath(d.wau, w, h, pad, mx), idl = 'gl' + (++gUid);
   let g = ''; for (let t = 0; t <= 4; t++) { const v = Math.round(mx * t / 4), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
   const dl = i => { const x = new Date(d.days[i]); return x.getDate() + ' ' + MON[x.getMonth()]; };
   let labs = '', hov = ''; const step = (w - 2 * pad) / (n - 1);
-  for (let i = 0; i < n; i++) { if (i % 5 === 0 || i === n - 1) labs += '<text x="' + pa.pts[i][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="10">' + dl(i) + '</text>'; hov += '<rect x="' + (pa.pts[i][0] - step / 2).toFixed(1) + '" y="' + pad + '" width="' + step.toFixed(1) + '" height="' + (h - 2 * pad) + '" fill="transparent" data-tip="' + dl(i) + ': ' + d.dau[i] + ' daily, ' + d.wau[i] + ' weekly active users"/>'; }
+  for (let i = 0; i < n; i++) { if (i % 5 === 0 || i === n - 1) labs += '<text x="' + pa.pts[i][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="10">' + dl(i) + '</text>'; hov += '<rect x="' + (pa.pts[i][0] - step / 2).toFixed(1) + '" y="' + pad + '" width="' + step.toFixed(1) + '" height="' + (h - 2 * pad) + '" fill="transparent" data-tip="' + dl(i) + ': ' + d.dau[i] + ' daily, ' + d.wau[i] + ' weekly active users"' + gDda('day', i) + '/>'; }
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + idl + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fb8d6" stop-opacity=".35"/><stop offset="1" stop-color="#2fb8d6" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + pa.area + '" fill="url(#' + idl + ')"/><path d="' + pb.d + '" fill="none" stroke="#8b6cf0" stroke-width="2.5" stroke-dasharray="6 4"/><path d="' + pa.d + '" fill="none" stroke="#2fb8d6" stroke-width="3"/>' + labs + hov + '</svg>';
 }
 function gHourBars(hours) {
   const w = 720, h = 220, pad = 34, mx = Math.max(3, Math.max.apply(null, hours)), slot = (w - 2 * pad) / 24, bw = slot * .66; let o = '';
   for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - (v / mx) * (h - 2 * pad); o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '</text>'; }
-  hours.forEach((v, i) => { const bh = v / mx * (h - 2 * pad), x = pad + slot * i + (slot - bw) / 2; o += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="2" fill="#2fb8d6" data-tip="' + String(i).padStart(2, '0') + ':00 – ' + String(i).padStart(2, '0') + ':59 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"/>'; if (i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="10">' + String(i).padStart(2, '0') + ':00</text>'; });
+  hours.forEach((v, i) => { const bh = v / mx * (h - 2 * pad), x = pad + slot * i + (slot - bw) / 2; o += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="2" fill="#2fb8d6" data-tip="' + String(i).padStart(2, '0') + ':00 – ' + String(i).padStart(2, '0') + ':59 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"' + gDda('hr', i) + '/>'; if (i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="10">' + String(i).padStart(2, '0') + ':00</text>'; });
   return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
 }
 function gHeat(heat) {
   const w = 720, lw = 44, cw = (w - lw - 6) / 24, rh = 26, h = 7 * rh + 28, mx = Math.max(1, Math.max.apply(null, heat.map(r => Math.max.apply(null, r)))), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; let o = '';
-  heat.forEach((r, y) => { o += '<text x="' + (lw - 8) + '" y="' + (y * rh + 17) + '" text-anchor="end" fill="#3a4a5f" font-size="11">' + DN[y] + '</text>'; r.forEach((v, x) => { o += '<rect x="' + (lw + x * cw + 1).toFixed(1) + '" y="' + (y * rh + 2) + '" width="' + (cw - 2).toFixed(1) + '" height="' + (rh - 4) + '" rx="3" fill="' + (v ? '#2fb8d6' : '#eef2f6') + '" fill-opacity="' + (v ? (.2 + .8 * v / mx).toFixed(2) : 1) + '" data-tip="' + DN[y] + ' ' + String(x).padStart(2, '0') + ':00 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"/>'; }); });
+  heat.forEach((r, y) => { o += '<text x="' + (lw - 8) + '" y="' + (y * rh + 17) + '" text-anchor="end" fill="#3a4a5f" font-size="11">' + DN[y] + '</text>'; r.forEach((v, x) => { o += '<rect x="' + (lw + x * cw + 1).toFixed(1) + '" y="' + (y * rh + 2) + '" width="' + (cw - 2).toFixed(1) + '" height="' + (rh - 4) + '" rx="3" fill="' + (v ? '#2fb8d6' : '#eef2f6') + '" fill-opacity="' + (v ? (.2 + .8 * v / mx).toFixed(2) : 1) + '" data-tip="' + DN[y] + ' ' + String(x).padStart(2, '0') + ':00 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"' + gDda('heat', y + '-' + x) + '/>'; }); });
   for (let x = 0; x < 24; x += 3) o += '<text x="' + (lw + x * cw + cw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#657386" font-size="10">' + String(x).padStart(2, '0') + ':00</text>';
   return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
 }
@@ -1122,16 +1136,16 @@ GRAPHS.push({
     if (d.state) return '<div class="gPanel"><p class="gNote" style="font-size:14px">' + esc(d.state) + '</p></div>';
     const pk = d.hours.indexOf(Math.max.apply(null, d.hours));
     return '<div class="gKpis">'
-      + '<div class="gKpiBig"><span>Daily active users (today)</span><b>' + d.dauNow + '</b>' + gSpark(d.dau, '#2fb8d6') + '</div>'
-      + '<div class="gKpiBig"><span>Weekly active users (7 days)</span><b>' + d.wauNow + '</b>' + gSpark(d.wau, '#8b6cf0') + '</div>'
-      + '<div class="gKpiBig"><span>Monthly active users (30 days)</span><b>' + d.mauNow + '</b>' + gSpark(d.cum, '#f0a43a') + '</div>'
-      + '<div class="gKpiBig"><span>Firms active (30 days)</span><b>' + d.activeFirms + ' <small style="font-size:14px;color:#657386">of ' + d.firmsN + '</small></b>' + gSpark(d.dau, '#2e9e6b') + '</div></div>'
+      + '<div class="gKpiBig"' + gDda('dau', '') + '><span>Daily active users (today)</span><b>' + d.dauNow + '</b>' + gSpark(d.dau, '#2fb8d6') + '</div>'
+      + '<div class="gKpiBig"' + gDda('wau', '') + '><span>Weekly active users (7 days)</span><b>' + d.wauNow + '</b>' + gSpark(d.wau, '#8b6cf0') + '</div>'
+      + '<div class="gKpiBig"' + gDda('mau', '') + '><span>Monthly active users (30 days)</span><b>' + d.mauNow + '</b>' + gSpark(d.cum, '#f0a43a') + '</div>'
+      + '<div class="gKpiBig"' + gDda('afirms', '') + '><span>Firms active (30 days)</span><b>' + d.activeFirms + ' <small style="font-size:14px;color:#657386">of ' + d.firmsN + '</small></b>' + gSpark(d.dau, '#2e9e6b') + '</div></div>'
       + '<div class="gPanels">'
       + '<div class="gPanel wide"><h3>Daily and weekly active users</h3><p>People who signed in each day, and in the 7 days up to each day.</p>' + gLines(d) + '<div class="gLeg"><span><i style="--c:#2fb8d6"></i>Daily active</span><span><i style="--c:#8b6cf0"></i>Weekly active (rolling)</span></div></div>'
       + '<div class="gPanel"><h3>Login activity by hour</h3><p>Sign-ins by hour of the day, last 30 days' + (d.total ? '. Busiest hour: ' + String(pk).padStart(2, '0') + ':00.' : '.') + '</p>' + gHourBars(d.hours) + '</div>'
       + '<div class="gPanel"><h3>Most active firms</h3><p>Sign-ins in the last 30 days.</p>' + gHBars(d.firmRows, 'No sign-ins recorded in the last 30 days.') + '</div>'
       + '<div class="gPanel wide"><h3>Sign-in heat map</h3><p>When people sign in, by weekday and hour (darker means more sign-ins).</p>' + gHeat(d.heat) + '</div>'
-      + '</div><p class="gNote">Based on ' + d.total + ' sign-ins from the last 30 days, loaded at ' + new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '. ' + esc(d.cutNote) + '</p>';
+      + '</div><p class="gNote">Based on ' + d.total + ' sign-ins from the last 30 days. Read live from the sign-in feed. ' + esc(d.cutNote) + '</p>';
   }
 });
 
@@ -1161,12 +1175,12 @@ function gOver(items, empty) {
       + '<rect x="' + lw + '" y="' + (y + 4) + '" width="' + Math.max(bw, r.big ? 3 : 0).toFixed(1) + '" height="16" rx="2" fill="#5b6572"/>'
       + '<rect x="' + lw + '" y="' + (y + 10) + '" width="' + Math.max(sw, r.small ? 3 : 0).toFixed(1) + '" height="4" fill="#1fb4e0"/>'
       + '<text x="' + (lw + Math.max(bw, 3) + 6).toFixed(1) + '" y="' + (y + 16) + '" fill="#172943" font-weight="bold">' + r.small + ' / ' + r.big + '</text>'
-      + '<rect x="0" y="' + y + '" width="' + w + '" height="' + rh + '" fill="transparent" data-tip="' + esc(r.tip) + '"/>';
+      + '<rect x="0" y="' + y + '" width="' + w + '" height="' + rh + '" fill="transparent" data-tip="' + esc(r.tip) + '"' + (r.id ? gDda('firm', r.id) : '') + '/>';
   });
   return o + '</svg>';
 }
 function gOverPanel(d, title, sub, big, small, bigLab, smallLab, tipFn) {
-  const all = d.rows.map(r => ({ label: r.name, big: r[big], small: r[small], tip: tipFn(r) })).sort((a, b) => b.big - a.big || a.label.localeCompare(b.label)), items = all.slice(0, 25);
+  const all = d.rows.map(r => ({ id: r.id, label: r.name, big: r[big], small: r[small], tip: tipFn(r) })).sort((a, b) => b.big - a.big || a.label.localeCompare(b.label)), items = all.slice(0, 25);
   return '<div class="gPanel"><h3>' + title + '</h3><p>' + sub + '</p>' + gOver(items, 'No firms registered yet.') + '<div class="gLeg"><span><i style="--c:#1fb4e0"></i>' + smallLab + '</span><span><i style="--c:#5b6572"></i>' + bigLab + '</span></div>' + (all.length > items.length ? '<p class="gNote">Showing the top ' + items.length + ' of ' + all.length + ' firms. The table below lists every firm.</p>' : '') + '</div>';
 }
 GRAPHS.push({
@@ -1181,12 +1195,12 @@ GRAPHS.push({
   },
   full(d) {
     if (!d.rows.length) return '<div class="gPanel"><p class="gNote" style="font-size:14px">No firms are registered yet. Register a firm and it will be compared here.</p></div>';
-    const tr = d.rows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.status) + '</td><td>' + r.depts + '</td><td>' + r.accts + '</td><td>' + r.active + '</td><td>' + r.now + '</td><td>' + r.l30 + '</td><td>' + r.alerts + ' (' + r.open + ' open)</td></tr>').join('');
+    const tr = d.rows.map(r => '<tr' + gDda('firm', r.id) + '><td>' + esc(r.name) + '</td><td>' + esc(r.status) + '</td><td>' + r.depts + '</td><td>' + r.accts + '</td><td>' + r.active + '</td><td>' + r.now + '</td><td>' + r.l30 + '</td><td>' + r.alerts + ' (' + r.open + ' open)</td></tr>').join('');
     return '<div class="gKpis">'
-      + '<div class="gKpiBig"><span>Registered firms</span><b>' + d.rows.length + '</b></div>'
-      + '<div class="gKpiBig"><span>Departments</span><b>' + d.tDepts + '</b></div>'
-      + '<div class="gKpiBig"><span>Registered accounts</span><b>' + d.tAccts + '</b></div>'
-      + '<div class="gKpiBig"><span>Active users (30 days)</span><b>' + d.tActive + '</b></div></div>'
+      + '<div class="gKpiBig"' + gDda('fk', 'firms') + '><span>Registered firms</span><b>' + d.rows.length + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('fk', 'depts') + '><span>Departments</span><b>' + d.tDepts + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('fk', 'accts') + '><span>Registered accounts</span><b>' + d.tAccts + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('fk', 'active') + '><span>Active users (30 days)</span><b>' + d.tActive + '</b></div></div>'
       + '<div class="gPanels">'
       + gOverPanel(d, 'Registered accounts vs active users', 'Active users are people who signed in during the last 30 days.', 'accts', 'active', 'Registered accounts', 'Active users (30 days)', r => r.name + ': ' + r.active + ' active of ' + r.accts + ' accounts (' + r.now + ' online now)')
       + gOverPanel(d, 'Departments', 'Departments created for each firm and how many are switched on.', 'depts', 'deptsOn', 'Departments', 'Switched on', r => r.name + ': ' + r.deptsOn + ' switched on of ' + r.depts + ' departments')
@@ -1253,7 +1267,7 @@ function gCCData() {
   });
   const sev = Object.keys(CC_SEV).map(k => ({ k, label: CC_SEV[k], active: act.filter(x => x.sev === k).length, open: act.filter(x => x.sev === k && x.state === 'open').length, inv: act.filter(x => x.sev === k && x.state === 'investigating').length }));
   const fm = {}; act.forEach(x => { const id = x.firmId || ''; const b = fm[id] || (fm[id] = { n: 0, hi: 0 }); b.n++; if (x.sev === 'crit' || x.sev === 'high') b.hi++; });
-  const tiles = Object.keys(fm).map(id => ({ name: id ? firmName(id) : 'No firm', n: fm[id].n, hi: fm[id].hi })).sort((a, b) => b.n - a.n).slice(0, 12);
+  const tiles = Object.keys(fm).map(id => ({ id, name: id ? firmName(id) : 'No firm', n: fm[id].n, hi: fm[id].hi })).sort((a, b) => b.n - a.n).slice(0, 12);
   return { list, act, cats, sev, tiles, nOpen: cnt('open'), nAck: cnt('ack'), nInv: cnt('investigating'), nClosed: cnt('closed'), nHigh: act.filter(x => x.sev === 'crit' || x.sev === 'high').length };
 }
 function ccDelta(n) { return n > 0 ? '<span class="ccD ccUp">↑ ' + n + '</span>' : n < 0 ? '<span class="ccD ccDn">↓ ' + (-n) + '</span>' : '<span class="ccD ccEq">– 0</span>'; }
@@ -1289,19 +1303,19 @@ GRAPHS.push({
   },
   full(d) {
     const shown = d.list.filter(x => ccFilter === 'all' || (ccFilter === 'active' ? x.state !== 'closed' : x.state === ccFilter)), rows = shown.slice(0, 100);
-    const sevRows = d.sev.map(r => '<div class="ccRow"><div><small>' + r.label + '</small><b>' + r.active + '</b></div><div style="flex:1"><span class="ccSev" style="background:' + SEV_COL[r.label] + '">' + r.label + '</span> <small style="display:inline">' + r.open + ' open · ' + r.inv + ' investigating</small></div></div>').join('');
-    const curRows = d.cats.map(r => '<div class="ccRow"><div><small>' + esc(r.c.label) + '</small><b>' + r.active + '</b>' + ccDelta(r.delta) + '</div><div class="ccS">' + gSpark(r.vals, r.delta > 0 ? '#e5646f' : '#4caf50', 34) + '</div></div>').join('');
+    const sevRows = d.sev.map(r => '<div class="ccRow"' + gDda('sev', r.k) + '><div><small>' + r.label + '</small><b>' + r.active + '</b></div><div style="flex:1"><span class="ccSev" style="background:' + SEV_COL[r.label] + '">' + r.label + '</span> <small style="display:inline">' + r.open + ' open · ' + r.inv + ' investigating</small></div></div>').join('');
+    const curRows = d.cats.map(r => '<div class="ccRow"' + gDda('cat', r.c.k) + '><div><small>' + esc(r.c.label) + '</small><b>' + r.active + '</b>' + ccDelta(r.delta) + '</div><div class="ccS">' + gSpark(r.vals, r.delta > 0 ? '#e5646f' : '#4caf50', 34) + '</div></div>').join('');
     const mxT = Math.max(1, Math.max.apply(null, d.tiles.map(t => t.n)));
-    const tiles = d.tiles.length ? '<div class="gTiles">' + d.tiles.map(t => '<div class="gTile" style="background:rgba(30,136,229,' + (.18 + .72 * t.n / mxT).toFixed(2) + ');color:' + (t.n / mxT > .5 ? '#fff' : '#0d2a4d') + '" data-tip="' + esc(t.name + ': ' + t.n + ' active alerts, ' + t.hi + ' critical or high') + '"><span>' + esc(t.name) + '</span><b>' + t.n + '</b><small>' + t.hi + ' critical/high</small></div>').join('') + '</div>' : '<p class="gNote">No active alerts for any firm.</p>';
+    const tiles = d.tiles.length ? '<div class="gTiles">' + d.tiles.map(t => '<div class="gTile"' + gDda('afirm', t.id) + ' style="background:rgba(30,136,229,' + (.18 + .72 * t.n / mxT).toFixed(2) + ');color:' + (t.n / mxT > .5 ? '#fff' : '#0d2a4d') + '" data-tip="' + esc(t.name + ': ' + t.n + ' active alerts, ' + t.hi + ' critical or high') + '"><span>' + esc(t.name) + '</span><b>' + t.n + '</b><small>' + t.hi + ' critical/high</small></div>').join('') + '</div>' : '<p class="gNote">No active alerts for any firm.</p>';
     const table = rows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>ID</th><th style="text-align:left">Alert</th><th style="text-align:left">Firm</th><th>Last activity</th><th>Severity</th><th>Status</th><th style="text-align:left">Action</th></tr></thead><tbody>'
       + rows.map(x => '<tr><td>' + ccHash(x.id) + '</td><td style="text-align:left;font-weight:normal;white-space:normal;min-width:240px"><b>' + esc(x.title) + '</b><br><small style="color:#657386">' + esc(x.who ? x.who + ' · ' : '') + esc(x.text) + '</small></td><td style="text-align:left;white-space:nowrap">' + esc(x.firmId ? firmName(x.firmId) : '—') + '</td><td style="white-space:nowrap">' + (x.time ? esc(stamp(x.time)) : 'Still suspended') + '</td><td><span class="ccSev" style="background:' + SEV_COL[CC_SEV[x.sev]] + '">' + CC_SEV[x.sev] + '</span></td><td><span class="ccSt ' + x.state + '">' + CC_ST[x.state] + '</span></td><td style="text-align:left">' + ccActions(x) + '</td></tr>').join('')
       + '</tbody></table></div>' + (shown.length > rows.length ? '<p class="gNote">Showing the first ' + rows.length + ' of ' + shown.length + ' alerts.</p>' : '')
       : '<p class="gNote" style="font-size:14px">No alerts in this list. Suspicious sign-ins, suspended firms, repeated failures, administrator changes and unusual activity appear here by themselves.</p>';
     return '<div class="gKpis">'
-      + '<div class="gKpiBig"><span>Active alerts</span><b>' + d.act.length + '</b></div>'
-      + '<div class="gKpiBig"><span>Open (not seen yet)</span><b>' + d.nOpen + '</b></div>'
-      + '<div class="gKpiBig"><span>Investigating</span><b>' + d.nInv + '</b></div>'
-      + '<div class="gKpiBig"><span>Closed</span><b>' + d.nClosed + '</b></div></div>'
+      + '<div class="gKpiBig"' + gDda('ast', 'active') + '><span>Active alerts</span><b>' + d.act.length + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('ast', 'open') + '><span>Open (not seen yet)</span><b>' + d.nOpen + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('ast', 'investigating') + '><span>Investigating</span><b>' + d.nInv + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('ast', 'closed') + '><span>Closed</span><b>' + d.nClosed + '</b></div></div>'
       + '<div class="gPanels">'
       + '<div class="gPanel"><h3>Alert response</h3><p>Active alerts by severity.</p>' + sevRows + '</div>'
       + '<div class="gPanel"><h3>Current alerts</h3><p>By type, with the last 48 hours. The arrow compares the last 24 hours with the 24 hours before.</p>' + curRows + '</div>'
@@ -1334,7 +1348,7 @@ function gBackupData() {
 }
 function gSysData() {
   const sec = gSecData(), up = gUpHours(), bk = gBackupData(), hist = gUsageHist(), inc = hIncidents().filter(x => x.from >= Date.now() - 7 * 86400000);
-  return { sec, up, bk, hist, usage: hUsage, a24: hAvail(86400000), a7: hAvail(7 * 86400000), outages: inc.length, outMs: inc.reduce((t, x) => t + ((x.to || Date.now()) - x.from), 0), status: hNow ? hNow.status : '' };
+  return { sec, up, bk, hist, usage: hUsage, live: hLiveCount(), fr: hFirmRows(), a24: hAvail(86400000), a7: hAvail(7 * 86400000), outages: inc.length, outMs: inc.reduce((t, x) => t + ((x.to || Date.now()) - x.from), 0), status: hNow ? hNow.status : '' };
 }
 function gUpBars(u, mini) {
   const w = 720, h = mini ? 60 : 200, pad = mini ? 2 : 34, n = u.pct.length, slot = (w - 2 * pad) / n, bw = slot * .7, base = h - pad - (mini ? 0 : 6), hh = h - 2 * pad - (mini ? 0 : 6);
@@ -1342,8 +1356,8 @@ function gUpBars(u, mini) {
   if (!mini) [0, 50, 100].forEach(v => { const y = base - v / 100 * hh; o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="11">' + v + '%</text>'; });
   u.pct.forEach((v, i) => {
     const x = pad + slot * i + (slot - bw) / 2, d = new Date(u.t0 + i * gHour), lab = String(d.getHours()).padStart(2, '0') + ':00';
-    if (v === null) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" fill="#e3e9f0" data-tip="' + lab + ': no checks (window was closed)"/>';
-    else { const bh = Math.max(3, v / 100 * hh); o += '<rect x="' + x.toFixed(1) + '" y="' + (base - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="2" fill="' + (v >= 99.9 ? '#4caf50' : v >= 95 ? '#e0a526' : '#d9534f') + '" data-tip="' + lab + ': ' + v + '% available"/>'; }
+    if (v === null) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" fill="#e3e9f0" data-tip="' + lab + ': no checks (window was closed)"' + gDda('uph', i) + '/>';
+    else { const bh = Math.max(3, v / 100 * hh); o += '<rect x="' + x.toFixed(1) + '" y="' + (base - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="2" fill="' + (v >= 99.9 ? '#4caf50' : v >= 95 ? '#e0a526' : '#d9534f') + '" data-tip="' + lab + ': ' + v + '% available"' + gDda('uph', i) + '/>'; }
     if (!mini && i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#657386" font-size="10">' + lab + '</text>';
   });
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"' + (mini ? ' preserveAspectRatio="none"' : '') + '>' + o + '</svg>';
@@ -1352,7 +1366,7 @@ function gTrend(pts, color, fmt) {
   const w = 720, h = 220, pad = 34, vals = pts.map(p => p.v), mx = Math.max(1, Math.max.apply(null, vals) * 1.15), p = gPath(vals, w, h, pad, mx), id = 'gt' + (++gUid);
   let g = ''; for (let t = 0; t <= 3; t++) { const v = mx * t / 3, y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="10">' + fmt(v) + '</text>'; }
   const dl = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
-  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="5" fill="' + color + '" stroke="#ffffff" stroke-width="2" data-tip="' + esc(new Date(pts[i].t).toLocaleString() + ': ' + fmt(vals[i])) + '"/>').join('');
+  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="5" fill="' + color + '" stroke="#ffffff" stroke-width="2" data-tip="' + esc(new Date(pts[i].t).toLocaleString() + ': ' + fmt(vals[i])) + '"' + gDda('trend', pts[i].t) + '/>').join('');
   return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".4"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + p.area + '" fill="url(#' + id + ')"/><path d="' + p.d + '" fill="none" stroke="' + color + '" stroke-width="3"/>' + dots + '<text x="' + p.pts[0][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="start" fill="#657386" font-size="10">' + dl(pts[0].t) + '</text><text x="' + p.pts[p.pts.length - 1][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="end" fill="#657386" font-size="10">' + dl(pts[pts.length - 1].t) + '</text></svg>';
 }
 function gWeekBars(b) {
@@ -1363,6 +1377,7 @@ function gWeekBars(b) {
     if (b.okW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - oh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + oh.toFixed(1) + '" fill="#4caf50" data-tip="' + esc(tip) + '"/>';
     if (b.badW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - oh - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#d9534f" data-tip="' + esc(tip) + '"/>';
     if (!b.okW[i] && !b.badW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" fill="#d9534f" data-tip="' + esc('Week from ' + lab + ': no backup') + '"/>';
+    o += '<rect x="' + (pad + slot * i).toFixed(1) + '" y="' + pad + '" width="' + slot.toFixed(1) + '" height="' + (h - 2 * pad) + '" fill="transparent" data-tip="' + esc(tip) + '"' + gDda('week', i) + '/>';
     o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#657386" font-size="10">' + lab + '</text>';
   }
   return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
@@ -1373,39 +1388,46 @@ GRAPHS.push({
   sub: 'Database usage, storage, authentication failures, uptime and backup success',
   data: gSysData,
   card(d) {
-    const kb = d.usage ? hKb(d.usage.totalBytes) : '—';
+    const kb = d.live && d.live.bytes !== null ? hKb(d.live.bytes) : d.usage ? hKb(d.usage.totalBytes) : '—';
     return '<div class="gMini"><div class="gKpi"><span>Uptime (24 h)</span><b>' + (d.a24 === null ? '—' : d.a24 + '%') + '</b></div><div class="gKpi"><span>Auth failures</span><b>' + d.sec.nBad + '</b></div><div class="gKpi"><span>Storage used</span><b>' + kb + '</b></div><div class="gKpi"><span>Backup success</span><b>' + (d.bk.rate === null ? '—' : d.bk.rate + '%') + '</b></div></div><div class="gMiniChart">' + gUpBars(d.up, true) + '</div>';
   },
   full(d) {
-    const U = d.usage, B = d.bk, s = d.sec, R = s.reasons;
-    const measureBtn = viewerOnly ? '' : '<p><button type="button" class="ccBtn go" data-hm="usage">' + (U ? 'Measure again' : 'Measure database usage') + '</button> <small style="color:#657386">Reads every record once, so it runs only when you press it.</small></p>';
-    const firmsU = U ? U.firms.slice().sort((a, b) => b.docs - a.docs) : [];
-    const dbPanel = '<div class="gPanel"><h3>Database usage</h3><p>' + (U ? U.totalDocs.toLocaleString() + ' records held by ' + U.firms.length + ' firm' + (U.firms.length === 1 ? '' : 's') + ' plus ' + U.sys.toLocaleString() + ' system records. Measured ' + hAgo(U.t) + '.' : 'Not measured yet.') + '</p>'
-      + (U ? gHBars(firmsU.map(r => ({ label: r.name, v: r.docs, txt: r.docs.toLocaleString(), color: '#2fb8d6', tip: r.name + ': ' + r.docs.toLocaleString() + ' records' })), 'No firms registered yet.') : '') + measureBtn + '</div>';
-    const pctFree = U ? U.totalBytes / G_FREE_BYTES * 100 : 0, trend = d.hist.map(x => ({ t: x.t, v: x.bytes }));
-    const stPanel = '<div class="gPanel"><h3>Storage consumption</h3><p>' + (U ? 'About ' + hKb(U.totalBytes) + ' of stored text, ' + (pctFree < 0.1 ? 'under 0.1' : pctFree.toFixed(1)) + '% of 1 GB (the free Firebase allowance, for reference).' : 'Measure the database to see how much space is used.') + '</p>'
-      + (U ? '<div style="background:#eef2f6;border-radius:6px;height:12px;overflow:hidden;margin:4px 0 12px"><div style="width:' + Math.max(1, Math.min(100, pctFree)).toFixed(1) + '%;height:100%;background:' + (pctFree > 80 ? '#d9534f' : pctFree > 50 ? '#e0a526' : '#2e9e6b') + '"></div></div>'
-        + gHBars(firmsU.slice().sort((a, b) => b.bytes - a.bytes).map(r => ({ label: r.name, v: r.bytes, txt: hKb(r.bytes), color: '#8b6cf0', tip: r.name + ': ' + hKb(r.bytes) + (r.top ? ', biggest section ' + r.top + ' (' + hKb(r.topBytes) + ')' : '') })), 'No firms registered yet.')
-        + (trend.length > 1 ? '<h3 style="margin:14px 0 4px;font-size:12px">Growth between measurements</h3>' + gTrend(trend, '#8b6cf0', hKb) : '<p class="gNote">Each time you measure, a point is added here to show how storage grows.</p>') : '') + '<p class="gNote">Sizes are estimates. For the exact plan and storage, open the Firebase console &gt; Usage.</p></div>';
-    const authPanel = '<div class="gPanel wide"><h3>Authentication failures</h3><p>' + s.nBad + ' failed sign-in attempt' + (s.nBad === 1 ? '' : 's') + ' in the last 48 hours, ' + s.nLock + ' lockout' + (s.nLock === 1 ? '' : 's') + '.</p>' + gStack(s, false) + '<div class="gLeg"><span><i style="--c:#d9534f"></i>Failed</span><span><i style="--c:#4caf50"></i>Successful</span></div>'
-      + '<div class="gPanels" style="margin-top:12px"><div><h3 style="font-size:12px;margin:0 0 6px">By reason</h3>' + gHBars([{ label: 'Wrong email or password', v: R.failed, color: '#d9534f' }, { label: 'Blocked or closed account', v: R.blocked, color: '#e0a526' }, { label: 'Too many attempts', v: R['too-many-requests'], color: '#8b6cf0' }, { label: 'Other', v: R.other, color: '#5b8fd1' }]) + '</div><div><h3 style="font-size:12px;margin:0 0 6px">Accounts with most failures</h3>' + gHBars(s.top.map(x => ({ label: x.label, v: x.v, color: '#2fb8d6' }))) + '</div></div></div>';
-    const upPanel = '<div class="gPanel wide"><h3>System uptime</h3><p>Availability for each of the last 24 hours. The system is checked every minute while a Super Admin window is open, on this device.</p>' + gUpBars(d.up, false) + '<div class="gLeg"><span><i style="--c:#4caf50"></i>100%</span><span><i style="--c:#e0a526"></i>95% or more</span><span><i style="--c:#d9534f"></i>below 95%</span><span><i style="--c:#e3e9f0"></i>No checks</span></div><p class="gNote">' + (d.outages ? d.outages + ' outage' + (d.outages === 1 ? '' : 's') + ' in the last 7 days, ' + esc(fmtDur(d.outMs)) + ' in total.' : 'No outages recorded in the last 7 days.') + '</p></div>';
+    const U = d.usage, B = d.bk, s = d.sec, R = s.reasons, L = d.live, fr = d.fr.slice().sort((a, b) => b.docs - a.docs);
+    const bytes = L && L.bytes !== null ? L.bytes : U ? U.totalBytes : null, recs = L ? L.total : U ? U.totalDocs + U.sys : null;
+    const measureBtn = viewerOnly ? '' : '<p><button type="button" class="ccBtn go" data-hm="usage">' + (U ? 'Measure sizes again' : 'Measure database sizes') + '</button> <small style="color:#657386">Record counts are live. Sizes need every record read, so they refresh by themselves once a day or when you press this.</small></p>';
+    const pulse = '<div class="gPanel wide"><h3>Live system pulse</h3><p>Server and database response time from the checks made every 30 seconds while this window is open. Tap a point to see that check.</p>' + gPulse() + '<div class="gLeg"><span><i style="--c:#2fb8d6"></i>Server</span><span><i style="--c:#8b6cf0"></i>Database</span><span><i style="--c:#d9534f"></i>Failed check</span></div></div>';
+    const dbPanel = '<div class="gPanel"><h3>Database usage</h3><p>' + (L ? L.recs.toLocaleString() + ' firm records counted live across ' + fr.length + ' firm' + (fr.length === 1 ? '' : 's') + ', plus ' + L.sys.toLocaleString() + (L.auditCap ? '+' : '') + ' system records. Counted ' + hAgo(L.t) + ' and re-counted every minute.' : U ? U.totalDocs.toLocaleString() + ' records held by ' + U.firms.length + ' firm' + (U.firms.length === 1 ? '' : 's') + '. Measured ' + hAgo(U.t) + '.' : 'Counting the records…') + '</p>'
+      + (fr.length ? gHBars(fr.map(r => ({ label: r.name, v: r.docs, txt: r.docs.toLocaleString(), color: '#2fb8d6', tip: r.name + ': ' + r.docs.toLocaleString() + ' records', dd: 'dbfirm|' + r.id })), 'No firms registered yet.') : '') + measureBtn + '</div>';
+    const pctFree = bytes !== null ? bytes / G_FREE_BYTES * 100 : 0, trend = d.hist.map(x => ({ t: x.t, v: x.bytes }));
+    const stPanel = '<div class="gPanel"><h3>Storage consumption</h3><p>' + (bytes !== null ? 'About ' + hKb(bytes) + ' of stored text, ' + (pctFree < 0.1 ? 'under 0.1' : pctFree.toFixed(1)) + '% of 1 GB (the free Firebase allowance, for reference).' : 'Waiting for the first size measurement.') + '</p>'
+      + (bytes !== null ? '<div style="background:#eef2f6;border-radius:6px;height:12px;overflow:hidden;margin:4px 0 12px"><div style="width:' + Math.max(1, Math.min(100, pctFree)).toFixed(1) + '%;height:100%;background:' + (pctFree > 80 ? '#d9534f' : pctFree > 50 ? '#e0a526' : '#2e9e6b') + '"></div></div>'
+        + gHBars(fr.slice().sort((a, b) => b.bytes - a.bytes).map(r => ({ label: r.name, v: r.bytes, txt: hKb(r.bytes), color: '#8b6cf0', tip: r.name + ': ' + hKb(r.bytes) + (r.top ? ', biggest section ' + r.top + ' (' + hKb(r.topBytes) + ')' : ''), dd: 'dbfirm|' + r.id })), 'No firms registered yet.')
+        + (trend.length > 1 ? '<h3 style="margin:14px 0 4px;font-size:12px">Growth between measurements</h3>' + gTrend(trend, '#8b6cf0', hKb) : '<p class="gNote">Each size measurement adds a point here to show how storage grows.</p>') : '') + '<p class="gNote">Sizes are estimates. For the exact plan and storage, open the Firebase console &gt; Usage.</p></div>';
+    const authPanel = '<div class="gPanel wide"><h3>Authentication failures</h3><p>' + s.nBad + ' failed sign-in attempt' + (s.nBad === 1 ? '' : 's') + ' in the last 48 hours, ' + s.nLock + ' lockout' + (s.nLock === 1 ? '' : 's') + '. Tap an hour for what happened in it.</p>' + gStack(s, false) + '<div class="gLeg"><span><i style="--c:#d9534f"></i>Failed</span><span><i style="--c:#4caf50"></i>Successful</span></div>'
+      + '<div class="gPanels" style="margin-top:12px"><div><h3 style="font-size:12px;margin:0 0 6px">By reason</h3>' + gHBars([{ label: 'Wrong email or password', v: R.failed, color: '#d9534f', dd: 'reason|failed' }, { label: 'Blocked or closed account', v: R.blocked, color: '#e0a526', dd: 'reason|blocked' }, { label: 'Too many attempts', v: R['too-many-requests'], color: '#8b6cf0', dd: 'reason|too-many-requests' }, { label: 'Other', v: R.other, color: '#5b8fd1', dd: 'reason|other' }]) + '</div><div><h3 style="font-size:12px;margin:0 0 6px">Accounts with most failures</h3>' + gHBars(s.top.map(x => ({ label: x.label, v: x.v, color: '#2fb8d6', dd: 'email|' + x.label }))) + '</div></div></div>';
+    const upPanel = '<div class="gPanel wide"><h3>System uptime</h3><p>Availability for each of the last 24 hours. The system is checked every 30 seconds while a Super Admin window is open, on this device. Tap an hour to see its checks.</p>' + gUpBars(d.up, false) + '<div class="gLeg"><span><i style="--c:#4caf50"></i>100%</span><span><i style="--c:#e0a526"></i>95% or more</span><span><i style="--c:#d9534f"></i>below 95%</span><span><i style="--c:#e3e9f0"></i>No checks</span></div><p class="gNote">' + (d.outages ? d.outages + ' outage' + (d.outages === 1 ? '' : 's') + ' in the last 7 days, ' + esc(fmtDur(d.outMs)) + ' in total.' : 'No outages recorded in the last 7 days.') + '</p></div>';
     const bkPanel = '<div class="gPanel wide"><h3>Backup success rate</h3><p>' + (B.last ? 'Last successful backup ' + hAgo(B.last) + '.' : 'No backup has been taken yet.') + (B.last && Date.now() - B.last > 7 * 86400000 ? ' A backup is overdue (weekly is recommended).' : '') + '</p><div class="gPanels"><div>'
-      + (B.ok + B.bad ? gDonutBlock([{ v: B.ok, color: '#4caf50', label: 'Successful' }, { v: B.bad, color: '#d9534f', label: 'Failed' }], B.rate + '%', 'LAST 30 DAYS') : '<p class="gNote">No backups in the last 30 days.</p>') + '</div><div><h3 style="font-size:12px;margin:0 0 6px">Backups per week, last 8 weeks</h3>' + gWeekBars(B) + '</div></div><p class="gNote">Counted from the audit log: each backup download and each failed backup is recorded there.</p></div>';
+      + (B.ok + B.bad ? gDonutBlock([{ v: B.ok, color: '#4caf50', label: 'Successful', dd: 'bkok|' }, { v: B.bad, color: '#d9534f', label: 'Failed', dd: 'bkbad|' }], B.rate + '%', 'LAST 30 DAYS') : '<p class="gNote">No backups in the last 30 days.</p>') + '</div><div><h3 style="font-size:12px;margin:0 0 6px">Backups per week, last 8 weeks</h3>' + gWeekBars(B) + '</div></div><p class="gNote">Counted from the audit log: each backup download and each failed backup is recorded there.</p></div>';
+    const stc = d.status === 'healthy' ? 'ALL OK' : d.status === 'degraded' ? 'DEGRADED' : d.status === 'down' ? 'DOWN' : '…';
     return '<div class="gKpis">'
-      + '<div class="gKpiBig"><span>Database records</span><b>' + (U ? U.totalDocs.toLocaleString() : '—') + '</b></div>'
-      + '<div class="gKpiBig"><span>Storage used (approx.)</span><b>' + (U ? hKb(U.totalBytes) : '—') + '</b></div>'
-      + '<div class="gKpiBig"><span>Auth failures (48 h)</span><b>' + s.nBad + '</b></div>'
-      + '<div class="gKpiBig"><span>Uptime (24 h / 7 d)</span><b style="font-size:24px">' + (d.a24 === null ? '—' : d.a24 + '%') + ' / ' + (d.a7 === null ? '—' : d.a7 + '%') + '</b></div>'
-      + '<div class="gKpiBig"><span>Backup success (30 d)</span><b>' + (B.rate === null ? '—' : B.rate + '%') + '</b></div></div>'
-      + '<div class="gPanels">' + dbPanel + stPanel + authPanel + upPanel + bkPanel + '</div>';
+      + '<div class="gKpiBig"' + gDda('pulse', '') + '><span>System status now</span><b style="font-size:24px">' + stc + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('kdb', '') + '><span>Database records (live)</span><b>' + (recs !== null ? recs.toLocaleString() : '—') + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('kstore', '') + '><span>Storage used (approx.)</span><b>' + (bytes !== null ? hKb(bytes) : '—') + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('bad', '') + '><span>Auth failures (48 h)</span><b>' + s.nBad + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('kup', '') + '><span>Uptime (24 h / 7 d)</span><b style="font-size:24px">' + (d.a24 === null ? '—' : d.a24 + '%') + ' / ' + (d.a7 === null ? '—' : d.a7 + '%') + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('kbk', '') + '><span>Backup success (30 d)</span><b>' + (B.rate === null ? '—' : B.rate + '%') + '</b></div></div>'
+      + '<div class="gPanels">' + pulse + dbPanel + stPanel + authPanel + upPanel + bkPanel + '</div>';
   }
 });
-function renderHealthGraph() {
+function drawHealthGraph() {
   const el = $('hGraph'); if (!el || !me) return;
-  try { const g = GRAPHS.find(x => x.id === 'syshealth'); el.innerHTML = '<h2>System health graph</h2><p>Database usage, storage, authentication failures, uptime and backup success in one view.</p>' + g.full(g.data()); } catch (e) { console.error(e); }
-  gSoon();
+  try {
+    const g = GRAPHS.find(x => x.id === 'syshealth'), body = g.full(g.data()), sg = gNorm(body); el.dataset.g = 'syshealth';
+    if (el.dataset.sig !== sg) { el.dataset.sig = sg; el.innerHTML = '<h2>System health graph <span class="gLiveTag"><i></i>LIVE</span></h2><p>Database usage, storage, authentication failures, uptime and backup success in one view. Updated <span id="hGraphAt"></span>. Tap any part for the details behind it.</p>' + body; }
+    const at = $('hGraphAt'); if (at) at.textContent = gStamp();
+  } catch (e) { console.error(e); }
 }
+function renderHealthGraph() { drawHealthGraph(); gSoon(); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-hm]'); if (b && b.dataset.hm === 'usage') measureUsage(); });
 
 /* ---- Graph 7: Backup & Disaster Recovery. Backups are the files taken with "Back up all data now" (each one is recorded in the audit log). Recovery records are audit entries too. ---- */
@@ -1468,56 +1490,306 @@ GRAPHS.push({
       + (d.state === 'failing' && d.lastBad ? '<p class="gNote" style="color:#a51f2d">The latest attempt failed on ' + esc(stamp(d.lastBad.t)) + ': ' + esc(d.lastBad.detail || 'no reason recorded') + '. Try again.</p>' : '')
       + (ro ? '' : '<p><button type="button" class="ccBtn go" data-hm="backup">Back up all data now</button> <small style="color:#657386">Downloads one file with every firm, department, account, update and record.</small></p>')
       + '<p class="gNote">This monitors the backups taken from this app. Firebase\u2019s own scheduled backups live in the Firebase console and cannot be read from here, so record when you check them (below).</p></div>';
-    const health = '<div class="gPanel"><h3>Backup success</h3><p>Last 30 days, from the audit log.</p>' + (d.total30 ? gDonutBlock([{ v: B.ok, color: '#4caf50', label: 'Successful' }, { v: B.bad, color: '#d9534f', label: 'Failed' }], B.rate + '%', 'SUCCESS') : '<p class="gNote">No backups in the last 30 days.</p>') + '</div>'
+    const health = '<div class="gPanel"><h3>Backup success</h3><p>Last 30 days, from the audit log.</p>' + (d.total30 ? gDonutBlock([{ v: B.ok, color: '#4caf50', label: 'Successful', dd: 'bkok|' }, { v: B.bad, color: '#d9534f', label: 'Failed', dd: 'bkbad|' }], B.rate + '%', 'SUCCESS') : '<p class="gNote">No backups in the last 30 days.</p>') + '</div>'
       + '<div class="gPanel"><h3>Backups per week</h3><p>Last 8 weeks. A red stub means no backup that week.</p>' + gWeekBars(B) + '</div>';
     const failRows = d.fails.slice(0, 10), failP = '<div class="gPanel"><h3>Backup failures</h3><p>' + (d.fails.length ? d.fails.length + ' failed in the last 30 days.' : 'No failed backups in the last 30 days.') + '</p>'
-      + (failRows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>When</th><th style="text-align:left">Reason</th></tr></thead><tbody>' + failRows.map(r => '<tr><td style="white-space:nowrap">' + esc(stamp(r.t)) + '</td><td style="text-align:left;font-weight:normal;white-space:normal">' + esc(r.detail || '—') + '</td></tr>').join('') + '</tbody></table></div>' : '') + '</div>';
-    const readyP = '<div class="gPanel"><h3>Recovery readiness</h3><p>' + d.score + ' of ' + d.checks.length + ' checks passed.</p>' + d.checks.map(c => '<div class="drChk ' + (c.ok ? 'ok' : 'no') + '"><i>' + (c.ok ? '✔' : '✖') + '</i><span>' + c.text + '</span></div>').join('') + '</div>';
+      + (failRows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>When</th><th style="text-align:left">Reason</th></tr></thead><tbody>' + failRows.map(r => '<tr' + gDda('bkfail', '') + '><td style="white-space:nowrap">' + esc(stamp(r.t)) + '</td><td style="text-align:left;font-weight:normal;white-space:normal">' + esc(r.detail || '—') + '</td></tr>').join('') + '</tbody></table></div>' : '') + '</div>';
+    const readyP = '<div class="gPanel"><h3>Recovery readiness</h3><p>' + d.score + ' of ' + d.checks.length + ' checks passed.</p>' + d.checks.map((c, ci) => '<div class="drChk ' + (c.ok ? 'ok' : 'no') + '"' + gDda('chk', ci) + '><i>' + (c.ok ? '✔' : '✖') + '</i><span>' + c.text + '</span></div>').join('') + '</div>';
     const rows = d.recs.slice(0, 15), form = ro ? '' : '<div class="drForm"><select id="drType" class="drIn" data-keep><option value="Restore test">Restore test done</option><option value="Restore performed">Restore performed</option><option value="Backup check">Firebase backup checked</option></select><input id="drNote" class="drIn" data-keep maxlength="200" placeholder="Note, e.g. backup used, what was checked"><button type="button" class="ccBtn go" data-hm="addrec">Add record</button></div>';
     const recP = '<div class="gPanel wide"><h3>Recovery records</h3><p>Every backup, failure, restore test and restore, newest first. Records are kept in the Audit log.</p>' + form
-      + (rows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>When</th><th style="text-align:left">Record</th><th style="text-align:left">By</th><th style="text-align:left">Details</th></tr></thead><tbody>' + rows.map(r => '<tr><td style="white-space:nowrap">' + esc(stamp(r.t)) + '</td><td style="text-align:left;white-space:nowrap">' + esc(DR_TXT[r.action]) + '</td><td style="text-align:left;font-weight:normal">' + esc(r.by) + '</td><td style="text-align:left;font-weight:normal;white-space:normal">' + esc(r.detail) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="gNote">No records yet.</p>') + '</div>';
+      + (rows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>When</th><th style="text-align:left">Record</th><th style="text-align:left">By</th><th style="text-align:left">Details</th></tr></thead><tbody>' + rows.map(r => '<tr' + gDda('rec', r.id) + '><td style="white-space:nowrap">' + esc(stamp(r.t)) + '</td><td style="text-align:left;white-space:nowrap">' + esc(DR_TXT[r.action]) + '</td><td style="text-align:left;font-weight:normal">' + esc(r.by) + '</td><td style="text-align:left;font-weight:normal;white-space:normal">' + esc(r.detail) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="gNote">No records yet.</p>') + '</div>';
     const proc = '<div class="gPanel wide"><h3>Restoration procedure</h3><p>Follow these steps in order if data is lost or damaged.</p><details class="drDet"><summary>Show the step-by-step procedure</summary><ol class="drSteps">' + DR_STEPS.map(x => '<li><b>' + x[0] + '.</b> ' + x[1] + '</li>').join('') + '</ol></details><p class="gNote">Restoring writes over live data, so it is done by the developer from the backup file and not from a button here. Ask for the restore script when you need it.</p></div>';
     return '<div class="gKpis">'
-      + '<div class="gKpiBig"><span>Last successful backup</span><b style="font-size:22px">' + (d.lastT ? esc(fmtDur(Date.now() - d.lastT).split(' ').slice(0, 2).join(' ')) + ' ago' : 'Never') + '</b></div>'
-      + '<div class="gKpiBig"><span>Backup success (30 d)</span><b>' + (B.rate === null ? '—' : B.rate + '%') + '</b></div>'
-      + '<div class="gKpiBig"><span>Failures (30 d)</span><b>' + d.fails.length + '</b></div>'
-      + '<div class="gKpiBig"><span>Recovery readiness</span><b>' + d.score + ' / ' + d.checks.length + '</b></div></div>'
+      + '<div class="gKpiBig"' + gDda('bklast', '') + '><span>Last successful backup</span><b style="font-size:22px">' + (d.lastT ? esc(fmtDur(Date.now() - d.lastT).split(' ').slice(0, 2).join(' ')) + ' ago' : 'Never') + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('bkrate', '') + '><span>Backup success (30 d)</span><b>' + (B.rate === null ? '—' : B.rate + '%') + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('bkfail', '') + '><span>Failures (30 d)</span><b>' + d.fails.length + '</b></div>'
+      + '<div class="gKpiBig"' + gDda('bkready', '') + '><span>Recovery readiness</span><b>' + d.score + ' / ' + d.checks.length + '</b></div></div>'
       + '<div class="gPanels">' + hero + health + failP + readyP + recP + proc + '</div>';
   }
 });
+
+/* ===== LIVE GRAPHS + TAP-FOR-DETAILS =====
+   Live: every graph redraws by itself when any live feed changes, and once every 5 seconds so time moves on.
+   Details: every part of a graph that has data-dd="kind|key" opens a detail sheet (graph.dd(kind, key, data)).
+   The detail sheet is live too: it redraws while it is open. */
+let plogAttReady = false, hLive = [], hCount = null, hCountBusy = false, hUsageAuto = false;
+const gDda = (k, v) => ' data-dd="' + esc(k + '|' + v) + '"';
+const gMidx = r => { const d = new Date(gMs(r)); return d.getFullYear() * 12 + d.getMonth(); };
+const gMLab = k => MON[k % 12] + ' ' + Math.floor(k / 12);
+const ddT = (head, rows, empty) => rows.length ? '<div class="gTblWrap"><table class="gTbl dd"><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '<p class="gNote">' + (empty || 'Nothing to show.') + '</p>';
+const ddTr = cells => '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>';
+const ddSec = (t, html) => '<h3 class="ddH">' + t + '</h3>' + html;
+const ddKpis = items => '<div class="ddK">' + items.map(x => '<div><span>' + x[0] + '</span><b>' + x[1] + '</b></div>').join('') + '</div>';
+const ddDept = id => (depts.find(d => d.id === id) || {}).name || 'Unassigned';
+const ddPill = (cls, t) => '<span class="pill ' + cls + '">' + esc(t) + '</span>';
+const ddMore = (n, shown) => n > shown ? '<p class="gNote">Showing the latest ' + shown + ' of ' + n + '.</p>' : '';
+const ddSt = { on: ['on', 'Active now'], out: ['out', 'Signed in today'], none: ['none', 'Not signed in today'] };
+const ddDate = r => esc(new Date(gMs(r)).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }));
+const ddRS = { failed: 'Wrong email or password', blocked: 'Blocked or closed account', 'too-many-requests': 'Too many attempts', other: 'Other' };
+function ddPeople(list) {
+  return ddT(['Name', 'Designation', 'Department', 'Firm', 'Status', 'Last seen'], list.slice(0, 200).map(x => { const p = pres[x.id], s = ddSt[pState(x)]; return ddTr([esc(fullName(x)), esc(x.designation || '—'), esc(ddDept(x.deptId)), esc(firmName(x.firmId)), ddPill(s[0], s[1]), p && p.lastSeen ? esc(stamp(tms(p.lastSeen))) : '—']); }), 'No people.') + ddMore(list.length, 200);
+}
+function ddFirmsT(list) {
+  return ddT(['Firm', 'Status', 'Reference', 'Departments', 'Accounts', 'Registered'], list.map(f => ddTr([esc(f.name || 'Unnamed firm'), esc(f.status || '—'), esc(f.ref || '—'), depts.filter(x => x.firmId === f.id).length, staff.filter(x => x.firmId === f.id && x.status !== 'Resigned').length, ddDate(f)])), 'No firms.');
+}
+function ddDeptsT(list) {
+  return ddT(['Department', 'Firm', 'Employees', 'Online now', 'Target', 'Status', 'Created'], list.map(x => { const ps = staff.filter(s => s.deptId === x.id && s.status !== 'Resigned'); return ddTr([esc(x.name), esc(firmName(x.firmId)), ps.length, ps.filter(s => pState(s) === 'on').length, x.target || '—', x.active === false ? ddPill('none', 'Switched off') : ddPill('on', 'On'), ddDate(x)]); }), 'No departments.');
+}
+function ddEv(list) {
+  const l = list.slice().sort((a, b) => tms(b.time) - tms(a.time));
+  return ddT(['Time', 'Person', 'Department', 'Firm', 'Event'], l.slice(0, 200).map(e => ddTr([esc(stamp(tms(e.time))), esc(e.name || '—'), esc(e.dept || ddDept(e.deptId)), esc(firmName(e.firmId)), e.event === 'logout' ? 'Signed out' : 'Signed in'])), 'No sign-ins.') + ddMore(l.length, 200);
+}
+function ddAtt(list) {
+  const l = list.slice().sort((a, b) => tms(b.time) - tms(a.time));
+  return ddT(['Time', 'Email tried', 'Reason', 'Device'], l.slice(0, 200).map(a => ddTr([esc(stamp(tms(a.time))), esc(a.email || 'unknown'), esc(ddRS[a.reason] || a.reason || 'Other'), '<small>' + esc(String(a.device || '').slice(0, 80)) + '</small>'])), 'No failed attempts.') + ddMore(l.length, 200);
+}
+function ddAl(list) {
+  return ddT(['Time', 'Alert', 'Person', 'Firm', 'Details', 'Status'], list.slice(0, 200).map(a => ddTr([esc(stamp(a.time)), esc((ALERT_TYPES[a.type] || [a.type])[0]), esc(a.who || '—'), esc(a.firmId ? firmName(a.firmId) : '—'), esc(a.text), acks[ackKey(a.id)] ? 'Acknowledged' : 'Open'])), 'No alerts.') + ddMore(list.length, 200);
+}
+function ddAudit(list) {
+  const l = list.slice().sort((a, b) => ccAuditMs(b) - ccAuditMs(a));
+  return ddT(['Time', 'Action', 'Details', 'By'], l.slice(0, 200).map(a => ddTr([esc(stamp(ccAuditMs(a))), esc(a.action || ''), esc(a.detail || ''), esc(a.by || '')])), 'No records.') + ddMore(l.length, 200);
+}
+function ddInc(list) {
+  const l = list.slice().sort((a, b) => (String(b.date || '') + String(b.time || '')).localeCompare(String(a.date || '') + String(a.time || '')));
+  return ddT(['Date', 'Incident', 'Site', 'Firm', 'Severity', 'Status'], l.slice(0, 200).map(i => ddTr([esc((i.date || '') + ' ' + (i.time || '')), '<b>' + esc(i.title || 'Incident') + '</b>' + (i.description ? '<br><small>' + esc(String(i.description).slice(0, 140)) + '</small>' : ''), esc(i.siteName || '—'), esc(i.firmName || '—'), '<span class="ccSev" style="background:' + (SEV_COL[i.severity] || '#657386') + '">' + esc(i.severity || '—') + '</span>', esc(i.status || 'Open')])), 'No incidents.') + ddMore(l.length, 200);
+}
+function ddUsers(list) {
+  const m = {}; list.forEach(e => { const k = e.uid || e.email || e.name || '?', b = m[k] || (m[k] = { name: e.name || e.email || 'Unknown', dept: e.dept || '', firm: e.firmId, n: 0, last: 0 }); b.n++; b.last = Math.max(b.last, tms(e.time)); });
+  const rows = Object.keys(m).map(k => m[k]).sort((a, b) => b.n - a.n || b.last - a.last);
+  return ddKpis([['Sign-ins', list.length], ['People', rows.length]]) + ddT(['Person', 'Department', 'Firm', 'Sign-ins', 'Last sign-in'], rows.slice(0, 200).map(b => ddTr([esc(b.name), esc(b.dept || '—'), esc(b.firm ? firmName(b.firm) : '—'), b.n, esc(stamp(b.last))])), 'Nobody signed in.');
+}
+function ddFirmDetail(id) {
+  const f = firms.find(x => x.id === id); if (!f) return null;
+  const dp = depts.filter(x => x.firmId === id), people = staff.filter(x => x.firmId === id && x.status !== 'Resigned'), al = alertRows.filter(a => a.firmId === id);
+  const lg = plogAtt.filter(e => e.event === 'login' && e.firmId === id), d30 = Date.now() - 30 * 86400000, l30 = lg.filter(e => tms(e.time) >= d30);
+  return { title: esc(f.name || 'Firm'), html: ddKpis([['Status', esc(f.status || '—')], ['Departments', dp.length], ['Accounts', people.length], ['Online now', people.filter(x => pState(x) === 'on').length], ['Sign-ins (30 days)', l30.length], ['Alerts (48 h)', al.length + ' (' + al.filter(a => !acks[ackKey(a.id)]).length + ' open)']]) + ddSec('Departments', ddDeptsT(dp)) + ddSec('People', ddPeople(people)) + ddSec('Security alerts, last 48 hours', ddAl(al)) + ddSec('Latest sign-ins', ddEv(lg.slice(0, 30))) };
+}
+
+/* ---- details: Overall system performance ---- */
+GRAPHS.find(g => g.id === 'overall').dd = (kind, key, d) => {
+  const acct = staff.filter(x => x.status !== 'Resigned');
+  if (kind === 'kpi') {
+    if (key === 'firms') return { title: 'Registered firms (' + firms.length + ')', html: ddFirmsT(firms) };
+    if (key === 'depts') return { title: 'Departments (' + depts.length + ')', html: ddDeptsT(depts) };
+    if (key === 'accts') return { title: 'Management accounts (' + acct.length + ')', html: ddPeople(acct) };
+    if (key === 'month') { const cm = (n => n.getFullYear() * 12 + n.getMonth())(new Date()), F = firms.filter(r => gMidx(r) === cm), D = depts.filter(r => gMidx(r) === cm), A = acct.filter(r => gMidx(r) === cm); return { title: 'Added in ' + gMLab(cm), html: ddKpis([['Firms', F.length], ['Departments', D.length], ['Accounts', A.length]]) + ddSec('Firms', ddFirmsT(F)) + ddSec('Departments', ddDeptsT(D)) + ddSec('Management accounts', ddPeople(A)) }; }
+  }
+  if (kind === 'cum') { const k = +key, list = firms.filter(f => gMidx(f) <= k); return { title: 'Firms registered by end of ' + gMLab(k) + ' (' + list.length + ')', html: ddFirmsT(list) }; }
+  if (kind === 'status') { const list = firms.filter(f => key === 'Pending' ? f.status !== 'Active' && f.status !== 'Suspended' : f.status === key); return { title: key + ' firms (' + list.length + ')', html: ddFirmsT(list) }; }
+  if (kind === 'new') { const p = key.split('|'), k = +p[1]; if (p[0] === 'firmNew') { const l = firms.filter(r => gMidx(r) === k); return { title: 'Firms registered in ' + gMLab(k) + ' (' + l.length + ')', html: ddFirmsT(l) }; } if (p[0] === 'deptNew') { const l = depts.filter(r => gMidx(r) === k); return { title: 'Departments created in ' + gMLab(k) + ' (' + l.length + ')', html: ddDeptsT(l) }; } const l = acct.filter(r => gMidx(r) === k); return { title: 'Management accounts created in ' + gMLab(k) + ' (' + l.length + ')', html: ddPeople(l) }; }
+  return null;
+};
+
+/* ---- details: Security activity analytics (also used by the System health graph) ---- */
+function ddSecLists(d) {
+  const t0 = d.t0, end = t0 + 48 * gHour, inw = t => t >= t0 && t < end;
+  const ok = plog.filter(e => e.event === 'login' && inw(tms(e.time))), bad = atts.filter(a => inw(tms(a.time))), sus = alertRows.filter(a => a.type === 'susp' && inw(a.time));
+  return { t0, inw, ok, bad, sus, lockT: bad.filter(a => a.reason === 'too-many-requests'), lockM: audit.filter(a => a.action === 'Account locked' && inw(ccAuditMs(a))) };
+}
+function secDD(kind, key, d) {
+  const L = ddSecLists(d), hr = t => Math.floor((t - d.t0) / gHour);
+  if (kind === 'ok') return { title: 'Successful sign-ins, last 48 hours (' + L.ok.length + ')', html: ddEv(L.ok) };
+  if (kind === 'bad') return { title: 'Failed sign-in attempts, last 48 hours (' + L.bad.length + ')', html: ddAtt(L.bad) };
+  if (kind === 'sus') return { title: 'Suspicious access attempts (' + L.sus.length + ')', html: ddAl(L.sus) };
+  if (kind === 'lock') return { title: 'Account lockouts, last 48 hours', html: ddSec('Locked after too many attempts (' + L.lockT.length + ')', ddAtt(L.lockT)) + ddSec('Locked by the Super Admin (' + L.lockM.length + ')', ddAudit(L.lockM)) };
+  if (kind === 'hour') { const i = +key, o = L.ok.filter(e => hr(tms(e.time)) === i), b = L.bad.filter(a => hr(tms(a.time)) === i); return { title: gHourLabel(d.t0, i) + ' — ' + o.length + ' successful, ' + b.length + ' failed', html: ddSec('Successful sign-ins (' + o.length + ')', ddEv(o)) + ddSec('Failed attempts (' + b.length + ')', ddAtt(b)) }; }
+  if (kind === 'sev') { const l = incAll('').filter(i => i.severity === key); return { title: key + ' incidents (' + l.length + ')', html: ddInc(l) }; }
+  if (kind === 'reason') { const l = L.bad.filter(a => (ddRS[a.reason] ? a.reason : 'other') === key); return { title: ddRS[key] + ' (' + l.length + ')', html: ddAtt(l) }; }
+  if (kind === 'susp') { const l = L.sus.filter(a => String(a.id).split(':')[0] === key), T = { brute: 'Repeated failed sign-ins', blocked: 'Blocked account tried', unknown: 'Unregistered email', odd: 'Sign-in outside normal hours' }; return { title: T[key] + ' (' + l.length + ')', html: ddAl(l) }; }
+  if (kind === 'email') { const l = L.bad.filter(a => String(a.email || 'unknown').toLowerCase() === key); return { title: key + ' — ' + l.length + ' failed attempt' + (l.length === 1 ? '' : 's'), html: ddAtt(l) }; }
+  if (kind === 'lockk') return key === 'manual' ? { title: 'Locked by the Super Admin (' + L.lockM.length + ')', html: ddAudit(L.lockM) } : { title: 'Locked after too many attempts (' + L.lockT.length + ')', html: ddAtt(L.lockT) };
+  return null;
+}
+GRAPHS.find(g => g.id === 'security').dd = secDD;
+
+/* ---- details: User activity analytics ---- */
+function ddActEv() { return plogAtt.filter(e => e.event === 'login'); }
+GRAPHS.find(g => g.id === 'activity').dd = (kind, key, d) => {
+  if (d.state) return null;
+  const all = ddActEv(), N = d.days.length, dayEnd = ms => { const x = new Date(ms); x.setDate(x.getDate() + 1); return x.getTime(); };
+  const inDays = (a, b) => all.filter(e => { const t = tms(e.time); return t >= d.days[a] && t < dayEnd(d.days[b]); });
+  if (kind === 'dau') return { title: 'Daily active users, today', html: ddUsers(inDays(N - 1, N - 1)) };
+  if (kind === 'wau') return { title: 'Weekly active users, last 7 days', html: ddUsers(inDays(N - 7, N - 1)) };
+  if (kind === 'mau') return { title: 'Monthly active users, last 30 days', html: ddUsers(inDays(0, N - 1)) };
+  if (kind === 'day') { const i = +key; return { title: new Date(d.days[i]).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), html: ddUsers(inDays(i, i)) }; }
+  if (kind === 'hr') { const h = +key, l = inDays(0, N - 1).filter(e => new Date(tms(e.time)).getHours() === h); return { title: 'Sign-ins between ' + String(h).padStart(2, '0') + ':00 and ' + String(h).padStart(2, '0') + ':59, last 30 days', html: ddUsers(l) }; }
+  if (kind === 'heat') { const p = key.split('-'), y = +p[0], x = +p[1], DN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], l = inDays(0, N - 1).filter(e => { const dt = new Date(tms(e.time)); return (dt.getDay() + 6) % 7 === y && dt.getHours() === x; }); return { title: DN[y] + 's at ' + String(x).padStart(2, '0') + ':00, last 30 days', html: ddUsers(l) }; }
+  if (kind === 'afirm') { const l = inDays(0, N - 1).filter(e => (e.firmId || '?') === key); return { title: firmName(key) + ' — sign-ins, last 30 days', html: ddUsers(l) + ddSec('Latest sign-ins', ddEv(l.slice(0, 40))) }; }
+  if (kind === 'afirms') { const l = inDays(0, N - 1), by = {}; l.forEach(e => { const k = e.firmId || '?', b = by[k] || (by[k] = { n: 0, u: new Set() }); b.n++; b.u.add(e.uid || e.email || e.name); }); const rows = Object.keys(by).sort((a, b) => by[b].n - by[a].n).map(k => '<tr' + gDda('afirm', k) + '>' + '<td>' + esc(firmName(k)) + '</td><td>' + by[k].u.size + '</td><td>' + by[k].n + '</td></tr>'); return { title: 'Firms active in the last 30 days (' + rows.length + ' of ' + firms.length + ')', html: ddT(['Firm', 'People', 'Sign-ins'], rows, 'No firm has signed in.') }; }
+  return null;
+};
+
+/* ---- details: Firm comparison ---- */
+GRAPHS.find(g => g.id === 'firms').dd = (kind, key, d) => {
+  if (kind === 'firm') return ddFirmDetail(key);
+  if (kind === 'fk') {
+    const rows = d.rows.map(r => '<tr' + gDda('firm', r.id) + '><td>' + esc(r.name) + '</td><td>' + esc(r.status) + '</td><td>' + r.depts + '</td><td>' + r.accts + '</td><td>' + r.active + '</td><td>' + r.now + '</td><td>' + r.l30 + '</td></tr>');
+    const T = { firms: 'Registered firms', depts: 'Departments by firm', accts: 'Accounts by firm', active: 'Active users by firm (30 days)' };
+    return { title: T[key] || 'Firms', html: ddT(['Firm', 'Status', 'Departments', 'Accounts', 'Active (30 d)', 'Online now', 'Sign-ins (30 d)'], rows, 'No firms.') + '<p class="gNote">Tap a firm for its departments, people, alerts and sign-ins.</p>' };
+  }
+  return null;
+};
+
+/* ---- details: Central Alert Centre ---- */
+const ddCC = list => ddT(['ID', 'Alert', 'Firm', 'Last activity', 'Severity', 'Status', 'Action'], list.slice(0, 100).map(x => ddTr([ccHash(x.id), '<b>' + esc(x.title) + '</b><br><small>' + esc((x.who ? x.who + ' · ' : '') + x.text) + '</small>', esc(x.firmId ? firmName(x.firmId) : '—'), x.time ? esc(stamp(x.time)) : 'Still suspended', '<span class="ccSev" style="background:' + SEV_COL[CC_SEV[x.sev]] + '">' + CC_SEV[x.sev] + '</span>', '<span class="ccSt ' + x.state + '">' + CC_ST[x.state] + '</span>', ccActions(x)])), 'No alerts here.') + ddMore(list.length, 100);
+GRAPHS.find(g => g.id === 'alertcentre').dd = (kind, key, d) => {
+  const act = d.list.filter(x => x.state !== 'closed');
+  if (kind === 'sev') { const l = act.filter(x => x.sev === key); return { title: CC_SEV[key] + ' alerts (' + l.length + ' active)', html: ddCC(l) }; }
+  if (kind === 'cat') { const c = CC_CATS.find(x => x.k === key), l = d.list.filter(x => x.cat === key).sort((a, b) => (a.state === 'closed') - (b.state === 'closed')); return c ? { title: c.label + ' (' + l.filter(x => x.state !== 'closed').length + ' active of ' + l.length + ')', html: ddCC(l) } : null; }
+  if (kind === 'afirm') { const l = act.filter(x => (x.firmId || '') === key); return { title: (key ? firmName(key) : 'No firm') + ' — active alerts (' + l.length + ')', html: ddCC(l) + (key ? '<p class="gNote">Tap below for this firm in full.</p><p><button type="button" class="ccBtn go" ' + 'data-dd="' + esc('firm|' + key) + '">Open ' + esc(firmName(key)) + '</button></p>' : '') }; }
+  if (kind === 'ast') { const l = key === 'active' ? act : d.list.filter(x => x.state === key); const T = { active: 'Active alerts', open: 'Open alerts (not seen yet)', investigating: 'Alerts being investigated', closed: 'Closed alerts' }; return { title: T[key] + ' (' + l.length + ')', html: ddCC(l) }; }
+  if (kind === 'firm') return ddFirmDetail(key);
+  return null;
+};
+
+/* ---- details: System health ---- */
+function hLiveCount() {
+  if (!hCount) return null; const U = hUsage, per = U && U.totalDocs ? U.totalBytes / U.totalDocs : 0;
+  const sys = firms.length + depts.length + staff.length + Object.keys(releases).length + Object.keys(pres).length + audit.length;
+  return { t: hCount.t, recs: hCount.total, sys, total: hCount.total + sys, bytes: per ? Math.round(hCount.total * per) : null, auditCap: audit.length >= 1000 };
+}
+function hFirmRows() {
+  const U = hUsage;
+  return firms.map(f => { const u = U && U.firms.find(x => x.id === f.id), c = hCount && hCount.firms.find(x => x.id === f.id), docs = c ? c.docs : u ? u.docs : 0; return { id: f.id, name: f.name || 'Unnamed firm', docs, bytes: u && u.docs ? Math.round(docs * u.bytes / u.docs) : u ? u.bytes : 0, top: u ? u.top : '', topBytes: u ? u.topBytes : 0, live: !!c, measured: !!u }; });
+}
+async function hCountRun() {
+  if (hCountBusy || !me || !firms.length) return; hCountBusy = true;
+  try {
+    const m = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js'); if (typeof m.getCountFromServer !== 'function') return;
+    const rows = []; for (const f of firms) { try { const c = await m.getCountFromServer(collection(db, 'firms', f.id, 'records')); rows.push({ id: f.id, name: f.name, docs: c.data().count }); } catch (e) { console.error(e); lsErr.push({ name: 'Record count', code: (e && e.code) || 'error', t: Date.now() }); } }
+    hCount = { t: Date.now(), firms: rows, total: rows.reduce((a, r) => a + r.docs, 0) };
+  } catch (e) { console.error(e); } finally { hCountBusy = false; }
+  gSoon();
+}
+function hLiveKick() {
+  if (!me || !firms.length) return;
+  if (!hCount || Date.now() - hCount.t > 60000) hCountRun();
+  if (!hUsageAuto && (!hUsage || Date.now() - hUsage.t > 86400000)) { hUsageAuto = true; try { measureUsage(); } catch (e) { console.error(e); } }
+}
+const ddCheck = c => ddTr([esc(new Date(c.t).toLocaleTimeString()), c.net === false ? ddPill('bad', 'Offline') : ddPill('on', 'Online'), c.sok ? c.s + ' ms' : ddPill('bad', 'No response'), c.dok ? c.d + ' ms' : ddPill('bad', 'No response'), c.lok ? c.l + ' ms' : ddPill('bad', 'Problem'), c.rok ? c.r + ' ms' : ddPill('bad', 'Failed'), c.st === 'healthy' ? ddPill('on', 'Healthy') : c.st === 'degraded' ? ddPill('warn', 'Degraded') : ddPill('bad', 'Down')]);
+const ddChecksT = list => ddT(['Time', 'Internet', 'Server', 'Database', 'Sign-in', 'Read test', 'Status'], list.map(ddCheck), 'No checks yet.');
+function gPulse() {
+  const L = hLive.slice(-40); if (L.length < 2) return '<p class="gNote">Collecting live checks. The first points appear within a minute.</p>';
+  const w = 720, h = 210, pad = 36, mx = Math.max(200, Math.ceil(Math.max.apply(null, L.map(x => Math.max(x.s || 0, x.d || 0))) * 1.15 / 100) * 100), A = gPath(L.map(x => x.s || 0), w, h, pad, mx), B = gPath(L.map(x => x.d || 0), w, h, pad, mx);
+  let g = ''; for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#e3e9f0"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#657386" font-size="10">' + v + ' ms</text>'; }
+  const dots = (P, col, nm, f) => P.pts.map((pt, i) => '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="4.5" fill="' + (L[i].ok ? col : '#d9534f') + '" stroke="#fff" stroke-width="1.5" data-tip="' + esc(new Date(L[i].t).toLocaleTimeString() + ' · ' + nm + ': ' + (L[i][f + 'ok'] ? L[i][f] + ' ms' : 'no response')) + '"' + gDda('live', L[i].t) + '/>').join('');
+  const lab = (i, a) => '<text x="' + A.pts[i][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="' + a + '" fill="#657386" font-size="10">' + new Date(L[i].t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</text>';
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + g + '<path d="' + A.d + '" fill="none" stroke="#2fb8d6" stroke-width="2.5"/><path d="' + B.d + '" fill="none" stroke="#8b6cf0" stroke-width="2.5"/>' + dots(A, '#2fb8d6', 'Server', 's') + dots(B, '#8b6cf0', 'Database', 'd') + lab(0, 'start') + lab(L.length - 1, 'end') + '</svg>';
+}
+GRAPHS.find(g => g.id === 'syshealth').dd = (kind, key, d) => {
+  const S = secDD(kind, key, d.sec); if (S) return S;
+  const U = d.usage, L = d.live, now = Date.now();
+  if (kind === 'pulse') return { title: 'Live checks', html: ddKpis([['Status now', esc(d.status ? d.status.toUpperCase() : 'CHECKING')], ['Uptime 24 h', d.a24 === null ? '—' : d.a24 + '%'], ['Uptime 7 d', d.a7 === null ? '—' : d.a7 + '%'], ['Outages (7 d)', d.outages]]) + ddChecksT(hLive.slice().reverse()) };
+  if (kind === 'live') { const c = hLive.find(x => x.t === +key); return c ? { title: 'Check at ' + new Date(c.t).toLocaleTimeString(), html: ddChecksT([c]) + '<p class="gNote">Server is the web hosting, Database is Cloud Firestore, Sign-in is Firebase Authentication, Read test reads the firms list.</p>' } : null; }
+  if (kind === 'kdb' || kind === 'dbfirm' || kind === 'kstore') {
+    const fr = d.fr.slice().sort((a, b) => kind === 'kstore' ? b.bytes - a.bytes : b.docs - a.docs), one = kind === 'dbfirm' ? fr.filter(r => r.id === key) : fr;
+    const tot = fr.reduce((a, r) => a + r.docs, 0);
+    const rows = one.map(r => ddTr([esc(r.name), r.docs.toLocaleString() + (r.live ? '' : ' <small>(last measured)</small>'), r.measured ? esc(hKb(r.bytes)) : '—', r.top ? esc(r.top) + ' (' + esc(hKb(r.topBytes)) + ')' : '—']));
+    return { title: kind === 'dbfirm' ? esc((one[0] || {}).name || 'Firm') + ' — database records' : kind === 'kstore' ? 'Storage by firm' : 'Database records by firm', html: ddKpis([['Firm records', tot.toLocaleString()], ['System records', L ? L.sys.toLocaleString() + (L.auditCap ? '+' : '') : U ? U.sys.toLocaleString() : '—'], ['Approx. size', L && L.bytes !== null ? hKb(L.bytes) : U ? hKb(U.totalBytes) : '—'], ['Counted', L ? hAgo(L.t) : '—']]) + ddT(['Firm', 'Records', 'Approx. size', 'Biggest section'], rows, 'No firms registered yet.') + '<p class="gNote">Record counts are read live every minute. Sizes are estimates from the last full measurement' + (U ? ' (' + hAgo(U.t) + ')' : '') + '.</p>' };
+  }
+  if (kind === 'trend') { const p = d.hist.find(x => x.t === +key); return p ? { title: 'Storage measured ' + new Date(p.t).toLocaleString(), html: ddKpis([['Records', Number(p.docs).toLocaleString()], ['Approx. size', hKb(p.bytes)]]) } : null; }
+  if (kind === 'kup' || kind === 'uph') {
+    let t1 = now - 86400000, t2 = now, ttl = 'Availability checks, last 24 hours';
+    if (kind === 'uph') { t1 = d.up.t0 + (+key) * gHour; t2 = t1 + gHour; ttl = 'Checks between ' + new Date(t1).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' and ' + new Date(t2).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+    const l = hHist.filter(x => x.t >= t1 && x.t < t2), bad = l.filter(x => !x.ok), out = hIncidents().filter(x => (x.to || now) >= t1 && x.from < t2);
+    return { title: ttl, html: ddKpis([['Checks', l.length], ['Passed', l.length - bad.length], ['Failed', bad.length], ['Availability', l.length ? Math.round(1000 * (l.length - bad.length) / l.length) / 10 + '%' : '—']]) + ddSec('Outages', ddT(['Started', 'Back online', 'Duration'], out.map(x => ddTr([esc(new Date(x.from).toLocaleString()), x.to ? esc(new Date(x.to).toLocaleString()) : ddPill('bad', 'Still down'), esc(fmtDur((x.to || now) - x.from))])), 'No outages in this period.')) + ddSec('Failed checks', ddT(['Time'], bad.slice(-100).reverse().map(x => ddTr([esc(new Date(x.t).toLocaleString())])), 'No failed checks.')) };
+  }
+  if (kind === 'kbk' || kind === 'bkok' || kind === 'bkbad' || kind === 'week') return bkDD(kind, key, d.bk);
+  return null;
+};
+
+/* ---- details: Backup & Disaster Recovery (also used by System health) ---- */
+function bkDD(kind, key, B) {
+  const now = Date.now(), isBk = a => a.action === 'Backup downloaded' || a.action === 'Backup failed', all = audit.filter(isBk);
+  if (kind === 'week') { const i = +key, a = now - (B.W - i) * 7 * 86400000, b = now - (B.W - 1 - i) * 7 * 86400000, l = all.filter(x => { const t = ccAuditMs(x); return t >= a && t < b; }); return { title: 'Backups, week from ' + new Date(a).toLocaleDateString([], { day: 'numeric', month: 'short' }), html: ddKpis([['Successful', l.filter(x => x.action === 'Backup downloaded').length], ['Failed', l.filter(x => x.action === 'Backup failed').length]]) + ddAudit(l) }; }
+  const l = all.filter(x => now - ccAuditMs(x) < 30 * 86400000 && (kind === 'bkok' ? x.action === 'Backup downloaded' : kind === 'bkbad' ? x.action === 'Backup failed' : true));
+  return { title: kind === 'bkok' ? 'Successful backups, last 30 days' : kind === 'bkbad' ? 'Failed backups, last 30 days' : 'Backups, last 30 days', html: ddKpis([['Successful', B.ok], ['Failed', B.bad], ['Success rate', B.rate === null ? '—' : B.rate + '%'], ['Last successful', B.last ? hAgo(B.last) : 'Never']]) + ddAudit(l) };
+}
+GRAPHS.find(g => g.id === 'backup').dd = (kind, key, d) => {
+  if (kind === 'bklast') { const l = d.recs.filter(r => r.action === 'Backup downloaded').slice(0, 20); return { title: 'Latest backups', html: ddKpis([['Last backup', d.lastT ? esc(new Date(d.lastT).toLocaleString()) : 'Never'], ['Records in it', d.lastRecords ? Number(d.lastRecords).toLocaleString() : '—'], ['Taken by', esc(d.lastBy || '—')]]) + ddAudit(audit.filter(a => a.action === 'Backup downloaded').slice(0, 20)) }; }
+  if (kind === 'bkrate' || kind === 'bkok' || kind === 'bkbad' || kind === 'week') return bkDD(kind === 'bkrate' ? 'kbk' : kind, key, d.b);
+  if (kind === 'bkfail') return { title: 'Backup failures, last 30 days (' + d.fails.length + ')', html: d.fails.length ? ddT(['When', 'Reason'], d.fails.map(r => ddTr([esc(stamp(r.t)), esc(r.detail || 'No reason recorded')])), '') : '<p class="gNote">No failed backups in the last 30 days.</p>' };
+  if (kind === 'chk') { const c = d.checks[+key]; return c ? { title: (c.ok ? '✔ ' : '✖ ') + c.text, html: '<p>' + (c.ok ? 'This check passed.' : 'This check has not passed yet.') + '</p>' + (c.ok ? '' : '<p class="gNote">Use <b>Back up all data now</b> for the backup checks, and add a <b>Restore test</b> or <b>Firebase backup checked</b> record below when you have done them.</p>') + ddSec('Related records', ddAudit(audit.filter(a => DR_ACT.indexOf(a.action) >= 0).slice(0, 20))) } : null; }
+  if (kind === 'bkready') return { title: 'Recovery readiness (' + d.score + ' of ' + d.checks.length + ')', html: ddT(['Check', 'Result'], d.checks.map((c, i) => '<tr' + gDda('chk', i) + '><td>' + c.text + '</td><td>' + (c.ok ? ddPill('on', 'Passed') : ddPill('bad', 'Not yet')) + '</td></tr>')) };
+  if (kind === 'rec') { const r = d.recs.find(x => x.id === key); return r ? { title: esc(DR_TXT[r.action] || r.action), html: ddKpis([['When', esc(new Date(r.t).toLocaleString())], ['By', esc(r.by || '—')]]) + '<p>' + esc(r.detail || 'No details recorded.') + '</p>' } : null; }
+  return null;
+};
+
+/* ---- the engine: live redraw, change detection, detail sheet ---- */
+const gNorm = h => h.replace(/\b(gs|ga|gl|gt)\d+\b/g, '$1');
+const gStamp = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const gLiveTag = '<span class="gLiveTag"><i></i>LIVE</span>';
+let gSig = '', ddSig = '', gDD = null;
+const ddBox = document.createElement('div'); ddBox.id = 'gDD'; ddBox.hidden = true; document.body.appendChild(ddBox);
+function renderDD(first) {
+  if (!gDD) { if (!ddBox.hidden) ddBox.hidden = true; return; }
+  const g = GRAPHS.find(x => x.id === gDD.gid); let r = null;
+  try { r = g && g.dd ? g.dd(gDD.kind, gDD.key, g.data()) : null; } catch (e) { console.error(e); }
+  if (!r) r = { title: 'Details', html: '<p class="gNote">There is nothing more to show for this item right now.</p>' };
+  const body = '<div class="ddBody">' + r.html + '</div>', sg = gNorm(r.title + body);
+  if (!first && !ddBox.hidden && sg === ddSig) { const at = $('ddAt'); if (at) at.textContent = gStamp(); return; }
+  const old = ddBox.querySelector('.ddBody'), top = old ? old.scrollTop : 0; ddSig = sg;
+  ddBox.innerHTML = '<div class="ddSheet" role="dialog" aria-modal="true"><div class="ddHead"><div><h2>' + r.title + '</h2><small>' + gLiveTag + ' updated <span id="ddAt">' + gStamp() + '</span> · tap the highlighted parts for more</small></div><button type="button" id="ddClose">✕ Close</button></div>' + body + '</div>';
+  const nb = ddBox.querySelector('.ddBody'); if (nb && !first) nb.scrollTop = top;
+  ddBox.hidden = false; document.body.style.overflow = 'hidden'; if (first) { const c = $('ddClose'); if (c) c.focus(); }
+}
+function closeDD() { gDD = null; ddSig = ''; ddBox.hidden = true; ddBox.innerHTML = ''; if (!gOpenId) document.body.style.overflow = ''; }
+document.addEventListener('click', e => {
+  if (e.target === ddBox || (e.target.closest && e.target.closest('#ddClose'))) { closeDD(); return; }
+  const t = e.target.closest && e.target.closest('[data-dd]'); if (!t) return;
+  const host = t.closest('#gDD,#gFull,#hGraph'); if (!host) return;
+  const gid = host.id === 'gDD' ? (gDD && gDD.gid) : host.dataset.g; if (!gid) return;
+  const raw = t.getAttribute('data-dd'), i = raw.indexOf('|'), kind = i < 0 ? raw : raw.slice(0, i), key = i < 0 ? '' : raw.slice(i + 1);
+  gDD = { gid, kind, key }; renderDD(true);
+});
+const gLiveOn = () => !!me && (!!gOpenId || !$('graphs').classList.contains('hidden') || !$('health').classList.contains('hidden'));
+setInterval(() => { if (gLiveOn()) { try { renderGraphs(); } catch (e) { console.error(e); } } }, 5000);
+setInterval(() => { if (gLiveOn()) hLiveKick(); }, 20000);
 
 let gOpenId = null;
 let gT = null;
 function gSoon() { if (gT) return; gT = setTimeout(() => { gT = null; try { renderGraphs(); } catch (e) { console.error(e); } }, 400); }
 document.querySelector('.tab[data-tab="graphs"]').addEventListener('click', () => setTimeout(renderGraphs, 0));
 function renderGraphs() {
-  const grid = $('gGrid'); if (!grid) return; if ($('graphs').classList.contains('hidden') && !gOpenId) return; gLoadAct();
+  if (!me) return;
+  if (!$('health').classList.contains('hidden')) drawHealthGraph();
+  const grid = $('gGrid'); if (!grid) return;
+  if ($('graphs').classList.contains('hidden') && !gOpenId) { renderDD(); return; }
+  hLiveKick();
   const cards = GRAPHS.map(g => '<div class="gCard" role="button" tabindex="0" data-graph="' + g.id + '"><h3>' + g.title + '</h3><small>' + g.sub + '</small><span class="gOpen" title="Open full screen">⤢</span>' + g.card(g.data()) + '</div>').join('');
   const need = Math.max(0, 5 - GRAPHS.length), empties = Array.from({ length: need }, () => '<div class="gCard gEmpty"><h3>Next graph goes here</h3><small>Send the next graph and it will appear in this box.</small></div>').join('');
-  grid.innerHTML = cards + empties;
+  const html = cards + empties, sg = gNorm(html); if (sg !== gSig) { gSig = sg; grid.innerHTML = html; }
+  const lv = $('gLive'); if (lv) lv.textContent = gStamp();
   if (gOpenId) openGraph(gOpenId, true);
+  renderDD();
 }
 function openGraph(id, keepScroll) {
   const g = GRAPHS.find(x => x.id === id); if (!g) return; gOpenId = id;
-  const box = $('gFull'), top = box.scrollTop, kv = {}; box.querySelectorAll('[data-keep]').forEach(el => { kv[el.id] = el.value; });
+  const box = $('gFull'), body = g.full(g.data()), sg = gNorm(body);
+  if (keepScroll && !box.hidden && box.dataset.g === id) { const at = $('gLiveAt'); if (at) at.textContent = gStamp(); if (box.dataset.sig === sg) return; }
+  const top = box.scrollTop, kv = {}; box.querySelectorAll('[data-keep]').forEach(el => { kv[el.id] = el.value; });
+  const det = box.querySelector('details.drDet'), detOpen = !!(det && det.open);
   const ae = document.activeElement, fid = ae && ae.id && box.contains(ae) ? ae.id : '', fpos = fid && ae.selectionStart !== undefined ? ae.selectionStart : null;
-  box.innerHTML = '<div class="gTop"><div><h2>' + g.title + '</h2><p>' + g.sub + ' · live data</p></div><button type="button" id="gClose">✕ Close</button></div>' + g.full(g.data());
+  box.dataset.g = id; box.dataset.sig = sg; box.classList.toggle('gRe', !!keepScroll);
+  box.innerHTML = '<div class="gTop"><div><h2>' + g.title + '</h2><p>' + g.sub + ' · ' + gLiveTag + ' updated <span id="gLiveAt">' + gStamp() + '</span> · tap any part for details</p></div><button type="button" id="gClose">✕ Close</button></div>' + body;
   Object.keys(kv).forEach(k => { const el = $(k); if (el) el.value = kv[k]; });
-  box.hidden = false; document.body.style.overflow = 'hidden'; if (keepScroll) box.scrollTop = top; else { box.scrollTop = 0; $('gClose').focus(); }
+  if (detOpen) { const d2 = box.querySelector('details.drDet'); if (d2) d2.open = true; }
+  box.hidden = false; document.body.style.overflow = 'hidden'; if (keepScroll) box.scrollTop = top; else { box.scrollTop = 0; $('gClose').focus(); if (id === 'syshealth') { try { runHealth(); } catch (e) { } } }
   if (keepScroll && fid) { const el = $(fid); if (el) { el.focus(); try { if (fpos !== null) el.setSelectionRange(fpos, fpos); } catch (e) { } } }
 }
-function closeGraph() { gOpenId = null; $('gFull').hidden = true; document.body.style.overflow = ''; }
+function closeGraph() { closeDD(); gOpenId = null; $('gFull').hidden = true; $('gFull').dataset.sig = ''; document.body.style.overflow = ''; }
 document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('.gCard[data-graph]'); if (c) { openGraph(c.dataset.graph); return; }
   if (e.target.closest && e.target.closest('#gClose')) closeGraph();
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && gOpenId) closeGraph();
+  if (e.key === 'Escape' && gDD) closeDD(); else if (e.key === 'Escape' && gOpenId) closeGraph();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.gCard[data-graph]')) { e.preventDefault(); openGraph(e.target.dataset.graph); }
 });
 (function () {
   let tip = null;
-  const mv = e => { const t = e.target.closest && e.target.closest('#gFull [data-tip]'); if (!t) { if (tip) { tip.remove(); tip = null; } return; } if (!tip) { tip = document.createElement('div'); tip.className = 'gTip'; document.body.appendChild(tip); } tip.textContent = t.getAttribute('data-tip'); tip.style.left = Math.min(e.clientX + 12, innerWidth - 190) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; };
+  const mv = e => { const t = e.target.closest && e.target.closest('#gFull [data-tip],#hGraph [data-tip],#gDD [data-tip]'); if (!t) { if (tip) { tip.remove(); tip = null; } return; } if (!tip) { tip = document.createElement('div'); tip.className = 'gTip'; document.body.appendChild(tip); } tip.textContent = t.getAttribute('data-tip'); tip.style.left = Math.min(e.clientX + 12, innerWidth - 190) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerdown', mv);
   document.addEventListener('pointerleave', () => { if (tip) { tip.remove(); tip = null; } });
 })();
