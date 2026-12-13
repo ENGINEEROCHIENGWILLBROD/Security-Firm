@@ -81,6 +81,15 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 @media(max-width:600px){.gKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.gKpiBig b{font-size:24px}.gTop h2{font-size:16px}}.gHb text{font-size:11px}.gHb{max-width:560px}
 .gNote{color:#8aa3bf;font-size:12px;margin:8px 0 0}
 .gFm{display:flex;align-items:center;gap:6px;font-size:10px;margin:4px 0;color:#b6c8dc}.gFm span{width:74px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gFm i{position:relative;flex:1;height:9px;display:block}.gFm i b,.gFm i u{position:absolute;left:0;display:block;text-decoration:none}.gFm i b{top:0;height:9px;background:#5b6572;border-radius:2px}.gFm i u{top:3px;height:3px;background:#1fb4e0}
+.gFm em{font-style:normal;width:20px;flex:none;text-align:right;color:#fff;font-weight:bold}
+.ccRow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #12243b}.ccRow:last-child{border-bottom:0}.ccRow>div:first-child{flex:0 0 46%;min-width:0}.ccRow small{display:block;color:#8aa3bf;font-size:11px}.ccRow b{font-size:20px;color:#fff}.ccRow .ccD{font-size:12px;font-weight:bold;margin-left:6px}.ccRow .ccS{flex:1;min-width:0;height:34px}.ccRow .ccS svg{width:100%;height:34px;display:block}
+.ccUp{color:#e5646f}.ccDn{color:#4caf50}.ccEq{color:#8aa3bf}
+.ccSev{display:inline-block;padding:2px 9px;border-radius:3px;font-size:11px;font-weight:bold;color:#fff}
+.ccSt{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;background:#12243b;color:#8aa3bf;border:1px solid #2a4468}.ccSt.open{color:#ffd37a;border-color:#8a6a1f;background:#2a2210}.ccSt.investigating{color:#9fd0ff;border-color:#2c6aa8;background:#102a44}.ccSt.ack{color:#c9b8ff;border-color:#5a46a8;background:#1d1a3a}.ccSt.closed{color:#7fd3a0;border-color:#2e7a52;background:#0f2a1d}
+.ccBtn{background:#12243b;color:#fff;border:1px solid #2a4468;border-radius:6px;padding:5px 9px;font-size:12px;margin:0 4px 4px 0;cursor:pointer;white-space:nowrap}.ccBtn:hover{border-color:#2fb8d6}.ccBtn.go{background:#1e88e5;border-color:#1e88e5}.ccBtn.ok{background:#1f7a4d;border-color:#1f7a4d}
+.ccSel{background:#12243b;color:#fff;border:1px solid #2a4468;border-radius:6px;padding:6px 8px;font-size:13px;width:auto}
+.gTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.gTile{border-radius:4px;padding:10px;color:#fff;min-height:64px}.gTile span{display:block;font-size:11px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gTile b{font-size:20px}.gTile small{font-size:11px;opacity:.85;margin-left:4px}
+.hGraph{background:#07111f;color:#dbe7f5;border-radius:10px;padding:14px;margin:14px 0}.hGraph>h2{margin:0 0 4px;color:#fff;font-size:16px;letter-spacing:1px;text-transform:uppercase}.hGraph>p{margin:0 0 12px;color:#8aa3bf}
 .gTblWrap{overflow-x:auto}.gTbl{width:100%;border-collapse:collapse;font-size:12px;color:#dbe7f5}.gTbl th{color:#8aa3bf;font-size:10px;text-transform:uppercase;letter-spacing:.5px;text-align:right;padding:6px 8px;border-bottom:1px solid #1f3552;white-space:nowrap;background:transparent}.gTbl th:first-child,.gTbl td:first-child{text-align:left}.gTbl td{text-align:right;padding:7px 8px;border-bottom:1px solid #12243b;background:transparent;color:#dbe7f5}.gTbl td:first-child{color:#fff;font-weight:bold;white-space:nowrap}.gTbl tr:last-child td{border-bottom:0}.gTbl tfoot td{border-top:1px solid #2a4468;color:#fff;font-weight:bold}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
@@ -130,6 +139,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <h3 style="margin:18px 0 6px">Personnel</h3><div id="dutyTable"></div></section>
 <section id="health" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>System health monitoring</h2><p>Server status, database connection, system uptime and data backups. The system is checked every minute while this window is open. Uptime and availability are measured from these checks.</p></div><span class="badge" id="hBadge">CHECKING…</span></div>
 <div class="grid" id="hStats"></div>
+<div id="hGraph" class="hGraph"></div>
 <div class="actions"><button type="button" id="hRecheck">Check now</button></div>
 <h2 style="margin-top:22px">Server and database status</h2><div id="hComponents"></div>
 <h2 style="margin-top:22px">System uptime</h2><div class="grid" id="hUptime"></div><div id="hIncidents" style="margin-top:10px"></div>
@@ -750,6 +760,7 @@ function renderHealth() {
     '<div class="stat">Backup status<b style="font-size:18px">' + bkState + '</b></div>' +
     '<div class="stat">Last backup<b style="font-size:16px">' + (bk ? esc(new Date(bk.t).toLocaleString()) : 'Never') + '</b></div>' +
     '<div class="stat">Records in last backup<b>' + (bk ? esc(bk.records) : '—') + '</b></div>';
+  renderHealthGraph();
 }
 async function runBackup() {
   if (hBackupBusy || !me) return; hBackupBusy = true;
@@ -771,7 +782,7 @@ async function runBackup() {
     try { localStorage.setItem(BK_KEY, JSON.stringify({ t: Date.now(), records: total })); } catch (e) { }
     await log('Backup downloaded', total + ' records');
     st.textContent = 'Backup saved (' + total + ' records).'; msg('Backup saved.');
-  } catch (e) { st.textContent = ''; fail(e); }
+  } catch (e) { st.textContent = ''; fail(e); log('Backup failed', String((e && (e.code || e.message)) || e).slice(0, 160)); }
   finally { hBackupBusy = false; btn.disabled = false; renderHealth(); }
 }
 /* ---------- More health monitoring: Firebase connection, sign-in failures, versions, usage, failed operations ---------- */
@@ -820,8 +831,9 @@ async function measureUsage() {
       out.firms.push({ id: f.id, name: f.name, docs, bytes, top: top || '', topBytes: top ? sec[top] : 0 }); out.totalDocs += docs; out.totalBytes += bytes;
     }
     hUsage = out; try { localStorage.setItem('sa_usage', JSON.stringify(out)); } catch (e) { }
+    try { const h = JSON.parse(localStorage.getItem('sa_usage_hist') || '[]'); h.push({ t: out.t, docs: out.totalDocs, bytes: out.totalBytes }); localStorage.setItem('sa_usage_hist', JSON.stringify(h.slice(-60))); } catch (e) { }
     await log('Database usage measured', out.totalDocs + ' records');
-  } catch (e) { fail(e); } finally { btn.disabled = false; renderHealthMore(); }
+  } catch (e) { fail(e); } finally { btn.disabled = false; renderHealthMore(); renderHealthGraph(); }
 }
 $('hUsageBtn').addEventListener('click', measureUsage);
 $('hRecheck').addEventListener('click', runHealth);
@@ -1008,7 +1020,7 @@ function gHBars(rows, empty) {
   const w = 360, rh = 28, mx = Math.max(1, Math.max.apply(null, rows.map(r => r.v))), lw = 175, h = Math.max(rows.length, 1) * rh + 6;
   if (!rows.some(r => r.v)) return '<p class="gNote">' + (empty || 'Nothing recorded in the last 48 hours.') + '</p>';
   let o = '<svg class="gHb" viewBox="0 0 ' + w + ' ' + h + '">';
-  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#b6c8dc">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.tip || (r.label + ': ' + r.v)) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#fff" font-weight="bold">' + r.v + '</text>'; });
+  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#b6c8dc">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.tip || (r.label + ': ' + r.v)) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#fff" font-weight="bold">' + (r.txt || r.v) + '</text>'; });
   return o + '</svg>';
 }
 function gDonutBlock(parts, top, sub) { return '<div class="gDonutWrap">' + gDonut(parts, top, sub) + '<div class="gLeg" style="flex-direction:column;gap:8px">' + parts.map(x => '<span><i style="--c:' + x.color + '"></i>' + x.label + ': <b>' + x.v + '</b></span>').join('') + '</div></div>'; }
@@ -1179,6 +1191,217 @@ GRAPHS.push({
       + '</div><p class="gNote">Sign-ins and active users come from the last 30 days of sign-in history (up to 8,000 sign-ins). Alerts cover the last 48 hours. Active users per firm are counted separately, so the total adds each firm\u2019s own count.</p>';
   }
 });
+
+/* ---- Graph 5: Central Alert Centre. Builds alerts automatically from data this page already loads. Acknowledge / Investigate / Close is saved in the alertAck collection, so it is shared with the Alerts tab. ---- */
+const CC_CATS = [
+  { k: 'login', label: 'Suspicious login activity', short: 'Logins', color: '#e0a526' },
+  { k: 'firm', label: 'Firm suspended', short: 'Firm suspended', color: '#c9505c' },
+  { k: 'fails', label: 'Repeated account access failures', short: 'Failures', color: '#d9534f' },
+  { k: 'admin', label: 'Unexpected administrator changes', short: 'Admin changes', color: '#8b6cf0' },
+  { k: 'unusual', label: 'Unusual activity outside normal patterns', short: 'Unusual', color: '#5b8fd1' }
+];
+const CC_SEV = { crit: 'Critical', high: 'High', med: 'Medium', low: 'Low' }, CC_RANK = { crit: 0, high: 1, med: 2, low: 3 };
+const CC_ST = { open: 'Open', ack: 'Acknowledged', investigating: 'Investigating', closed: 'Closed' };
+let ccFilter = 'active';
+const ccAuditMs = a => tms(a.time) || Date.parse(a.clientTime) || 0;
+const ccHash = id => { let h = 0; String(id).split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return 'AL-' + String(h % 10000).padStart(4, '0'); };
+const ccState = id => { const a = acks[ackKey(id)]; if (!a) return 'open'; return a.status === 'investigating' ? 'investigating' : a.status === 'closed' ? 'closed' : 'ack'; };
+function ccBuild() {
+  const out = [], now = Date.now(), c = alertCfg(), w7 = now - 7 * 86400000;
+  const add = (cat, id, time, sev, firmId, who, title, text) => out.push({ cat, id, time, sev, firmId: firmId || '', who: who || '', title, text });
+  const oddHour = t => { const h = new Date(t).getHours(), f = +c.oddFrom, to = +c.oddTo; return f > to ? (h >= f || h < to) : (h >= f && h < to); };
+  /* suspicious logins, repeated failures and sign-ins outside normal hours: the same rules as the Alerts tab */
+  alertRows.forEach(a => {
+    if (a.type !== 'susp') return; const k = String(a.id).split(':')[0];
+    if (k === 'brute') add('fails', a.id, a.time, 'high', a.firmId, a.who, 'Repeated account access failures', a.text);
+    else if (k === 'blocked') add('login', a.id, a.time, 'high', a.firmId, a.who, 'Closed or suspended account tried to sign in', a.text);
+    else if (k === 'unknown') add('login', a.id, a.time, 'med', a.firmId, a.who, 'Sign-in attempts for an unregistered email', a.text);
+    else if (k === 'odd') add('unusual', a.id, a.time, 'med', a.firmId, a.who, 'Sign-in outside normal hours', a.text);
+  });
+  /* a firm being suspended */
+  firms.filter(f => f.status === 'Suspended').forEach(f => {
+    const ev = audit.filter(a => a.action === 'Firm status changed' && String(a.detail).indexOf(f.name + ' ->') === 0 && /Suspended/.test(a.detail)).sort((x, y) => ccAuditMs(y) - ccAuditMs(x))[0], t = ev ? ccAuditMs(ev) : 0;
+    add('firm', 'firm:' + f.id + ':' + t, t, 'crit', f.id, ev ? ev.by : '', 'Firm suspended', f.name + ' is suspended. Its staff cannot use the system until it is made Active again.');
+  });
+  /* administrator changes: access-changing actions always, other changes when outside normal hours or in a burst of 3 within 30 minutes */
+  const ADM = /^(Permission changed|Account deleted|Password reset|Management registered|Firm removed|Read-only account (added|removed)|Staff resigned)/, PRIV = /^(Permission changed|Account deleted|Firm removed|Read-only account added)/;
+  const adm = audit.filter(a => ADM.test(a.action || '') && ccAuditMs(a) >= w7).map(a => ({ a, t: ccAuditMs(a) }));
+  adm.forEach(o => {
+    const odd = oddHour(o.t), burst = adm.filter(q => Math.abs(q.t - o.t) <= 1800000).length >= 3;
+    if (!(odd || burst || PRIV.test(o.a.action))) return;
+    const why = odd ? ' Done outside normal hours.' : burst ? ' One of several administrator changes within 30 minutes.' : ' Changes who can access the system. Confirm it was you.';
+    const fm = firms.find(f => f.name && String(o.a.detail).indexOf(f.name) >= 0);
+    add('admin', 'adm:' + o.a.id, o.t, odd || burst ? 'high' : 'med', fm ? fm.id : '', o.a.by, 'Administrator change: ' + o.a.action, String(o.a.detail || '') + '.' + why);
+  });
+  /* unusual volume: a firm signing in far more in the last hour than its normal hourly rate */
+  const byF = {}; plog.forEach(e => { if (e.event !== 'login') return; const t = tms(e.time); if (!t || !e.firmId) return; const b = byF[e.firmId] || (byF[e.firmId] = { last: 0, prev: 0, t: 0 }); if (t >= now - 3600000) { b.last++; b.t = Math.max(b.t, t); } else b.prev++; });
+  Object.keys(byF).forEach(k => { const b = byF[k], avg = b.prev / 47; if (b.last >= 8 && b.last > 3 * Math.max(avg, 1)) add('unusual', 'spike:' + k + ':' + Math.floor(b.t / 3600000), b.t, 'med', k, '', 'Unusual sign-in volume', b.last + ' sign-ins in the last hour, against about ' + avg.toFixed(1) + ' an hour normally.'); });
+  out.forEach(o => { o.state = ccState(o.id); });
+  return out.sort((x, y) => CC_RANK[x.sev] - CC_RANK[y.sev] || y.time - x.time);
+}
+function gCCData() {
+  const list = ccBuild(), now = Date.now(), act = list.filter(x => x.state !== 'closed'), cnt = k => list.filter(x => x.state === k).length;
+  const cats = CC_CATS.map(c => {
+    const own = list.filter(x => x.cat === c.k), vals = new Array(24).fill(0); let l24 = 0, p24 = 0;
+    own.forEach(x => { if (!x.time) return; const age = now - x.time; if (age < 0 || age >= 48 * 3600000) return; vals[23 - Math.floor(age / 7200000)]++; if (age < 86400000) l24++; else p24++; });
+    return { c, active: own.filter(x => x.state !== 'closed').length, total: own.length, vals, delta: l24 - p24 };
+  });
+  const sev = Object.keys(CC_SEV).map(k => ({ k, label: CC_SEV[k], active: act.filter(x => x.sev === k).length, open: act.filter(x => x.sev === k && x.state === 'open').length, inv: act.filter(x => x.sev === k && x.state === 'investigating').length }));
+  const fm = {}; act.forEach(x => { const id = x.firmId || ''; const b = fm[id] || (fm[id] = { n: 0, hi: 0 }); b.n++; if (x.sev === 'crit' || x.sev === 'high') b.hi++; });
+  const tiles = Object.keys(fm).map(id => ({ name: id ? firmName(id) : 'No firm', n: fm[id].n, hi: fm[id].hi })).sort((a, b) => b.n - a.n).slice(0, 12);
+  return { list, act, cats, sev, tiles, nOpen: cnt('open'), nAck: cnt('ack'), nInv: cnt('investigating'), nClosed: cnt('closed'), nHigh: act.filter(x => x.sev === 'crit' || x.sev === 'high').length };
+}
+function ccDelta(n) { return n > 0 ? '<span class="ccD ccUp">↑ ' + n + '</span>' : n < 0 ? '<span class="ccD ccDn">↓ ' + (-n) + '</span>' : '<span class="ccD ccEq">– 0</span>'; }
+function ccActions(x) {
+  if (viewerOnly) return '<small>View only</small>';
+  const b = (a, t, cls) => '<button type="button" class="ccBtn ' + (cls || '') + '" data-cc="' + a + '" data-id="' + esc(x.id) + '">' + t + '</button>';
+  if (x.state === 'open') return b('ack', 'Acknowledge') + b('investigating', 'Investigate', 'go') + b('closed', 'Close', 'ok');
+  if (x.state === 'ack') return b('investigating', 'Investigate', 'go') + b('closed', 'Close', 'ok');
+  if (x.state === 'investigating') return b('closed', 'Close', 'ok') + b('open', 'Reopen');
+  return b('open', 'Reopen');
+}
+async function ccSet(id, status) {
+  if (viewerOnly || !me) return msg('This account is read-only.', true);
+  const key = ackKey(id), cur = acks[key], x = ccBuild().find(r => r.id === id), name = ccHash(id) + ' ' + (x ? x.title : '');
+  try {
+    const b = writeBatch(db), ref = doc(db, 'alertAck', key);
+    if (status === 'open') b.delete(ref); else { const d = { status, by: me.email, updated: serverTimestamp() }; if (!cur) d.time = serverTimestamp(); b.set(ref, d, { merge: true }); }
+    await b.commit();
+    await log(status === 'open' ? 'Alert reopened' : status === 'ack' ? 'Alert acknowledged' : status === 'investigating' ? 'Alert under investigation' : 'Alert closed', name);
+  } catch (e) { console.error(e); msg('Could not update the alert: ' + (e.code || e.message), true); }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-cc]'); if (b) ccSet(b.dataset.id, b.dataset.cc); });
+document.addEventListener('change', e => { if (e.target && e.target.id === 'ccFilter') { ccFilter = e.target.value; renderGraphs(); } });
+GRAPHS.push({
+  id: 'alertcentre',
+  title: 'Central Alert Centre',
+  sub: 'Suspicious logins, suspended firms, access failures, administrator changes, unusual activity',
+  data: gCCData,
+  card(d) {
+    const mx = Math.max(1, Math.max.apply(null, d.cats.map(r => r.active)));
+    return '<div class="gMini"><div class="gKpi"><span>Active alerts</span><b>' + d.act.length + '</b></div><div class="gKpi"><span>Open</span><b>' + d.nOpen + '</b></div><div class="gKpi"><span>Investigating</span><b>' + d.nInv + '</b></div><div class="gKpi"><span>Critical / high</span><b>' + d.nHigh + '</b></div></div><div class="gMiniChart">'
+      + d.cats.map(r => '<div class="gFm"><span title="' + esc(r.c.label) + '">' + esc(r.c.short) + '</span><i><b style="width:' + (r.active / mx * 100).toFixed(1) + '%;background:' + r.c.color + '"></b></i><em>' + r.active + '</em></div>').join('') + '</div>';
+  },
+  full(d) {
+    const shown = d.list.filter(x => ccFilter === 'all' || (ccFilter === 'active' ? x.state !== 'closed' : x.state === ccFilter)), rows = shown.slice(0, 100);
+    const sevRows = d.sev.map(r => '<div class="ccRow"><div><small>' + r.label + '</small><b>' + r.active + '</b></div><div style="flex:1"><span class="ccSev" style="background:' + SEV_COL[r.label] + '">' + r.label + '</span> <small style="display:inline">' + r.open + ' open · ' + r.inv + ' investigating</small></div></div>').join('');
+    const curRows = d.cats.map(r => '<div class="ccRow"><div><small>' + esc(r.c.label) + '</small><b>' + r.active + '</b>' + ccDelta(r.delta) + '</div><div class="ccS">' + gSpark(r.vals, r.delta > 0 ? '#e5646f' : '#4caf50', 34) + '</div></div>').join('');
+    const mxT = Math.max(1, Math.max.apply(null, d.tiles.map(t => t.n)));
+    const tiles = d.tiles.length ? '<div class="gTiles">' + d.tiles.map(t => '<div class="gTile" style="background:rgba(30,136,229,' + (.25 + .65 * t.n / mxT).toFixed(2) + ')" data-tip="' + esc(t.name + ': ' + t.n + ' active alerts, ' + t.hi + ' critical or high') + '"><span>' + esc(t.name) + '</span><b>' + t.n + '</b><small>' + t.hi + ' critical/high</small></div>').join('') + '</div>' : '<p class="gNote">No active alerts for any firm.</p>';
+    const table = rows.length ? '<div class="gTblWrap"><table class="gTbl"><thead><tr><th>ID</th><th style="text-align:left">Alert</th><th style="text-align:left">Firm</th><th>Last activity</th><th>Severity</th><th>Status</th><th style="text-align:left">Action</th></tr></thead><tbody>'
+      + rows.map(x => '<tr><td>' + ccHash(x.id) + '</td><td style="text-align:left;font-weight:normal;white-space:normal;min-width:240px"><b>' + esc(x.title) + '</b><br><small style="color:#8aa3bf">' + esc(x.who ? x.who + ' · ' : '') + esc(x.text) + '</small></td><td style="text-align:left;white-space:nowrap">' + esc(x.firmId ? firmName(x.firmId) : '—') + '</td><td style="white-space:nowrap">' + (x.time ? esc(stamp(x.time)) : 'Still suspended') + '</td><td><span class="ccSev" style="background:' + SEV_COL[CC_SEV[x.sev]] + '">' + CC_SEV[x.sev] + '</span></td><td><span class="ccSt ' + x.state + '">' + CC_ST[x.state] + '</span></td><td style="text-align:left">' + ccActions(x) + '</td></tr>').join('')
+      + '</tbody></table></div>' + (shown.length > rows.length ? '<p class="gNote">Showing the first ' + rows.length + ' of ' + shown.length + ' alerts.</p>' : '')
+      : '<p class="gNote" style="font-size:14px">No alerts in this list. Suspicious sign-ins, suspended firms, repeated failures, administrator changes and unusual activity appear here by themselves.</p>';
+    return '<div class="gKpis">'
+      + '<div class="gKpiBig"><span>Active alerts</span><b>' + d.act.length + '</b></div>'
+      + '<div class="gKpiBig"><span>Open (not seen yet)</span><b>' + d.nOpen + '</b></div>'
+      + '<div class="gKpiBig"><span>Investigating</span><b>' + d.nInv + '</b></div>'
+      + '<div class="gKpiBig"><span>Closed</span><b>' + d.nClosed + '</b></div></div>'
+      + '<div class="gPanels">'
+      + '<div class="gPanel"><h3>Alert response</h3><p>Active alerts by severity.</p>' + sevRows + '</div>'
+      + '<div class="gPanel"><h3>Current alerts</h3><p>By type, with the last 48 hours. The arrow compares the last 24 hours with the 24 hours before.</p>' + curRows + '</div>'
+      + '<div class="gPanel wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h3>Active alerts</h3><p style="margin:0">Acknowledge an alert when you have seen it, Investigate while you look into it, and Close it when it is dealt with.</p></div><select id="ccFilter" class="ccSel" aria-label="Show alerts"><option value="active"' + (ccFilter === 'active' ? ' selected' : '') + '>Active (not closed)</option><option value="open"' + (ccFilter === 'open' ? ' selected' : '') + '>Open only</option><option value="investigating"' + (ccFilter === 'investigating' ? ' selected' : '') + '>Investigating</option><option value="closed"' + (ccFilter === 'closed' ? ' selected' : '') + '>Closed</option><option value="all"' + (ccFilter === 'all' ? ' selected' : '') + '>All alerts</option></select></div>' + table + '</div>'
+      + '<div class="gPanel wide"><h3>Active alerts by firm</h3><p>Darker means more active alerts.</p>' + tiles + '</div>'
+      + '</div><p class="gNote">Sign-in alerts cover the last 48 hours. Administrator changes cover the last 7 days: changes to access (permissions, deleted accounts, removed firms, new read-only accounts) are always listed so you can confirm they were you, and other changes are listed when done outside normal hours or in a burst. Acknowledged, investigated and closed alerts are shared with the Alerts tab.</p>';
+  }
+});
+
+/* ---- Graph 6: System health. Database usage, storage, authentication failures, uptime and backup success. Also shown at the top of the System health tab. ---- */
+const G_FREE_BYTES = 1073741824;
+function gUsageHist() { let h = []; try { h = JSON.parse(localStorage.getItem('sa_usage_hist') || '[]'); } catch (e) { } if (!Array.isArray(h)) h = []; if (!h.length && hUsage) h = [{ t: hUsage.t, docs: hUsage.totalDocs, bytes: hUsage.totalBytes }]; return h; }
+function gUpHours() {
+  const N = 24, end = Math.floor(Date.now() / gHour) * gHour, t0 = end - (N - 1) * gHour, tot = new Array(N).fill(0), ok = new Array(N).fill(0);
+  hHist.forEach(x => { if (x.t < t0) return; const i = Math.floor((x.t - t0) / gHour); if (i >= 0 && i < N) { tot[i]++; if (x.ok) ok[i]++; } });
+  return { t0, pct: tot.map((n, i) => n ? Math.round(1000 * ok[i] / n) / 10 : null) };
+}
+function gBackupData() {
+  const now = Date.now(), W = 8, okW = new Array(W).fill(0), badW = new Array(W).fill(0); let ok = 0, bad = 0, last = 0;
+  audit.forEach(a => {
+    const t = ccAuditMs(a); if (!t) return;
+    const isOk = a.action === 'Backup downloaded', isBad = a.action === 'Backup failed'; if (!isOk && !isBad) return;
+    if (isOk && t > last) last = t;
+    const age = now - t; if (age < 0 || age >= W * 7 * 86400000) return; const k = W - 1 - Math.floor(age / (7 * 86400000));
+    if (isOk) okW[k]++; else badW[k]++;
+    if (age < 30 * 86400000) { if (isOk) ok++; else bad++; }
+  });
+  const bk = lastBackup(); if (bk && bk.t > last) last = bk.t;
+  return { okW, badW, ok, bad, rate: ok + bad ? Math.round(1000 * ok / (ok + bad)) / 10 : null, last, W };
+}
+function gSysData() {
+  const sec = gSecData(), up = gUpHours(), bk = gBackupData(), hist = gUsageHist(), inc = hIncidents().filter(x => x.from >= Date.now() - 7 * 86400000);
+  return { sec, up, bk, hist, usage: hUsage, a24: hAvail(86400000), a7: hAvail(7 * 86400000), outages: inc.length, outMs: inc.reduce((t, x) => t + ((x.to || Date.now()) - x.from), 0), status: hNow ? hNow.status : '' };
+}
+function gUpBars(u, mini) {
+  const w = 720, h = mini ? 60 : 200, pad = mini ? 2 : 34, n = u.pct.length, slot = (w - 2 * pad) / n, bw = slot * .7, base = h - pad - (mini ? 0 : 6), hh = h - 2 * pad - (mini ? 0 : 6);
+  let o = '';
+  if (!mini) [0, 50, 100].forEach(v => { const y = base - v / 100 * hh; o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '%</text>'; });
+  u.pct.forEach((v, i) => {
+    const x = pad + slot * i + (slot - bw) / 2, d = new Date(u.t0 + i * gHour), lab = String(d.getHours()).padStart(2, '0') + ':00';
+    if (v === null) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" fill="#1f3552" data-tip="' + lab + ': no checks (window was closed)"/>';
+    else { const bh = Math.max(3, v / 100 * hh); o += '<rect x="' + x.toFixed(1) + '" y="' + (base - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="2" fill="' + (v >= 99.9 ? '#4caf50' : v >= 95 ? '#e0a526' : '#d9534f') + '" data-tip="' + lab + ': ' + v + '% available"/>'; }
+    if (!mini && i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + lab + '</text>';
+  });
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '"' + (mini ? ' preserveAspectRatio="none"' : '') + '>' + o + '</svg>';
+}
+function gTrend(pts, color, fmt) {
+  const w = 720, h = 220, pad = 34, vals = pts.map(p => p.v), mx = Math.max(1, Math.max.apply(null, vals) * 1.15), p = gPath(vals, w, h, pad, mx), id = 'gt' + (++gUid);
+  let g = ''; for (let t = 0; t <= 3; t++) { const v = mx * t / 3, y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="10">' + fmt(v) + '</text>'; }
+  const dl = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const dots = p.pts.map((pt, i) => '<circle cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="5" fill="' + color + '" stroke="#0d1b2e" stroke-width="2" data-tip="' + esc(new Date(pts[i].t).toLocaleString() + ': ' + fmt(vals[i])) + '"/>').join('');
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity=".4"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + p.area + '" fill="url(#' + id + ')"/><path d="' + p.d + '" fill="none" stroke="' + color + '" stroke-width="3"/>' + dots + '<text x="' + p.pts[0][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="start" fill="#8aa3bf" font-size="10">' + dl(pts[0].t) + '</text><text x="' + p.pts[p.pts.length - 1][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="end" fill="#8aa3bf" font-size="10">' + dl(pts[pts.length - 1].t) + '</text></svg>';
+}
+function gWeekBars(b) {
+  const w = 720, h = 220, pad = 34, n = b.W, slot = (w - 2 * pad) / n, bw = Math.min(46, slot * .6), mx = Math.max(2, Math.max.apply(null, b.okW.map((v, i) => v + b.badW[i]))), base = h - pad, hh = h - 2 * pad; let o = '';
+  for (let t = 0; t <= 2; t++) { const v = Math.round(mx * t / 2), y = base - v / mx * hh; o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
+  for (let i = 0; i < n; i++) {
+    const x = pad + slot * i + (slot - bw) / 2, oh = b.okW[i] / mx * hh, bh = b.badW[i] / mx * hh, start = new Date(Date.now() - (n - i) * 7 * 86400000), lab = start.getDate() + ' ' + MON[start.getMonth()], tip = 'Week from ' + lab + ': ' + b.okW[i] + ' successful, ' + b.badW[i] + ' failed';
+    if (b.okW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - oh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + oh.toFixed(1) + '" fill="#4caf50" data-tip="' + esc(tip) + '"/>';
+    if (b.badW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - oh - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#d9534f" data-tip="' + esc(tip) + '"/>';
+    if (!b.okW[i] && !b.badW[i]) o += '<rect x="' + x.toFixed(1) + '" y="' + (base - 3) + '" width="' + bw.toFixed(1) + '" height="3" fill="#d9534f" data-tip="' + esc('Week from ' + lab + ': no backup') + '"/>';
+    o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + lab + '</text>';
+  }
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
+}
+GRAPHS.push({
+  id: 'syshealth',
+  title: 'System health',
+  sub: 'Database usage, storage, authentication failures, uptime and backup success',
+  data: gSysData,
+  card(d) {
+    const kb = d.usage ? hKb(d.usage.totalBytes) : '—';
+    return '<div class="gMini"><div class="gKpi"><span>Uptime (24 h)</span><b>' + (d.a24 === null ? '—' : d.a24 + '%') + '</b></div><div class="gKpi"><span>Auth failures</span><b>' + d.sec.nBad + '</b></div><div class="gKpi"><span>Storage used</span><b>' + kb + '</b></div><div class="gKpi"><span>Backup success</span><b>' + (d.bk.rate === null ? '—' : d.bk.rate + '%') + '</b></div></div><div class="gMiniChart">' + gUpBars(d.up, true) + '</div>';
+  },
+  full(d) {
+    const U = d.usage, B = d.bk, s = d.sec, R = s.reasons;
+    const measureBtn = viewerOnly ? '' : '<p><button type="button" class="ccBtn go" data-hm="usage">' + (U ? 'Measure again' : 'Measure database usage') + '</button> <small style="color:#8aa3bf">Reads every record once, so it runs only when you press it.</small></p>';
+    const firmsU = U ? U.firms.slice().sort((a, b) => b.docs - a.docs) : [];
+    const dbPanel = '<div class="gPanel"><h3>Database usage</h3><p>' + (U ? U.totalDocs.toLocaleString() + ' records held by ' + U.firms.length + ' firm' + (U.firms.length === 1 ? '' : 's') + ' plus ' + U.sys.toLocaleString() + ' system records. Measured ' + hAgo(U.t) + '.' : 'Not measured yet.') + '</p>'
+      + (U ? gHBars(firmsU.map(r => ({ label: r.name, v: r.docs, txt: r.docs.toLocaleString(), color: '#2fb8d6', tip: r.name + ': ' + r.docs.toLocaleString() + ' records' })), 'No firms registered yet.') : '') + measureBtn + '</div>';
+    const pctFree = U ? U.totalBytes / G_FREE_BYTES * 100 : 0, trend = d.hist.map(x => ({ t: x.t, v: x.bytes }));
+    const stPanel = '<div class="gPanel"><h3>Storage consumption</h3><p>' + (U ? 'About ' + hKb(U.totalBytes) + ' of stored text, ' + (pctFree < 0.1 ? 'under 0.1' : pctFree.toFixed(1)) + '% of 1 GB (the free Firebase allowance, for reference).' : 'Measure the database to see how much space is used.') + '</p>'
+      + (U ? '<div style="background:#12243b;border-radius:6px;height:12px;overflow:hidden;margin:4px 0 12px"><div style="width:' + Math.max(1, Math.min(100, pctFree)).toFixed(1) + '%;height:100%;background:' + (pctFree > 80 ? '#d9534f' : pctFree > 50 ? '#e0a526' : '#2e9e6b') + '"></div></div>'
+        + gHBars(firmsU.slice().sort((a, b) => b.bytes - a.bytes).map(r => ({ label: r.name, v: r.bytes, txt: hKb(r.bytes), color: '#8b6cf0', tip: r.name + ': ' + hKb(r.bytes) + (r.top ? ', biggest section ' + r.top + ' (' + hKb(r.topBytes) + ')' : '') })), 'No firms registered yet.')
+        + (trend.length > 1 ? '<h3 style="margin:14px 0 4px;font-size:12px">Growth between measurements</h3>' + gTrend(trend, '#8b6cf0', hKb) : '<p class="gNote">Each time you measure, a point is added here to show how storage grows.</p>') : '') + '<p class="gNote">Sizes are estimates. For the exact plan and storage, open the Firebase console &gt; Usage.</p></div>';
+    const authPanel = '<div class="gPanel wide"><h3>Authentication failures</h3><p>' + s.nBad + ' failed sign-in attempt' + (s.nBad === 1 ? '' : 's') + ' in the last 48 hours, ' + s.nLock + ' lockout' + (s.nLock === 1 ? '' : 's') + '.</p>' + gStack(s, false) + '<div class="gLeg"><span><i style="--c:#d9534f"></i>Failed</span><span><i style="--c:#4caf50"></i>Successful</span></div>'
+      + '<div class="gPanels" style="margin-top:12px"><div><h3 style="font-size:12px;margin:0 0 6px">By reason</h3>' + gHBars([{ label: 'Wrong email or password', v: R.failed, color: '#d9534f' }, { label: 'Blocked or closed account', v: R.blocked, color: '#e0a526' }, { label: 'Too many attempts', v: R['too-many-requests'], color: '#8b6cf0' }, { label: 'Other', v: R.other, color: '#5b8fd1' }]) + '</div><div><h3 style="font-size:12px;margin:0 0 6px">Accounts with most failures</h3>' + gHBars(s.top.map(x => ({ label: x.label, v: x.v, color: '#2fb8d6' }))) + '</div></div></div>';
+    const upPanel = '<div class="gPanel wide"><h3>System uptime</h3><p>Availability for each of the last 24 hours. The system is checked every minute while a Super Admin window is open, on this device.</p>' + gUpBars(d.up, false) + '<div class="gLeg"><span><i style="--c:#4caf50"></i>100%</span><span><i style="--c:#e0a526"></i>95% or more</span><span><i style="--c:#d9534f"></i>below 95%</span><span><i style="--c:#1f3552"></i>No checks</span></div><p class="gNote">' + (d.outages ? d.outages + ' outage' + (d.outages === 1 ? '' : 's') + ' in the last 7 days, ' + esc(fmtDur(d.outMs)) + ' in total.' : 'No outages recorded in the last 7 days.') + '</p></div>';
+    const bkPanel = '<div class="gPanel wide"><h3>Backup success rate</h3><p>' + (B.last ? 'Last successful backup ' + hAgo(B.last) + '.' : 'No backup has been taken yet.') + (B.last && Date.now() - B.last > 7 * 86400000 ? ' A backup is overdue (weekly is recommended).' : '') + '</p><div class="gPanels"><div>'
+      + (B.ok + B.bad ? gDonutBlock([{ v: B.ok, color: '#4caf50', label: 'Successful' }, { v: B.bad, color: '#d9534f', label: 'Failed' }], B.rate + '%', 'LAST 30 DAYS') : '<p class="gNote">No backups in the last 30 days.</p>') + '</div><div><h3 style="font-size:12px;margin:0 0 6px">Backups per week, last 8 weeks</h3>' + gWeekBars(B) + '</div></div><p class="gNote">Counted from the audit log: each backup download and each failed backup is recorded there.</p></div>';
+    return '<div class="gKpis">'
+      + '<div class="gKpiBig"><span>Database records</span><b>' + (U ? U.totalDocs.toLocaleString() : '—') + '</b></div>'
+      + '<div class="gKpiBig"><span>Storage used (approx.)</span><b>' + (U ? hKb(U.totalBytes) : '—') + '</b></div>'
+      + '<div class="gKpiBig"><span>Auth failures (48 h)</span><b>' + s.nBad + '</b></div>'
+      + '<div class="gKpiBig"><span>Uptime (24 h / 7 d)</span><b style="font-size:24px">' + (d.a24 === null ? '—' : d.a24 + '%') + ' / ' + (d.a7 === null ? '—' : d.a7 + '%') + '</b></div>'
+      + '<div class="gKpiBig"><span>Backup success (30 d)</span><b>' + (B.rate === null ? '—' : B.rate + '%') + '</b></div></div>'
+      + '<div class="gPanels">' + dbPanel + stPanel + authPanel + upPanel + bkPanel + '</div>';
+  }
+});
+function renderHealthGraph() {
+  const el = $('hGraph'); if (!el || !me) return;
+  try { const g = GRAPHS.find(x => x.id === 'syshealth'); el.innerHTML = '<h2>System health graph</h2><p>Database usage, storage, authentication failures, uptime and backup success in one view.</p>' + g.full(g.data()); } catch (e) { console.error(e); }
+  gSoon();
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-hm]'); if (b && b.dataset.hm === 'usage') measureUsage(); });
 
 let gOpenId = null;
 let gT = null;
