@@ -277,6 +277,21 @@ window.resignStaff = async id => {
   if (!confirm('Mark ' + fullName(x) + ' as resigned? They will no longer be able to sign in.')) return;
   try { const b = writeBatch(db); b.update(doc(db, 'staff', id), { status: 'Resigned', resignDate: d }); b.update(doc(db, 'users', id), { status: 'Resigned' }); depts.filter(y => y.headId === id).forEach(y => b.update(doc(db, 'departments', y.id), { headId: '' })); await b.commit(); await log('Staff resigned', fullName(x) + ' (' + d + ')'); msg(fullName(x) + ' marked as resigned.'); } catch (e) { fail(e); }
 };
+/* Remote sign-out and lock. Sign out now: the person's open session closes within a moment. Lock: they also cannot sign in again until unlocked. */
+window.forceOutStaff = async id => {
+  const x = staff.find(y => y.id === id); if (!x) return;
+  if (!confirm('Sign ' + fullName(x) + ' out of the system now?\n\nTheir open session closes within a moment. They can sign in again.')) return;
+  try { await updateDoc(doc(db, 'presence', id), { forceOut: serverTimestamp() }); await log('Signed out remotely', fullName(x) + ' (' + firmName(x.firmId) + ')'); msg(fullName(x) + ' is being signed out.'); } catch (e) { fail(e); }
+};
+window.lockStaff = async (id, lock) => {
+  const x = staff.find(y => y.id === id); if (!x) return;
+  if (lock && !confirm('Lock ' + fullName(x) + '?\n\nThey are signed out and cannot sign in again until you unlock the account.')) return;
+  try {
+    const b = writeBatch(db); b.update(doc(db, 'users', id), { status: lock ? 'Locked' : 'Active' }); b.update(doc(db, 'staff', id), { locked: !!lock }); await b.commit();
+    if (lock && pres[id] && pres[id].online) { try { await updateDoc(doc(db, 'presence', id), { forceOut: serverTimestamp() }); } catch (e) { } }
+    await log(lock ? 'Account locked' : 'Account unlocked', fullName(x) + ' (' + firmName(x.firmId) + ')'); msg(fullName(x) + (lock ? ' is locked.' : ' is unlocked.'));
+  } catch (e) { fail(e); }
+};
 window.setStaffDesig = async (id, desig) => {
   const x = staff.find(y => y.id === id); if (!x || !ROLE_OF[desig] || desig === x.designation) return render();
   if (!confirm('Change ' + fullName(x) + ' from ' + x.designation + ' to ' + desig + '? Their access to the system will change.')) return render();
@@ -375,7 +390,7 @@ function renderRuns() {
   $('runsHours').innerHTML = hoursChart();
   $('runsDepts').innerHTML = groups.length ? `<table><tr><th>Department</th><th>Firm</th><th>Status</th><th>People</th><th style="width:34%">Breakdown</th></tr>${groups.map(r => { const n = r.list.length, w = k => n ? (100 * r.c[k] / n).toFixed(1) : 0; return `<tr><td><b>${esc(r.name)}</b>${r.off ? ' <span class="badge suspended">switched off</span>' : ''}</td><td>${esc(r.firm)}</td><td><span class="pill ${r.st}">${esc(n ? stText[r.st] : 'No staff yet')}</span></td><td>${r.c.on} active · ${r.c.out} signed out · ${r.c.none} not in today<br><small>of ${n}</small></td><td><div class="stack" title="${r.c.on} active, ${r.c.out} inactive, ${r.c.none} did not log in"><i class="c-on" style="width:${w('on')}%"></i><i class="c-out" style="width:${w('out')}%"></i><i class="c-none" style="width:${w('none')}%"></i></div></td></tr>`; }).join('')}</table>` : '<p>No departments created yet.</p>';
   const order = { on: 0, out: 1, none: 2 }, rows = people.slice().sort((a, b) => order[pState(a)] - order[pState(b)] || fullName(a).localeCompare(fullName(b)));
-  $('runsPeople').innerHTML = rows.length ? `<table><tr><th>Person</th><th>Department</th><th>Status</th><th>Signed in</th><th>Signed out / last seen</th><th>Now on</th></tr>${rows.map(x => { const p = pres[x.id], s = pState(x), dn = (depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned'; return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.designation)}${firm ? '' : ' · ' + esc(firmName(x.firmId))}</small></td><td>${esc(dn)}</td><td><span class="pill ${s}">${esc(stText[s])}</span>${!p ? '<br><small>never logged in</small>' : ''}</td><td>${p ? esc(stamp(tms(p.lastLogin))) : '—'}</td><td>${s === 'on' ? '—' : p ? esc(stamp(Math.max(tms(p.lastLogout), tms(p.lastSeen)))) : '—'}</td><td>${s === 'on' ? esc(p.page || '—') : '—'}</td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
+  $('runsPeople').innerHTML = rows.length ? `<table><tr><th>Person</th><th>Department</th><th>Status</th><th>Signed in</th><th>Signed out / last seen</th><th>Now on</th><th>Action</th></tr>${rows.map(x => { const p = pres[x.id], s = pState(x), dn = (depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned'; return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.designation)}${firm ? '' : ' · ' + esc(firmName(x.firmId))}</small></td><td>${esc(dn)}</td><td><span class="pill ${s}">${esc(stText[s])}</span>${!p ? '<br><small>never logged in</small>' : ''}</td><td>${p ? esc(stamp(tms(p.lastLogin))) : '—'}</td><td>${s === 'on' ? '—' : p ? esc(stamp(Math.max(tms(p.lastLogout), tms(p.lastSeen)))) : '—'}</td><td>${s === 'on' ? esc(p.page || '—') : '—'}</td><td><div class="rowacts">${x.locked ? '<span class="badge suspended">LOCKED</span>' : ''}${s === 'on' ? `<button type="button" onclick="forceOutStaff('${esc(x.id)}')">Sign out now</button>` : ''}<button type="button" class="${x.locked ? '' : 'danger'}" onclick="lockStaff('${esc(x.id)}', ${x.locked ? 'false' : 'true'})">${x.locked ? 'Unlock' : 'Lock account'}</button></div></td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
   const feed = plog.filter(e => !firm || e.firmId === firm).slice(0, 40);
   $('runsFeed').innerHTML = feed.length ? `<table><tr><th>Time</th><th>Person</th><th>Department</th><th>Event</th></tr>${feed.map(e => `<tr><td>${esc(stamp(tms(e.time)))}</td><td>${esc(e.name)}</td><td>${esc((depts.find(d => d.id === e.deptId) || {}).name || e.dept || '')}</td><td><span class="pill ${e.event === 'login' ? 'on' : 'none'}">${e.event === 'login' ? 'Signed in' : 'Signed out'}</span></td></tr>`).join('')}</table>` : '<p>No sign-ins recorded yet. They appear here as people sign in and out of the main app.</p>';
 }
@@ -584,7 +599,7 @@ function audCat(a) {
   if (/^Management registered/.test(t)) return 'Account created';
   if (/^(Account deleted|Firm removed)/.test(t)) return 'Account deleted';
   if (/^Password reset/.test(t)) return 'Password reset';
-  if (/^(Permission changed|Staff department changed|Staff resigned|Firm status changed|Department head set|Department (activated|deactivated))/.test(t)) return 'Permission change';
+  if (/^(Account locked|Account unlocked|Signed out remotely|Permission changed|Staff department changed|Staff resigned|Firm status changed|Department head set|Department (activated|deactivated))/.test(t)) return 'Permission change';
   if (/^(Firm registered|Department created|Department removed)/.test(t)) return 'Firm and department';
   if (/^Incident (recorded|updated)/.test(t)) return 'Security incident';
   return 'System';
