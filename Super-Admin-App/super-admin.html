@@ -80,6 +80,8 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 
 @media(max-width:600px){.gKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.gKpiBig b{font-size:24px}.gTop h2{font-size:16px}}.gHb text{font-size:11px}.gHb{max-width:560px}
 .gNote{color:#8aa3bf;font-size:12px;margin:8px 0 0}
+.gFm{display:flex;align-items:center;gap:6px;font-size:10px;margin:4px 0;color:#b6c8dc}.gFm span{width:74px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gFm i{position:relative;flex:1;height:9px;display:block}.gFm i b,.gFm i u{position:absolute;left:0;display:block;text-decoration:none}.gFm i b{top:0;height:9px;background:#5b6572;border-radius:2px}.gFm i u{top:3px;height:3px;background:#1fb4e0}
+.gTblWrap{overflow-x:auto}.gTbl{width:100%;border-collapse:collapse;font-size:12px;color:#dbe7f5}.gTbl th{color:#8aa3bf;font-size:10px;text-transform:uppercase;letter-spacing:.5px;text-align:right;padding:6px 8px;border-bottom:1px solid #1f3552;white-space:nowrap;background:transparent}.gTbl th:first-child,.gTbl td:first-child{text-align:left}.gTbl td{text-align:right;padding:7px 8px;border-bottom:1px solid #12243b;background:transparent;color:#dbe7f5}.gTbl td:first-child{color:#fff;font-weight:bold;white-space:nowrap}.gTbl tr:last-child td{border-bottom:0}.gTbl tfoot td{border-top:1px solid #2a4468;color:#fff;font-weight:bold}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -266,7 +268,7 @@ function start() {
     onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(1000)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); renderAdoption(); renderDormant(); renderToday(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { plog = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.plog = true; renderDuty(); renderRuns(); renderLive(); renderAlerts(); }, e => console.error(e)),
-    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); renderDuty(); }, e => console.error(e)),
+    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); renderDuty(); gSoon(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'activityLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { alog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderLive(); renderToday(); }, e => { console.error(e); msg('Live activity is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'loginAttempts'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { atts = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.att = true; renderAlerts(); }, e => { console.error(e); alertReady.att = true; msg('Alerts for sign-in attempts are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'clientErrors'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(200)), s => { cerrs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderHealthMore(); }, e => { console.error(e); lsErr.push({ name: 'Failed operations feed', code: e.code || 'error', t: Date.now() }); }),
@@ -1116,6 +1118,68 @@ GRAPHS.push({
   }
 });
 
+/* ---- Graph 4: Firm comparison. Compares every registered firm. Uses data this page already loads (no extra reads). ---- */
+function gFirmData() {
+  const now = Date.now(), d30 = now - 30 * 86400000, d7 = now - 7 * 86400000;
+  const rows = firms.map(f => {
+    const dp = depts.filter(d => d.firmId === f.id), people = staff.filter(x => x.firmId === f.id && x.status !== 'Resigned');
+    const l30 = plogAtt.filter(e => e.event === 'login' && e.firmId === f.id && tms(e.time) >= d30), l7 = l30.filter(e => tms(e.time) >= d7);
+    const al = alertRows.filter(a => a.firmId === f.id);
+    return { id: f.id, name: f.name || 'Unnamed firm', status: f.status || '—', depts: dp.length, deptsOn: dp.filter(d => d.active !== false).length, accts: people.length, active: new Set(l30.map(e => e.uid || e.email || e.name)).size, now: people.filter(x => pState(x) === 'on').length, l30: l30.length, l7: l7.length, alerts: al.length, open: al.filter(a => !acks[ackKey(a.id)]).length };
+  }).sort((a, b) => b.accts - a.accts || a.name.localeCompare(b.name));
+  const sum = k => rows.reduce((t, r) => t + r[k], 0);
+  return { rows, tDepts: sum('depts'), tAccts: sum('accts'), tActive: sum('active'), tNow: sum('now'), tAlerts: sum('alerts'), tOpen: sum('open'), tL30: sum('l30'), tL7: sum('l7') };
+}
+function gNiceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1)))), c = [1, 2, 4, 6, 8, 10].map(m => m * p).find(x => x >= v) || 10 * p; return Math.max(2, c); }
+/* Horizontal comparison bars: a wide grey bar (the total) with a thin blue bar (the part of it) inside */
+function gOver(items, empty) {
+  if (!items.length) return '<p class="gNote">' + empty + '</p>';
+  const w = 420, lw = 118, rh = 26, top = 20, aw = w - lw - 44, mx = gNiceMax(Math.max.apply(null, items.map(r => r.big))), h = top + items.length * rh + 4;
+  const fmt = v => v >= 1000 ? (v / 1000) + 'K' : String(v);
+  let o = '<svg class="gHb" viewBox="0 0 ' + w + ' ' + h + '">';
+  [0, 1, 2].forEach(t => { const v = Math.round(mx * t / 2), x = lw + aw * t / 2; o += '<line x1="' + x + '" x2="' + x + '" y1="' + (top - 4) + '" y2="' + (h - 2) + '" stroke="#1f3552"/><text x="' + x + '" y="11" text-anchor="' + (t === 0 ? 'start' : t === 2 ? 'end' : 'middle') + '" fill="#8aa3bf" font-size="10">' + fmt(v) + '</text>'; });
+  items.forEach((r, i) => {
+    const y = top + i * rh, bw = r.big / mx * aw, sw = r.small / mx * aw, lab = String(r.label).length > 18 ? String(r.label).slice(0, 17) + '…' : r.label;
+    o += '<text x="' + (lw - 8) + '" y="' + (y + 16) + '" text-anchor="end" fill="#b6c8dc">' + esc(lab) + '</text>'
+      + '<rect x="' + lw + '" y="' + (y + 4) + '" width="' + Math.max(bw, r.big ? 3 : 0).toFixed(1) + '" height="16" rx="2" fill="#5b6572"/>'
+      + '<rect x="' + lw + '" y="' + (y + 10) + '" width="' + Math.max(sw, r.small ? 3 : 0).toFixed(1) + '" height="4" fill="#1fb4e0"/>'
+      + '<text x="' + (lw + Math.max(bw, 3) + 6).toFixed(1) + '" y="' + (y + 16) + '" fill="#fff" font-weight="bold">' + r.small + ' / ' + r.big + '</text>'
+      + '<rect x="0" y="' + y + '" width="' + w + '" height="' + rh + '" fill="transparent" data-tip="' + esc(r.tip) + '"/>';
+  });
+  return o + '</svg>';
+}
+function gOverPanel(d, title, sub, big, small, bigLab, smallLab, tipFn) {
+  const all = d.rows.map(r => ({ label: r.name, big: r[big], small: r[small], tip: tipFn(r) })).sort((a, b) => b.big - a.big || a.label.localeCompare(b.label)), items = all.slice(0, 25);
+  return '<div class="gPanel"><h3>' + title + '</h3><p>' + sub + '</p>' + gOver(items, 'No firms registered yet.') + '<div class="gLeg"><span><i style="--c:#1fb4e0"></i>' + smallLab + '</span><span><i style="--c:#5b6572"></i>' + bigLab + '</span></div>' + (all.length > items.length ? '<p class="gNote">Showing the top ' + items.length + ' of ' + all.length + ' firms. The table below lists every firm.</p>' : '') + '</div>';
+}
+GRAPHS.push({
+  id: 'firms',
+  title: 'Firm comparison',
+  sub: 'Departments, accounts, active users, sign-ins and security alerts for each firm',
+  data: gFirmData,
+  card(d) {
+    const top = d.rows.slice(0, 4), mx = Math.max(1, Math.max.apply(null, top.map(r => r.accts)));
+    return '<div class="gMini"><div class="gKpi"><span>Firms</span><b>' + d.rows.length + '</b></div><div class="gKpi"><span>Accounts</span><b>' + d.tAccts + '</b></div><div class="gKpi"><span>Active users</span><b>' + d.tActive + '</b></div><div class="gKpi"><span>Alerts</span><b>' + d.tAlerts + '</b></div></div><div class="gMiniChart">'
+      + (top.length ? top.map(r => '<div class="gFm"><span title="' + esc(r.name) + '">' + esc(r.name) + '</span><i><b style="width:' + (r.accts / mx * 100).toFixed(1) + '%"></b><u style="width:' + (r.active / mx * 100).toFixed(1) + '%"></u></i></div>').join('') + '<p class="gNote" style="margin-top:6px">Accounts (grey) and active users (blue)</p>' : '<p class="gNote" style="margin-top:14px">No firms registered yet.</p>') + '</div>';
+  },
+  full(d) {
+    if (!d.rows.length) return '<div class="gPanel"><p class="gNote" style="font-size:14px">No firms are registered yet. Register a firm and it will be compared here.</p></div>';
+    const tr = d.rows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.status) + '</td><td>' + r.depts + '</td><td>' + r.accts + '</td><td>' + r.active + '</td><td>' + r.now + '</td><td>' + r.l30 + '</td><td>' + r.alerts + ' (' + r.open + ' open)</td></tr>').join('');
+    return '<div class="gKpis">'
+      + '<div class="gKpiBig"><span>Registered firms</span><b>' + d.rows.length + '</b></div>'
+      + '<div class="gKpiBig"><span>Departments</span><b>' + d.tDepts + '</b></div>'
+      + '<div class="gKpiBig"><span>Registered accounts</span><b>' + d.tAccts + '</b></div>'
+      + '<div class="gKpiBig"><span>Active users (30 days)</span><b>' + d.tActive + '</b></div></div>'
+      + '<div class="gPanels">'
+      + gOverPanel(d, 'Registered accounts vs active users', 'Active users are people who signed in during the last 30 days.', 'accts', 'active', 'Registered accounts', 'Active users (30 days)', r => r.name + ': ' + r.active + ' active of ' + r.accts + ' accounts (' + r.now + ' online now)')
+      + gOverPanel(d, 'Departments', 'Departments created for each firm and how many are switched on.', 'depts', 'deptsOn', 'Departments', 'Switched on', r => r.name + ': ' + r.deptsOn + ' switched on of ' + r.depts + ' departments')
+      + gOverPanel(d, 'Login activity', 'Sign-ins in the last 30 days and how many of them were in the last 7 days.', 'l30', 'l7', 'Sign-ins, last 30 days', 'Last 7 days', r => r.name + ': ' + r.l7 + ' sign-ins in 7 days, ' + r.l30 + ' in 30 days')
+      + gOverPanel(d, 'Security alerts', 'Alerts in the last 48 hours (missed sign-outs, late, absent, suspicious) and how many still need attention.', 'alerts', 'open', 'All alerts', 'Not acknowledged', r => r.name + ': ' + r.open + ' open of ' + r.alerts + ' alerts')
+      + '<div class="gPanel wide"><h3>Firm by firm</h3><p>Every registered firm side by side.</p><div class="gTblWrap"><table class="gTbl"><thead><tr><th>Firm</th><th>Status</th><th>Departments</th><th>Accounts</th><th>Active users (30 d)</th><th>Online now</th><th>Sign-ins (30 d)</th><th>Security alerts</th></tr></thead><tbody>' + tr + '</tbody><tfoot><tr><td>Total</td><td></td><td>' + d.tDepts + '</td><td>' + d.tAccts + '</td><td>' + d.tActive + '</td><td>' + d.tNow + '</td><td>' + d.tL30 + '</td><td>' + d.tAlerts + ' (' + d.tOpen + ' open)</td></tr></tfoot></table></div></div>'
+      + '</div><p class="gNote">Sign-ins and active users come from the last 30 days of sign-in history (up to 8,000 sign-ins). Alerts cover the last 48 hours. Active users per firm are counted separately, so the total adds each firm\u2019s own count.</p>';
+  }
+});
+
 let gOpenId = null;
 let gT = null;
 function gSoon() { if (gT) return; gT = setTimeout(() => { gT = null; try { renderGraphs(); } catch (e) { console.error(e); } }, 400); }
@@ -1123,7 +1187,7 @@ document.querySelector('.tab[data-tab="graphs"]').addEventListener('click', () =
 function renderGraphs() {
   const grid = $('gGrid'); if (!grid) return; if ($('graphs').classList.contains('hidden') && !gOpenId) return; gLoadAct();
   const cards = GRAPHS.map(g => '<div class="gCard" role="button" tabindex="0" data-graph="' + g.id + '"><h3>' + g.title + '</h3><small>' + g.sub + '</small><span class="gOpen" title="Open full screen">⤢</span>' + g.card(g.data()) + '</div>').join('');
-  const need = Math.max(0, 4 - GRAPHS.length), empties = Array.from({ length: need }, () => '<div class="gCard gEmpty"><h3>Next graph goes here</h3><small>Send the next graph and it will appear in this box.</small></div>').join('');
+  const need = Math.max(0, 5 - GRAPHS.length), empties = Array.from({ length: need }, () => '<div class="gCard gEmpty"><h3>Next graph goes here</h3><small>Send the next graph and it will appear in this box.</small></div>').join('');
   grid.innerHTML = cards + empties;
   if (gOpenId) openGraph(gOpenId, true);
 }
