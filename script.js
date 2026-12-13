@@ -6474,7 +6474,8 @@ $('#pwForm').addEventListener('submit', async e => {
 const PRES_BEAT = 60000;
 let presT = null, presOn = false;
 const presRef = () => FB.doc(FB.fdb, 'presence', user.staffId);
-const presBase = () => ({ uid: user.staffId, firmId: user.firmId, deptId: user.deptId || '', name: fullName(user), email: user.email || '', dept: user.dept || '' });
+/* 'applied' lists the updates this person has pressed Update for, so the Super Admin can see who has received each published update */
+const presBase = () => ({ uid: user.staffId, firmId: user.firmId, deptId: user.deptId || '', name: fullName(user), email: user.email || '', dept: user.dept || '', applied: (typeof relApplied !== 'undefined' && !user.viewer) ? [...relApplied].slice(-300) : [] });
 const presPage = () => (P[state.page] && P[state.page].title) || '';
 async function presBeat() {
   if (!presOn || !user || !FB || !FB.setDoc) return;
@@ -6564,7 +6565,7 @@ function winHorizApply() {
   try { document.documentElement.classList.toggle('win-h', isWinPC() && window.innerWidth >= 900 && feat('windows-horizontal')); } catch (e) { }
 }
 window.addEventListener('resize', winHorizApply);
-function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))); try { localStorage.setItem(relStore(), JSON.stringify([...relApplied])); } catch (e) { } }
+function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))); try { localStorage.setItem(relStore(), JSON.stringify([...relApplied])); } catch (e) { } try { if (typeof presBeat === 'function') presBeat(); } catch (e) { } }
 /* Update 'attendance-reset': clears the test data in Attendance, which includes everything the supervisors recorded with RECORD ATTENDANCE.
    It runs ONCE for the whole firm. It writes a marker (db.resetDone) so later attendance is never touched, even if the update is published again. */
 function attReset() {
