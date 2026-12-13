@@ -77,6 +77,9 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 .gDonutWrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center}.gDonutWrap svg{width:190px;max-width:55%}
 .gTip{position:fixed;pointer-events:none;background:#0a1626;border:1px solid #2fb8d6;border-radius:6px;padding:5px 9px;font-size:12px;color:#fff;z-index:400;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.gAnim{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:gDraw 1.2s ease-out forwards}@keyframes gDraw{to{stroke-dashoffset:0}}}
+
+@media(max-width:600px){.gKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.gKpiBig b{font-size:24px}.gTop h2{font-size:16px}}.gHb text{font-size:11px}.gHb{max-width:560px}
+.gNote{color:#8aa3bf;font-size:12px;margin:8px 0 0}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -494,7 +497,7 @@ function alertNotify(list) {
   try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Security Management System: ' + list.length + ' new alert' + (list.length === 1 ? '' : 's'), { body }); } catch (e) { }
   try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.value = .06; o.start(); o.stop(ctx.currentTime + .25); } catch (e) { }
 }
-function renderAlerts() {
+function renderAlerts() { gSoon();
   if (!me || !$('alertList')) return;
   const sel = $('alertFirm'), keep = sel.value;
   sel.innerHTML = '<option value="">All firms</option>' + firms.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join(''); sel.value = firms.some(f => f.id === keep) ? keep : '';
@@ -966,9 +969,81 @@ const GRAPHS = [{
       + '</div>';
   }
 }];
+
+/* ---- Graph 2: Security activity analytics (reads the last 48 hours the Super Admin page already loads) ---- */
+const G48 = 48, gHour = 3600000;
+function gSecData() {
+  const end = Math.floor(Date.now() / gHour) * gHour, t0 = end - (G48 - 1) * gHour, slot = t => (t >= t0 && t < end + gHour) ? Math.floor((t - t0) / gHour) : -1;
+  const mk = () => new Array(G48).fill(0), ok = mk(), bad = mk(), sus = mk(), lock = mk();
+  let nOk = 0, nBad = 0, nSus = 0, nLock = 0, manual = 0, tooMany = 0;
+  plog.forEach(e => { if (e.event !== 'login') return; const i = slot(tms(e.time)); if (i >= 0) { ok[i]++; nOk++; } });
+  const reasons = { failed: 0, blocked: 0, 'too-many-requests': 0, other: 0 }, byEmail = {};
+  atts.forEach(a => { const i = slot(tms(a.time)); if (i < 0) return; bad[i]++; nBad++; const r = reasons[a.reason] === undefined ? 'other' : a.reason; reasons[r]++; const em = String(a.email || 'unknown').toLowerCase(); byEmail[em] = (byEmail[em] || 0) + 1; if (a.reason === 'too-many-requests') { lock[i]++; nLock++; tooMany++; } });
+  audit.forEach(a => { if (a.action !== 'Account locked') return; const i = slot(tms(a.time)); if (i >= 0) { lock[i]++; nLock++; manual++; } });
+  const sk = { brute: 0, blocked: 0, unknown: 0, odd: 0 };
+  alertRows.forEach(a => { if (a.type !== 'susp') return; const i = slot(a.time); if (i < 0) return; sus[i]++; nSus++; const k = String(a.id).split(':')[0]; if (sk[k] !== undefined) sk[k]++; });
+  const inc = incAll(''), sev = { Critical: 0, High: 0, Medium: 0, Low: 0 }; let incOpen2 = 0;
+  inc.forEach(i => { if (sev[i.severity] !== undefined) sev[i.severity]++; if ((i.status || 'Open') !== 'Closed') incOpen2++; });
+  const top = Object.keys(byEmail).sort((a, b) => byEmail[b] - byEmail[a]).slice(0, 6).map(k => ({ label: k, v: byEmail[k] }));
+  const lockedNow = staff.filter(x => x.locked || x.status === 'Locked').length;
+  return { t0, ok, bad, sus, lock, nOk, nBad, nSus, nLock, manual, tooMany, reasons, sk, sev, incN: inc.length, incOpen: incOpen2, top, lockedNow };
+}
+function gHourLabel(t0, i) { const d = new Date(t0 + i * gHour); return d.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+function gStack(d, mini) {
+  const w = 720, h = mini ? 70 : 260, pad = mini ? 2 : 34, n = G48, slot = (w - 2 * pad) / n, bw = Math.max(2, slot * .68), tot = d.ok.map((v, i) => v + d.bad[i]), mx = Math.max(3, Math.max.apply(null, tot));
+  let g = '', bars = '', labs = '';
+  if (!mini) for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - 6 - (v / mx) * (h - 2 * pad - 6); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
+  const base = h - pad - (mini ? 0 : 6), hh = h - 2 * pad - (mini ? 0 : 6);
+  for (let i = 0; i < n; i++) {
+    const x = pad + slot * i + (slot - bw) / 2, okH = d.ok[i] / mx * hh, bdH = d.bad[i] / mx * hh, tip = gHourLabel(d.t0, i) + ': ' + d.ok[i] + ' successful, ' + d.bad[i] + ' failed';
+    if (d.ok[i]) bars += '<rect x="' + x.toFixed(1) + '" y="' + (base - okH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + okH.toFixed(1) + '" fill="#4caf50" data-tip="' + esc(tip) + '"/>';
+    if (d.bad[i]) bars += '<rect x="' + x.toFixed(1) + '" y="' + (base - okH - bdH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bdH.toFixed(1) + '" fill="#d9534f" data-tip="' + esc(tip) + '"/>';
+    if (!mini && i % 6 === 0) { const dt = new Date(d.t0 + i * gHour), hh2 = String(dt.getHours()).padStart(2, '0') + ':00', first = i === 0 || dt.getHours() === 0; labs += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + (first ? dt.getDate() + ' ' + MON[dt.getMonth()] + ' ' : '') + hh2 + '</text>'; }
+  }
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '"' + (mini ? ' preserveAspectRatio="none"' : '') + '>' + g + bars + labs + '</svg>';
+}
+function gHBars(rows, empty) {
+  const w = 360, rh = 28, mx = Math.max(1, Math.max.apply(null, rows.map(r => r.v))), lw = 175, h = Math.max(rows.length, 1) * rh + 6;
+  if (!rows.some(r => r.v)) return '<p class="gNote">' + (empty || 'Nothing recorded in the last 48 hours.') + '</p>';
+  let o = '<svg class="gHb" viewBox="0 0 ' + w + ' ' + h + '">';
+  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#b6c8dc">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.label + ': ' + r.v) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#fff" font-weight="bold">' + r.v + '</text>'; });
+  return o + '</svg>';
+}
+function gDonutBlock(parts, top, sub) { return '<div class="gDonutWrap">' + gDonut(parts, top, sub) + '<div class="gLeg" style="flex-direction:column;gap:8px">' + parts.map(x => '<span><i style="--c:' + x.color + '"></i>' + x.label + ': <b>' + x.v + '</b></span>').join('') + '</div></div>'; }
+const SEV_COL = { Critical: '#c9505c', High: '#e0a526', Medium: '#5b8fd1', Low: '#2e9e6b' };
+GRAPHS.push({
+  id: 'security',
+  title: 'Security activity analytics',
+  sub: 'Logins, failed and suspicious attempts, lockouts, incidents · last 48 hours',
+  data: gSecData,
+  card(d) {
+    return '<div class="gMini"><div class="gKpi"><span>Logins</span><b>' + d.nOk + '</b></div><div class="gKpi"><span>Failed</span><b>' + d.nBad + '</b></div><div class="gKpi"><span>Suspicious</span><b>' + d.nSus + '</b></div><div class="gKpi"><span>Lockouts</span><b>' + d.nLock + '</b></div></div><div class="gMiniChart">' + gStack(d, true) + '</div>';
+  },
+  full(d) {
+    const R = d.reasons, S = d.sk;
+    return '<div class="gKpis">'
+      + '<div class="gKpiBig"><span>Successful logins</span><b>' + d.nOk + '</b>' + gSpark(d.ok, '#4caf50') + '</div>'
+      + '<div class="gKpiBig"><span>Failed login attempts</span><b>' + d.nBad + '</b>' + gSpark(d.bad, '#d9534f') + '</div>'
+      + '<div class="gKpiBig"><span>Suspicious access attempts</span><b>' + d.nSus + '</b>' + gSpark(d.sus, '#e0a526') + '</div>'
+      + '<div class="gKpiBig"><span>Account lockouts</span><b>' + d.nLock + '</b>' + gSpark(d.lock, '#8b6cf0') + '</div></div>'
+      + '<div class="gPanels">'
+      + '<div class="gPanel wide"><h3>Authentication events</h3><p>Successful and failed sign-ins for each hour, last 48 hours.</p>' + gStack(d, false) + '<div class="gLeg"><span><i style="--c:#d9534f"></i>Failed</span><span><i style="--c:#4caf50"></i>Successful</span></div></div>'
+      + '<div class="gPanel"><h3>Passed vs failed</h3><p>All sign-in attempts in the last 48 hours.</p>' + gDonutBlock([{ v: d.nOk, color: '#4caf50', label: 'Successful' }, { v: d.nBad, color: '#d9534f', label: 'Failed' }], d.nOk + d.nBad, 'ATTEMPTS') + '</div>'
+      + '<div class="gPanel"><h3>Security incidents by severity</h3><p>All incidents reported by the firms (' + d.incOpen + ' of ' + d.incN + ' not closed).</p>' + gDonutBlock(['Critical', 'High', 'Medium', 'Low'].map(k => ({ v: d.sev[k], color: SEV_COL[k], label: k })), d.incN, 'INCIDENTS') + '</div>'
+      + '<div class="gPanel"><h3>Failed attempts by reason</h3><p>Why sign-ins were refused.</p>' + gHBars([{ label: 'Wrong email or password', v: R.failed, color: '#d9534f' }, { label: 'Blocked or closed account', v: R.blocked, color: '#e0a526' }, { label: 'Too many attempts', v: R['too-many-requests'], color: '#8b6cf0' }, { label: 'Other', v: R.other, color: '#5b8fd1' }]) + '</div>'
+      + '<div class="gPanel"><h3>Suspicious access attempts</h3><p>Flagged by the alert rules.</p>' + gHBars([{ label: 'Repeated failed sign-ins', v: S.brute, color: '#d9534f' }, { label: 'Blocked account tried', v: S.blocked, color: '#e0a526' }, { label: 'Unregistered email', v: S.unknown, color: '#5b8fd1' }, { label: 'Outside normal hours', v: S.odd, color: '#8b6cf0' }]) + '</div>'
+      + '<div class="gPanel"><h3>Top accounts by failed attempts</h3><p>Emails with the most failed sign-ins.</p>' + gHBars(d.top.map(x => ({ label: x.label, v: x.v, color: '#2fb8d6' }))) + '</div>'
+      + '<div class="gPanel"><h3>Account lockouts</h3><p>' + d.lockedNow + ' account' + (d.lockedNow === 1 ? ' is' : 's are') + ' locked right now.</p>' + gHBars([{ label: 'Locked by Super Admin', v: d.manual, color: '#8b6cf0' }, { label: 'Too many attempts', v: d.tooMany, color: '#d9534f' }], 'No lockouts in the last 48 hours.') + '</div>'
+      + '</div><p class="gNote">Sign-in graphs use the last 48 hours of activity. Incidents show everything reported.</p>';
+  }
+});
+
 let gOpenId = null;
+let gT = null;
+function gSoon() { if (gT) return; gT = setTimeout(() => { gT = null; try { renderGraphs(); } catch (e) { console.error(e); } }, 400); }
+document.querySelector('.tab[data-tab="graphs"]').addEventListener('click', () => setTimeout(renderGraphs, 0));
 function renderGraphs() {
-  const grid = $('gGrid'); if (!grid) return;
+  const grid = $('gGrid'); if (!grid) return; if ($('graphs').classList.contains('hidden') && !gOpenId) return;
   const cards = GRAPHS.map(g => '<div class="gCard" role="button" tabindex="0" data-graph="' + g.id + '"><h3>' + g.title + '</h3><small>' + g.sub + '</small><span class="gOpen" title="Open full screen">⤢</span>' + g.card(g.data()) + '</div>').join('');
   const need = Math.max(0, 4 - GRAPHS.length), empties = Array.from({ length: need }, () => '<div class="gCard gEmpty"><h3>Next graph goes here</h3><small>Send the next graph and it will appear in this box.</small></div>').join('');
   grid.innerHTML = cards + empties;
@@ -1129,7 +1204,7 @@ function incFillSelects() {
   s.innerHTML = '<option value="">No site</option>' + Object.keys(d.sites).map(id => `<option value="${esc(id)}">${esc(d.sites[id])}</option>`).join(''); if (ks && d.sites[ks]) s.value = ks;
   g.innerHTML = '<option value="">Not stated</option>' + Object.keys(d.guards).map(id => `<option value="${esc(id)}">${esc(d.guards[id])}</option>`).join(''); if (kg && d.guards[kg]) g.value = kg;
 }
-function renderIncidents() {
+function renderIncidents() { gSoon();
   if (!$('incTable')) return;
   const ae = document.activeElement; if (!(ae && ae.closest && ae.closest('#incForm'))) incFillSelects();
   const base = incAll($('incFirm').value), rows = incRows(), st = i => i.status || 'Open';
