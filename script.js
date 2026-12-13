@@ -746,11 +746,15 @@ function rosterOf(id) {
 const adOn = () => feat('assignment-detect');
 /* lines that are not people (PREPARED BY SIGN DATE, APPROVED BY SIGN DATE, TOTAL ...) are never listed */
 const adJunk = n => { n = String(n == null ? '' : n).trim(); return !n || /^\W*(prepared|checked|approved|verified|reviewed|authori[sz]ed|signed)\b/i.test(n) || /\bsign(ed|ature)?\s*(date)?\W*$/i.test(n) || /^\W*(total|name|date|signature|sign date)\W*$/i.test(n); };
+/* Update 'assignment-clean': the lines SUPERVISOR and INCHARGE (for example INCHARGE MEGA1&2) are not assignments, so they are never listed as one. MEGA 1 and MEGA 2 are real assignments and stay. */
+const adClean = () => feat('assignment-clean');
+const adNotAsg = n => { n = String(n == null ? '' : n).trim(); return /^\W*(?:(?:division\s+|area\s+)?supervisors?|in[\s-]?charges?)\b/i.test(n); };
 function adSplit(t) {
   t = String(t == null ? '' : t).trim(); let des = '', typ = '';
   if (/\breliev(?:er|ers)\b/i.test(t)) { typ = 'Reliever'; t = t.replace(/\(?\s*\breliev(?:er|ers)\b\s*\)?/ig, ' '); }
   if (/\bdrivers?\b/i.test(t)) { des = 'Driver'; t = t.replace(/\(?\s*\bdrivers?\b\s*\)?/ig, ' '); }
   t = t.replace(/\s{2,}/g, ' ').replace(/^[\s\/,;&-]+|[\s\/,;&-]+$/g, '').trim();
+  if (adClean() && adNotAsg(t)) t = '';
   return { asg: t, des, typ };
 }
 function adLp(g) {
@@ -6961,7 +6965,7 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
     arr('dutyRows').forEach(r => { if (inMatch(r.area, D)) all.push(r.assignment); });
     arr('clients').forEach(c => { if (!D || norm(areaName(c.areaId)) === D) { all.push(c.assignment); all.push(c.name); } });
     arr('sites').forEach(s => { const c = arr('clients').find(x => x.id === s.clientId); if (!D || (c && norm(areaName(c.areaId)) === D)) all.push(s.name); });
-    return uniq(all);
+    return uniq(all).filter(n => !(adClean() && adNotAsg(n)));
   }
   function optsFor(el) {
     const k = kindOf(el);

@@ -626,5 +626,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "assignment-clean",
+    "title": "Assignments: SUPERVISOR and INCHARGE MEGA1&2 are no longer listed as assignments",
+    "notes": "SUPERVISOR and INCHARGE (for example INCHARGE MEGA1&2) are not assignments. They no longer show in the Assignments dashboard, the Assignment drop-downs, Record Attendance, or the Assignment columns of the officer lists. MEGA 1 and MEGA 2 stay as assignments. No records are changed or deleted.",
+    "depts": [
+      "all"
+    ]
   }
 ]
