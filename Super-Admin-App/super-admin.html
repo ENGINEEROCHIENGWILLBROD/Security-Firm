@@ -51,6 +51,8 @@ textarea{padding:10px;border:1px solid #c6d0dc;border-radius:5px;width:100%;font
 .sFill:before{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:sRun 1.4s linear infinite}
 @keyframes sRun{from{left:-40%}to{left:100%}}
 @media(prefers-reduced-motion:reduce){.sFill:before{animation:none}}
+body.ro .tab[data-tab="management"],body.ro #firmForm,body.ro #deptForm,body.ro #incForm,body.ro #alertAckAll,body.ro [data-ack],body.ro #backupBtn,body.ro .rowacts,body.ro #updatesTable select{display:none!important}
+body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -71,7 +73,8 @@ textarea{padding:10px;border:1px solid #c6d0dc;border-radius:5px;width:100%;font
 <h2 style="margin-top:18px">Departments</h2><div class="legend"><span style="--c:#2e9e6b">Present</span><span style="--c:#e0a526">Late</span><span style="--c:#c9505c">Absent</span></div><div id="attDepts"></div>
 <h2 style="margin-top:22px" id="attPeopleTitle">Personnel</h2><p id="attPeopleHint">Press a department above to see its personnel. Showing everyone now.</p><div id="attPeople"></div></section>
 <section id="departments" class="panel tabpage hidden"><h2>Create department</h2><form id="deptForm" class="grid"><label>Department name<input name="name" required></label><label>Security firm<select name="firm" id="firmSelect" required></select></label><label>Target employees (optional)<input name="target" type="number" min="1" max="9999" inputmode="numeric"></label><div class="actions"><button class="primary">Add department</button></div></form><h2 style="margin-top:22px">Departments</h2><div id="deptTable"></div></section>
-<section id="management" class="panel tabpage hidden"><h2>Register management</h2><p>Create a management account for a firm. The person signs in with the email and temporary password, then creates their own password. Give them these details yourself.</p><div id="staffNotice"></div><form id="staffForm" class="grid"><label>Security firm<select name="firm" id="staffFirm" required></select></label><label>Title<select name="salutation" required><option value="">Select…</option><option>Mr</option><option>Mrs</option><option>Miss</option><option>Ms</option><option>Mx</option><option>Dr</option><option>Prof</option><option>Eng.</option><option>Hon.</option><option>Rev.</option><option>Pastor</option><option>Sheikh</option><option>Capt.</option><option>Maj.</option><option>Col.</option><option>Lt.</option><option>Gen.</option><option>Amb.</option><option>Adv.</option><option>Sir</option><option>Madam</option></select></label><label>Full name<input name="name" required autocomplete="off"></label><label>ID No<input name="idno" required autocomplete="off"></label><label>M/No<input name="mno" required autocomplete="off"></label><label>Phone<input name="phone" type="tel" required></label><label>Designation<select name="designation" required><option value="">Select…</option><option>Administration</option><option>Division Supervisor</option><option>Field officer</option><option>Operation manager</option><option>Store officer</option><option>Accounts and Finance</option><option>HR Manager</option><option>Control Room</option><option>Training Manager</option><option>Transport Manager</option><option>Main Admin</option></select></label><label>Department<select name="deptId" id="staffDept"></select></label><label>Start date<input name="startDate" type="date" required></label><label>Email (their login)<input name="email" type="email" required autocomplete="off"></label><label>Temporary password<input name="pass" id="staffPass" required minlength="8" autocomplete="off"></label><div class="actions"><button class="primary" id="staffBtn">Create account</button></div></form><h2 style="margin-top:22px">Management staff</h2><label>Show firm<select id="staffFilter"></select></label><div id="staffTable"></div></section>
+<section id="management" class="panel tabpage hidden"><h2>Register management</h2><p>Create a management account for a firm. The person signs in with the email and temporary password, then creates their own password. Give them these details yourself.</p><div id="staffNotice"></div><form id="staffForm" class="grid"><label>Security firm<select name="firm" id="staffFirm" required></select></label><label>Title<select name="salutation" required><option value="">Select…</option><option>Mr</option><option>Mrs</option><option>Miss</option><option>Ms</option><option>Mx</option><option>Dr</option><option>Prof</option><option>Eng.</option><option>Hon.</option><option>Rev.</option><option>Pastor</option><option>Sheikh</option><option>Capt.</option><option>Maj.</option><option>Col.</option><option>Lt.</option><option>Gen.</option><option>Amb.</option><option>Adv.</option><option>Sir</option><option>Madam</option></select></label><label>Full name<input name="name" required autocomplete="off"></label><label>ID No<input name="idno" required autocomplete="off"></label><label>M/No<input name="mno" required autocomplete="off"></label><label>Phone<input name="phone" type="tel" required></label><label>Designation<select name="designation" required><option value="">Select…</option><option>Administration</option><option>Division Supervisor</option><option>Field officer</option><option>Operation manager</option><option>Store officer</option><option>Accounts and Finance</option><option>HR Manager</option><option>Control Room</option><option>Training Manager</option><option>Transport Manager</option><option>Main Admin</option></select></label><label>Department<select name="deptId" id="staffDept"></select></label><label>Start date<input name="startDate" type="date" required></label><label>Email (their login)<input name="email" type="email" required autocomplete="off"></label><label>Temporary password<input name="pass" id="staffPass" required minlength="8" autocomplete="off"></label><div class="actions"><button class="primary" id="staffBtn">Create account</button></div></form><h2 style="margin-top:22px">Management staff</h2><label>Show firm<select id="staffFilter"></select></label><div id="staffTable"></div><h2 style="margin-top:26px">Read-only Super Admin accounts</h2><p>Give someone a login that can watch everything you see (Today, Runs, Alerts, Audit log and the rest) but cannot change anything. First create the person in the Firebase console under Authentication, then copy their User UID and paste it here.</p>
+<form id="viewerForm" class="grid"><label>Name or email (so you remember who it is)<input name="label" required></label><label>User UID from Firebase<input name="uid" required autocomplete="off"></label><div class="actions"><button class="primary">Add read-only account</button></div></form><div id="viewerTable" style="margin-top:10px"></div></section>
 <section id="runs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Runs — live system monitor</h2><p>Who is in the system right now. A person shows <b>Active</b> from the moment they sign in or open the system, and <b>Inactive</b> when they sign out or close it. A department is Active while at least one of its people is Active.</p></div><span class="badge">LIVE</span></div>
 <div class="portal" id="strPanel" style="margin:10px 0 18px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:0">System strength</h2><p style="margin:4px 0 0">Live strength of the internet, the database, the Super Admin server and the management system. It is checked every 5 seconds while this window is open.</p></div><label style="margin:0;display:flex;flex-direction:row;align-items:center;gap:8px">Graph<select id="sRange" style="width:auto"><option value="900000">Last 15 minutes</option><option value="3600000" selected>Last hour</option><option value="7200000">Last 2 hours</option></select></label></div>
 <div class="sTop"><strong id="sLevel" class="sLevel">CHECKING…</strong><div class="sTrack" aria-hidden="true"><div class="sFill" id="sFill"></div></div></div>
@@ -163,6 +166,7 @@ function audStore(a) { try { localStorage.setItem(AUD_Q, JSON.stringify(a.slice(
 function audWrite(r) { return addDoc(collection(db, 'audit'), { time: serverTimestamp(), action: r.action, detail: r.detail, by: r.by, byUid: r.byUid, category: r.category, clientTime: r.clientTime }); }
 async function audFlush() { const p = audPend(); if (!p.length || !me) return; const left = []; for (const r of p) { try { await audWrite(r); } catch (e) { left.push(r); } } audStore(left); }
 async function log(action, detail) {
+  if (viewerOnly) return;
   const r = { action, detail: String(detail || ''), by: me ? me.email : '', byUid: me ? me.uid : '', category: audCat({ action }), clientTime: new Date().toISOString() };
   try { await audWrite(r); }
   catch (e) { console.error(e); audStore(audPend().concat([r])); msg('Done, but the audit entry could not be saved yet. It will be saved automatically when the connection returns.', true); }
@@ -229,20 +233,28 @@ function start() {
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAttendance(); renderDuty(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'activityLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { alog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderLive(); renderToday(); }, e => { console.error(e); msg('Live activity is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'loginAttempts'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { atts = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.att = true; renderAlerts(); }, e => { console.error(e); alertReady.att = true; msg('Alerts for sign-in attempts are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
+    onSnapshot(collection(db, 'superViewers'), s => { viewers = s.docs.map(d => ({ id: d.id, ...d.data() })); renderViewers(); }, () => { }),
     onSnapshot(collection(db, 'alertAck'), s => { acks = {}; s.docs.forEach(d => acks[d.id] = d.data()); alertReady.ack = true; renderAlerts(); }, e => { console.error(e); alertReady.ack = true; })
   ];
 }
 function stop() { incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
 
-onAuthStateChanged(auth, user => {
+/* Read-only Super Admin: an account listed in 'superViewers' sees everything and can change nothing (the rules enforce it; the screen just hides the controls). */
+let viewerOnly = false;
+async function checkRole(user) {
+  viewerOnly = false;
+  try { viewerOnly = (await getDoc(doc(db, 'superViewers', user.uid))).exists(); } catch (e) { }
+  document.body.classList.toggle('ro', viewerOnly); $('who').textContent = user.email + (viewerOnly ? ' (read-only)' : '');
+}
+onAuthStateChanged(auth, async user => {
   show('loading', false); me = user;
-  if (user) { show('login', false); show('workspace'); show('logout'); $('who').textContent = user.email; stop(); start(); render(); }
+  if (user) { await checkRole(user); show('login', false); show('workspace'); show('logout'); stop(); start(); render(); }
   else { stop(); show('workspace', false); show('logout', false); $('who').textContent = ''; show('login'); }
 });
 
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); const f = new FormData(e.target);
-  try { const c = await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password')); me = c.user; await log('Super Admin signed in', c.user.email); e.target.reset(); msg('Signed in.'); }
+  try { const c = await signInWithEmailAndPassword(auth, f.get('email').trim(), f.get('password')); me = c.user; await checkRole(c.user); await log('Super Admin signed in', c.user.email); e.target.reset(); msg('Signed in.'); }
   catch (err) { msg(err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' ? 'Email or password is incorrect.' : err.code === 'auth/network-request-failed' ? 'No internet connection. Please connect and try again.' : err.code === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes and try again.' : 'Sign in failed: ' + (err.code || err.message), true); }
 });
 $('logout').addEventListener('click', async () => { await log('Super Admin signed out', me ? me.email : ''); await signOut(auth); msg('Signed out.'); });
@@ -727,6 +739,21 @@ window.addEventListener('online', runHealth); window.addEventListener('offline',
 setInterval(runHealth, 60000); setTimeout(runHealth, 4000);
 setInterval(() => { const u = $('hUp'); if (u && !$('health').classList.contains('hidden')) u.textContent = fmtDur(Date.now() - SESSION_START); }, 1000);
 renderHealth();
+/* ---------- Read-only accounts: list, add, remove (Super Admin only) and the screen guard ---------- */
+let viewers = [];
+function renderViewers() {
+  const b = $('viewerTable'); if (!b) return;
+  b.innerHTML = viewers.length ? '<table><tr><th>Name / email</th><th>User UID</th><th>Added</th><th>Action</th></tr>' + viewers.map(v => '<tr><td>' + esc(v.label) + '</td><td><small>' + esc(v.id) + '</small></td><td>' + esc(stamp(tms(v.createdAt))) + '</td><td><button type="button" class="danger" onclick="removeViewer(\'' + esc(v.id) + '\')">Remove</button></td></tr>').join('') + '</table>' : '<div class="note">No read-only accounts yet.</div>';
+}
+$('viewerForm').addEventListener('submit', async e => {
+  e.preventDefault(); if (viewerOnly) return; const f = new FormData(e.target), uid = String(f.get('uid')).trim(), label = String(f.get('label')).trim();
+  if (!/^[A-Za-z0-9]{20,40}$/.test(uid)) return msg('That does not look like a User UID. Copy it from Firebase > Authentication > Users.', true);
+  try { await setDoc(doc(db, 'superViewers', uid), { label, createdAt: serverTimestamp(), by: me.email }); await log('Read-only account added', label); e.target.reset(); msg('Read-only account added. They can sign in to this app and view everything.'); } catch (x) { fail(x); }
+});
+window.removeViewer = async id => { const v = viewers.find(x => x.id === id); if (!v || viewerOnly || !confirm('Remove the read-only account for ' + v.label + '?\n\nThey will no longer be able to view anything.')) return; try { await deleteDoc(doc(db, 'superViewers', id)); await log('Read-only account removed', v.label); msg('Removed.'); } catch (x) { fail(x); } };
+const RO_MSG = 'This is a read-only account. You can view everything but cannot change anything.';
+document.addEventListener('submit', e => { if (viewerOnly && ['firmForm', 'deptForm', 'staffForm', 'incForm', 'viewerForm'].includes(e.target.id)) { e.preventDefault(); e.stopImmediatePropagation(); msg(RO_MSG, true); } }, true);
+document.addEventListener('click', e => { if (viewerOnly && e.target.closest('#alertAckAll, [data-ack], #backupBtn')) { e.preventDefault(); e.stopImmediatePropagation(); msg(RO_MSG, true); } }, true);
 /* ---------- Project demo and department updates ---------- */
 const DEPT_NAMES = Object.keys(ROLE_OF).filter(d => d !== 'Main Admin');
 const deptLabel = a => (a || []).map(x => x === 'all' ? 'Whole system' : x).join(', ');
@@ -1046,6 +1073,8 @@ window.addEventListener('online', ssProbe); window.addEventListener('offline', s
 $('sRange').addEventListener('change', ssDraw);
 document.querySelector('.tab[data-tab="runs"]').addEventListener('click', () => { ssRender(); setTimeout(ssDraw, 0); });
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
+/* Read-only guard: every changing action is switched off for a read-only account (set up where the actions are all defined) */
+['forceOutStaff', 'lockStaff', 'publishUpdate', 'removeDept', 'removeFirm', 'removeStaff', 'resetStaffPass', 'resignStaff', 'setDeptActive', 'setFirmStatus', 'setHead', 'setStaffDept', 'setStaffDesig', 'withdrawUpdate', 'removeViewer'].forEach(n => { const f = window[n]; if (typeof f === 'function') window[n] = (...a) => viewerOnly ? msg(RO_MSG, true) : f(...a); });
 </script><script>
 /* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
 const APP_VERSION = 'dev';
