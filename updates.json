@@ -642,5 +642,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "clearance-reason",
+    "title": "Clearance: the Category column becomes REASON, and the Notes box of Record Clearance becomes Reason",
+    "notes": "On the Clearance list the CATEGORY column (Security Officer) is cleared and replaced by REASON for every clearance type. In RECORD CLEARANCE the Notes box is now Reason, and what is typed there shows in the REASON column (and is searchable). Records saved before this update keep their text, now shown under REASON. Clearance lines created by the system (for example Marked as resigned) have no reason until one is recorded, so they show a dash.",
+    "depts": [
+      "all"
+    ]
   }
 ]

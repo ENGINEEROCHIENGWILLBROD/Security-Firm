@@ -1122,13 +1122,15 @@ function clrRows() {
   });
   db.staff.forEach(s => { if (s.status === 'Resigned' && !has(s.id, 'Resigned')) rows.push({ gid: s.id, name: fullName(s), idno: s.idno, job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '', type: 'Resigned', date: s.resignDate || '', detail: 'Resignation date ' + fmtD(s.resignDate) }); });
   recs.forEach(r => {
-    const bits = [r.resKind, r.from && r.to && r.to !== r.from ? fmtD(r.from) + ' to ' + fmtD(r.to) : '', r.notes].filter(Boolean);
-    rows.push({ gid: r.pid, name: r.name, idno: liveId(r.pid, r.idno), job: r.job || '', phone: r.phone || '', cat: r.cat || '', site: r.site || '', type: r.type, date: r.from || '', detail: bits.join(' · ') || 'Recorded', rec: r.id, file: !!r.file });
+    const bits = [r.resKind, r.from && r.to && r.to !== r.from ? fmtD(r.from) + ' to ' + fmtD(r.to) : '', clrRsn() ? '' : r.notes].filter(Boolean);
+    rows.push({ gid: r.pid, name: r.name, idno: liveId(r.pid, r.idno), job: r.job || '', phone: r.phone || '', cat: r.cat || '', reason: r.notes || '', site: r.site || '', type: r.type, date: r.from || '', detail: bits.join(' · ') || 'Recorded', rec: r.id, file: !!r.file });
   });
   return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 /* Administration keeps "Contract ended" under CONTRACTS, not under Clearance. Nothing stored is moved or changed. */
 const clrTypes = () => isAdm() && feat('admin-contract-ended') ? CLR_TYPES.filter(t => t !== 'Contract ended') : CLR_TYPES;
+/* Update 'clearance-reason': the CATEGORY column of the clearance list becomes REASON, and the Notes box of the record form becomes Reason */
+const clrRsn = () => feat('clearance-reason');
 const clrShown = () => clrRows().filter(r => clrTypes().includes(r.type));
 const clrName = t => (feat('admin-clear-names') && { 'Deserter / Absentee': 'Deserters', 'Suspended': 'Suspensions' }[t]) || (feat('admin-resign-medic') && { 'Resigned': 'Resignation', 'Sickness/illness': 'Medications' }[t]) || t;
 function clrForm() {
@@ -1139,7 +1141,7 @@ function clrForm() {
     `<label id="clrResBox" hidden>Type of resignation<span class="selbox"><select id="clrResKind"><option value="">Select…</option>${CLR_RES_KINDS.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
     `<label id="clrFileBox" hidden>Resignation notice file (PDF, Word or photo) *<input id="clrFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="clrFileName">No file chosen</small></label>` +
     calField('Effective date *', 'clrFrom', '', {}) + calField('To (if it ends on a date)', 'clrTo', '', { minFrom: 'clrFrom' }) +
-    `<label class="clr-wide">Notes<input id="clrNotes" type="text" maxlength="200" autocomplete="off" placeholder="Optional"></label>` +
+    `<label class="clr-wide">${clrRsn() ? 'Reason' : 'Notes'}<input id="clrNotes" type="text" maxlength="200" autocomplete="off" placeholder="${clrRsn() ? 'Reason for this clearance' : 'Optional'}"></label>` +
     `<div class="clr-wide"><button type="button" class="dsh-btn" data-clact="save">SAVE CLEARANCE</button></div></div></div>`;
 }
 function clearancePage() {
@@ -1150,12 +1152,12 @@ function clearancePage() {
     `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER / SUPERVISOR NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
     `<label class="clr-box" for="clType">CLEARANCE TYPE <select id="clType"></select></label></div>` +
     `<div id="clInfo"></div>` + clrForm() + `<div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
-    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>CATEGORY</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}${adHeads().map(h => `<th>${h}</th>`).join('')}<th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
+    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>${clrRsn() ? 'REASON' : 'CATEGORY'}</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}${adHeads().map(h => `<th>${h}</th>`).join('')}<th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
 }
 function drawClearance() {
   const body = $('#clBody'); if (!body) return;
   const all = clrShown(), q = String(state.q.clr || '').trim().toLowerCase(), ty = state.clrType || '';
-  const hit = r => !q || [r.name, r.idno, r.job, r.phone, r.cat, r.site, r.type, r.detail, fmtD(r.date)].some(v => String(v || '').toLowerCase().includes(q));
+  const hit = r => !q || [r.name, r.idno, r.job, r.phone, clrRsn() ? r.reason : r.cat, r.site, r.type, r.detail, fmtD(r.date)].some(v => String(v || '').toLowerCase().includes(q));
   const found = all.filter(hit), rows = found.filter(r => !ty || r.type === ty);
   const sel = $('#clType'); if (sel) sel.innerHTML = `<option value="">All clearance types (${found.length})</option>` + clrTypes().map(t => `<option value="${esc(t)}"${ty === t ? ' selected' : ''}>${esc(clrName(t))} (${found.filter(r => r.type === t).length})</option>`).join('');
   $('#clCount').textContent = '(' + rows.length + ')';
@@ -1170,7 +1172,7 @@ function drawClearance() {
         return `<button type="button" class="clr-who clr-pick" data-clact="pick" data-pid="${esc(p.pid)}"><strong>${esc(p.name)}</strong> <small class="muted">${esc(p.idno || '')} · ${esc(p.cat)}</small> ${t.length ? t.map(x => `<span class="pill ${tone(x)}">${esc(clrName(x))}</span>`).join(' ') : '<small class="muted">No clearance record</small>'}</button>`; }).join('') + (ppl.length > 12 ? `<p class="muted">Showing 12 of ${ppl.length} matches. Keep typing to narrow the list.</p>` : '');
     }
   }
-  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(r.cat)}</td>${divCells(r.site, r.gid)}<td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(clrRsn() ? (r.reason || '—') : r.cat)}</td>${divCells(r.site, r.gid)}<td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
     : `<tr><td colspan="${(divOn() ? 10 : 9) + adHeads().length}" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
 }
 function clrOpenFile(id, dl) {
