@@ -274,7 +274,7 @@ function start() {
     onSnapshot(collection(db, 'alertAck'), s => { acks = {}; s.docs.forEach(d => acks[d.id] = d.data()); alertReady.ack = true; renderAlerts(); }, e => { console.error(e); alertReady.ack = true; })
   ];
 }
-function stop() { cerrs = []; lsErr = []; incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
+function stop() { gActReset(); cerrs = []; lsErr = []; incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
 
 /* Read-only Super Admin: an account listed in 'superViewers' sees everything and can change nothing (the rules enforce it; the screen just hides the controls). */
 let viewerOnly = false;
@@ -1006,7 +1006,7 @@ function gHBars(rows, empty) {
   const w = 360, rh = 28, mx = Math.max(1, Math.max.apply(null, rows.map(r => r.v))), lw = 175, h = Math.max(rows.length, 1) * rh + 6;
   if (!rows.some(r => r.v)) return '<p class="gNote">' + (empty || 'Nothing recorded in the last 48 hours.') + '</p>';
   let o = '<svg class="gHb" viewBox="0 0 ' + w + ' ' + h + '">';
-  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#b6c8dc">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.label + ': ' + r.v) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#fff" font-weight="bold">' + r.v + '</text>'; });
+  rows.forEach((r, i) => { const y = i * rh + 4, bw = r.v / mx * (w - lw - 40); const lab = String(r.label).length > 28 ? String(r.label).slice(0, 27) + '…' : r.label; o += '<text x="' + (lw - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="#b6c8dc">' + esc(lab) + '</text><rect x="' + lw + '" y="' + (y + 3) + '" width="' + Math.max(bw, r.v ? 3 : 0).toFixed(1) + '" height="16" rx="3" fill="' + (r.color || '#2fb8d6') + '" data-tip="' + esc(r.tip || (r.label + ': ' + r.v)) + '"/><text x="' + (lw + bw + 6).toFixed(1) + '" y="' + (y + 15) + '" fill="#fff" font-weight="bold">' + r.v + '</text>'; });
   return o + '</svg>';
 }
 function gDonutBlock(parts, top, sub) { return '<div class="gDonutWrap">' + gDonut(parts, top, sub) + '<div class="gLeg" style="flex-direction:column;gap:8px">' + parts.map(x => '<span><i style="--c:' + x.color + '"></i>' + x.label + ': <b>' + x.v + '</b></span>').join('') + '</div></div>'; }
@@ -1038,12 +1038,90 @@ GRAPHS.push({
   }
 });
 
+
+/* ---- Graph 3: User activity analytics. Reads up to 5,000 sign-ins from the last 30 days once when the Graphs page opens (kept for 5 minutes). ---- */
+let gAct = { rows: null, loading: false, at: 0, err: '', cut: false };
+function gActReset() { gAct = { rows: null, loading: false, at: 0, err: '', cut: false }; }
+function gLoadAct() {
+  if (!me || gAct.loading) return;
+  if (gAct.at && Date.now() - gAct.at < (gAct.err ? 60000 : 300000)) return;
+  gAct.loading = true;
+  getDocs(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 31 * 86400000)), orderBy('time', 'desc'), limit(5000)))
+    .then(sn => { gAct.rows = sn.docs.map(x => x.data()).filter(e => e.event === 'login'); gAct.cut = sn.size >= 5000; gAct.err = ''; })
+    .catch(e => { console.error(e); gAct.err = e && e.code === 'permission-denied' ? 'Not allowed to read the sign-in history.' : 'Could not load the last 30 days of sign-ins (' + ((e && e.code) || 'error') + '). It will try again shortly.'; })
+    .finally(() => { gAct.loading = false; gAct.at = Date.now(); gSoon(); });
+}
+function gActData() {
+  if (!gAct.rows) return { state: gAct.err || 'Loading the last 30 days of sign-ins…' };
+  const N = 30, base = new Date(); base.setHours(0, 0, 0, 0);
+  const days = [], idx = {}; for (let i = N - 1; i >= 0; i--) { const ms = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i).getTime(); idx[ms] = days.length; days.push(ms); }
+  const sets = days.map(() => new Set()), hours = new Array(24).fill(0), heat = Array.from({ length: 7 }, () => new Array(24).fill(0)), byFirm = {}, all = new Set();
+  let oldest = Infinity, total = 0;
+  gAct.rows.forEach(e => {
+    const t = tms(e.time); if (!t) return; if (t < oldest) oldest = t;
+    const dt = new Date(t), key = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime(), i = idx[key]; if (i === undefined) return;
+    const u = e.uid || e.email || e.name || '?'; sets[i].add(u); all.add(u); total++;
+    hours[dt.getHours()]++; heat[(dt.getDay() + 6) % 7][dt.getHours()]++;
+    const f = e.firmId || '?'; const b = byFirm[f] || (byFirm[f] = { n: 0, users: new Set() }); b.n++; b.users.add(u);
+  });
+  const dau = sets.map(x => x.size), wau = days.map((_, i) => { const u = new Set(); for (let k = Math.max(0, i - 6); k <= i; k++) sets[k].forEach(v => u.add(v)); return u.size; });
+  const seen = new Set(), cum = sets.map(x => { x.forEach(v => seen.add(v)); return seen.size; });
+  const firmRows = Object.keys(byFirm).sort((a, b) => byFirm[b].n - byFirm[a].n).slice(0, 8).map(k => ({ label: firmName(k), v: byFirm[k].n, color: '#2fb8d6', tip: firmName(k) + ': ' + byFirm[k].n + ' sign-ins by ' + byFirm[k].users.size + ' user' + (byFirm[k].users.size === 1 ? '' : 's') }));
+  const cutNote = gAct.cut && oldest > days[0] ? 'Showing sign-ins since ' + new Date(oldest).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' (the 5,000 sign-in limit was reached).' : '';
+  return { days, dau, wau, cum, hours, heat, firmRows, total, dauNow: dau[N - 1], wauNow: wau[N - 1], mauNow: all.size, activeFirms: Object.keys(byFirm).filter(k => firms.some(f => f.id === k)).length, firmsN: firms.length, cutNote, at: gAct.at };
+}
+function gLines(d) {
+  const w = 720, h = 260, pad = 34, n = d.days.length, mx = Math.max(4, Math.ceil(Math.max.apply(null, d.dau.concat(d.wau)) * 1.1 / 4) * 4), pa = gPath(d.dau, w, h, pad, mx), pb = gPath(d.wau, w, h, pad, mx), idl = 'gl' + (++gUid);
+  let g = ''; for (let t = 0; t <= 4; t++) { const v = Math.round(mx * t / 4), y = h - pad - (v / mx) * (h - 2 * pad); g += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
+  const dl = i => { const x = new Date(d.days[i]); return x.getDate() + ' ' + MON[x.getMonth()]; };
+  let labs = '', hov = ''; const step = (w - 2 * pad) / (n - 1);
+  for (let i = 0; i < n; i++) { if (i % 5 === 0 || i === n - 1) labs += '<text x="' + pa.pts[i][0].toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + dl(i) + '</text>'; hov += '<rect x="' + (pa.pts[i][0] - step / 2).toFixed(1) + '" y="' + pad + '" width="' + step.toFixed(1) + '" height="' + (h - 2 * pad) + '" fill="transparent" data-tip="' + dl(i) + ': ' + d.dau[i] + ' daily, ' + d.wau[i] + ' weekly active users"/>'; }
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="' + idl + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fb8d6" stop-opacity=".35"/><stop offset="1" stop-color="#2fb8d6" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + pa.area + '" fill="url(#' + idl + ')"/><path d="' + pb.d + '" fill="none" stroke="#8b6cf0" stroke-width="2.5" stroke-dasharray="6 4"/><path d="' + pa.d + '" fill="none" stroke="#2fb8d6" stroke-width="3"/>' + labs + hov + '</svg>';
+}
+function gHourBars(hours) {
+  const w = 720, h = 220, pad = 34, mx = Math.max(3, Math.max.apply(null, hours)), slot = (w - 2 * pad) / 24, bw = slot * .66; let o = '';
+  for (let t = 0; t <= 3; t++) { const v = Math.round(mx * t / 3), y = h - pad - (v / mx) * (h - 2 * pad); o += '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y + '" y2="' + y + '" stroke="#1f3552"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8aa3bf" font-size="11">' + v + '</text>'; }
+  hours.forEach((v, i) => { const bh = v / mx * (h - 2 * pad), x = pad + slot * i + (slot - bw) / 2; o += '<rect x="' + x.toFixed(1) + '" y="' + (h - pad - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(bh, v ? 2 : 0).toFixed(1) + '" rx="2" fill="#2fb8d6" data-tip="' + String(i).padStart(2, '0') + ':00 – ' + String(i).padStart(2, '0') + ':59 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"/>'; if (i % 3 === 0) o += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + String(i).padStart(2, '0') + ':00</text>'; });
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
+}
+function gHeat(heat) {
+  const w = 720, lw = 44, cw = (w - lw - 6) / 24, rh = 26, h = 7 * rh + 28, mx = Math.max(1, Math.max.apply(null, heat.map(r => Math.max.apply(null, r)))), DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; let o = '';
+  heat.forEach((r, y) => { o += '<text x="' + (lw - 8) + '" y="' + (y * rh + 17) + '" text-anchor="end" fill="#b6c8dc" font-size="11">' + DN[y] + '</text>'; r.forEach((v, x) => { o += '<rect x="' + (lw + x * cw + 1).toFixed(1) + '" y="' + (y * rh + 2) + '" width="' + (cw - 2).toFixed(1) + '" height="' + (rh - 4) + '" rx="3" fill="' + (v ? '#2fb8d6' : '#12243b') + '" fill-opacity="' + (v ? (.2 + .8 * v / mx).toFixed(2) : 1) + '" data-tip="' + DN[y] + ' ' + String(x).padStart(2, '0') + ':00 — ' + v + ' sign-in' + (v === 1 ? '' : 's') + '"/>'; }); });
+  for (let x = 0; x < 24; x += 3) o += '<text x="' + (lw + x * cw + cw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" fill="#8aa3bf" font-size="10">' + String(x).padStart(2, '0') + ':00</text>';
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '">' + o + '</svg>';
+}
+GRAPHS.push({
+  id: 'activity',
+  title: 'User activity analytics',
+  sub: 'Daily, weekly and monthly active users, most active firms, sign-ins by hour',
+  data: gActData,
+  card(d) {
+    if (d.state) return '<div class="gMiniChart"><p class="gNote" style="margin-top:14px">' + esc(d.state) + '</p></div>';
+    return '<div class="gMini"><div class="gKpi"><span>Daily</span><b>' + d.dauNow + '</b></div><div class="gKpi"><span>Weekly</span><b>' + d.wauNow + '</b></div><div class="gKpi"><span>Monthly</span><b>' + d.mauNow + '</b></div><div class="gKpi"><span>Active firms</span><b>' + d.activeFirms + '</b></div></div><div class="gMiniChart">' + gSpark(d.dau, '#2fb8d6', 60) + '</div>';
+  },
+  full(d) {
+    if (d.state) return '<div class="gPanel"><p class="gNote" style="font-size:14px">' + esc(d.state) + '</p></div>';
+    const pk = d.hours.indexOf(Math.max.apply(null, d.hours));
+    return '<div class="gKpis">'
+      + '<div class="gKpiBig"><span>Daily active users (today)</span><b>' + d.dauNow + '</b>' + gSpark(d.dau, '#2fb8d6') + '</div>'
+      + '<div class="gKpiBig"><span>Weekly active users (7 days)</span><b>' + d.wauNow + '</b>' + gSpark(d.wau, '#8b6cf0') + '</div>'
+      + '<div class="gKpiBig"><span>Monthly active users (30 days)</span><b>' + d.mauNow + '</b>' + gSpark(d.cum, '#f0a43a') + '</div>'
+      + '<div class="gKpiBig"><span>Firms active (30 days)</span><b>' + d.activeFirms + ' <small style="font-size:14px;color:#8aa3bf">of ' + d.firmsN + '</small></b>' + gSpark(d.dau, '#2e9e6b') + '</div></div>'
+      + '<div class="gPanels">'
+      + '<div class="gPanel wide"><h3>Daily and weekly active users</h3><p>People who signed in each day, and in the 7 days up to each day.</p>' + gLines(d) + '<div class="gLeg"><span><i style="--c:#2fb8d6"></i>Daily active</span><span><i style="--c:#8b6cf0"></i>Weekly active (rolling)</span></div></div>'
+      + '<div class="gPanel"><h3>Login activity by hour</h3><p>Sign-ins by hour of the day, last 30 days' + (d.total ? '. Busiest hour: ' + String(pk).padStart(2, '0') + ':00.' : '.') + '</p>' + gHourBars(d.hours) + '</div>'
+      + '<div class="gPanel"><h3>Most active firms</h3><p>Sign-ins in the last 30 days.</p>' + gHBars(d.firmRows, 'No sign-ins recorded in the last 30 days.') + '</div>'
+      + '<div class="gPanel wide"><h3>Sign-in heat map</h3><p>When people sign in, by weekday and hour (darker means more sign-ins).</p>' + gHeat(d.heat) + '</div>'
+      + '</div><p class="gNote">Based on ' + d.total + ' sign-ins from the last 30 days, loaded at ' + new Date(d.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '. ' + esc(d.cutNote) + '</p>';
+  }
+});
+
 let gOpenId = null;
 let gT = null;
 function gSoon() { if (gT) return; gT = setTimeout(() => { gT = null; try { renderGraphs(); } catch (e) { console.error(e); } }, 400); }
 document.querySelector('.tab[data-tab="graphs"]').addEventListener('click', () => setTimeout(renderGraphs, 0));
 function renderGraphs() {
-  const grid = $('gGrid'); if (!grid) return; if ($('graphs').classList.contains('hidden') && !gOpenId) return;
+  const grid = $('gGrid'); if (!grid) return; if ($('graphs').classList.contains('hidden') && !gOpenId) return; gLoadAct();
   const cards = GRAPHS.map(g => '<div class="gCard" role="button" tabindex="0" data-graph="' + g.id + '"><h3>' + g.title + '</h3><small>' + g.sub + '</small><span class="gOpen" title="Open full screen">⤢</span>' + g.card(g.data()) + '</div>').join('');
   const need = Math.max(0, 4 - GRAPHS.length), empties = Array.from({ length: need }, () => '<div class="gCard gEmpty"><h3>Next graph goes here</h3><small>Send the next graph and it will appear in this box.</small></div>').join('');
   grid.innerHTML = cards + empties;
