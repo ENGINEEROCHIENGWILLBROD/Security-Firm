@@ -666,5 +666,21 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-divisions",
+    "title": "Attendance divided by division, shift and supervisor",
+    "notes": "The Attendance list is split into numbered sections, for example 1. CENTRAL DAY SHIFT ATTENDANCE (supervisor name). In the PDF every section starts on its own page with its own table.",
+    "depts": [
+      "all"
+    ]
+  },
+  {
+    "key": "attendance-reset-2",
+    "title": "Clear Attendance records again (one time, cannot be undone)",
+    "notes": "Permanently erases every record in Attendance, including all attendance recorded by supervisors. Security Officers, staff, training and hearing registers are not touched. Runs once, the first time someone signs in after you publish it. Publish to the whole system only when you are sure none of the current records are needed.",
+    "depts": [
+      "all"
+    ]
   }
 ]

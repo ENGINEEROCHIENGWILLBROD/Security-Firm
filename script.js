@@ -585,6 +585,31 @@ function list(k) {
     `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? admCols() : colsOf(k)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${(dsOn(k) ? DS_G_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
 }
+/* Update 'attendance-divisions': the Attendance list and its PDF are split by division, shift and supervisor. Each division has its own table and its own PDF page. */
+const attDivOn = k => k === 'attendance' && feat('attendance-divisions');
+/* kept on each record when it is signed, so moving a supervisor later does not move his old records */
+function attStamp(r) {
+  const me = user && user.dept === 'Division Supervisor' && user.staffId ? db.staff.find(x => x.id === user.staffId) : null; if (!me) return;
+  r.supId = me.id; r.supDiv = me.areaId ? String(areaName(me.areaId)) : ''; r.supShift = me.shift || '';
+}
+function attGroups(rows) {
+  const low = x => String(x || '').trim().toLowerCase(), sups = db.staff.filter(isSup), order = divList(), map = new Map();
+  rows.forEach(r => {
+    const sup = sups.find(x => x.id === r.supId) || sups.find(x => r.by && low(fullName(x)) === low(r.by)), g = db.guards.find(x => x.id === r.guardId);
+    let div = r.supDiv || (sup && sup.areaId ? areaName(sup.areaId) : '') || (g ? dsDiv(g) : '');
+    div = div && div !== '—' ? String(div).toUpperCase().replace(/\s*DIVISION\s*$/, '') : 'UNASSIGNED DIVISION';
+    const shift = String(r.supShift || (sup && sup.shift) || r.shift || (g ? shiftOf(g.id) : '') || 'Day').toUpperCase().replace(/\s*SHIFT\s*$/, '');
+    let name = sup ? fullName(sup) : '';
+    if (!name) name = sups.filter(x => x.status !== 'Resigned' && x.areaId && String(areaName(x.areaId)).toUpperCase() === div && String(x.shift || '').toUpperCase() === shift).map(fullName).join(', ');
+    name = (name || r.by || 'SUPERVISOR NOT ASSIGNED').toUpperCase();
+    const key = [div, shift, name].join('|');
+    if (!map.has(key)) map.set(key, { div, shift, name, rows: [] });
+    map.get(key).rows.push(r);
+  });
+  const pos = d => { const i = order.indexOf(d); return i < 0 ? order.length : i; }, sh = x => x === 'DAY' ? 0 : x === 'NIGHT' ? 1 : 2;
+  return [...map.values()].sort((a, b) => pos(a.div) - pos(b.div) || a.div.localeCompare(b.div) || sh(a.shift) - sh(b.shift) || a.name.localeCompare(b.name))
+    .map((x, i) => Object.assign(x, { title: (i + 1) + '. ' + x.div + ' ' + x.shift + ' SHIFT ATTENDANCE (' + x.name + ')' }));
+}
 function drawRows(k) {
   const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? admCols() : colsOf(k), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
   const base = dsOn(k) ? dsGuards() : db[k], rows = base.filter(r => !q || (depAdm || supAttOn(k) || dsOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && !dsOn(k) && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).sort((a, b) => key(b).localeCompare(key(a)));
@@ -598,6 +623,8 @@ function drawRows(k) {
   if (k === 'guards' && $('#rowsV')) {
     const reg = rows.filter(r => guardKind(r) !== 'Reliever'), rel = rows.filter(r => guardKind(r) === 'Reliever');
     fill('#rows', reg); fill('#rowsV', rel); $('#countR').textContent = '(' + reg.length + ')'; $('#countV').textContent = '(' + rel.length + ')';
+  } else if (attDivOn(k) && rows.length) {
+    $('#rows').innerHTML = attGroups(rows).map(x => `<tr><td colspan="${cols.length + 1}"><strong>${esc(x.title)}</strong></td></tr>` + x.rows.map(rowHtml).join('')).join('');
   } else fill('#rows', rows);
 }
 /* Update 'attendance-pdf': a Download PDF button on the Attendance list. It puts the whole attendance list (with the search applied) in a PDF that can be saved, printed or shared */
@@ -609,13 +636,17 @@ function attListRows() {
 }
 async function attListPdf() {
   const { cols, rows, q } = attListRows(), doc = PdfDoc(true), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
-  await pdfHead(doc);
-  doc.rule(); doc.text(cn + ' ATTENDANCE', { size: 13, bold: true });
-  const ds = rows.map(r => String(r.date || '')).filter(Boolean).sort(), span = ds.length ? '   Records from ' + fmtD(ds[0]) + ' to ' + fmtD(ds[ds.length - 1]) : '';
-  doc.text('Printed: ' + fmtD(today()) + '   Total records: ' + rows.length + span + (q ? '   Search: ' + q : ''), { gap: 8 });
+  if (attDivOn('attendance')) doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, true); else await pdfHead(doc);
   const W = 757, wt = cols.map(f => /NAME|ASSIGNMENT|REMARKS|Security Officer|Site/i.test(f.tl || f.l) ? 2 : /DATE|Date/.test(f.tl || f.l) ? 1.3 : 1), sum = wt.reduce((a, b) => a + b, 0), widths = wt.map(x => x * W / sum);
-  const body = rows.map(r => cols.map(f => { const v = f.type === 'date' ? fmtD(r[f.k]) : cell(f, r[f.k], 1, r); return String(v == null || v === '' ? '—' : v); }));
-  doc.table(cols.map(f => String(f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l).toUpperCase()), body, widths);
+  const section = (title, list) => {
+    doc.rule(); doc.text(title, { size: 13, bold: true });
+    const ds = list.map(r => String(r.date || '')).filter(Boolean).sort(), span = ds.length ? '   Records from ' + fmtD(ds[0]) + ' to ' + fmtD(ds[ds.length - 1]) : '';
+    doc.text('Printed: ' + fmtD(today()) + '   Total records: ' + list.length + span + (q ? '   Search: ' + q : ''), { gap: 8 });
+    const body = list.map(r => cols.map(f => { const v = f.type === 'date' ? fmtD(r[f.k]) : cell(f, r[f.k], 1, r); return String(v == null || v === '' ? '—' : v); }));
+    doc.table(cols.map(f => String(f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l).toUpperCase()), body, widths);
+  };
+  if (attDivOn('attendance')) attGroups(rows).forEach((x, i) => { if (i) doc.pageBreak(); section(x.title, x.rows); });
+  else section(cn + ' ATTENDANCE', rows);
   return { name: 'attendance-' + today() + '.pdf', blob: doc.build() };
 }
 document.addEventListener('click', e => {
@@ -5691,7 +5722,7 @@ function srSend(i) {
     if (diff < 60) { const nx = (mm(r.timeIn) + 60) % 1440, hh = String(Math.floor(nx / 60)).padStart(2, '0') + ':' + String(nx % 60).padStart(2, '0'); if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); return toast('Rejected. ' + g.name + ' signed the first visit at ' + r.timeIn + '. The second visit can be signed from ' + hh + '.'); }
   }
   if (!r.sign1) { r.sign1 = 'Signed'; r.timeIn = t; } else if (!r.sign2) { r.sign2 = 'Signed'; r.timeOut = t; } else return toast(g.name + ' has already signed both visits');
-  r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.by = me;
+  r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.by = me; attStamp(r);
   if (catEl) { r.jobCat = catEl.value; r.shift = shiftOf(g.id); }
   if (!save()) { if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); else Object.assign(r, JSON.parse(snap)); return render(); }
   state.chkJobs[i] = v;
@@ -5720,7 +5751,9 @@ document.addEventListener('change', e => {
 function supChkPdf(blank) {
   const d = state.chkDate || today(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
   const doc = PdfDoc(true); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h); doc.rule();
-  doc.text(cn + ' CHECKLIST', { size: 13, bold: true, gap: 2 }); doc.text('Date: ' + fmtD(d) + '     Supervisor: ' + fullName(user), { size: 9, gap: 4 });
+  const me = user.staffId ? db.staff.find(x => x.id === user.staffId) : null;
+  const title = attDivOn('attendance') && user.dept === 'Division Supervisor' && me && me.areaId ? String(areaName(me.areaId)).toUpperCase() + ' ' + String(me.shift || 'Day').toUpperCase() + ' SHIFT ATTENDANCE (' + fullName(me).toUpperCase() + ')' : cn + ' CHECKLIST';
+  doc.text(title, { size: 13, bold: true, gap: 2 }); doc.text('Date: ' + fmtD(d) + '     Supervisor: ' + fullName(user), { size: 9, gap: 4 });
   if (srOn()) {
     doc.text('Assignment: ' + (blank ? '' : state.chkAsg || ''), { size: 9, gap: 4 });
     const sr = blank ? Array.from({ length: 25 }, (_, i) => [String(i + 1), '\n', '', '', '', '', '']) : supChkRows().map((x, i) => { const r = x.r || {}; return [String(i + 1), x.g.name + '\n', r.timeIn || '', r.timeOut || '', r.sign1 ? 'Signed' : '', r.sign2 ? 'Signed' : '', r.remarks || '']; });
@@ -5745,7 +5778,7 @@ function supChkSave(el) {
   let r = db.attendance.find(a => a.date === d && a.guardId === gid); const fresh = !r;
   if (!r) { r = { id: uid(), created: new Date().toISOString(), date: d, guardId: gid, siteId: g.siteId || '', timeIn: '', timeOut: '', offDays: '', status: 'Present', by: me }; db.attendance.push(r); }
   if (srOn() && state.chkAsg) r.asg = state.chkAsg;
-  const snap = JSON.stringify(r);
+  const snap = JSON.stringify(r); attStamp(r);
   if (f === 's1') { r.sign1 = el.checked ? me : ''; if (el.checked && !q('t1').value) q('t1').value = nowT(); if (!el.checked) q('t1').value = ''; r.timeIn = q('t1').value; }
   else if (f === 't1') r.timeIn = el.value;
   else if (f === 's2') { r.sign2 = el.checked ? me : ''; if (el.checked && !q('t2').value) q('t2').value = nowT(); if (!el.checked) q('t2').value = ''; r.timeOut = q('t2').value; }
@@ -6652,11 +6685,13 @@ function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))
    It runs ONCE for the whole firm. It writes a marker (db.resetDone) so later attendance is never touched, even if the update is published again. */
 function attReset() {
   try {
-    if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || !firmId || !db || !feat('attendance-reset')) return;
+    if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || !firmId || !db) return;
     if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
-    if (db.resetDone['attendance-reset']) return;
+    /* each key clears once; 'attendance-reset-2' is a fresh clear for details entered after the first one */
+    const due = ['attendance-reset', 'attendance-reset-2'].filter(k => feat(k) && !db.resetDone[k]);
+    if (!due.length) return;
     const n = (db.attendance || []).length;
-    db.attendance = []; db.resetDone['attendance-reset'] = today();
+    db.attendance = []; due.forEach(k => { db.resetDone[k] = today(); });
     if (save()) { try { logAct('save', 'Attendance test data cleared (' + n + ' records)'); } catch (e) { } toast('Attendance test data cleared'); }
   } catch (e) { console.error(e); }
 }
