@@ -97,6 +97,15 @@ service cloud.firestore {
       allow write: if isSuper();
     }
 
+    // Failed operations reported by the app (Super Admin > System health): a signed-in person reports their own; only the Super Admin side reads
+    match /clientErrors/{id} {
+      allow read: if canWatch();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['uid', 'firmId', 'name', 'dept', 'kind', 'message', 'ver', 'time']) &&
+        request.resource.data.message is string && request.resource.data.message.size() < 400 &&
+        request.resource.data.kind in ['save', 'script', 'background'] && request.resource.data.time == request.time;
+    }
+
     match /portals/{id} { allow read, write: if isSuper(); }
     match /audit/{id}   { allow read: if canWatch(); allow create: if isSuper(); }
 

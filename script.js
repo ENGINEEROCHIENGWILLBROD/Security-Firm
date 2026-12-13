@@ -297,6 +297,18 @@ let FB = null, firmId = '', synced = new Map(), dirty = false, flushT = null, fl
 const recKey = (c, i) => encodeURIComponent(c) + '__' + encodeURIComponent(i);
 function setNet() { const t = document.querySelector('.topbar .tag'); if (t) t.textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE - will sync'; }
 window.addEventListener('online', () => { setNet(); if (dirty) save(); }); window.addEventListener('offline', setNet);
+/* Failed operations (a save that could not be stored, an unexpected error) are reported to the Super Admin (System health). At most a few per session, and the same one is sent once. */
+let errSent = 0; const errSeen = new Set();
+function reportErr(kind, e) {
+  try {
+    if (window.CSMS_DEMO || !FB || !FB.addDoc || !user || user.viewer || errSent >= 8) return;
+    const m = String(e == null ? 'unknown' : (e.code ? e.code + ': ' : '') + (e.message || e)).slice(0, 240); if (/ResizeObserver|^Script error/i.test(m)) return;
+    const k = kind + '|' + m; if (errSeen.has(k)) return; errSeen.add(k); errSent++;
+    FB.addDoc(FB.collection(FB.fdb, 'clientErrors'), { uid: user.staffId, firmId: user.firmId || '', name: fullName(user), dept: user.dept || '', kind, message: m, ver: typeof APP_VERSION !== 'undefined' ? APP_VERSION : '', time: FB.serverTimestamp() }).catch(() => { });
+  } catch (x) { }
+}
+window.addEventListener('error', ev => reportErr('script', ev.error || ev.message));
+window.addEventListener('unhandledrejection', ev => reportErr('background', ev.reason));
 function save() { if (user && user.viewer) return false; try { rsC.sig = ''; } catch (e) { } dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
 async function flush() {
   if (user && user.viewer) { dirty = false; return; }
@@ -321,7 +333,7 @@ async function flush() {
       part.forEach(o => { if (o[0] === 'del') synced.delete(o[1]); });
     }
     if (ops.length) { try { logAct('save', ops.length + ' record' + (ops.length === 1 ? '' : 's') + ' saved' + (presPage() ? ' (' + presPage() + ')' : '')); } catch (x) { } }
-  } catch (e) { console.error(e); dirty = true; toast(e && e.code === 'permission-denied' ? 'Not allowed to save: ask the Super Admin to check your account.' : 'Could not save online yet. Will retry.'); setTimeout(() => { if (dirty) save(); }, 8000); }
+  } catch (e) { console.error(e); dirty = true; reportErr('save', e); toast(e && e.code === 'permission-denied' ? 'Not allowed to save: ask the Super Admin to check your account.' : 'Could not save online yet. Will retry.'); setTimeout(() => { if (dirty) save(); }, 8000); }
   flushing = false;
 }
 /* Departments and management staff come from the Super Admin; merge them into db */
@@ -6485,7 +6497,7 @@ function presWatchForce() {
 }
 const presRef = () => FB.doc(FB.fdb, 'presence', user.staffId);
 /* 'applied' lists the updates this person has pressed Update for, so the Super Admin can see who has received each published update */
-const presBase = () => ({ uid: user.staffId, firmId: user.firmId, deptId: user.deptId || '', name: fullName(user), email: user.email || '', dept: user.dept || '', applied: (typeof relApplied !== 'undefined' && !user.viewer) ? [...relApplied].slice(-300) : [] });
+const presBase = () => ({ uid: user.staffId, firmId: user.firmId, deptId: user.deptId || '', name: fullName(user), email: user.email || '', dept: user.dept || '', ver: typeof APP_VERSION !== 'undefined' ? APP_VERSION : '', applied: (typeof relApplied !== 'undefined' && !user.viewer) ? [...relApplied].slice(-300) : [] });
 const presPage = () => (P[state.page] && P[state.page].title) || '';
 async function presBeat() {
   if (!presOn || !user || !FB || !FB.setDoc) return;
