@@ -563,7 +563,7 @@ const dsOn = k => k === 'guards' && isDivSup();
 const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (!['_shf', '_cat'].includes(c.k) || catOn())) : M[k].fields.filter(f => !f.nl);
 function list(k) {
   const m = M[k];
-  return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '')) +
+  return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '') + (k === 'attendance' && attPdfOn() ? '<button type="button" class="btn" data-attpdf="1">⇩ Download PDF</button>' : '')) +
     (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
     `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? admCols() : colsOf(k)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${(dsOn(k) ? DS_G_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
@@ -583,6 +583,29 @@ function drawRows(k) {
     fill('#rows', reg); fill('#rowsV', rel); $('#countR').textContent = '(' + reg.length + ')'; $('#countV').textContent = '(' + rel.length + ')';
   } else fill('#rows', rows);
 }
+/* Update 'attendance-pdf': a Download PDF button on the Attendance list. It puts the whole attendance list (with the search applied) in a PDF that can be saved, printed or shared */
+const attPdfOn = () => feat('attendance-pdf') && !!user && user.role !== 'guard';
+function attPdfRows() {
+  const k = 'attendance', m = M[k], q = (state.q[k] || '').toLowerCase(), cols = colsOf(k), key = r => String(r.date || r.created || '');
+  const rows = (db[k] || []).filter(r => !q || (supAttOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q))).sort((a, b) => key(b).localeCompare(key(a)));
+  return { cols, rows, total: (db[k] || []).length, q: state.q[k] || '' };
+}
+async function attPdf() {
+  const { cols, rows, q } = attPdfRows(), doc = PdfDoc(true), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
+  await pdfHead(doc);
+  doc.rule(); doc.text(cn + ' ATTENDANCE', { size: 13, bold: true });
+  const ds = rows.map(r => String(r.date || '')).filter(Boolean).sort(), span = ds.length ? '   Records from ' + fmtD(ds[0]) + ' to ' + fmtD(ds[ds.length - 1]) : '';
+  doc.text('Printed: ' + fmtD(today()) + '   Total records: ' + rows.length + span + (q ? '   Search: ' + q : ''), { gap: 8 });
+  const W = 757, wt = cols.map(f => /NAME|ASSIGNMENT|REMARKS|Security Officer|Site/i.test(f.tl || f.l) ? 2 : /DATE|Date/.test(f.tl || f.l) ? 1.3 : 1), sum = wt.reduce((a, b) => a + b, 0), widths = wt.map(x => x * W / sum);
+  const body = rows.map(r => cols.map(f => { const v = f.type === 'date' ? fmtD(r[f.k]) : cell(f, r[f.k], 1, r); return String(v == null || v === '' ? '—' : v); }));
+  doc.table(cols.map(f => String(f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l).toUpperCase()), body, widths);
+  return { name: 'attendance-' + today() + '.pdf', blob: doc.build() };
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-attpdf]'); if (!b || !user || !attPdfOn()) return;
+  if (!attPdfRows().rows.length) return toast('No attendance records to put in a PDF');
+  attPdf().then(o => cofShowPdf(o, 'Attendance PDF ready', 'The attendance list is ready. Open or print it, save it to your phone or computer, or share it (for example on WhatsApp).')).catch(err => toast('PDF problem: ' + err.message));
+});
 function tally(arr, fn) {
   const t = {}; arr.forEach(x => { const k = fn(x) || 'Unspecified'; t[k] = (t[k] || 0) + 1; });
   const e = Object.entries(t);

@@ -650,5 +650,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-pdf",
+    "title": "Attendance: Download PDF of the whole attendance list",
+    "notes": "The Attendance list gets a Download PDF button. It puts the whole attendance list (with the search applied) in a PDF that can be opened, printed, saved or shared, for example on WhatsApp.",
+    "depts": [
+      "all"
+    ]
   }
 ]
