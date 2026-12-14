@@ -443,6 +443,18 @@ window.removeStaff = async id => {
 };
 let secApp = null;
 function secAuth() { if (!secApp) secApp = initializeApp(firebaseConfig, 'secondary'); return getAuth(secApp); }
+/* Shared email: two or three people in a department may use one address. Each has his own password, which tells them apart.
+   Behind it, the 2nd to 5th accounts are stored as name+2@..., name+3@... (mail to these reaches the same inbox on Gmail and Outlook). */
+const emailVariants = em => { const i = em.lastIndexOf('@'); return i < 1 || em.slice(0, i).includes('+') ? [em] : [em].concat([2, 3, 4, 5].map(n => em.slice(0, i) + '+' + n + em.slice(i))); };
+async function passwordUsed(key, emails, password) {
+  for (const email of emails) {
+    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: false }) });
+    if (r.ok) return true;
+    const code = String((((await r.json().catch(() => ({}))).error) || {}).message || '');
+    if (!/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|USER_DISABLED/.test(code)) throw new Error(code || 'Could not check the password');
+  }
+  return false;
+}
 $('staffForm').addEventListener('submit', async e => {
   e.preventDefault(); const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), firmId = g('firm'), btn = $('staffBtn');
   const o = { salutation: g('salutation'), name: g('name'), idno: g('idno'), mno: g('mno'), phone: g('phone'), designation: g('designation'), startDate: g('startDate'), email: g('email').toLowerCase() }, pass = g('pass'), deptId = g('deptId');
@@ -459,14 +471,20 @@ $('staffForm').addEventListener('submit', async e => {
   }
   btn.disabled = true; let cred = null;
   try {
-    const a = secAuth(); cred = await createUserWithEmailAndPassword(a, o.email, pass); const uid = cred.user.uid;
+    const a = secAuth(), typed = o.email, list = emailVariants(typed);
+    if (await passwordUsed(firebaseConfig.apiKey, list, pass)) { msg('Someone sharing this email already uses that password. Choose another temporary password.', true); return; }
+    for (const v of list) {
+      try { cred = await createUserWithEmailAndPassword(a, v, pass); o.email = v; break; }
+      catch (err) { if (err.code !== 'auth/email-already-in-use' || v === list[list.length - 1]) throw err; }
+    }
+    const uid = cred.user.uid;
     const b = writeBatch(db), base = Object.assign({}, o, { firmId, deptId, status: 'Active', mustChange: true, createdAt: serverTimestamp() });
     b.set(doc(db, 'staff', uid), base);
     b.set(doc(db, 'users', uid), { firmId, email: o.email, name: o.name, salutation: o.salutation, designation: o.designation, dept: o.designation, deptId, role: ROLE_OF[o.designation], status: 'Active', mustChange: true, createdAt: serverTimestamp() });
     try { await b.commit(); } catch (err) { try { await deleteUser(cred.user); } catch (x) { } cred = null; throw err; }
     await signOut(a); cred = null;
     await log('Management registered', fullName(o) + ' (' + o.designation + ') - ' + firmName(firmId));
-    $('staffNotice').innerHTML = `<div class="note"><strong>Account created for ${esc(fullName(o))} (${esc(o.designation)}) - ${esc(firmName(firmId))}</strong><br>Email: <b>${esc(o.email)}</b><br>Temporary password: <b>${esc(pass)}</b><br>Give these to ${esc(o.name)}. They will be asked to create their own password at first sign-in. This password is not shown again.</div>`;
+    $('staffNotice').innerHTML = `<div class="note"><strong>Account created for ${esc(fullName(o))} (${esc(o.designation)}) - ${esc(firmName(firmId))}</strong><br>Email: <b>${esc(typed)}</b>${typed !== o.email ? ' (shared; this person is told apart by the password)' : ''}<br>Temporary password: <b>${esc(pass)}</b><br>Give these to ${esc(o.name)}. They will be asked to create their own password at first sign-in. This password is not shown again.</div>`;
     e.target.reset(); $('staffPass').value = genPass(); e.target.elements.startDate.value = todayStr(); $('staffFirm').value = firmId; render(); msg('Account created.');
   } catch (err) {
     if (cred) { try { await signOut(secAuth()); } catch (x) { } }
