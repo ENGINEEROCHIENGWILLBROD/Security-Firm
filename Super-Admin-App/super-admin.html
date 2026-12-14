@@ -259,7 +259,7 @@ function render() {
   dsel.innerHTML = '<option value="">Unassigned</option>' + fd.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
   if (dkeep && fd.some(d => d.id === dkeep)) dsel.value = dkeep;
   const rows = staff.filter(x => !flt.value || x.firmId === flt.value);
-  $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${res ? esc(x.designation) : `<select aria-label="Designation for ${esc(fullName(x))}" onchange="setStaffDesig('${esc(x.id)}',this.value)">${Object.keys(ROLE_OF).map(r => `<option ${r === x.designation ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}${divCell(x, res)}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td><div class="rowacts">${res ? '' : `<input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button><button onclick="resetStaffPass('${esc(x.id)}')">Reset password</button>`}<button class="danger" onclick="removeStaff('${esc(x.id)}')">Delete account</button></div></td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
+  $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${res ? esc(x.designation) : `<select aria-label="Designation for ${esc(fullName(x))}" onchange="setStaffDesig('${esc(x.id)}',this.value)">${Object.keys(ROLE_OF).map(r => `<option ${r === x.designation ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}${divCell(x, res)}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td><div class="rowacts">${res ? '' : `<input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button><button onclick="correctStaffEmail('${esc(x.id)}')">Correct email</button> <button onclick="resetStaffPass('${esc(x.id)}')">Reset password</button>`}<button class="danger" onclick="removeStaff('${esc(x.id)}')">Delete account</button></div></td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
   syncDivFields(); ensureAreas(rows.filter(x => x.designation === 'Division Supervisor' && x.status !== 'Resigned').map(x => x.firmId));
   renderUpdates(); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); renderStatDetail(); renderDormant(); renderToday(); renderGraphs();
   incWatch(); renderIncidents();
@@ -432,6 +432,37 @@ window.resetStaffPass = async id => {
   const x = staff.find(y => y.id === id); if (!x) return;
   if (!confirm('Send a password reset email to ' + fullName(x) + ' (' + x.email + ')?')) return;
   try { await sendPasswordResetEmail(auth, x.email); await log('Password reset', 'Reset email sent to ' + fullName(x) + ' (' + x.email + ') - ' + firmName(x.firmId)); msg('Password reset email sent to ' + x.email + '.'); } catch (e) { fail(e); }
+};
+/* Correct a wrongly typed email: the browser cannot change another person's sign-in email, so a new login is made and the profile moves to it */
+window.correctStaffEmail = async id => {
+  const x = staff.find(y => y.id === id); if (!x) return;
+  const typed = String(prompt('Correct email for ' + fullName(x) + ' (now ' + x.email + '):', x.email) || '').trim().toLowerCase();
+  if (!typed || typed === x.email) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return msg('Enter a valid email address.', true);
+  if (!confirm('Change the email to ' + typed + '? ' + fullName(x) + ' gets a new temporary password and the old sign-in stops working.')) return;
+  let cred = null;
+  try {
+    const u = await getDoc(doc(db, 'users', id)), st = await getDoc(doc(db, 'staff', id));
+    if (!u.exists() || !st.exists()) return msg('This account is incomplete. Delete it and register the person again.', true);
+    const a = secAuth(), list = emailVariants(typed); let pass = genPass(), email = '';
+    for (const v of list) {
+      try { cred = await createUserWithEmailAndPassword(a, v, pass); email = v; break; }
+      catch (err) { if (err.code !== 'auth/email-already-in-use' || v === list[list.length - 1]) throw err; }
+    }
+    const uid = cred.user.uid, b = writeBatch(db);
+    b.set(doc(db, 'staff', uid), Object.assign({}, st.data(), { email, mustChange: true }));
+    b.set(doc(db, 'users', uid), Object.assign({}, u.data(), { email, mustChange: true }));
+    b.delete(doc(db, 'staff', id)); b.delete(doc(db, 'users', id));
+    depts.filter(d => d.headId === id).forEach(d => b.update(doc(db, 'departments', d.id), { headId: uid }));
+    try { await b.commit(); } catch (err) { try { await deleteUser(cred.user); } catch (e) { } cred = null; throw err; }
+    await signOut(a); cred = null;
+    await log('Email corrected', fullName(x) + ': ' + x.email + ' -> ' + email + ' - ' + firmName(x.firmId));
+    $('staffNotice').innerHTML = `<div class="note"><strong>Email corrected for ${esc(fullName(x))}</strong><br>Email: <b>${esc(typed)}</b><br>Temporary password: <b>${esc(pass)}</b><br>Give these to them. This password is not shown again.</div>`;
+    $('staffNotice').scrollIntoView(); msg('Email corrected.');
+  } catch (err) {
+    if (cred) { try { await signOut(secAuth()); } catch (e) { } }
+    if (err && err.code === 'auth/email-already-in-use') msg('That email is already used by the maximum number of accounts.', true); else fail(err);
+  }
 };
 window.removeStaff = async id => {
   const x = staff.find(y => y.id === id); if (!x) return;
