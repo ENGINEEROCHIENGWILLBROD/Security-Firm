@@ -243,7 +243,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -4020,7 +4020,7 @@ const CRT_T = { inactive: 'INACTIVE TXS PDF', ftt: 'FTT PDF', batt: 'BATTERY LOW
 function crtPage() {
   const v = CRT_T[state.crtV] ? state.crtV : '', bt = (t, a, on) => `<button type="button" class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   return `<div class="dsh">${dshTop('TECHNICAL DEPARTMENT REPORTS')}<div class="dsh-btns op-tabs">${Object.keys(CRT_T).map(k => bt(CRT_T[k], `data-crt="${k}"`, v === k)).join('')}</div>` +
-    (v === 'inactive' && txOn() ? txHtml() : v ? `<div class="panel"><h3>${CRT_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form or a sample PDF to add its fields, search and PDF.</p></div>` : '') + '</div>';
+    ((v === 'inactive' && txOn()) || (v === 'ftt' && fttOn()) ? txHtml() : v ? `<div class="panel"><h3>${CRT_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form or a sample PDF to add its fields, search and PDF.</p></div>` : '') + '</div>';
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-crt]'); if (!t || !user || !crtOn()) return;
@@ -4029,69 +4029,93 @@ document.addEventListener('click', e => {
 
 /* ---------- Update 'cr-inactive-txs': INACTIVE TXS PDF - ADD the daily inactive alarms list, search it and produce the PDF ---------- */
 const txOn = () => crtOn() && feat('cr-inactive-txs');
-const TX_F = [['code', 'CUSTCODE'], ['cust', 'CUSTOMER'], ['xmit', 'XMITTER'], ['dec', 'DECODER'], ['sig', 'SIGNALS']];
+/* Update 'cr-ftt': FTT PDF uses the same screen with its own fields; each customer has an address line */
+const fttOn = () => crtOn() && feat('cr-ftt');
+const isFtt = () => state.crtV === 'ftt';
+const anyTxOn = () => isFtt() ? fttOn() : txOn();
+const TX_K = {
+  inactive: { col: 'inactiveTxs', name: 'INACTIVE TXS PDF', head: 'INACTIVE ALARMS LIST', line: 'EQUAL TO OR BELOW 0 INACTIVE ALARMS', sub: 'All ALL ALARMS FOR ALL SIGNALS', file: 'inactive-txs', blank: {},
+    f: [['code', 'CUSTCODE'], ['cust', 'CUSTOMER'], ['xmit', 'XMITTER'], ['dec', 'DECODER'], ['sig', 'SIGNALS']] },
+  ftt: { col: 'fttReports', name: 'FTT PDF', head: 'FTT LIST', line: 'MORE THAN 0 OVERACTIVE ALARMS', sub: 'Group Alarm: FTT per OBNumber', file: 'ftt', blank: { sig: '1', tarea: 'UNK', sus: 'N', div: 'KE' },
+    f: [['sig', 'Sig'], ['radio', 'Radio'], ['code', 'Custcode'], ['cust', 'Customer'], ['tarea', 'TArea'], ['sus', 'Sus'], ['div', 'Div'], ['con', 'Contractor'], ['addr', 'Address']] }
+};
+const txK = () => TX_K[isFtt() ? 'ftt' : 'inactive'];
+const txBlank = () => Object.assign({}, txK().blank);
+/* a row holding only the pre-filled values is empty */
+const txUsed = r => txK().f.some(f => String(r[f[0]] || '').trim() && r[f[0]] !== txK().blank[f[0]]);
+const txSum = x => x.rows.reduce((n, r) => n + (Number(r.sig) || 0), 0);
 const txWhen = v => v ? fmtD(String(v).slice(0, 10)) + ' ' + String(v).slice(11, 16) : '';
-const txList = () => (db.inactiveTxs || []).slice().sort((a, b) => String(b.to || b.date).localeCompare(String(a.to || a.date)));
-const txNew = () => ({ id: '', date: today(), company: co().name || 'Crest Security Limited', from: addDays(today(), -1) + 'T07:00', to: today() + 'T07:00', total: '', rows: [{}] });
+const txList = () => (db[txK().col] || []).slice().sort((a, b) => String(b.to || b.date).localeCompare(String(a.to || a.date)));
+const txNew = () => ({ id: '', date: today(), company: co().name || 'Crest Security Limited', from: addDays(today(), -1) + 'T07:00', to: today() + 'T07:00', total: '', rows: [txBlank()] });
 function txHtml() {
   const e = state.txEdit;
-  if (!e) return `<div class="panel"><h3>INACTIVE TXS PDF</h3><button type="button" class="dsh-btn" data-tx="add">ADD</button>
-    <div class="dsh-search"><label for="txq">SEARCH:</label><input id="txq" type="search" autocomplete="off" placeholder="Customer, custcode, xmitter, decoder or date" value="${esc(state.q.tx || '')}"></div><div id="txRes">${txRes()}</div></div>`;
+  if (!e) return `<div class="panel"><h3>${txK().name}</h3><button type="button" class="dsh-btn" data-tx="add">ADD</button>
+    <div class="dsh-search"><label for="txq">SEARCH:</label><input id="txq" type="search" autocomplete="off" placeholder="${isFtt() ? 'Customer, custcode, radio, address or date' : 'Customer, custcode, xmitter, decoder or date'}" value="${esc(state.q.tx || '')}"></div><div id="txRes">${txRes()}</div></div>`;
   const inp = (k, l, t) => `<label>${l}<input type="${t}" data-txf="${k}" value="${esc(e[k] || '')}"></label>`;
-  return `<div class="panel"><h3>${e.id ? 'EDIT' : 'ADD'} INACTIVE ALARMS LIST</h3><div style="display:grid;gap:8px">${inp('date', 'Date', 'date')}${inp('company', 'Company', 'text')}${inp('from', 'Inactive alarms between', 'datetime-local')}${inp('to', 'And', 'datetime-local')}</div>
-    <p class="muted">EQUAL TO OR BELOW 0 · ALL ALARMS FOR ALL SIGNALS</p>
-    <div style="overflow-x:auto"><table style="min-width:640px"><thead><tr>${TX_F.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${e.rows.map((r, i) => `<tr>${TX_F.map(f => `<td><input data-txr="${i}" data-txk="${f[0]}" aria-label="${f[1]}" value="${esc(r[f[0]] || '')}"></td>`).join('')}<td><button type="button" class="btn sm" data-tx="del-row" data-i="${i}" aria-label="Remove row">✕</button></td></tr>`).join('')}</tbody></table></div>
+  return `<div class="panel"><h3>${e.id ? 'EDIT' : 'ADD'} ${txK().head}</h3><div style="display:grid;gap:8px">${inp('date', 'Date', 'date')}${inp('company', 'Company', 'text')}${inp('from', 'Inactive alarms between', 'datetime-local')}${inp('to', 'And', 'datetime-local')}</div>
+    <p class="muted">${txK().line} · ${txK().sub}</p>
+    ${isFtt() ? `<label>FIND IN THIS LIST<input type="search" id="txfind" autocomplete="off" placeholder="Customer, custcode or address"></label>${e.rows.map((r, i) => `<div class="panel tx-row" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><strong style="grid-column:1/-1">${i + 1}.</strong>${txK().f.map(f => `<label${f[0] === 'cust' || f[0] === 'addr' ? ' style="grid-column:1/-1"' : ''}>${f[1]}<input data-txr="${i}" data-txk="${f[0]}" value="${esc(r[f[0]] || '')}"></label>`).join('')}<button type="button" class="btn sm" data-tx="del-row" data-i="${i}">REMOVE</button></div>`).join('')}` : `<div style="overflow-x:auto"><table style="min-width:640px"><thead><tr>${txK().f.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${e.rows.map((r, i) => `<tr>${txK().f.map(f => `<td><input data-txr="${i}" data-txk="${f[0]}" aria-label="${f[1]}" value="${esc(r[f[0]] || '')}"></td>`).join('')}<td><button type="button" class="btn sm" data-tx="del-row" data-i="${i}" aria-label="Remove row">✕</button></td></tr>`).join('')}</tbody></table></div>`}
     <p><button type="button" class="btn sm" data-tx="row">ADD ROW</button> ${!e.id && txList().length ? '<button type="button" class="btn sm" data-tx="copy">COPY LAST LIST</button>' : ''}</p>
-    <label>Number of Inactive<input type="number" min="0" data-txf="total" value="${esc(e.total)}" placeholder="Leave blank to count the rows"></label>
+    ${isFtt() ? `<p class="muted" id="txTot">${fttFoot(e)}</p>` : `<label>Number of Inactive<input type="number" min="0" data-txf="total" value="${esc(e.total)}" placeholder="Leave blank to count the rows"></label>`}
     <p><button type="button" class="dsh-btn" data-tx="save">SAVE</button> <button type="button" class="dsh-btn" data-tx="cancel">CANCEL</button></p></div>`;
 }
+const fttFoot = x => { const rows = x.rows.filter(txUsed); return 'Count ' + txSum({ rows }) + ' · Number of Clients ' + rows.length; };
 function txRes() {
   const q = String(state.q.tx || '').trim().toLowerCase(), has = v => String(v || '').toLowerCase().includes(q);
   const out = txList().map(x => {
-    const head = !q || [x.date, fmtD(x.date), txWhen(x.from), txWhen(x.to)].some(has), hits = head ? [] : x.rows.filter(r => TX_F.some(f => has(r[f[0]])));
+    const head = !q || [x.date, fmtD(x.date), txWhen(x.from), txWhen(x.to)].some(has), hits = head ? [] : x.rows.filter(r => txK().f.some(f => has(r[f[0]])));
     if (!head && !hits.length) return '';
-    return `<div class="panel"><strong>${esc(fmtD(x.date))}</strong><br><small class="muted">${esc(txWhen(x.from))} to ${esc(txWhen(x.to))} · Number of Inactive ${esc(txTotal(x))}</small>
-      ${hits.map(r => `<br><small>${esc(TX_F.map(f => r[f[0]]).filter(Boolean).join(' · '))}</small>`).join('')}
+    return `<div class="panel"><strong>${esc(fmtD(x.date))}</strong><br><small class="muted">${esc(txWhen(x.from))} to ${esc(txWhen(x.to))} · ${isFtt() ? fttFoot(x) : 'Number of Inactive ' + esc(txTotal(x))}</small>
+      ${hits.map(r => `<br><small>${esc(txK().f.map(f => r[f[0]]).filter(Boolean).join(' · '))}</small>`).join('')}
       <p><button type="button" class="btn sm" data-tx="pdf" data-id="${x.id}">PDF</button> <button type="button" class="btn sm" data-tx="edit" data-id="${x.id}">EDIT</button> <button type="button" class="btn sm" data-tx="remove" data-id="${x.id}">DELETE</button></p></div>`;
   }).join('');
   return out || `<p class="muted">${q ? 'Nothing matches that search.' : 'No lists yet. Press ADD.'}</p>`;
 }
 const txTotal = x => x.total === '' || x.total == null ? x.rows.length : x.total;
 async function txPdf(x) {
-  const doc = PdfDoc({ landscape: true }); await pdfHead(doc);
+  const k = txK(), ftt = isFtt(), doc = PdfDoc({ landscape: true }); await pdfHead(doc);
   doc.text('Date: ' + fmtD(x.date) + '   ' + x.company, { bold: true });
-  doc.text('EQUAL TO OR BELOW 0 INACTIVE ALARMS BETWEEN ' + txWhen(x.from) + ' - ' + txWhen(x.to), { size: 12, bold: true });
-  doc.text('All ALL ALARMS FOR ALL SIGNALS', { gap: 8 });
-  doc.table(TX_F.map(f => f[1]), x.rows.map(r => TX_F.map(f => String(r[f[0]] || ''))), [120, 357, 100, 100, 80]);
-  doc.text('Number of Inactive ' + txTotal(x), { bold: true });
-  return { name: 'inactive-txs-' + x.date + '.pdf', blob: doc.build() };
+  doc.text(k.line + ' BETWEEN ' + txWhen(x.from) + ' - ' + txWhen(x.to), { size: 12, bold: true });
+  doc.text(k.sub, { gap: 8 });
+  if (ftt) {
+    const cols = k.f.slice(0, 8), body = [];
+    x.rows.forEach(r => { body.push(cols.map(f => String(r[f[0]] || ''))); body.push(cols.map(f => f[0] === 'cust' ? 'Address: ' + (r.addr || '') : '')); });
+    doc.table(cols.map(f => f[1]), body, [30, 85, 80, 370, 48, 30, 42, 72]);
+    doc.text('Count ' + txSum(x), { bold: true }); doc.text('Number of Clients ' + x.rows.length, { bold: true });
+  } else {
+    doc.table(k.f.map(f => f[1]), x.rows.map(r => k.f.map(f => String(r[f[0]] || ''))), [120, 357, 100, 100, 80]);
+    doc.text('Number of Inactive ' + txTotal(x), { bold: true });
+  }
+  return { name: k.file + '-' + x.date + '.pdf', blob: doc.build() };
 }
 document.addEventListener('input', e => {
-  const t = e.target; if (!user || !txOn()) return;
+  const t = e.target; if (!user || !anyTxOn()) return;
+  if (t.id === 'txfind') { const q = t.value.trim().toLowerCase(); document.querySelectorAll('.tx-row').forEach((el, i) => { const r = state.txEdit.rows[i]; el.style.display = !q || txK().f.some(f => String(r[f[0]] || '').toLowerCase().includes(q)) ? 'grid' : 'none'; }); return; }
   if (t.id === 'txq') { state.q.tx = t.value; $('#txRes').innerHTML = txRes(); return; }
   const d = state.txEdit; if (!d) return;
   if (t.dataset.txf) d[t.dataset.txf] = t.value; else if (t.dataset.txr) d.rows[+t.dataset.txr][t.dataset.txk] = t.value;
+  if ($('#txTot')) $('#txTot').textContent = fttFoot(d);
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-tx]'); if (!b || !user || !txOn()) return;
-  const a = b.dataset.tx, d = state.txEdit, x = (db.inactiveTxs || []).find(r => r.id === b.dataset.id), copy = o => JSON.parse(JSON.stringify(o));
-  if (a === 'pdf') { if (x) txPdf(x).then(o => cofShowPdf(o, 'Inactive Txs PDF ready', 'The list is ready to open, print, save or share.')).catch(err => toast('PDF problem: ' + err.message)); return; }
+  const b = e.target.closest('[data-tx]'); if (!b || !user || !anyTxOn()) return;
+  const a = b.dataset.tx, d = state.txEdit, col = txK().col, x = (db[col] || []).find(r => r.id === b.dataset.id), copy = o => JSON.parse(JSON.stringify(o));
+  if (a === 'pdf') { if (x) txPdf(x).then(o => cofShowPdf(o, (isFtt() ? 'FTT' : 'Inactive Txs') + ' PDF ready', 'The list is ready to open, print, save or share.')).catch(err => toast('PDF problem: ' + err.message)); return; }
   if (user.viewer) return;
   if (a === 'add') state.txEdit = txNew();
   else if (a === 'edit' && x) state.txEdit = copy(x);
-  else if (a === 'remove') { if (!x || !confirm('Delete this list?')) return; db.inactiveTxs = db.inactiveTxs.filter(r => r !== x); save(); }
+  else if (a === 'remove') { if (!x || !confirm('Delete this list?')) return; db[col] = db[col].filter(r => r !== x); save(); }
   else if (a === 'cancel') state.txEdit = null;
   else if (!d) return;
-  else if (a === 'row') d.rows.push({});
-  else if (a === 'del-row') { d.rows.splice(+b.dataset.i, 1); if (!d.rows.length) d.rows.push({}); }
+  else if (a === 'row') d.rows.push(txBlank());
+  else if (a === 'del-row') { d.rows.splice(+b.dataset.i, 1); if (!d.rows.length) d.rows.push(txBlank()); }
   else if (a === 'copy') { d.rows = copy(txList()[0].rows); }
   else if (a === 'save') {
-    const rows = d.rows.filter(r => TX_F.some(f => String(r[f[0]] || '').trim()));
+    const rows = d.rows.filter(txUsed);
     if (!d.date || !d.from || !d.to) return toast('Fill in the date and the period');
     if (d.to < d.from) return toast('The end of the period is before its start');
     if (!rows.length && !confirm('No customers entered. Save an empty list?')) return;
     const rec = Object.assign({}, d, { id: d.id || uid(), rows, by: fullName(user) });
-    db.inactiveTxs = (db.inactiveTxs || []).filter(r => r.id !== rec.id).concat(rec); save(); state.txEdit = null; toast('Saved');
+    db[col] = (db[col] || []).filter(r => r.id !== rec.id).concat(rec); save(); state.txEdit = null; toast('Saved');
   }
   render();
 });
