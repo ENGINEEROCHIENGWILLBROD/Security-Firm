@@ -433,10 +433,20 @@ window.resetStaffPass = async id => {
   if (!confirm('Send a password reset email to ' + fullName(x) + ' (' + x.email + ')?')) return;
   try { await sendPasswordResetEmail(auth, x.email); await log('Password reset', 'Reset email sent to ' + fullName(x) + ' (' + x.email + ') - ' + firmName(x.firmId)); msg('Password reset email sent to ' + x.email + '.'); } catch (e) { fail(e); }
 };
+/* the Windows app does not support prompt(), so the question is asked in a box on the page */
+function askText(title, value) {
+  return new Promise(done => {
+    const d = document.createElement('dialog'); d.style.cssText = 'width:min(420px,92vw);border:1px solid #bfc9d5;border-radius:9px;padding:18px';
+    d.innerHTML = '<form method="dialog"><label><span></span><input type="email" required></label><div class="actions"><button class="primary" value="ok">Save</button><button value="no" formnovalidate>Cancel</button></div></form>';
+    d.querySelector('span').textContent = title; const i = d.querySelector('input'); i.value = value || '';
+    d.addEventListener('close', () => { const v = d.returnValue === 'ok' ? i.value : null; d.remove(); done(v); });
+    document.body.appendChild(d); d.showModal(); i.select();
+  });
+}
 /* Correct a wrongly typed email: the browser cannot change another person's sign-in email, so a new login is made and the profile moves to it */
 window.correctStaffEmail = async id => {
   const x = staff.find(y => y.id === id); if (!x) return;
-  const typed = String(prompt('Correct email for ' + fullName(x) + ' (now ' + x.email + '):', x.email) || '').trim().toLowerCase();
+  const typed = String(await askText('Correct email for ' + fullName(x) + ' (now ' + x.email + ')', x.email) || '').trim().toLowerCase();
   if (!typed || typed === x.email) return;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return msg('Enter a valid email address.', true);
   if (!confirm('Change the email to ' + typed + '? ' + fullName(x) + ' gets a new temporary password and the old sign-in stops working.')) return;
