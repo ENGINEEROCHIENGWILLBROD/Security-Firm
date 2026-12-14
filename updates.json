@@ -682,5 +682,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "divsup-offline",
+    "title": "Division Supervisor portal works offline; other portals need internet",
+    "notes": "Division Supervisors can record without internet and entries are sent when the network returns. All other portals show a No internet screen while offline. Publish to the whole system. A supervisor must sign in once with internet and stay signed in.",
+    "depts": [
+      "all"
+    ]
   }
 ]

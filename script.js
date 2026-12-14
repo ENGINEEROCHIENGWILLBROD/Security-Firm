@@ -295,7 +295,24 @@ const SA_OWNED = ['departments'];
 const SA_STAFF_KEYS = ['salutation', 'name', 'idno', 'mno', 'phone', 'designation', 'email', 'startDate', 'deptId', 'status', 'resignDate', 'mustChange'];
 let FB = null, firmId = '', synced = new Map(), dirty = false, flushT = null, flushing = false, unsubs = [], saDepts = [], saStaff = [], remoteT = null, saReady = false;
 const recKey = (c, i) => encodeURIComponent(c) + '__' + encodeURIComponent(i);
-function setNet() { const t = document.querySelector('.topbar .tag'); if (t) t.textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE - will sync'; }
+/* Update 'divsup-offline': only the Division Supervisor portal works without internet. What he records is kept on the device and sent when the network
+   returns. Every other portal shows a "No internet" screen until it is back online. */
+let pend = new Set(), forcedOut = false;
+const offOn = () => !!user && user.dept === 'Division Supervisor' && feat('divsup-offline');
+function netGate() {
+  try {
+    const on = !window.CSMS_DEMO && !!user && feat('divsup-offline'), ds = on && offOn();
+    const el = (id, css) => { let x = document.getElementById(id); if (!x) { x = document.createElement('div'); x.id = id; x.setAttribute('role', 'status'); x.style.cssText = css; document.body.appendChild(x); } return x; };
+    const wall = el('netWall', 'position:fixed;inset:0;z-index:99999;background:#0e1a3d;color:#fff;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:18px');
+    wall.textContent = 'No internet connection. This portal works online only. It will continue by itself when the internet is back.';
+    wall.style.display = on && !ds && !navigator.onLine ? 'flex' : 'none';
+    const bar = el('netBar', 'position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#9B2F33;color:#fff;text-align:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom, 0px));font-weight:700;font-size:13px;pointer-events:none');
+    const n = pend.size;
+    bar.textContent = (navigator.onLine ? '' : 'OFFLINE. ') + (n ? n + (n === 1 ? ' entry' : ' entries') + ' waiting to send' : 'Entries are saved on this device and sent when online');
+    bar.style.display = ds && (n || !navigator.onLine) ? 'block' : 'none';
+  } catch (e) { console.error(e); }
+}
+function setNet() { netGate(); const t = document.querySelector('.topbar .tag'); if (t) t.textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE - will sync'; }
 window.addEventListener('online', () => { setNet(); if (dirty) save(); }); window.addEventListener('offline', setNet);
 /* Failed operations (a save that could not be stored, an unexpected error) are reported to the Super Admin (System health). At most a few per session, and the same one is sent once. */
 let errSent = 0; const errSeen = new Set();
@@ -329,7 +346,10 @@ async function flush() {
     for (let n = 0; n < ops.length; n += 400) {
       const part = ops.slice(n, n + 400), b = FB.writeBatch(FB.fdb), prev = new Map();
       part.forEach(o => { const ref = FB.doc(FB.fdb, 'firms', firmId, 'records', o[1]); if (o[0] === 'set') { b.set(ref, { c: o[2].c, i: o[2].i, j: o[2].j, by: user ? user.staffId : '', at: FB.serverTimestamp() }); prev.set(o[1], synced.get(o[1])); synced.set(o[1], o[2].j); } else b.delete(ref); });
-      try { await b.commit(); } catch (err) { prev.forEach((v, k) => { if (v === undefined) synced.delete(k); else synced.set(k, v); }); throw err; }
+      const undo = () => prev.forEach((v, k) => { if (v === undefined) synced.delete(k); else synced.set(k, v); });
+      /* offline the server never answers, so the supervisor's next entry must not wait for it (it is already stored on the device) */
+      if (offOn()) b.commit().catch(err => { undo(); reportErr('save', err); toast('An entry was not accepted by the system. Please record it again or contact the Super Admin.'); });
+      else try { await b.commit(); } catch (err) { undo(); throw err; }
       part.forEach(o => { if (o[0] === 'del') synced.delete(o[1]); });
     }
     if (ops.length) { try { logAct('save', ops.length + ' record' + (ops.length === 1 ? '' : 's') + ' saved' + (presPage() ? ' (' + presPage() + ')' : '')); } catch (x) { } }
@@ -372,17 +392,20 @@ async function loadFirm(fid) {
   const pr = [wait('rec'), wait('dep'), wait('stf')];
   const once = (key, err) => { const f = first[key]; if (f && f.res) { if (err) f.rej(err); else f.res(); first[key] = true; } };
   const q = n => FB.query(FB.collection(FB.fdb, n), FB.where('firmId', '==', fid));
-  unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'firms', fid, 'records'), snap => {
+  unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'firms', fid, 'records'), { includeMetadataChanges: true }, snap => {
     let remote = false;
+    const was = [...pend].join(); pend = new Set((snap.docs || []).filter(d => d.metadata.hasPendingWrites).map(d => d.id));
+    const moved = was !== [...pend].join();
     snap.docChanges().forEach(ch => {
       const d = ch.doc, x = d.data(), k = d.id;
       if (ch.type === 'removed') { if (d.metadata.hasPendingWrites) return; synced.delete(k); const c = x.c; if (c === '_meta') delete db[x.i]; else if (Array.isArray(db[c])) db[c] = db[c].filter(r => String(r.id) !== x.i); remote = true; return; }
-      if (d.metadata.hasPendingWrites) return;
+      if (d.metadata.hasPendingWrites && synced.has(k)) return; /* our own echo; after a restart an unsent record must still load */
       if (synced.get(k) === x.j) return;
       synced.set(k, x.j); putRemote(x.c, x.i, x.j); remote = true;
     });
     if (remote) { if (saReady) applySA(); if (first.rec === true) remoteChanged(); }
     once('rec');
+    if (moved) { netGate(); if (offOn() && state.page === 'attendance' && $('#rows')) drawRows('attendance'); }
   }, e => once('rec', e)));
   unsubs.push(FB.onSnapshot(q('departments'), snap => { saDepts = snap.docs.map(d => ({ id: d.id, ...d.data() })); if (first.dep === true) { if (saReady) applySA(); remoteChanged(); } once('dep'); }, e => once('dep', e)));
   unsubs.push(FB.onSnapshot(q('staff'), snap => { saStaff = snap.docs.map(d => ({ id: d.id, ...d.data() })); if (first.stf === true) { if (saReady) applySA(); remoteChanged(); } once('stf'); }, e => once('stf', e)));
@@ -569,7 +592,8 @@ const SUP_ATT_COLS = [
   { k: '_v2', l: 'SUPERVISOR SECOND VISIT', get: r => r.timeOut || '—' },
   { k: '_s1', l: 'FIRST SIGNATURE', get: r => r.sign1 ? 'Signed' : '—' },
   { k: '_s2', l: 'SECOND SIGNATURE', get: r => r.sign2 ? 'Signed' : '—' },
-  { k: '_rm', l: 'REMARKS', get: r => r.remarks || '—' }];
+  { k: '_rm', l: 'REMARKS', get: r => r.remarks || '—' },
+  { k: '_snd', l: 'SENDING', get: r => pend.has(recKey('attendance', r.id)) ? 'Waiting to send' : 'Sent' }];
 const dsMe = () => user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null;
 const dsDiv = r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; };
 const DS_G_COLS = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
@@ -577,7 +601,7 @@ const DS_G_COLS = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { 
   { k: '_dv', l: 'DIVISION', get: dsDiv }, { k: '_sh', l: 'SHIFT', get: r => shiftOf(r.id) }, { k: 'status', l: 'Status', type: 'sel', pill: 1 }];
 const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => String(dsDiv(g)).toUpperCase() === a) : []; };
 const dsOn = k => k === 'guards' && isDivSup();
-const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (!['_shf', '_cat'].includes(c.k) || catOn())) : M[k].fields.filter(f => !f.nl);
+const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn())) : M[k].fields.filter(f => !f.nl);
 function list(k) {
   const m = M[k];
   return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '') + (k === 'attendance' && attListPdfOn() ? '<button type="button" class="btn" data-attpdf="1">⇩ Download PDF</button>' : '')) +
@@ -630,7 +654,7 @@ function drawRows(k) {
 /* Update 'attendance-pdf': a Download PDF button on the Attendance list. It puts the whole attendance list (with the search applied) in a PDF that can be saved, printed or shared */
 const attListPdfOn = () => feat('attendance-pdf') && !!user && user.role !== 'guard';
 function attListRows() {
-  const k = 'attendance', m = M[k], q = (state.q[k] || '').toLowerCase(), cols = colsOf(k), key = r => String(r.date || r.created || '');
+  const k = 'attendance', m = M[k], q = (state.q[k] || '').toLowerCase(), cols = colsOf(k).filter(c => c.k !== '_snd'), key = r => String(r.date || r.created || '');
   const rows = (db[k] || []).filter(r => !q || (supAttOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q))).sort((a, b) => key(b).localeCompare(key(a)));
   return { cols, rows, total: (db[k] || []).length, q: state.q[k] || '' };
 }
@@ -6542,7 +6566,7 @@ async function enterInner(fu) {
     if (u.mustChange) { pending = { fu, u, fd }; $('#pwWho').textContent = fullName(u); $('#loginForm').reset(); loginView(true); $('#pwForm').querySelector('input').focus(); return; }
     await startFirm(fu, u, fd);
   } catch (e) {
-    console.error(e); try { await FB.signOut(FB.auth); } catch (x) { }
+    console.error(e); if (!(e && e.code === 'unavailable') && navigator.onLine) { try { await FB.signOut(FB.auth); } catch (x) { } }
     loginErr(e && e.code === 'unavailable' ? 'No internet connection. Please connect and try again.' : e && e.code === 'permission-denied' ? 'Access denied. Please contact the Super Admin.' : 'Could not sign in: ' + ((e && e.message) || e));
   }
 }
@@ -6550,7 +6574,7 @@ async function startFirm(fu, u, fd) {
   await loadFirm(u.firmId); setTimeout(gdocSyncAll, 3000);
   if (u.role !== 'viewer' && (!db.company || !db.company.name)) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
   signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, deptId: u.deptId || '', staffId: fu.uid, firmId: u.firmId });
-  relWatch(); presenceStart();
+  relWatch(); presenceStart(); netGate();
 }
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); if (!FB) return loginErr('Still connecting. Please wait a moment and try again.');
@@ -6584,7 +6608,7 @@ function presWatchForce() {
   try { if (presUnsub) presUnsub(); presUnsub = null; if (!FB || !FB.onSnapshot || window.CSMS_DEMO) return;
     presUnsub = FB.onSnapshot(presRef(), snap => {
       if (!user || !snap.exists() || snap.metadata.hasPendingWrites) return; const d = snap.data(), ms = t => t && t.toMillis ? t.toMillis() : 0;
-      if (ms(d.forceOut) && ms(d.lastLogin) && ms(d.forceOut) > ms(d.lastLogin) && d.online !== false) { toast('You were signed out by the Super Admin.'); setTimeout(() => $('#logout').click(), 600); }
+      if (ms(d.forceOut) && ms(d.lastLogin) && ms(d.forceOut) > ms(d.lastLogin) && d.online !== false) { toast('You were signed out by the Super Admin.'); setTimeout(() => { forcedOut = true; $('#logout').click(); }, 600); }
     }, () => { });
   } catch (e) { }
 }
@@ -6638,9 +6662,11 @@ window.addEventListener('pagehide', () => {
 
 $('#pwCancel').addEventListener('click', async () => { pending = null; $('#pwForm').reset(); $('#pwErr').textContent = ''; loginView(false); try { await FB.signOut(FB.auth); } catch (e) { } });
 $('#logout').addEventListener('click', async () => {
+  if (offOn() && !forcedOut && (pend.size || dirty || !navigator.onLine) && !confirm((pend.size ? pend.size + ' entries are not sent yet. ' : '') + 'If you sign out now you need internet to sign in again, and unsent entries wait until you do. Sign out?')) return;
+  forcedOut = false;
   try { if (dirty) await flush(); } catch (e) { }
   await presenceStop();
-  user = null; stopFirm(); db = {}; COLS().forEach(c => db[c] = []);
+  user = null; stopFirm(); pend = new Set(); netGate(); db = {}; COLS().forEach(c => db[c] = []);
   try { await FB.signOut(FB.auth); } catch (e) { }
   location.hash = ''; closeMenu(); $('#app').hidden = true; { const mp = $('#maPick'), mo = $('#maOut'); if (mp) mp.hidden = true; if (mo) mo.remove(); } $('#login').hidden = false; loginView(false);
 });
@@ -6698,7 +6724,7 @@ function attReset() {
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); attReset(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); attReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }
