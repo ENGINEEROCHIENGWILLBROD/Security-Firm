@@ -43,12 +43,17 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
   guards: { title: 'All Security Officers', sub: 'Every Security Officer on record, with the current client assignment. Press Details for the full assignment history.', icon: '♙', noun: 'Security Officer', fields: [
     { k: 'name', l: 'Full name', req: 1 }, { k: 'idno', l: 'Security Officer number', req: 1, jobCol: 1 }, { k: '_idnum', l: 'ID Number', nf: 1, get nl() { return !feat('admin-idno-parents'); }, get: r => natId(r) || '—' }, { k: 'jobNo', get l() { return feat('admin-job-no') ? 'JOB/NO' : 'Job no'; }, nl: 1, hr: 1 }, { k: 'phone', l: 'Phone', type: 'tel' },
+    { k: 'nssf', l: 'NSSF No', nl: 1, get nf() { return !feat('finance-import'); } },
+    { k: 'shif', l: 'SHIF / NHIF No', nl: 1, get nf() { return !feat('finance-import'); } },
+    { k: 'kra', l: 'KRA PIN', nl: 1, get nf() { return !feat('finance-import'); } },
+    { k: 'bank', l: 'Bank', nl: 1, get nf() { return !feat('finance-import'); } },
+    { k: 'account', l: 'Bank account no', nl: 1, get nf() { return !feat('finance-import'); } },
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
     { k: '_desig', l: 'Designation', tl: 'DESIGNATION', nf: 1, get nl() { return !adOn(); }, get: r => adInfo(r.id).des },
     { k: '_atype', l: 'Assignment type', tl: 'ASSIGNMENT TYPE', nf: 1, get nl() { return !adOn(); }, get: r => adInfo(r.id).typ },
@@ -239,7 +244,7 @@ const P = Object.assign({ overview: { title: 'Dashboard', sub: 'Operations at a 
   reports: { title: 'Reports & Analytics', sub: 'Summaries you can print or export.', icon: '▥' },
   settings: { title: 'Settings', sub: 'Backup, restore and system options.', icon: '⚙' } });
 STAFF_CATS.forEach(k => { P[k] = { get title() { return CAT_META[k].title; }, get sub() { return CAT_META[k].title + ' staff records.'; }, icon: CAT_META[k].icon }; });
-const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guards', 'guardsPortal', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crews', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings'];
+const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guards', 'guardsPortal', 'employees', 'shifts', 'salary', 'clients', 'sites', 'deployment', 'assignments', 'attendance', 'occurrence', 'incidents', 'disciplinary', 'patrols', 'supervisors', 'incharge', 'crews', 'crew', 'permanent', 'controlroom', 'technician', 'drivers', 'management', 'reports', 'settings', 'finSet'];
 
 /* ---------- Storage ---------- */
 let db;
@@ -4123,6 +4128,114 @@ document.addEventListener('click', e => {
   render();
 });
 
+/* ---------- Update 'finance-import': Accounts and Finance > Settings > Import from Excel. A payroll list fills the EMPTY details of Security Officers already on record ---------- */
+const finOn = () => !!user && user.dept === 'Accounts and Finance' && feat('finance-import');
+P.finSet = { title: 'Settings', sub: 'Import a payroll list to fill missing Security Officer details.', icon: '⚙' };
+/* key, label, headings accepted (letters and digits only) */
+const FIN_F = [
+  ['name', 'Name', 'name names fullname employeename officername guardname staffname employee'], ['surname', 'Surname', 'surname lastname'], ['fore', 'Other names', 'firstname forenames forename othernames otherName'],
+  ['jobNo', 'Job No', 'jobno jobnumber job jno mno mnumber empno employeeno employeenumber payrollno payrollnumber pfno staffno serviceno guardno officerno securityofficernumber'],
+  ['idNumber', 'ID Number', 'idno idnumber nationalid nationalidno id'], ['phone', 'Phone', 'phone phoneno phonenumber mobile mobileno mobilenumber telephone tel contact'],
+  ['nssf', 'NSSF No', 'nssf nssfno nssfnumber'], ['shif', 'SHIF / NHIF No', 'shif shifno nhif nhifno sha shano shifnumber nhifnumber'], ['kra', 'KRA PIN', 'kra krapin pin pinno'],
+  ['bank', 'Bank', 'bank bankname'], ['account', 'Bank account no', 'account accountno accountnumber acno bankaccount bankaccountno'],
+  ['shift', 'Shift', 'shift shifts'], ['enlisted', 'Date enlisted', 'dateenlisted enlisted dateofemployment employmentdate dateemployed datejoined doe startdate'],
+  ['dob', 'Date of birth', 'dob dateofbirth birthdate'], ['sex', 'Male/Female', 'sex gender']
+];
+const FIN_PD = ['idNumber', 'dob', 'sex'];
+const finEmpty = v => !String(v == null ? '' : v).trim() || /^[-—]+$/.test(String(v).trim());
+const finKey = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const finName = v => String(v || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+const finHead = h => { const n = finKey(h), f = FIN_F.find(x => x[2].toLowerCase().split(' ').includes(n)); return f ? f[0] : ''; };
+function finValue(k, v) {
+  v = String(v == null ? '' : v).trim(); if (finEmpty(v)) return '';
+  if (k === 'dob' || k === 'enlisted') return impDate(v) || '';
+  if (k === 'phone' && /^[17]\d{8}$/.test(v)) return '0' + v;
+  if (k === 'sex') return /^m/i.test(v) ? 'Male' : /^f/i.test(v) ? 'Female' : '';
+  if (k === 'shift') return /night/i.test(v) ? 'Night' : /day/i.test(v) ? 'Day' : '';
+  return v;
+}
+/* every tab is read; the heading row is the first of the top 20 rows with at least two known headings */
+function finRead(sheets) {
+  const list = [], skipped = new Set(), found = new Set(); let tabs = 0;
+  sheets.forEach(sh => {
+    const at = sh.rows.slice(0, 20).findIndex(r => r.filter(finHead).length >= 2); if (at < 0) return; tabs++;
+    const cols = sh.rows[at].map(finHead);
+    sh.rows[at].forEach((h, i) => { if (cols[i]) found.add(FIN_F.find(f => f[0] === cols[i])[1]); else if (String(h || '').trim()) skipped.add(String(h).trim()); });
+    sh.rows.slice(at + 1).forEach(r => {
+      const o = {}; cols.forEach((k, i) => { if (k && !o[k]) { const v = finValue(k, r[i]); if (v) o[k] = v; } });
+      if (!o.name) o.name = [o.fore, o.surname].filter(Boolean).join(' ');
+      if ((o.name || o.jobNo || o.idNumber) && !/^(total|grand total|sub ?total)/i.test(o.name || '') && Object.keys(o).filter(k => o[k]).length > 1) list.push(o);
+    });
+  });
+  return { list, found: [...found], skipped: [...skipped], tabs };
+}
+const finHas = (g, k) => FIN_PD.includes(k) ? (g.pd || {})[k] : g[k];
+function finPlan(list) {
+  const plan = new Map(), unmatched = [], same = (a, b) => !finEmpty(a) && finKey(a) === finKey(b);
+  list.forEach(o => {
+    let hit = db.guards.filter(g => (o.idNumber && [(g.pd || {}).idNumber, g.idno].some(v => same(v, o.idNumber))) || (o.jobNo && [g.jobNo, g.idno].some(v => same(v, o.jobNo)))), sure = true;
+    if (!hit.length && o.name) { hit = db.guards.filter(g => finName(g.name) === finName(o.name)); sure = false; }
+    if (hit.length !== 1) { unmatched.push((o.name || o.jobNo || o.idNumber) + (hit.length > 1 ? ' (matches more than one officer)' : '')); return; }
+    const g = hit[0], p = plan.get(g.id) || { id: g.id, name: g.name, sure, fill: {}, diff: [] }; plan.set(g.id, p); p.sure = p.sure || sure;
+    FIN_F.forEach(([k, l]) => {
+      if (['name', 'surname', 'fore'].includes(k) || !o[k]) return;
+      const have = finHas(g, k);
+      if (finEmpty(have)) { if (!p.fill[k]) p.fill[k] = o[k]; } else if (finKey(have) !== finKey(o[k])) { const t = l + ': system ' + have + ', file ' + o[k]; if (!p.diff.includes(t)) p.diff.push(t); }
+    });
+  });
+  return { rows: [...plan.values()], unmatched };
+}
+function finApply(rows) {
+  let officers = 0, details = 0;
+  rows.forEach(p => {
+    const g = db.guards.find(x => x.id === p.id); if (!g) return;
+    let n = 0;
+    Object.keys(p.fill).forEach(k => {
+      if (!finEmpty(finHas(g, k))) return; /* filled by someone since the preview */
+      if (FIN_PD.includes(k)) g.pd = Object.assign({}, g.pd, { [k]: p.fill[k] }); else g[k] = p.fill[k];
+      n++;
+    });
+    if (n) { officers++; details += n; g.updated = new Date().toISOString(); }
+  });
+  return { officers, details };
+}
+const finLbl = k => FIN_F.find(f => f[0] === k)[1];
+function finPage() {
+  const x = state.finImp, pick = `<div class="panel"><h3>IMPORT FROM EXCEL</h3><p class="muted">Choose the payroll list (.xlsx or .csv). Only empty details are filled. Nothing already recorded is changed, and nothing is saved until you press SAVE.</p><input type="file" id="finFile" accept=".xlsx,.csv"></div>`;
+  if (!x) return pick;
+  const todo = x.rows.filter(p => Object.keys(p.fill).length), sure = todo.filter(p => p.sure), ask = todo.filter(p => !p.sure), diff = x.rows.filter(p => p.diff.length);
+  const line = p => `<strong>${esc(p.name)}</strong><br><small>${esc(Object.keys(p.fill).map(k => finLbl(k) + ': ' + p.fill[k]).join(' · '))}</small>`;
+  const box = (title, items) => items.length ? `<div class="panel"><h3>${title} (${items.length})</h3>${items.join('')}</div>` : '';
+  return pick + `<div class="panel"><p><strong>Headings used:</strong> ${esc(x.found.join(', ') || 'none')}</p>${x.skipped.length ? `<p class="muted"><strong>Headings not used:</strong> ${esc(x.skipped.join(', '))}</p>` : ''}</div>`
+    + box('WILL BE FILLED', sure.map(p => `<p>${line(p)}</p>`))
+    + box('MATCHED BY NAME ONLY - TICK IF CORRECT', ask.map(p => `<label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" data-finok="${esc(p.id)}"${p.ok ? ' checked' : ''}><span>${line(p)}</span></label>`))
+    + box('DIFFERENT VALUES - LEFT AS THEY ARE', diff.map(p => `<p><strong>${esc(p.name)}</strong><br><small>${esc(p.diff.join(' · '))}</small></p>`))
+    + box('NOT FOUND - NOT IMPORTED', x.unmatched.map(n => `<p>${esc(n)}</p>`))
+    + `<p><button type="button" class="dsh-btn" data-fin="save">SAVE</button> <button type="button" class="dsh-btn" data-fin="cancel">CANCEL</button></p>`;
+}
+document.addEventListener('change', async e => {
+  const t = e.target; if (!user || !finOn()) return;
+  if (t.dataset && t.dataset.finok && state.finImp) { const p = state.finImp.rows.find(r => r.id === t.dataset.finok); if (p) p.ok = t.checked; return; }
+  if (t.id !== 'finFile' || !t.files[0]) return;
+  try {
+    const f = t.files[0], sheets = /\.csv$/i.test(f.name) ? [{ rows: impCsv(await f.text()) }] : await impXlsx(await f.arrayBuffer(), true);
+    const got = finRead(sheets); if (!got.tabs) return toast('No headings were recognised. The first rows need headings such as Name, Job No, ID No.');
+    state.finImp = Object.assign(got, finPlan(got.list)); render();
+  } catch (err) { console.error(err); toast('Could not read that file. Save it as .xlsx or .csv and try again.'); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fin]'); if (!b || !user || !finOn() || !state.finImp) return;
+  if (b.dataset.fin === 'save') {
+    if (user.viewer) return;
+    const n = finApply(state.finImp.rows.filter(p => p.sure || p.ok));
+    if (!n.details) return toast('There is nothing to fill. Tick the name matches that are correct.');
+    if (!save()) return;
+    try { logAct('save', 'Payroll import: ' + n.details + ' details filled for ' + n.officers + ' officers'); } catch (x) { }
+    toast(n.details + ' details filled for ' + n.officers + ' officers');
+  }
+  state.finImp = null; render();
+});
+
 /* ---------- Update 'incident-file': ADD FILE on REPORT INCIDENT (Division Supervisor) ---------- */
 const incFileOn = () => !!user && user.dept === 'Division Supervisor' && feat('incident-file');
 function incFileHtml(r) {
@@ -4299,7 +4412,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());

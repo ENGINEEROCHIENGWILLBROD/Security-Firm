@@ -730,5 +730,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "finance-import",
+    "title": "Accounts and Finance: Settings with payroll import from Excel",
+    "notes": "Accounts and Finance gets Settings > Import from Excel. A payroll list fills only the empty details of Security Officers, after a preview. Officer forms also get NSSF, SHIF/NHIF, KRA PIN, bank and account number. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
