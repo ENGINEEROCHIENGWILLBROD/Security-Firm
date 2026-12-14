@@ -722,5 +722,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-reset-3",
+    "title": "Clear all test attendance, including what supervisors sent (one time, cannot be undone)",
+    "notes": "Permanently erases every Attendance record from every supervisor and division. Officers, staff and other records are not touched. Runs once, the first time someone signs in after you publish it. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

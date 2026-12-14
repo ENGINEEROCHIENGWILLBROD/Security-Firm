@@ -6832,7 +6832,7 @@ function attReset() {
     if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || !firmId || !db) return;
     if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
     /* each key clears once; 'attendance-reset-2' is a fresh clear for details entered after the first one */
-    const due = ['attendance-reset', 'attendance-reset-2'].filter(k => feat(k) && !db.resetDone[k]);
+    const due = ['attendance-reset', 'attendance-reset-2', 'attendance-reset-3'].filter(k => feat(k) && !db.resetDone[k]);
     if (!due.length) return;
     const n = (db.attendance || []).length;
     db.attendance = []; due.forEach(k => { db.resetDone[k] = today(); });
