@@ -754,5 +754,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "asg-add",
+    "title": "Assignments: + ADD ASSIGNMENT, shown in Record Attendance with the number of Security Officers",
+    "notes": "Administration and HR Manager get + ADD ASSIGNMENT on the Assignments dashboard (for example MEGA 1). An added assignment is listed on the dashboard, can be chosen as the site of a Security Officer, and appears in the Division Supervisor's Record Attendance, where the number of Security Officers on each assignment is shown and filled in. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

@@ -248,7 +248,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -571,7 +571,7 @@ function dash(extra) {
     '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>',
     '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(ico).join('');
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
-    `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', reOn() ? reGroups().length : db.clients.length)}${box('ACTIVE SITES', sites.length)}</div>` +
+    `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', aaOn() && feat('asg-feed') ? afGroups().length : reOn() ? reGroups().length : db.clients.length + aaList().length)}${box('ACTIVE SITES', sites.length)}</div>` +
     `<div class="dsh-btns">${btns}</div>` +
     (allowed('guards') ? `<div class="dsh-sec">SEARCH SECURITY OFFICER</div><div class="dsh-search"><label for="dq">SECURITY OFFICER NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
     `<div class="dsh-sec">SECURITY OFFICERS BY SITE</div><div class="dsh-tbl"><table><thead><tr><th>SITE</th><th>REQUIRED</th><th>ASSIGNED</th><th>ON DUTY</th><th>ABSENT</th><th>SHORT</th></tr></thead><tbody>${rows}</tbody></table></div>` +
@@ -5912,8 +5912,17 @@ function srAssignments() {
   const rows = db.dutyRows || []; let list = rows.filter(r => !dv || srLow(r.area) === dv); if (!list.length) list = rows;
   let names = list.map(r => adSplit(r.assignment).asg);
   if (!names.length) names = (db.clients || []).map(c => c.assignment || c.name);
+  aaList().forEach(a => { if (!dv || !a.area || srLow(a.area) === dv) names.push(a.name); });
   return Array.from(new Set(names.filter(n => n && n !== '-'))).sort((a, b) => String(a).localeCompare(String(b)));
 }
+/* Update 'asg-add': the number of Security Officers on each assignment is shown beside it in RECORD ATTENDANCE (roster, uploads, clients and added assignments all count) */
+function srCounter() {
+  const m = new Map(), c = new Map();
+  if (feat('asg-feed')) afGroups().forEach(r => m.set(finKey(r.asg), (m.get(finKey(r.asg)) || 0) + r.gs.length));
+  (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status)).forEach(g => { const k = finKey(adSplit(supChkAsg(g)).asg); c.set(k, (c.get(k) || 0) + 1); });
+  return a => Math.max(m.get(finKey(a)) || 0, c.get(finKey(a)) || 0);
+}
+const srCnt = () => aaOn() ? srCounter() : (a => srOfficers(a).length);
 const srOfficers = asg => (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status) && asg && srLow(adSplit(supChkAsg(g)).asg) === srLow(asg));
 /* Update 'attendance-idno': a Security Officer who does not know his JOB/NO can type his ID NO (the ID Number in his profile) instead.
    The ID Number is read straight from the profile: natId() is switched on for Administration only, so the Division Supervisor would not see it. */
@@ -5967,18 +5976,19 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-srse
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.chkf === 'job' && user && srOn()) { e.preventDefault(); const r = e.target.closest('tr'); if (r) srSend(parseInt(r.dataset.i, 10)); } });
 function srPage() {
   const d = state.chkDate || today(), asg = state.chkAsg || '', n = state.chkN || 0, cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase(), jobs = state.chkJobs || [];
-  const asgs = srAssignments(), offs = srOfficers(asg), nOpts = Array.from(new Set(Array.from({ length: 40 }, (_, i) => i + 1).concat(offs.length || [], n || []))).sort((a, b) => a - b);
+  const asgs = srAssignments(), cnt = srCnt(), total = asg ? cnt(asg) : 0, nOpts = Array.from(new Set(Array.from({ length: 40 }, (_, i) => i + 1).concat(total || [], n || []))).sort((a, b) => a - b), plural = x => x + ' Security Officer' + (x === 1 ? '' : 's');
   const body = asg && n ? Array.from({ length: n }, (_, i) => srRow(i)).join('') : `<tr><td colspan="${catOn() ? 10 : 8}" class="empty">${asg ? 'Select the number of Security Officers.' : 'Select the assignment first.'}</td></tr>`;
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(cn)} RECORD ATTENDANCE</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button><button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
-    `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}"><label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></span>` +
+    `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}"><label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option value="${esc(a)}"${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}${aaOn() ? ' (' + plural(cnt(a)) + ')' : ''}</option>`).join('')}</select></span>` +
     `<label for="chkN">NO. OF SECURITY OFFICERS:</label><span class="selbox"><select id="chkN"${asg ? '' : ' disabled'}><option value="">Select…</option>${nOpts.map(x => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select></span></div>` +
+    (aaOn() && asg ? `<p class="dsh-note"><strong>${esc(asg)}</strong>: ${plural(total)} on this assignment.</p>` : '') +
     `<p class="muted" style="margin:8px 0">Choose the assignment, then the number of Security Officers. Each Security Officer types his JOB/NO and presses SEND. The system picks his name and the time, marks the signature as Signed, and the supervisor then writes his remarks. The second SEND is the second visit.</p>` +
     `<div class="dsh-tbl tall wide"><table><thead><tr><th>NO.</th><th>${srIdOn() ? 'JOB/NO OR ID NO' : 'JOB/NO'}</th><th>NAME</th>${catOn() ? '<th>SHIFT</th><th>JOB CATEGORY</th>' : ''}<th>FIRST VISIT</th><th>SECOND VISIT</th><th>FIRST SIGNATURE</th><th>SECOND SIGNATURE</th><th>SUPERVISOR REMARKS</th></tr></thead><tbody id="chkBody">${body}</tbody></table></div></div>`;
 }
 document.addEventListener('change', e => {
   if (!user || !srOn()) return;
-  if (e.target.id === 'chkAsg') { state.chkAsg = e.target.value; state.chkN = e.target.value ? srOfficers(e.target.value).length || 0 : 0; state.chkJobs = []; render(); }
+  if (e.target.id === 'chkAsg') { state.chkAsg = e.target.value; state.chkN = e.target.value ? srCnt()(e.target.value) || 0 : 0; state.chkJobs = []; render(); }
   else if (e.target.id === 'chkN') { state.chkN = parseInt(e.target.value, 10) || 0; state.chkJobs = (state.chkJobs || []).slice(0, state.chkN); render(); }
 });
 function supChkPdf(blank) {
@@ -6208,9 +6218,57 @@ function reGroups() {
   const get = (a, n) => { const k = key(a, n); if (!m.has(k)) m.set(k, { asg: n, area: a, names: 0, gs: [] }); return m.get(k); };
   (db.dutyRows || []).forEach(r => { const n = adSplit(r.assignment).asg; if (n && n !== '-') get(r.area, n).names++; });
   (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status)).forEach(g => { const o = rosterOf(g.id), n = o ? adSplit(o.assignment).asg : ''; if (o && n && n !== '-') get(o.area, n).gs.push({ g, rel: !!o.rel }); });
+  aaList().forEach(a => { if (![...m.values()].some(x => finKey(x.asg) === finKey(a.name))) { const r = get(a.area || '', a.name); aaGuards(a).forEach(g => r.gs.push({ g, rel: false })); } });
   return Array.from(m.values()).sort((a, b) => String(a.area).localeCompare(String(b.area)) || String(a.asg).localeCompare(String(b.asg)));
 }
+/* Update 'asg-add': + ADD ASSIGNMENT on the Assignments dashboard (Administration and HR Manager). An added assignment (for example MEGA 1) is listed on the dashboard,
+   is also made a Site so it can be chosen on a Security Officer, and is offered in the Division Supervisor's RECORD ATTENDANCE with the number of Security Officers on it. */
+const aaOn = () => feat('asg-add');
+const aaList = () => aaOn() ? (db.asgList || []) : [];
+const aaGuards = a => (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status) && a.siteId && g.siteId === a.siteId);
+function aaBar() {
+  if (!user || user.viewer) return '';
+  const list = db.asgList || [];
+  const form = state.aaAdd ? `<div class="panel" style="margin-top:12px"><form id="aaForm" autocomplete="off"><div class="op-form op-h"><label>Assignment name *<input name="name" required maxlength="100" placeholder="e.g. MEGA 1"></label>` +
+    `<label>Division<span class="selbox"><select name="area"><option value="">None</option>${(db.areas || []).map(a => `<option>${esc(a.name)}</option>`).join('')}</select></span></label></div>` +
+    `<div class="op-acts"><button type="button" class="btn" data-aa="cancel">Cancel</button><button class="btn primary" type="submit">Save assignment</button></div></form></div>` : '';
+  const added = list.length ? `<p class="dsh-note">Added assignments: ${list.map(a => esc(a.name) + ' <button type="button" class="btn sm" data-aa="rm" data-id="' + esc(a.id) + '">Remove</button>').join(' · ')}</p>` : '';
+  return `<div class="dsh-btns" style="margin-top:12px"><button type="button" class="dsh-btn" data-aa="add">+ ADD ASSIGNMENT</button></div>` + form + added;
+}
 function assignmentsPage() {
+  const h = assignmentsPageBase();
+  return aaOn() ? h.replace(/<div class="dsh-backrow">.*?<\/div>/, m => m + aaBar()) : h;
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'aaForm' || !user || !aaOn()) return;
+  e.preventDefault(); if (user.viewer) return;
+  const f = new FormData(e.target), name = String(f.get('name') || '').trim().replace(/\s+/g, ' '), area = String(f.get('area') || '').toUpperCase();
+  if (!name) return toast('Enter the assignment name');
+  db.asgList = db.asgList || [];
+  if (db.asgList.some(a => finKey(a.name) === finKey(name))) return toast(name + ' is already added');
+  let s = db.sites.find(x => finKey(x.name) === finKey(name)), made = false;
+  if (!s) { s = { id: uid(), name, clientId: '', location: '', need: '', status: 'Active', created: new Date().toISOString(), by: user.name }; db.sites.push(s); made = true; }
+  db.asgList.push({ id: uid(), name, area, siteId: s.id, siteNew: made, created: new Date().toISOString(), by: user.name });
+  if (!save()) return;
+  try { logAct('save', 'Assignment added: ' + name); } catch (x) { }
+  state.aaAdd = false; render(); toast(name + ' added');
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-aa]'); if (!b || !user || !aaOn() || user.viewer) return;
+  const a = b.dataset.aa;
+  if (a === 'add') { state.aaAdd = true; render(); }
+  else if (a === 'cancel') { state.aaAdd = false; render(); }
+  else if (a === 'rm') {
+    const it = (db.asgList || []).find(x => x.id === b.dataset.id); if (!it) return;
+    if (aaGuards(it).length) return toast('Security Officers are still on ' + it.name + '. Move them first.');
+    if (!confirm('Remove the assignment ' + it.name + '?')) return;
+    db.asgList = db.asgList.filter(x => x.id !== it.id);
+    const used = it.siteId && ['guards', 'contracts', 'deployment', 'attendance'].some(k => (db[k] || []).some(r => r.siteId === it.siteId));
+    if (it.siteNew && !used) db.sites = db.sites.filter(x => x.id !== it.siteId);
+    save(); render(); toast(it.name + ' removed');
+  }
+});
+function assignmentsPageBase() {
   if (feat('asg-feed')) return afPage();
   if (reOn()) {
     const gr = reGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
@@ -6225,6 +6283,7 @@ function assignmentsPage() {
     const sh = id => (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day';
     return { c, gs, html: `<tr><td class="l">${esc(c.name)}</td><td class="l">${esc(c.assignment || '—')}</td><td class="l">${esc(nameOf('areas', c.areaId))}</td><td>${gs.length}</td><td class="l">${gs.map(g => esc(g.name) + ' <small>(' + sh(g.id) + ' shift)</small>').join(', ') || '—'}</td></tr>` };
   });
+  aaList().forEach(a => { const gs = aaGuards(a); rows.push({ c: null, gs, html: `<tr><td class="l">—</td><td class="l">${esc(a.name)}</td><td class="l">${esc(a.area || '—')}</td><td>${gs.length}</td><td class="l">${gs.map(g => esc(g.name) + ' <small>(' + esc(shiftOf(g.id)) + ' shift)</small>').join(', ') || '—'}</td></tr>` }); });
   const card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
   return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
     `<div class="dsh-cards two">${card('ASSIGNMENTS', rows.length)}${card('SECURITY OFFICERS ASSIGNED', rows.reduce((n, r) => n + r.gs.length, 0))}</div>` +
@@ -6271,8 +6330,10 @@ function afGroups() {
   });
   db.guards.filter(g => !gone(g)).forEach(g => { const o = rosterOf(g.id), n = o ? adSplit(o.assignment).asg : ''; if (n && n !== '-') put(g.id, { name: g.name, asg: n, area: String(o.area || '').toUpperCase(), shift: shiftOf(g.id) }); });
   db.clients.forEach(c => [].concat(c.dayGuardIds || [], c.nightGuardIds || []).forEach(id => { const g = db.guards.find(x => x.id === id), n = c.assignment || c.name; if (g && !gone(g) && n) put(g.id, { name: g.name, asg: n, area: c.areaId ? String(areaName(c.areaId)).toUpperCase() : '', shift: (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day' }); }));
+  aaList().forEach(a => aaGuards(a).forEach(g => put(g.id, { name: g.name, asg: a.name, area: a.area || '', shift: shiftOf(g.id) })));
   const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, names: 0, gs: [] }); return m.get(k); };
   people.forEach(p => get(p.asg, p.area).gs.push(p));
+  aaList().forEach(a => { if (![...m.values()].some(x => finKey(x.asg) === finKey(a.name))) get(a.name, a.area || ''); });
   (db.dutyRows || []).forEach(r => { const n = adSplit(r.assignment).asg; if (n && n !== '-') get(n, String(r.area || '').toUpperCase()).names++; });
   return [...m.values()].sort((a, b) => a.area.localeCompare(b.area) || a.asg.localeCompare(b.asg));
 }
