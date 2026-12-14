@@ -690,5 +690,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "cr-inactive-txs",
+    "title": "Control Room: INACTIVE TXS PDF form, search and PDF",
+    "notes": "Under Technical Department Reports, INACTIVE TXS PDF now has an ADD button with the CUSTCODE, CUSTOMER, XMITTER, DECODER and SIGNALS list, a search box, and a PDF for each saved list. Needs the technical report buttons update to be live.",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]
