@@ -714,5 +714,13 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "shared-email",
+    "title": "Staff records may share one email",
+    "notes": "Adding or importing staff and supervisors no longer refuses an email that is already on another record. Sharing a sign-in email is handled by the Super Admin page and sign-in screen.",
+    "depts": [
+      "all"
+    ]
   }
 ]

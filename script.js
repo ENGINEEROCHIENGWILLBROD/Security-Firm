@@ -1019,7 +1019,7 @@ document.addEventListener('submit', e => {
   if (needDept && !deptId) return toast('Choose a department');
   if (deptId && !activeDepts().some(d => d.id === deptId)) return toast('Choose an active department');
   if (pass.length < 6) return toast('Temporary password needs at least 6 characters');
-  if (emailTaken(o.email)) return toast('That email already has an account');
+  if (!feat('shared-email') && emailTaken(o.email)) return toast('That email already has an account');
   if (db.staff.some(s => s.idno === o.idno)) return toast('That ID No is already registered');
   db.staff.push(Object.assign({ id: uid() }, o, { deptId, pass, status: 'Active', mustChange: true, created: new Date().toISOString(), by: user.name }));
   save(); state.notice = { note: isSup(o) ? 'Division Supervisors are listed under Supervisors in the menu, not on this page.' : '', title: 'Account created for ' + fullName(o) + ' (' + o.designation + ')', name: fullName(o), email: o.email, pass }; state.mv = 'home'; render(); window.scrollTo(0, 0);
@@ -2914,7 +2914,7 @@ const IMP = {
       if (!o.name || !o.idno || !o.email) return 'Name, ID No or email missing';
       if (pass.length < 6) return 'Temporary password needs at least 6 characters';
       if (!o.startDate) return 'Start date missing or not understood';
-      if (emailTaken(o.email) || db.staff.some(s => s.idno === o.idno)) return 'Email or ID No already registered';
+      if ((!feat('shared-email') && emailTaken(o.email)) || db.staff.some(s => s.idno === o.idno)) return 'Email or ID No already registered';
       db.staff.push(impStamp(Object.assign(o, { deptId: '', pass, status: 'Active', mustChange: true })));
     }
   },
@@ -6672,11 +6672,31 @@ async function startFirm(fu, u, fd) {
   signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, deptId: u.deptId || '', staffId: fu.uid, firmId: u.firmId });
   relWatch(); presenceStart(); netGate();
 }
+/* Shared email: two or three people in a department may use one address. Each has his own password, which tells them apart.
+   Behind it, the 2nd to 5th accounts are stored as name+2@..., name+3@... (mail to these reaches the same inbox on Gmail and Outlook). */
+const emailVariants = em => { const i = em.lastIndexOf('@'); return i < 1 || em.slice(0, i).includes('+') ? [em] : [em].concat([2, 3, 4, 5].map(n => em.slice(0, i) + '+' + n + em.slice(i))); };
+async function passwordUsed(key, emails, password) {
+  for (const email of emails) {
+    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: false }) });
+    if (r.ok) return true;
+    const code = String((((await r.json().catch(() => ({}))).error) || {}).message || '');
+    if (!/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|USER_DISABLED/.test(code)) throw new Error(code || 'Could not check the password');
+  }
+  return false;
+}
+async function signInShared(em, pw) {
+  let last;
+  for (const v of emailVariants(em)) {
+    try { return await FB.signInWithEmailAndPassword(FB.auth, v, pw); }
+    catch (x) { if (!['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(x && x.code)) throw x; last = x; }
+  }
+  throw last;
+}
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); if (!FB) return loginErr('Still connecting. Please wait a moment and try again.');
   const f = new FormData(e.target), em = String(f.get('email')).trim().toLowerCase(), pw = String(f.get('password'));
   loginErr(''); busy(true); signingIn = true;
-  try { const c = await FB.signInWithEmailAndPassword(FB.auth, em, pw); e.target.reset(); await enter(c.user); }
+  try { const c = await signInShared(em, pw); e.target.reset(); await enter(c.user); }
   catch (x) { const c = x && x.code; if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email') logFail(em, 'failed'); else if (c === 'auth/too-many-requests') logFail(em, 'too-many-requests'); loginErr(c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email' ? 'Email or password is incorrect.' : c === 'auth/network-request-failed' ? 'No internet connection. Please connect and try again.' : c === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes and try again.' : c === 'auth/user-disabled' ? 'This account is closed. Please contact the administrator.' : 'Sign in failed: ' + (c || (x && x.message))); }
   signingIn = false; busy(false);
 });
@@ -6687,6 +6707,8 @@ $('#pwForm').addEventListener('submit', async e => {
   if (p1.length < 8) return err('Use at least 8 characters.');
   if (p1 !== p2) return err('The two passwords do not match.');
   try {
+    const own = String(pending.fu.email || '').toLowerCase(), others = emailVariants(own.replace(/\+[2-5]@/, '@')).filter(v => v !== own);
+    if (await passwordUsed(FB.auth.app.options.apiKey, others, p1)) return err('Choose a different password.');
     await FB.updatePassword(pending.fu, p1);
     const b = FB.writeBatch(FB.fdb); b.update(FB.doc(FB.fdb, 'users', pending.fu.uid), { mustChange: false }); b.update(FB.doc(FB.fdb, 'staff', pending.fu.uid), { mustChange: false }); await b.commit();
   } catch (x) { return err(x && x.code === 'auth/weak-password' ? 'That password is too weak. Use at least 8 characters.' : x && x.code === 'auth/requires-recent-login' ? 'Please go back and sign in again.' : 'Could not save the password: ' + ((x && x.code) || (x && x.message))); }
