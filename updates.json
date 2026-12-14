@@ -706,5 +706,13 @@
     "depts": [
       "Control Room"
     ]
+  },
+  {
+    "key": "cr-battery",
+    "title": "Control Room: BATTERY LOW REPORT form, search and PDF",
+    "notes": "Under Technical Department Reports, BATTERY LOW REPORT now has an ADD button with Sig, Radio, Custcode, Customer, TArea, Sus, Div, Contractor and Address, a search box, and a PDF with Count and Number of Clients. Needs the technical report buttons update to be live.",
+    "depts": [
+      "Control Room"
+    ]
   }
 ]

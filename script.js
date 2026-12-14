@@ -243,7 +243,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -4020,7 +4020,7 @@ const CRT_T = { inactive: 'INACTIVE TXS PDF', ftt: 'FTT PDF', batt: 'BATTERY LOW
 function crtPage() {
   const v = CRT_T[state.crtV] ? state.crtV : '', bt = (t, a, on) => `<button type="button" class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   return `<div class="dsh">${dshTop('TECHNICAL DEPARTMENT REPORTS')}<div class="dsh-btns op-tabs">${Object.keys(CRT_T).map(k => bt(CRT_T[k], `data-crt="${k}"`, v === k)).join('')}</div>` +
-    ((v === 'inactive' && txOn()) || (v === 'ftt' && fttOn()) ? txHtml() : v ? `<div class="panel"><h3>${CRT_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form or a sample PDF to add its fields, search and PDF.</p></div>` : '') + '</div>';
+    ((v === 'inactive' && txOn()) || (v === 'ftt' && fttOn()) || (v === 'batt' && battOn()) ? txHtml() : v ? `<div class="panel"><h3>${CRT_T[v]}</h3><p class="muted">This section is ready to be set up. Send the paper form or a sample PDF to add its fields, search and PDF.</p></div>` : '') + '</div>';
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-crt]'); if (!t || !user || !crtOn()) return;
@@ -4031,15 +4031,18 @@ document.addEventListener('click', e => {
 const txOn = () => crtOn() && feat('cr-inactive-txs');
 /* Update 'cr-ftt': FTT PDF uses the same screen with its own fields; each customer has an address line */
 const fttOn = () => crtOn() && feat('cr-ftt');
-const isFtt = () => state.crtV === 'ftt';
-const anyTxOn = () => isFtt() ? fttOn() : txOn();
+/* Update 'cr-battery': BATTERY LOW REPORT has the same columns as FTT */
+const battOn = () => crtOn() && feat('cr-battery');
+const isFtt = () => state.crtV === 'ftt' || state.crtV === 'batt'; /* the Sig / customer / address layout */
+const anyTxOn = () => state.crtV === 'batt' ? battOn() : state.crtV === 'ftt' ? fttOn() : txOn();
 const TX_K = {
   inactive: { col: 'inactiveTxs', name: 'INACTIVE TXS PDF', head: 'INACTIVE ALARMS LIST', line: 'EQUAL TO OR BELOW 0 INACTIVE ALARMS', sub: 'All ALL ALARMS FOR ALL SIGNALS', file: 'inactive-txs', blank: {},
     f: [['code', 'CUSTCODE'], ['cust', 'CUSTOMER'], ['xmit', 'XMITTER'], ['dec', 'DECODER'], ['sig', 'SIGNALS']] },
   ftt: { col: 'fttReports', name: 'FTT PDF', head: 'FTT LIST', line: 'MORE THAN 0 OVERACTIVE ALARMS', sub: 'Group Alarm: FTT per OBNumber', file: 'ftt', blank: { sig: '1', tarea: 'UNK', sus: 'N', div: 'KE' },
     f: [['sig', 'Sig'], ['radio', 'Radio'], ['code', 'Custcode'], ['cust', 'Customer'], ['tarea', 'TArea'], ['sus', 'Sus'], ['div', 'Div'], ['con', 'Contractor'], ['addr', 'Address']] }
 };
-const txK = () => TX_K[isFtt() ? 'ftt' : 'inactive'];
+TX_K.batt = Object.assign({}, TX_K.ftt, { col: 'batteryReports', name: 'BATTERY LOW REPORT', head: 'BATTERY LOW LIST', sub: 'Alarm: B/L: BATTERY LOW per OBNumber', file: 'battery-low' });
+const txK = () => TX_K[state.crtV] || TX_K.inactive;
 const txBlank = () => Object.assign({}, txK().blank);
 /* a row holding only the pre-filled values is empty */
 const txUsed = r => txK().f.some(f => String(r[f[0]] || '').trim() && r[f[0]] !== txK().blank[f[0]]);
@@ -4099,7 +4102,7 @@ document.addEventListener('input', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-tx]'); if (!b || !user || !anyTxOn()) return;
   const a = b.dataset.tx, d = state.txEdit, col = txK().col, x = (db[col] || []).find(r => r.id === b.dataset.id), copy = o => JSON.parse(JSON.stringify(o));
-  if (a === 'pdf') { if (x) txPdf(x).then(o => cofShowPdf(o, (isFtt() ? 'FTT' : 'Inactive Txs') + ' PDF ready', 'The list is ready to open, print, save or share.')).catch(err => toast('PDF problem: ' + err.message)); return; }
+  if (a === 'pdf') { if (x) txPdf(x).then(o => cofShowPdf(o, txK().name + ' ready', 'The list is ready to open, print, save or share.')).catch(err => toast('PDF problem: ' + err.message)); return; }
   if (user.viewer) return;
   if (a === 'add') state.txEdit = txNew();
   else if (a === 'edit' && x) state.txEdit = copy(x);
