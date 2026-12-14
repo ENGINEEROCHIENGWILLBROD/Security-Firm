@@ -107,6 +107,8 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 .ddBody{overflow:auto;padding:10px 16px 24px;-webkit-overflow-scrolling:touch}.ddH{margin:16px 0 6px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#172943}
 .ddK{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:6px 0 10px}.ddK div{background:#fff;border:1px solid #d7dee7;border-radius:8px;padding:8px 10px}.ddK span{display:block;font-size:10px;color:#657386;text-transform:uppercase;letter-spacing:.4px}.ddK b{font-size:18px;color:#172943}
 .gTbl.dd th,.gTbl.dd td{text-align:left;white-space:normal;vertical-align:top;font-weight:normal}.gTbl.dd th{font-weight:bold}.gTbl.dd td:first-child{font-weight:bold}
+/* phone screens: wide tables scroll sideways inside themselves */
+@media (max-width:700px){main{padding:0 8px}.panel{padding:12px}table{display:block;overflow-x:auto}}
 </style></head><body>
 <header><div><h1>SECURITY MANAGEMENT SYSTEM — SUPER ADMIN</h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <main>
@@ -2176,6 +2178,26 @@ const APP_VERSION = 'dev';
     } catch (e) { vb.textContent = 'Could not check. Try again'; }
     setTimeout(() => { vb.disabled = false; vb.textContent = 'Check for app update'; }, 4000);
   });
+})();
+</script>
+<script>
+/* Android app: the app window ignores downloads, so reports and backups are written to the phone's cache and handed to the share sheet (save to Files, Drive, WhatsApp). PC and browsers are unchanged. */
+(() => {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+  const click = HTMLAnchorElement.prototype.click;
+  async function send(url, name) {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+      const out = await C.Plugins.Filesystem.writeFile({ path: String(name).replace(/[\\/:*?"<>|]/g, '-'), data, directory: 'CACHE' });
+      await C.Plugins.Share.share({ title: name, files: [out.uri] });
+    } catch (e) { if (!/cancel/i.test(String(e && e.message))) alert('Could not save the file on this phone.'); }
+  }
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.download && /^(blob|data):/.test(this.href) && C.Plugins && C.Plugins.Filesystem && C.Plugins.Share) send(this.href, this.download);
+    else click.call(this);
+  };
 })();
 </script>
 </body></html>
