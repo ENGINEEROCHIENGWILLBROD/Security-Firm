@@ -248,7 +248,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -6211,6 +6211,7 @@ function reGroups() {
   return Array.from(m.values()).sort((a, b) => String(a.area).localeCompare(String(b.area)) || String(a.asg).localeCompare(String(b.asg)));
 }
 function assignmentsPage() {
+  if (feat('asg-feed')) return afPage();
   if (reOn()) {
     const gr = reGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
     const row = r => `<tr><td class="l">${esc(r.asg)}</td><td class="l">${esc(r.area || '—')}</td><td>${r.names}</td><td>${r.gs.length}</td><td class="l">${r.gs.map(x => esc(x.g.name) + ' <small>(' + esc(shiftOf(x.g.id)) + ' shift' + (x.rel ? ', reliever' : '') + ')</small>').join(', ') || '—'}</td></tr>`;
@@ -6229,6 +6230,74 @@ function assignmentsPage() {
     `<div class="dsh-cards two">${card('ASSIGNMENTS', rows.length)}${card('SECURITY OFFICERS ASSIGNED', rows.reduce((n, r) => n + r.gs.length, 0))}</div>` +
     `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>CLIENT</th><th>ASSIGNMENT</th><th>AREA</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS AND SHIFT</th></tr></thead><tbody>${rows.map(r => r.html).join('') || '<tr><td class="empty" colspan="5">No assignments yet.</td></tr>'}</tbody></table></div></div>`;
 }
+/* Update 'asg-feed': any uploaded Excel / CSV that has a name column and an assignment column feeds the Assignments dashboard. The latest upload wins for each officer. */
+const AF_H = { name: ['name', 'names', 'fullname', 'officername', 'guardname', 'employeename', 'securityofficer', 'securityofficername', 'nameofsecurityofficer', 'nameofguard'],
+  asg: ['assignment', 'assignments', 'assignmentname', 'assignedsite', 'site', 'station', 'post', 'deployment'], shift: ['shift', 'shifts', 'duty'], area: ['area', 'division'], job: ['jobno', 'jobnumber', 'mno', 'securityofficernumber'], idno: ['idno', 'idnumber', 'nationalid'] };
+function afRead(sheets) {
+  const out = [];
+  sheets.forEach(sh => {
+    if (/resign|desert|terminat|clear/i.test(sh.name || '')) return;
+    const heads = r => r.map(h => { const n = String(h || '').toLowerCase().replace(/[^a-z]/g, ''); return Object.keys(AF_H).find(k => AF_H[k].includes(n)) || ''; });
+    const at = sh.rows.slice(0, 20).findIndex(r => { const c = heads(r); return c.includes('name') && c.includes('asg'); }); if (at < 0) return;
+    const cols = heads(sh.rows[at]), tabShift = /night/i.test(sh.name || '') ? 'Night' : /day/i.test(sh.name || '') ? 'Day' : '';
+    sh.rows.slice(at + 1).forEach(r => {
+      const o = {}; cols.forEach((k, i) => { const v = String(r[i] == null ? '' : r[i]).trim(); if (k && !o[k] && v && !/^[-—]+$/.test(v)) o[k] = v; });
+      const asg = o.asg ? adSplit(o.asg).asg : ''; if (!o.name || adJunk(o.name) || !asg) return;
+      out.push({ name: o.name, asg, area: (o.area || '').toUpperCase(), shift: /night/i.test(o.shift || '') ? 'Night' : /day/i.test(o.shift || '') ? 'Day' : tabShift, job: o.job || '', idno: o.idno || '' });
+    });
+  });
+  return out;
+}
+document.addEventListener('change', async e => {
+  const t = e.target, f = t && t.type === 'file' && t.files && t.files[0];
+  if (!f || !/\.(xlsx|csv)$/i.test(f.name) || !user || user.viewer || !feat('asg-feed')) return;
+  try {
+    const rows = afRead(/\.csv$/i.test(f.name) ? [{ name: '', rows: impCsv(await f.text()) }] : await impXlsx(await f.arrayBuffer(), true));
+    if (!rows.length) return;
+    const key = x => finName(x.name), map = new Map((db.asgFeed || []).map(x => [key(x), x]));
+    rows.forEach(x => map.set(key(x), Object.assign({ id: (map.get(key(x)) || {}).id || uid() }, x, { at: today() })));
+    db.asgFeed = [...map.values()];
+    if (save()) { toast(rows.length + ' officers added to the Assignments dashboard'); if (state.page === 'assignments') render(); }
+  } catch (err) { console.error(err); }
+}, true);
+/* one list of officers: the latest upload first, then the Field Officer's roster, then the client lists */
+function afGroups() {
+  const people = new Map(), gone = g => ['Terminated', 'Resigned'].includes(g.status), same = (a, b) => a && b && finKey(a) === finKey(b);
+  const put = (key, p) => { if (!people.has(key)) people.set(key, p); };
+  (db.asgFeed || []).forEach(x => {
+    const g = db.guards.find(g => same(g.jobNo, x.job) || same(g.idno, x.job) || same((g.pd || {}).idNumber, x.idno) || same(g.idno, x.idno)) || db.guards.find(g => finName(g.name) === finName(x.name));
+    if (g && gone(g)) return;
+    put(g ? g.id : 'n' + finName(x.name), { name: g ? g.name : x.name, asg: x.asg, area: x.area || (g ? String(divOf(g.id) || '').toUpperCase() : ''), shift: x.shift || (g ? shiftOf(g.id) : 'Day') });
+  });
+  db.guards.filter(g => !gone(g)).forEach(g => { const o = rosterOf(g.id), n = o ? adSplit(o.assignment).asg : ''; if (n && n !== '-') put(g.id, { name: g.name, asg: n, area: String(o.area || '').toUpperCase(), shift: shiftOf(g.id) }); });
+  db.clients.forEach(c => [].concat(c.dayGuardIds || [], c.nightGuardIds || []).forEach(id => { const g = db.guards.find(x => x.id === id), n = c.assignment || c.name; if (g && !gone(g) && n) put(g.id, { name: g.name, asg: n, area: c.areaId ? String(areaName(c.areaId)).toUpperCase() : '', shift: (c.nightGuardIds || []).includes(id) ? 'Night' : 'Day' }); }));
+  const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, names: 0, gs: [] }); return m.get(k); };
+  people.forEach(p => get(p.asg, p.area).gs.push(p));
+  (db.dutyRows || []).forEach(r => { const n = adSplit(r.assignment).asg; if (n && n !== '-') get(n, String(r.area || '').toUpperCase()).names++; });
+  return [...m.values()].sort((a, b) => a.area.localeCompare(b.area) || a.asg.localeCompare(b.asg));
+}
+function afPage() {
+  const gr = afGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+  const row = r => `<tr><td class="l">${esc(r.asg)}</td><td class="l">${esc(r.area || '—')}</td><td>${r.names}</td><td>${r.gs.length}</td><td class="l">${r.gs.map(p => esc(p.name) + ' <small>(' + esc(p.shift) + ' shift)</small>').join(', ') || '—'}</td></tr>`;
+  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-cards two">${card('ASSIGNMENTS', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.gs.length, 0))}</div>` +
+    `<p class="dsh-note">Fed by uploaded Excel files that have name and assignment columns, and by the Field Officer's Duty Roster.</p>` +
+    `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>NAMES ON ROSTER</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS AND SHIFT</th></tr></thead><tbody>${gr.map(row).join('') || '<tr><td class="empty" colspan="5">No assignments yet. Upload an Excel file.</td></tr>'}</tbody></table></div></div>`;
+}
+/* Update 'assignment-reset': one-time clear of what the Assignments dashboard shows. Officers and clients stay. */
+function asgReset() {
+  try {
+    if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || !firmId || !db || !feat('assignment-reset')) return;
+    if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+    if (db.resetDone['assignment-reset']) return;
+    db.asgFeed = []; db.dutyRows = [];
+    db.clients.forEach(c => { c.guardIds = []; c.dayGuardIds = []; c.nightGuardIds = []; });
+    (db.gassign || []).forEach(r => { if (!r.to) r.to = today(); });
+    db.resetDone['assignment-reset'] = today();
+    if (save()) { try { logAct('save', 'Assignment dashboard data cleared'); } catch (e) { } toast('Assignment data cleared'); }
+  } catch (e) { console.error(e); }
+}
+
 /* ---------- Cases (HR) ---------- */
 const CASE_FORUMS = ['KPSWU', 'County Labour Office', 'High Court', 'Employment & Labour Relations Court'], CASE_SIDES = ['Plaintiff', 'Defendant'], CASE_ST = ['Open', 'In progress', 'Closed'];
 const SIDE_LBL = { Plaintiff: 'Plaintiff (complainant)', Defendant: 'Defendant (accused)' };
@@ -6955,7 +7024,7 @@ function attReset() {
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); attReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); attReset(); asgReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }

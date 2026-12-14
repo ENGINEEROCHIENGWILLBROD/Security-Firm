@@ -738,5 +738,21 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "asg-feed",
+    "title": "Assignments dashboard fed by Excel uploads",
+    "notes": "Any Excel or CSV upload with name and assignment columns adds those officers to the Assignments dashboard, with totals, names and shift. The latest upload wins for each officer. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
+  },
+  {
+    "key": "assignment-reset",
+    "title": "Clear Assignment dashboard data (one time, cannot be undone)",
+    "notes": "Erases the imported Duty Roster, the officers listed under each client and uploaded assignment entries, and ends current assignments. Security Officers and clients stay. Runs once after publishing. Publish to the whole system, before uploading the new Excel files.",
+    "depts": [
+      "all"
+    ]
   }
 ]
