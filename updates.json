@@ -793,5 +793,21 @@
       "Field officer",
       "Operation manager"
     ]
+  },
+  {
+    "key": "finance-jobno",
+    "title": "Accounts and Finance import: JOB NO, age and status from the payroll Excel",
+    "notes": "The payroll import now reads Name, Job No, Age and Status. The ID column is ignored when it only repeats the job no. Officers are found by name and age, and the JOB NO of every Active (A) officer in the file is filled after a preview. Anything not found is fed manually.",
+    "depts": [
+      "Accounts and Finance"
+    ]
+  },
+  {
+    "key": "job-no-everywhere",
+    "title": "JOB/NO is the officer number in every department",
+    "notes": "Once an officer has a JOB/NO, it shows in place of the Security Officer number in profiles, details and officer lists for every department. An officer with no JOB/NO still shows the officer number. No records are changed. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

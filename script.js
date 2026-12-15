@@ -449,7 +449,7 @@ const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p
 /* ---------- Deployment: relievers and history ---------- */
 const natId = g => feat('admin-idno-parents') ? ((g && g.pd && g.pd.idNumber) || '') : '';
 /* Administration refers to officers by JOB/NO (falls back to the officer number until a JOB/NO is saved). Display only. */
-const jobRef = () => isAdm() && feat('admin-job-no-all');
+const jobRef = () => (isAdm() && feat('admin-job-no-all')) || (!!user && feat('job-no-everywhere'));
 const noL = old => jobRef() ? 'JOB/NO' : old;
 const noV = g => g ? (jobRef() ? g.jobNo || g.idno : g.idno) : '';
 const noOf = (id, fb) => noV(db.guards.find(x => x.id === id)) || fb;
@@ -4280,18 +4280,22 @@ const FIN_F = [
   ['nssf', 'NSSF No', 'nssf nssfno nssfnumber'], ['shif', 'SHIF / NHIF No', 'shif shifno nhif nhifno sha shano shifnumber nhifnumber'], ['kra', 'KRA PIN', 'kra krapin pin pinno'],
   ['bank', 'Bank', 'bank bankname'], ['account', 'Bank account no', 'account accountno accountnumber acno bankaccount bankaccountno'],
   ['shift', 'Shift', 'shift shifts'], ['enlisted', 'Date enlisted', 'dateenlisted enlisted dateofemployment employmentdate dateemployed datejoined doe startdate'],
-  ['dob', 'Date of birth', 'dob dateofbirth birthdate'], ['sex', 'Male/Female', 'sex gender']
+  ['dob', 'Date of birth', 'dob dateofbirth birthdate'], ['sex', 'Male/Female', 'sex gender'],
+  ['age', 'Age', 'age ages years yrs'], ['status', 'Status', 'status staffstatus employmentstatus']
 ];
+const FIN_NEW = ['age', 'status'];
 const FIN_PD = ['idNumber', 'dob', 'sex'];
 const finEmpty = v => !String(v == null ? '' : v).trim() || /^[-—]+$/.test(String(v).trim());
 const finKey = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const finName = v => String(v || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
-const finHead = h => { const n = finKey(h), f = FIN_F.find(x => x[2].toLowerCase().split(' ').includes(n)); return f ? f[0] : ''; };
+const finHead = h => { const n = finKey(h), f = FIN_F.find(x => x[2].toLowerCase().split(' ').includes(n)); return f && (!FIN_NEW.includes(f[0]) || feat('finance-jobno')) ? f[0] : ''; };
 function finValue(k, v) {
   v = String(v == null ? '' : v).trim(); if (finEmpty(v)) return '';
   if (k === 'dob' || k === 'enlisted') return impDate(v) || '';
   if (k === 'phone' && /^[17]\d{8}$/.test(v)) return '0' + v;
   if (k === 'sex') return /^m/i.test(v) ? 'Male' : /^f/i.test(v) ? 'Female' : '';
+  if (k === 'age') { const m = v.match(/\d+/); return m ? m[0] : ''; }
+  if (k === 'status') return /^(a|active)$/i.test(v) ? 'Active' : v;
   if (k === 'shift') return /night/i.test(v) ? 'Night' : /day/i.test(v) ? 'Day' : '';
   return v;
 }
@@ -4305,13 +4309,45 @@ function finRead(sheets) {
     sh.rows.slice(at + 1).forEach(r => {
       const o = {}; cols.forEach((k, i) => { if (k && !o[k]) { const v = finValue(k, r[i]); if (v) o[k] = v; } });
       if (!o.name) o.name = [o.fore, o.surname].filter(Boolean).join(' ');
+      if (feat('finance-jobno') && o.idNumber && o.jobNo && finKey(o.idNumber) === finKey(o.jobNo)) delete o.idNumber;
       if ((o.name || o.jobNo || o.idNumber) && !/^(total|grand total|sub ?total)/i.test(o.name || '') && Object.keys(o).filter(k => o[k]).length > 1) list.push(o);
     });
   });
   return { list, found: [...found], skipped: [...skipped], tabs };
 }
-const finHas = (g, k) => FIN_PD.includes(k) ? (g.pd || {})[k] : g[k];
+const finHas = (g, k) => FIN_PD.includes(k) ? (g.pd || {})[k] : (k === 'jobNo' && feat('finance-jobno') && finKey(g.jobNo) && finKey(g.jobNo) === finKey(g.idno)) ? '' : g[k];
+/* Update 'finance-jobno': officers are found by NAME and AGE (the ID column is not trusted); the JOB NO of every Active officer in the file is filled. Anything else stays for manual entry */
+function finPlan2(list) {
+  const plan = new Map(), unmatched = [], skipped = [], same = (a, b) => !finEmpty(a) && finKey(a) === finKey(b), live = db.guards.filter(g => !['Resigned', 'Terminated'].includes(g.status));
+  const tk = v => finName(v).split(' ').filter(Boolean), sub = (a, b) => a.length >= 2 && a.every(t => b.includes(t)), ageOf = g => String(g.age || '').trim();
+  list.forEach(o => {
+    const label = o.name || o.jobNo || o.idNumber;
+    if (o.status && o.status !== 'Active') { skipped.push(label + ' (status ' + o.status + ')'); return; }
+    let hit = [], sure = true;
+    if (o.jobNo) hit = live.filter(g => same(g.jobNo, o.jobNo) && finKey(g.jobNo) !== finKey(g.idno));
+    if (!hit.length && o.idNumber) hit = live.filter(g => [(g.pd || {}).idNumber, g.idno].some(v => same(v, o.idNumber)));
+    if (!hit.length && o.name) {
+      hit = live.filter(g => finName(g.name) === finName(o.name));
+      if (hit.length > 1 && o.age) hit = hit.filter(g => ageOf(g) === o.age);
+      if (hit.length === 1) { const a = ageOf(hit[0]); sure = !o.age || !a || a === o.age; }
+      else if (!hit.length) {
+        const y = tk(o.name); hit = live.filter(g => { const x = tk(g.name); return sub(x, y) || sub(y, x); });
+        if (hit.length > 1 && o.age) hit = hit.filter(g => ageOf(g) === o.age);
+        sure = hit.length === 1 && !!o.age && ageOf(hit[0]) === o.age;
+      } else sure = false;
+    }
+    if (hit.length !== 1) { unmatched.push(label + (hit.length > 1 ? ' (matches more than one officer)' : '')); return; }
+    const g = hit[0], p = plan.get(g.id) || { id: g.id, name: g.name, sure, fill: {}, diff: [] }; plan.set(g.id, p); p.sure = p.sure || sure;
+    FIN_F.forEach(([k, l]) => {
+      if (['name', 'surname', 'fore', 'status'].includes(k) || !o[k]) return;
+      const have = finHas(g, k);
+      if (finEmpty(have)) { if (!p.fill[k] && finKey(o[k]) !== finKey(g[k])) p.fill[k] = o[k]; } else if (finKey(have) !== finKey(o[k])) { const t = l + ': system ' + have + ', file ' + o[k]; if (!p.diff.includes(t)) p.diff.push(t); }
+    });
+  });
+  return { rows: [...plan.values()], unmatched, skipped };
+}
 function finPlan(list) {
+  if (feat('finance-jobno')) return finPlan2(list);
   const plan = new Map(), unmatched = [], same = (a, b) => !finEmpty(a) && finKey(a) === finKey(b);
   list.forEach(o => {
     let hit = db.guards.filter(g => (o.idNumber && [(g.pd || {}).idNumber, g.idno].some(v => same(v, o.idNumber))) || (o.jobNo && [g.jobNo, g.idno].some(v => same(v, o.jobNo)))), sure = true;
@@ -4351,6 +4387,7 @@ function finPage() {
     + box('WILL BE FILLED', sure.map(p => `<p>${line(p)}</p>`))
     + box('MATCHED BY NAME ONLY - TICK IF CORRECT', ask.map(p => `<label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" data-finok="${esc(p.id)}"${p.ok ? ' checked' : ''}><span>${line(p)}</span></label>`))
     + box('DIFFERENT VALUES - LEFT AS THEY ARE', diff.map(p => `<p><strong>${esc(p.name)}</strong><br><small>${esc(p.diff.join(' · '))}</small></p>`))
+    + box('NOT ACTIVE IN THE FILE - NOT IMPORTED', (x.skipped || []).map(n => `<p>${esc(n)}</p>`))
     + box('NOT FOUND - NOT IMPORTED', x.unmatched.map(n => `<p>${esc(n)}</p>`))
     + `<p><button type="button" class="dsh-btn" data-fin="save">SAVE</button> <button type="button" class="dsh-btn" data-fin="cancel">CANCEL</button></p>`;
 }
