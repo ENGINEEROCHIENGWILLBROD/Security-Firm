@@ -772,5 +772,26 @@
       "HR Manager",
       "Accounts and Finance"
     ]
+  },
+  {
+    "key": "person-email",
+    "title": "Email: EMAIL column in Deployment, Email in every profile, Security Officers list for Accounts and Finance",
+    "notes": "Administration's Deployment list gets an EMAIL column after MOBILE. Every profile (Security Officer, supervisor, crew, technician and others) gets an Email field in the Personal details form, shown under Personal and statutory. Accounts and Finance gets a SECURITY OFFICERS LIST button with name, ID no, job no, age, shift, mobile, email and status.",
+    "depts": [
+      "Administration",
+      "Accounts and Finance"
+    ]
+  },
+  {
+    "key": "reported-cases",
+    "title": "Reported cases: shown in every profile",
+    "notes": "Report Incident gets a Person reported field. Type the name of the Security Officer or staff and the incident shows under REPORTED CASES at the bottom of that person's profile, together with their disciplinary cases and case files, so the file holds all their data.",
+    "depts": [
+      "Administration",
+      "HR Manager",
+      "Division Supervisor",
+      "Field officer",
+      "Operation manager"
+    ]
   }
 ]
