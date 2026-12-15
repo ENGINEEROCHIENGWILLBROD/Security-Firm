@@ -43,7 +43,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR()) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -562,6 +562,7 @@ function dash(extra) {
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => q[0] === 'occurrence' && isField() && feat('field-monthly') ? btn('MONTHLY RETURNS', 'data-page="monthly"') : q[0] === 'occurrence' && obOn() ? btn(q[1], 'data-page="occurrence"') : btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') && !isDivSup() ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE', 'data-page="clearance"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (rrOn() ? btn('SUPERVISORS REPORTED INCIDENTS', 'data-page="rrep"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
+  btns += lvaBtn();
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
@@ -1487,7 +1488,7 @@ function lvOnRows() {
   lvOn().forEach(l => { const j = lvJob(l); add({ id: 'lv' + l.id, _src: 'leave', name: l.name, idno: liveId(l.refId, l.idno) || l.idno || '', job: j === '-' ? '' : j, mobile: l.phone || '', ass: l.site || '', sdate: l.start, edate: l.end, ldays: '', shift: '', lpay: '' }); });
   const t = today();
   (db.lvForms || []).forEach(f => {
-    if (adJunk(f.name) || /not approved/i.test(f.appr || '')) return;
+    if (adJunk(f.name) || /not approved/i.test(f.appr || '') || f.lvSt === 'hr' || f.lvSt === 'declined') return;
     const a = f.cFrom || f.from || '', b = f.cTo || f.to || '';
     if ((a && a > t) || (b && b < t)) return;
     add({ id: 'lf' + f.id, _src: 'form', name: f.name, idno: f.idno || f.no || '', job: '', mobile: f.mobile || '', ass: '', sdate: a, edate: b, ldays: f.days || '', shift: '', lpay: f.pay || '' });
@@ -1701,7 +1702,7 @@ function drawLvForms() {
   const rows = all.filter(r => !q || [r.name, r.idno, r.no, r.mobile, r.desig, r.type, r.other, r.year, r.from, r.to, fmtD(r.from), fmtD(r.to), r.appr, r.auth].some(v => String(v || '').toLowerCase().includes(q)));
   $('#lfCount').textContent = rows.length + ' of ' + all.length;
   el.innerHTML = rows.length ? rows.map(r => `<div class="aud-card" style="padding:10px"><div><strong>${esc(r.name)}</strong> <span class="muted">ID ${esc(r.idno || '—')} · ${esc(r.type === 'Other' ? (r.other || 'Other') : (r.type || 'Leave'))}${r.days ? ' · ' + esc(r.days) + ' day(s)' : ''}</span></div>` +
-    `<div class="muted">${r.from ? fmtD(r.from) : '—'} to ${r.to ? fmtD(r.to) : '—'} · Approval: ${esc(r.appr || 'Pending')} · HR: ${esc(r.auth || 'Pending')}</div>` +
+    `<div class="muted">${r.from ? fmtD(r.from) : '—'} to ${r.to ? fmtD(r.to) : '—'} · Approval: ${esc(r.appr || 'Pending')} · HR: ${esc(r.auth || 'Pending')}</div>` + lvaStatusLine(r) +
     `<div class="op-acts"><button type="button" class="btn sm" data-lfpdf="${r.id}">PDF</button> <button type="button" class="btn sm" data-${r.ver === 'b' ? 'lf2edit' : 'lfedit'}="${r.id}">Edit</button> <button type="button" class="btn sm danger" data-lfdel="${r.id}">Delete</button></div></div>`).join('')
     : `<p class="empty">${all.length ? 'No forms match your search.' : 'No leave forms saved yet.'}</p>`;
 }
@@ -1801,21 +1802,117 @@ document.addEventListener('submit', e => {
   if (g('from') && g('to') && g('to') < g('from')) return toast('The end date cannot be before the start date');
   const o = {}; ['no', 'name', 'mobile', 'idno', 'desig', 'type', 'other', 'days', 'year', 'from', 'to', 'report', 'aName', 'aDate', 'rName', 'rDesig', 'rDate', 'appr', 'cFrom', 'cTo', 'cRep', 'pay', 'nReason', 'hName', 'hDate', 'bf', 'bfYear', 'curBal', 'applied', 'outst', 'auth', 'aReason', 'hrName', 'hrDate'].forEach(k => { o[k] = g(k); });
   [1, 2, 3, 4].forEach(i => { o['nr' + i] = fd.get('nr' + i) === 'on'; }); if (e.target.id === 'lvForm2') o.ver = 'b';
-  if (id) { const r = db.lvForms.find(x => x.id === id); if (!r) return; Object.assign(r, o, { updated: new Date().toISOString(), updatedBy: user.name }); }
+  if (id) { const r = db.lvForms.find(x => x.id === id); if (!r) return; Object.assign(r, o, { updated: new Date().toISOString(), updatedBy: user.name }); if (lvaOn() && r.lvSt === 'declined') { r.lvSt = 'hr'; r.sentAt = new Date().toISOString(); r.auth = ''; r.aReason = ''; r.hrName = ''; r.hrDate = ''; } }
   else {
     if (fd.get('addLeave') === 'on') {
       const p = findPerson(o.no); if (!p || p.resigned) return toast('Enter a valid Security Officer No / M/No to add this to the leave records');
       if (!LEAVE_TYPES.includes(o.type)) return toast('Choose one of the listed leave types to add this to the leave records');
       if (!o.from || !o.to) return toast('Enter the dates to add this to the leave records');
       if (db.leaves.some(l => l.kind === p.kind && l.refId === p.refId && !(o.to < l.start || o.from > l.end))) return toast(p.name + ' already has leave in that period');
-      db.leaves.push({ id: uid(), type: o.type, kind: p.kind, refId: p.refId, name: p.name, number: p.number, idno: p.idno, phone: p.phone, site: p.site, designation: p.designation, email: p.email || '', start: o.from, end: o.to, created: new Date().toISOString(), by: user.name });
+      if (lvaOn() && e.target.id === 'lvForm2') o.addOnAppr = true;
+      else db.leaves.push({ id: uid(), type: o.type, kind: p.kind, refId: p.refId, name: p.name, number: p.number, idno: p.idno, phone: p.phone, site: p.site, designation: p.designation, email: p.email || '', start: o.from, end: o.to, created: new Date().toISOString(), by: user.name });
     }
+    if (lvaOn() && e.target.id === 'lvForm2') { o.lvSt = 'hr'; o.sentAt = new Date().toISOString(); o.auth = ''; o.aReason = ''; }
     db.lvForms.push(Object.assign({ id: uid(), created: new Date().toISOString(), by: user.name }, o));
   }
   if (!save()) return;
   const saved = id ? db.lvForms.find(x => x.id === id) : db.lvForms[db.lvForms.length - 1];
   state.lfEdit = null; state.lf2Edit = null; lfPerson = null; render(); toast('Leave form saved');
   try { cofShowPdf((saved.ver === 'b' ? lvForm2Pdf : lvFormPdf)(saved), 'Leave form saved', 'The leave application for ' + saved.name + ' is ready to print, save or share as a PDF.'); } catch (err) { toast('Form saved, but the PDF failed: ' + err.message); }
+});
+
+/* ---------- Update 'leave-approval': a leave form filled under Administration goes to the HR Manager for final approval. Approved leaves reach Accounts and Finance, listed by month, with a message count on the button ---------- */
+const lvaOn = () => feat('leave-approval');
+const lvaHr = () => !!user && user.dept === 'HR Manager' && feat('leave-approval');
+const lvaAcc = () => !!user && user.dept === 'Accounts and Finance' && feat('leave-approval');
+const lvaForms = () => (db.lvForms || []).filter(r => r.ver === 'b');
+const lvaPending = () => lvaForms().filter(r => r.lvSt === 'hr');
+const lvaApproved = () => lvaForms().filter(r => r.lvSt === 'approved');
+const lvaUnseen = () => lvaApproved().filter(r => !r.accSeen);
+const lvaBadge = n => n ? ` <span aria-label="${n} waiting" style="display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#c62828;color:#fff">${n}</span>` : '';
+const lvaType = r => r.type === 'Other' ? (r.other || 'Other') : (r.type || 'Leave');
+const lvaMonth = r => String(r.apprMonth || r.hrDate || r.hrAt || '').slice(0, 7);
+const lvaMonthLbl = m => { const d = new Date(m + '-01T00:00:00'); return !m || isNaN(d) ? 'DATE NOT RECORDED' : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase(); };
+P.lvAppr = { title: 'Leave Approvals', sub: 'Leave forms sent by Administration for the HR Manager\'s final approval.', icon: '✔' };
+P.lvApproved = { title: 'Approved Leaves', sub: 'Leaves approved by the HR Manager, listed by month.', icon: '✔' };
+ORDER.splice(ORDER.indexOf('salary') + 1, 0, 'lvAppr', 'lvApproved');
+function lvaBtn() {
+  if (lvaHr()) { state.lvaOpen = null; return `<button class="dsh-btn" data-page="lvAppr">LEAVE APPROVALS${lvaBadge(lvaPending().length)}</button>`; }
+  if (lvaAcc()) { state.lvaNew = null; return `<button class="dsh-btn" data-page="lvApproved">APPROVED LEAVES${lvaBadge(lvaUnseen().length)}</button>`; }
+  return '';
+}
+function lvaStatusLine(r) {
+  if (!lvaOn() || r.ver !== 'b' || !r.lvSt) return '';
+  const s = r.lvSt === 'hr' ? 'Waiting for the HR Manager\'s approval' : r.lvSt === 'approved' ? 'Approved by the HR Manager' + (r.hrDate || r.hrAt ? ' on ' + fmtD(r.hrDate || r.hrAt) : '') + '. Sent to Accounts and Finance.' : 'Not approved by the HR Manager. Reason: ' + (r.aReason || '-') + '. Press Edit, correct the form and save to send it again.';
+  return `<div class="muted"><b>Status:</b> ${esc(s)}</div>`;
+}
+const lvaRow = r => lpRow({ name: r.name, idno: r.idno || r.no || '', job: '', mobile: r.mobile || '', ass: '', sdate: r.cFrom || r.from || '', edate: r.cTo || r.to || '', ldays: r.days || '', shift: '', lpay: r.pay || '' });
+const lvaBack = '<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>';
+const lvaTbl = (heads, rows) => `<div class="dsh-tbl tall wide"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+/* HR Manager: leave forms waiting, with Approved / Not approved */
+function lvApprPage() {
+  const head = dshTop('LEAVE APPROVALS'), r = state.lvaOpen && lvaForms().find(x => x.id === state.lvaOpen);
+  if (r) {
+    const rows = [['Name of the applicant', r.name], ['ID NO', r.idno || r.no], ['Mobile No', r.mobile], ['Designation', r.desig], ['Type of leave', lvaType(r)], ['Days applied for', r.days], ['To be taken from', r.from ? fmtD(r.from) : ''], ['To', r.to ? fmtD(r.to) : ''], ['Date of reporting on duty', r.report ? fmtD(r.report) : ''], ['Reliever', r.rName], ['HOD / Line Manager', r.hName], ['HOD / Line Manager decision', r.appr], ['Sent by (Administration)', r.by], ['Sent on', fmtD(String(r.sentAt || r.created || '').slice(0, 10))]];
+    const f = (n, l, v, t) => `<label class="cf-row">${l}<input name="${n}" type="${t || 'text'}" value="${esc(v || '')}"></label>`;
+    return `<div class="dsh">${head}<div class="dsh-backrow"><button class="dsh-btn" data-lvaback="1">‹ BACK TO LEAVE APPROVALS</button></div><div class="panel"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${rows.map(x => `<p><b>${x[0]}</b><br>${esc(x[1] || '-')}</p>`).join('')}</div>` +
+      `<div class="op-acts" style="justify-content:flex-start"><button type="button" class="btn" data-lfpdf="${esc(r.id)}">View the leave form (PDF)</button></div>` +
+      (r.lvSt === 'hr' ? `<div class="dsh-sec">HR MANAGER: FINAL APPROVAL</div><form id="lvaHr" autocomplete="off" data-id="${esc(r.id)}"><p><label><input type="radio" name="dec" value="yes" required> APPROVED</label> &nbsp; <label><input type="radio" name="dec" value="no"> NOT APPROVED</label></p><label class="cf-row">If not approved, give the reason<textarea name="reason" rows="3"></textarea></label>${f('name', 'Name (HR Manager)', fullName(user))}${f('date', 'Date', today(), 'date')}<div class="op-acts"><button type="submit" class="btn primary">Submit decision</button></div></form>`
+        : `<p><b>Decision:</b> ${r.lvSt === 'approved' ? 'APPROVED' : 'NOT APPROVED'} by ${esc(r.hrBy || '-')} on ${fmtD(r.hrDate || r.hrAt)}${r.lvSt === 'declined' ? '. Reason: ' + esc(r.aReason || '-') : ''}</p>`) + `</div></div>`;
+  }
+  return `<div class="dsh">${head}${lvaBack}<p class="muted">Leave forms filled under Administration come here for your final approval. Approved leaves go to Accounts and Finance.</p>` +
+    `<div class="dsh-search"><label for="lvhq">SEARCH:</label><input id="lvhq" type="search" autocomplete="off" placeholder="Name, ID no, leave type or date" value="${esc(state.q.lvh || '')}"><span class="muted" id="lvhCount"></span></div><div id="lvhBody"></div></div>`;
+}
+function drawLvAppr() {
+  const el = $('#lvhBody'); if (!el) return;
+  const q = String(state.q.lvh || '').toLowerCase(), hit = r => !q || [r.name, r.idno, r.no, r.mobile, r.desig, lvaType(r), r.from, r.to, fmtD(r.from), fmtD(r.to), r.by].some(v => String(v || '').toLowerCase().includes(q));
+  const pend = lvaPending().filter(hit).sort((a, b) => String(a.sentAt || a.created).localeCompare(String(b.sentAt || b.created)));
+  const done = lvaForms().filter(r => r.lvSt === 'approved' || r.lvSt === 'declined').filter(hit).sort((a, b) => String(b.hrDate || b.hrAt).localeCompare(String(a.hrDate || a.hrAt)));
+  const btn = r => `<button type="button" class="btn sm primary" data-lvaopen="${esc(r.id)}">${r.lvSt === 'hr' ? 'Review' : 'View'}</button>`;
+  $('#lvhCount').textContent = pend.length + ' waiting';
+  el.innerHTML = `<div class="dsh-sec">WAITING FOR YOUR APPROVAL (${pend.length})</div>` + lvaTbl(['NAME', 'ID NO', 'MOBILE', 'LEAVE TYPE', 'START DATE', 'END DATE', 'DAYS', 'SENT BY', 'SENT ON', ''], pend.map(r => `<tr><td class="l">${esc(r.name)}</td><td>${esc(r.idno || r.no || '-')}</td><td>${esc(r.mobile || '-')}</td><td>${esc(lvaType(r))}</td><td>${r.from ? fmtD(r.from) : '-'}</td><td>${r.to ? fmtD(r.to) : '-'}</td><td>${esc(r.days || '-')}</td><td>${esc(r.by || '-')}</td><td>${fmtD(String(r.sentAt || r.created || '').slice(0, 10))}</td><td>${btn(r)}</td></tr>`).join('') || '<tr><td colspan="10">No leave forms waiting for approval</td></tr>') +
+    `<div class="dsh-sec">DECIDED</div>` + lvaTbl(['NAME', 'ID NO', 'LEAVE TYPE', 'START DATE', 'END DATE', 'DAYS', 'DECISION', 'DECIDED ON', ''], done.map(r => `<tr><td class="l">${esc(r.name)}</td><td>${esc(r.idno || r.no || '-')}</td><td>${esc(lvaType(r))}</td><td>${r.from ? fmtD(r.from) : '-'}</td><td>${r.to ? fmtD(r.to) : '-'}</td><td>${esc(r.days || '-')}</td><td>${r.lvSt === 'approved' ? '<span class="pill success">APPROVED</span>' : '<span class="pill danger">NOT APPROVED</span>'}</td><td>${fmtD(r.hrDate || r.hrAt)}</td><td>${btn(r)}</td></tr>`).join('') || '<tr><td colspan="9">Nothing decided yet</td></tr>');
+}
+/* Accounts and Finance: approved leaves, like the On leave list, with APPROVED at the end, one section for each month of approval */
+function lvApprovedPage() {
+  if (!state.lvaNew) state.lvaNew = new Set(lvaUnseen().map(r => r.id));
+  return `<div class="dsh">${dshTop('APPROVED LEAVES')}${lvaBack}<p class="muted">Security Officers whose leave the HR Manager has approved, listed by the month of approval. New approvals are marked NEW.</p>` +
+    `<div class="dsh-search"><label for="lvaq">SEARCH:</label><input id="lvaq" type="search" autocomplete="off" placeholder="Name, ID no, job no, mobile, assignment, shift, dates…" value="${esc(state.q.lva || '')}"><span class="muted" id="lvaCount"></span></div><div id="lvaBody"></div></div>`;
+}
+function drawLvApproved() {
+  const el = $('#lvaBody'); if (!el) return;
+  const q = String(state.q.lva || '').toLowerCase(), heads = lpHeads().concat('STATUS'), nw = state.lvaNew || new Set(), all = lvaApproved();
+  const rows = all.map(r => ({ r, c: lvaRow(r) })).filter(x => !q || x.c.some(v => String(v).toLowerCase().includes(q)) || lvaMonthLbl(lvaMonth(x.r)).toLowerCase().includes(q) || [x.r.from, x.r.to, x.r.cFrom, x.r.cTo].some(d => String(d || '').includes(q)));
+  const by = {}; rows.forEach(x => { (by[lvaMonth(x.r)] = by[lvaMonth(x.r)] || []).push(x); });
+  const months = Object.keys(by).sort((a, b) => b.localeCompare(a));
+  $('#lvaCount').textContent = rows.length + ' of ' + all.length;
+  el.innerHTML = months.length ? months.map(m => `<div class="dsh-sec">${esc(lvaMonthLbl(m))} (${by[m].length})</div>` + lvaTbl(heads, by[m].sort((a, b) => String(b.r.hrDate || b.r.hrAt).localeCompare(String(a.r.hrDate || a.r.hrAt)) || String(a.r.name).localeCompare(String(b.r.name))).map(x => `<tr>${x.c.map(v => `<td>${esc(v)}</td>`).join('')}<td><span class="pill success">APPROVED</span>${nw.has(x.r.id) ? ' <span class="pill warning">NEW</span>' : ''}</td></tr>`).join(''))).join('')
+    : `<div class="dsh-sec">NO APPROVED LEAVES</div><p class="muted">${all.length ? 'No matches for your search.' : 'No leave has been approved yet.'}</p>`;
+  const un = lvaUnseen(); if (un.length && lvaAcc() && !state.lvaSeenBusy) { un.forEach(r => { r.accSeen = true; }); state.lvaSeenBusy = true; try { save(); } finally { state.lvaSeenBusy = false; } }
+}
+document.addEventListener('input', e => {
+  if (e.target.id === 'lvaq') { state.q.lva = e.target.value; drawLvApproved(); }
+  else if (e.target.id === 'lvhq') { state.q.lvh = e.target.value; drawLvAppr(); }
+});
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-lvaopen],[data-lvaback]'); if (!o || !user || !lvaHr()) return;
+  state.lvaOpen = o.dataset.lvaopen || null; render(); window.scrollTo(0, 0);
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'lvaHr') return; e.preventDefault(); if (!lvaHr()) return;
+  const r = lvaForms().find(x => x.id === e.target.dataset.id); if (!r || r.lvSt !== 'hr') return toast('This form is no longer waiting for approval');
+  const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim(), dec = g('dec'), ok = dec === 'yes';
+  if (!dec) return toast('Choose Approved or Not approved');
+  if (!ok && !g('reason')) return toast('Give the reason for not approving');
+  const date = g('date') || today(), name = g('name') || fullName(user);
+  Object.assign(r, { lvSt: ok ? 'approved' : 'declined', hrOk: ok, hrBy: name, hrDes: 'HR Manager', hrAt: date, apprMonth: date.slice(0, 7), accSeen: false, auth: ok ? 'Authorized' : 'Not Authorized', aReason: ok ? '' : g('reason'), hrName: name, hrDate: date });
+  if (ok && r.addOnAppr) {
+    const p = findPerson(r.no);
+    if (p && !p.resigned && LEAVE_TYPES.includes(r.type) && r.from && r.to && !db.leaves.some(l => l.kind === p.kind && l.refId === p.refId && !(r.to < l.start || r.from > l.end)))
+      db.leaves.push({ id: uid(), type: r.type, kind: p.kind, refId: p.refId, name: p.name, number: p.number, idno: p.idno, phone: p.phone, site: p.site, designation: p.designation, email: p.email || '', start: r.from, end: r.to, created: new Date().toISOString(), by: r.by || user.name });
+  }
+  if (!save()) return;
+  state.lvaOpen = null; render(); toast(ok ? 'Approved. Sent to Accounts and Finance.' : 'Not approved. Administration will see the reason.');
 });
 
 /* ---------- Supervisor job description: view, save as PDF, print or share ---------- */
@@ -4412,7 +4509,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (crOn() ? crReportsPage() : reports()) : k === 'settings' ? settings() : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -4436,6 +4533,8 @@ function render() {
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'salary') drawSalary();
+  if (k === 'lvAppr' && lvaHr()) drawLvAppr();
+  if (k === 'lvApproved' && lvaAcc()) drawLvApproved();
   if (k === 'supervisors' || STAFF_CATS.includes(k) || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
   if (k === 'management' && state.mv === 'assign') drawAssign();
 }

@@ -762,5 +762,15 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "leave-approval",
+    "title": "Leave approval: Administration leave form goes to the HR Manager, approved leaves go to Accounts and Finance",
+    "notes": "A leave form saved under Administration > Leave > LEAVE FORM is sent to the HR Manager (new LEAVE APPROVALS button with a count) for final approval. Once approved, Accounts and Finance gets an APPROVED LEAVES button with a message count (1, 2, 3). The list looks like the On leave list, ends with APPROVED and is separated by the month of approval. A form not approved shows its reason to Administration, who can correct it and send it again. Publish to Administration, HR Manager and Accounts and Finance.",
+    "depts": [
+      "Administration",
+      "HR Manager",
+      "Accounts and Finance"
+    ]
   }
 ]
