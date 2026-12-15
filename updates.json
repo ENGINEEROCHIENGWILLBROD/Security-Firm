@@ -809,5 +809,30 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "incident-multi",
+    "title": "Division Supervisor: Report Incident accepts several photos and files",
+    "notes": "Publish after the ADD FILE update. ADD FILE becomes ADD FILES: the supervisor chooses several photos (gallery or camera) or PDF and Word files at once, sees each one listed with a Remove button, and all of them are sent when he presses Save. Photos are made smaller automatically and about 800 KB fits in one report, which is around five photos. Reports already saved with one file keep it.",
+    "depts": [
+      "Division Supervisor"
+    ]
+  },
+  {
+    "key": "incident-pdf",
+    "title": "Field Officer and HR Manager: PDF button on SUPERVISORS REPORTED INCIDENTS, printed with all the photos",
+    "notes": "Publish after the Supervisors Reported Incidents update. Every report gets a PDF button (Crest letterhead, the details, what happened, action taken and every photo), and a PDF OF THESE REPORTS button above the list makes one PDF of all the reports shown (it follows the search). The PDF opens with Open / Print PDF, Save PDF and Share. Every file of a report now shows in the list. PDF or Word attachments cannot be printed inside the PDF, so they are listed there by name.",
+    "depts": [
+      "Field officer",
+      "HR Manager"
+    ]
+  },
+  {
+    "key": "main-admin-print",
+    "title": "Main Admin: can open, download and print the PDFs and forms of every department (view only)",
+    "notes": "Main Admin already sees the PDF, Print, Download and Share buttons of every department. This adds the blank form buttons (GENERATE FORM in Client Confirmation of Order Form and in the Hearing Panel Statement Form) and View or Download of saved signed agreements and clearance notices. Nothing can be saved, deleted or sent from the view-only screens.",
+    "depts": [
+      "Main Admin"
+    ]
   }
 ]

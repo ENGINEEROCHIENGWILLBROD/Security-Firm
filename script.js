@@ -4414,9 +4414,26 @@ document.addEventListener('click', e => {
   state.finImp = null; render();
 });
 
-/* ---------- Update 'incident-file': ADD FILE on REPORT INCIDENT (Division Supervisor) ---------- */
+/* ---------- Update 'incident-file': ADD FILE on REPORT INCIDENT (Division Supervisor) ----------
+   Update 'incident-multi': ADD FILES takes several photos or files for one report. They are kept in r.files (r.file keeps the first one, for older versions). */
 const incFileOn = () => !!user && user.dept === 'Division Supervisor' && feat('incident-file');
+const incMulti = () => incFileOn() && feat('incident-multi');
+const incFiles = r => r ? (Array.isArray(r.files) && r.files.length ? r.files : (r.file ? [r.file] : [])) : [];
+const INC_MAX = 820000; /* a report is saved online as one item, so everything attached to it has to fit in about 800 KB */
+const incSize = a => (a || []).reduce((n, f) => n + String((f && f.data) || '').length, 0);
+function incListHtml() {
+  return (state.incFiles || []).map((f, i) => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0">${/^image\//.test(f.type) ? `<img src="${esc(f.data)}" alt="" style="width:46px;height:46px;object-fit:cover;border:1px solid #bbb">` : '<span style="width:46px;text-align:center;font-size:22px">&#128196;</span>'}<span style="flex:1;word-break:break-all">${esc(f.name)} <small class="muted">(${Math.max(1, Math.round(String(f.data || '').length / 1000))} KB)</small></span><button type="button" class="btn sm" data-incfile="rm" data-i="${i}">Remove</button></div>`).join('');
+}
+function incNote() {
+  const fl = state.incFiles || [], busy = state.incBusy > 0 ? 'Loading ' + state.incBusy + ' file' + (state.incBusy === 1 ? '' : 's') + '... ' : '';
+  return busy + (fl.length ? fl.length + ' file' + (fl.length === 1 ? '' : 's') + ' added (' + Math.round(incSize(fl) / 1000) + ' KB of about ' + Math.round(INC_MAX / 1000) + ' KB). They are sent when you press Save.' : 'Choose photos from your gallery or camera, or PDF or Word files. You can add several. They are sent when you press Save.');
+}
+function incDraw() { const l = $('#incFileList'), n = $('#incFileName'); if (l) l.innerHTML = incListHtml(); if (n) n.textContent = incNote(); }
 function incFileHtml(r) {
+  if (incMulti()) {
+    state.incFiles = incFiles(r).map(f => Object.assign({}, f)); state.incBusy = 0;
+    return `<div class="inc-file" style="grid-column:1/-1"><label class="btn" style="display:inline-block;cursor:pointer;width:auto">ADD FILES<input type="file" id="incFile" accept="image/*,.pdf,.doc,.docx" multiple hidden></label><div id="incFileList">${incListHtml()}</div><small class="muted" id="incFileName">${esc(incNote())}</small></div>`;
+  }
   const f = r && r.file;
   state.incFile = undefined; state.incBusy = false;
   return `<div class="inc-file" style="grid-column:1/-1"><label class="btn" style="display:inline-block;cursor:pointer;width:auto">ADD FILE<input type="file" id="incFile" accept="image/*,.pdf,.doc,.docx" hidden></label> <button type="button" class="btn sm" data-incfile="remove"${f ? '' : ' hidden'}>Remove file</button><br><small class="muted" id="incFileName">${f ? 'Current file: ' + esc(f.name) + '. Choose a file to replace it.' : 'Choose a photo from your gallery or a file (PDF or Word). It is sent when you press Save.'}</small></div>`;
@@ -4432,20 +4449,69 @@ function incPick(file) {
     rd.readAsDataURL(file);
   } else bad('Choose a photo, a PDF or a Word file');
 }
+/* several photos in one report: each one is made smaller so that five or so fit */
+function incCompress(file) {
+  return new Promise((res, rej) => {
+    const rd = new FileReader(); rd.onerror = () => rej(new Error('Could not read the photo'));
+    rd.onload = () => {
+      const im = new Image(); im.onerror = () => rej(new Error('That image could not be opened'));
+      im.onload = () => {
+        for (const [mx, q] of [[1280, 0.6], [1024, 0.55], [800, 0.5], [640, 0.45]]) {
+          const k = Math.min(1, mx / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h);
+          const data = cv.toDataURL('image/jpeg', q); if (data.length < 150000 || mx === 640) return res({ data, w, h });
+        }
+      };
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  });
+}
+function incRead(file) {
+  const at = new Date().toISOString();
+  if (/^image\//.test(file.type)) return incCompress(file).then(o => ({ name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: o.data, w: o.w, h: o.h, at }));
+  if (/\.(pdf|docx?)$/i.test(file.name) || /pdf|msword|wordprocessingml/.test(file.type)) return new Promise((res, rej) => {
+    const rd = new FileReader(); rd.onerror = () => rej(new Error('That file could not be read'));
+    rd.onload = () => { if (rd.result.length > 600000) return rej(new Error('That file is too large (about 400 KB maximum). Send it as a photo or use a smaller file')); res({ name: file.name, type: file.type || 'application/octet-stream', data: rd.result, at }); };
+    rd.readAsDataURL(file);
+  });
+  return Promise.reject(new Error('Choose a photo, a PDF or a Word file'));
+}
+async function incPickMany(list) {
+  const arr = Array.from(list || []); if (!arr.length || !Array.isArray(state.incFiles)) return;
+  state.incBusy = (state.incBusy || 0) + arr.length; incDraw();
+  for (const file of arr) {
+    try {
+      const f = await incRead(file);
+      if (!Array.isArray(state.incFiles)) return;
+      if (incSize(state.incFiles) + String(f.data).length > INC_MAX) toast('No room for ' + file.name + '. About 800 KB fits in one report: remove a file or choose a smaller one');
+      else state.incFiles.push(f);
+    } catch (err) { toast((err && err.message) || 'That file could not be added'); }
+    state.incBusy--; incDraw();
+  }
+}
 function incStamp(o) {
-  if (state.incBusy) { toast('Wait a moment, the file is still loading'); return false; }
-  if (state.incFile) o.file = state.incFile; else if (state.incFile === false) o.file = null;
+  if (incMulti()) {
+    if (state.incBusy > 0) { toast('Wait a moment, the files are still loading'); return false; }
+    if (Array.isArray(state.incFiles)) { o.files = state.incFiles.slice(); o.file = o.files[0] || null; }
+  } else {
+    if (state.incBusy) { toast('Wait a moment, the file is still loading'); return false; }
+    if (state.incFile) o.file = state.incFile; else if (state.incFile === false) o.file = null;
+  }
   const me = dsMe(), dv = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; if (dv) o.division = dv;
   return true;
 }
-document.addEventListener('change', e => { if (e.target.id === 'incFile') { incPick(e.target.files && e.target.files[0]); e.target.value = ''; } });
+document.addEventListener('change', e => { if (e.target.id === 'incFile') { if (incMulti()) incPickMany(e.target.files); else incPick(e.target.files && e.target.files[0]); e.target.value = ''; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-incfile]'); if (!b) return;
+  if (b.dataset.incfile === 'rm') { if (Array.isArray(state.incFiles)) { state.incFiles.splice(+b.dataset.i, 1); incDraw(); } return; }
   state.incFile = false; b.hidden = true; const nm = $('#incFileName'); if (nm) nm.textContent = 'The file will be removed when you press Save.';
 });
 
-/* ---------- Update 'reported-reports': SUPERVISORS REPORTED INCIDENTS (Field officer and HR Manager) with CENTRAL, NORTHERN, WESTERN, NAIROBI and DIANI REPORTS ---------- */
+/* ---------- Update 'reported-reports': SUPERVISORS REPORTED INCIDENTS (Field officer and HR Manager) with CENTRAL, NORTHERN, WESTERN, NAIROBI and DIANI REPORTS ----------
+   Update 'incident-pdf': a PDF button on every report (and one for all the reports listed) that carries the photos */
 const rrOn = () => !!user && (isField() || isHR()) && feat('reported-reports');
+const incPdfOn = () => rrOn() && feat('incident-pdf');
 const RR_T = { CENTRAL: 'CENTRAL REPORTS', NORTHERN: 'NORTHERN REPORTS', WESTERN: 'WESTERN REPORTS', NAIROBI: 'NAIROBI REPORTS', DIANI: 'DIANI REPORTS' };
 P.rrep = { title: 'Supervisors Reported Incidents', sub: 'Incident reports reported by the Division Supervisors, by division.', icon: '▤' };
 function incDiv(r) {
@@ -4453,21 +4519,25 @@ function incDiv(r) {
   const s = (db.staff || []).find(x => x.areaId && String(x.name || '').toLowerCase() === String(r.by || '').toLowerCase());
   return s ? String(areaName(s.areaId)).toUpperCase() : '';
 }
-function incHay(r) { return [r.title, r.date, fmtD(r.date), r.time, nameOf('sites', r.siteId), r.by, r.severity, r.status, r.description, r.action, r.file && r.file.name].join(' ').toLowerCase(); }
+function incHay(r) { return [r.title, r.date, fmtD(r.date), r.time, nameOf('sites', r.siteId), r.by, r.severity, r.status, r.description, r.action, incFiles(r).map(f => f.name).join(' ')].join(' ').toLowerCase(); }
+function rrList() {
+  const toks = String(state.q.rr || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const all = (db.incidents || []).filter(r => incDiv(r) === state.rrV).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.time || '').localeCompare(String(a.time || '')));
+  return { toks, all, hits: all.filter(r => { const h = incHay(r); return toks.every(t => h.includes(t)); }) };
+}
 function rrPage() {
   const v = RR_T[state.rrV] ? state.rrV : '', bt = (t, a, on) => `<button type="button" class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   return `<div class="dsh">${dshTop('SUPERVISORS REPORTED INCIDENTS')}<div class="dsh-btns op-tabs">${Object.keys(RR_T).map(k => bt(RR_T[k], `data-rr="${k}"`, v === k)).join('')}</div>` +
-    (v ? `<div class="panel"><h3 class="sub-h">${RR_T[v]}</h3><div class="dsh-search no-print"><label for="rrq">SEARCH:</label><input id="rrq" type="search" autocomplete="off" placeholder="Search date, heading, site, supervisor or details" value="${esc(state.q.rr || '')}"><button type="button" class="dsh-btn" data-rrs="search">SEARCH</button></div><p class="muted no-print" id="rrCount"></p><div id="rrRes" class="aud-list"></div></div>` : '') + '</div>';
+    (v ? `<div class="panel"><h3 class="sub-h">${RR_T[v]}</h3><div class="dsh-search no-print"><label for="rrq">SEARCH:</label><input id="rrq" type="search" autocomplete="off" placeholder="Search date, heading, site, supervisor or details" value="${esc(state.q.rr || '')}"><button type="button" class="dsh-btn" data-rrs="search">SEARCH</button>${incPdfOn() ? '<button type="button" class="dsh-btn" data-rrp="all">PDF OF THESE REPORTS</button>' : ''}</div><p class="muted no-print" id="rrCount"></p><div id="rrRes" class="aud-list"></div></div>` : '') + '</div>';
 }
 function drawRr() {
   const el = $('#rrRes'); if (!el) return;
-  const toks = String(state.q.rr || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const all = (db.incidents || []).filter(r => incDiv(r) === state.rrV).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.time || '').localeCompare(String(a.time || '')));
-  const hits = all.filter(r => { const h = incHay(r); return toks.every(t => h.includes(t)); });
+  const { toks, all, hits } = rrList();
   $('#rrCount').textContent = toks.length ? hits.length + ' report' + (hits.length === 1 ? '' : 's') + ' found' : (all.length ? all.length + ' report' + (all.length === 1 ? '' : 's') + ' on record' : '');
-  el.innerHTML = hits.map(r => `<div class="aud-card"><div class="aud-head"><span><b>${obHl(r.title || '', toks)}</b><br><small class="muted">${obHl(fmtD(r.date), toks)}${r.time ? ' · ' + esc(r.time) : ''} · Site: ${obHl(nameOf('sites', r.siteId) || '—', toks)} · Reported by: ${obHl(r.by || '—', toks)} · ${esc(r.severity || '')} · ${esc(r.status || '')}</small></span></div>` +
+  el.innerHTML = hits.map(r => { const fl = incFiles(r); return `<div class="aud-card"><div class="aud-head"><span><b>${obHl(r.title || '', toks)}</b><br><small class="muted">${obHl(fmtD(r.date), toks)}${r.time ? ' · ' + esc(r.time) : ''} · Site: ${obHl(nameOf('sites', r.siteId) || '—', toks)} · Reported by: ${obHl(r.by || '—', toks)} · ${esc(r.severity || '')} · ${esc(r.status || '')}</small></span>${incPdfOn() ? `<span class="aud-acts no-print"><button type="button" class="btn sm primary" data-rrp="one" data-id="${esc(r.id)}">PDF</button></span>` : ''}</div>` +
     (r.description ? `<p><b>What happened:</b><br>${obHl(r.description, toks).replace(/\n/g, '<br>')}</p>` : '') + (r.action ? `<p><b>Action taken:</b><br>${obHl(r.action, toks).replace(/\n/g, '<br>')}</p>` : '') +
-    (r.file ? (/^image\//.test(r.file.type) ? `<p><img src="${esc(r.file.data)}" alt="${esc(r.file.name)}" style="max-width:100%;max-height:420px;border:1px solid #bbb"></p>` : '') + `<p><a class="btn sm" href="${esc(r.file.data)}" download="${esc(r.file.name)}">Download ${esc(r.file.name)}</a></p>` : '') + '</div>').join('') ||
+    (fl.length > 1 ? `<p><b>Attached files (${fl.length}):</b></p>` : '') +
+    fl.map(f => (/^image\//.test(f.type) ? `<p><img src="${esc(f.data)}" alt="${esc(f.name)}" style="max-width:100%;max-height:420px;border:1px solid #bbb"></p>` : '') + `<p><a class="btn sm" href="${esc(f.data)}" download="${esc(f.name)}">Download ${esc(f.name)}</a></p>`).join('') + '</div>'; }).join('') ||
     `<p class="empty">${toks.length ? 'No report matches your search.' : 'No report has been reported from this division yet.'}</p>`;
 }
 document.addEventListener('input', e => { if (e.target.id === 'rrq') { state.q.rr = e.target.value; drawRr(); } });
@@ -4475,6 +4545,42 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-rr],[data-rrs]'); if (!t || !user || !rrOn()) return;
   if (t.dataset.rrs) { state.q.rr = ($('#rrq') || {}).value || ''; drawRr(); return; }
   state.rrV = t.dataset.rr; state.q.rr = ''; render(); window.scrollTo(0, 0);
+});
+/* a photo goes into the PDF as a JPEG with its size (the PDF writer only takes JPEG) */
+function incImg(url) {
+  return new Promise(res => {
+    const im = new Image(); im.onerror = () => res(null);
+    im.onload = () => {
+      if (/^data:image\/jpeg/i.test(url)) return res({ data: url, w: im.naturalWidth, h: im.naturalHeight });
+      const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h); res({ data: cv.toDataURL('image/jpeg', 0.85), w, h });
+    };
+    im.src = url;
+  });
+}
+async function incPdf(list) {
+  const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, false);
+  for (let n = 0; n < list.length; n++) {
+    const r = list[n], fl = incFiles(r), imgs = fl.filter(f => /^image\//.test(f.type)), oth = fl.filter(f => !/^image\//.test(f.type));
+    if (n) doc.pageBreak();
+    doc.heading('INCIDENT REPORT');
+    [['Incident', r.title], ['Division', incDiv(r)], ['Date', fmtD(r.date) + (r.time ? ', ' + r.time : '')], ['Site', nameOf('sites', r.siteId)], ['Reported by', r.by], ['Person reported', r.involved], ['Severity', r.severity], ['Status', r.status]].forEach(([l, v]) => { if (String(v || '').trim()) doc.text(l + ': ' + v, { size: 10, gap: 1 }); });
+    if (r.description) { doc.text('', { gap: 4 }); doc.text('What happened:', { bold: true, gap: 1 }); doc.text(r.description); }
+    if (r.action) { doc.text('Action taken:', { bold: true, gap: 1 }); doc.text(r.action); }
+    if (fl.length) { doc.rule(); doc.text('ATTACHMENTS (' + fl.length + ')', { size: 11, bold: true }); }
+    let k = 0;
+    for (const f of imgs) { k++; const im = await incImg(f.data); if (im) doc.image(im.data, im.w, im.h, 'Photo ' + k + ' of ' + imgs.length + ': ' + f.name); else doc.text('Photo ' + k + ' (' + f.name + ') could not be added to the PDF.', { size: 9 }); }
+    oth.forEach(f => doc.text('Attached file: ' + f.name + ' (a PDF or Word file, open it in the system to read it).', { size: 9 }));
+  }
+  const slug = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return { name: list.length === 1 ? 'incident-report-' + (slug(list[0].title) || 'report') + '-' + (list[0].date || today()) + '.pdf' : 'incident-reports-' + (slug(RR_T[state.rrV]) || 'all') + '-' + today() + '.pdf', blob: doc.build() };
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rrp]'); if (!b || !user || !incPdfOn()) return;
+  const list = b.dataset.rrp === 'one' ? (db.incidents || []).filter(x => x.id === b.dataset.id) : rrList().hits;
+  if (!list.length) return toast('There are no reports to put in a PDF');
+  toast('Making the PDF...');
+  incPdf(list).then(o => cofShowPdf(o, 'PDF ready', list.length === 1 ? 'The incident report, with its photos, is ready to print, save or share.' : 'The ' + list.length + ' incident reports, with their photos, are ready to print, save or share.')).catch(err => toast('Could not make the PDF: ' + err.message));
 });
 
 /* ---------- Update 'cr-morning-report': MORNING REPORT FORM (Control Room Report Form: equipment, mobiles and kilometres; ADD ON, search, PDF) ---------- */
@@ -6999,7 +7105,9 @@ const MA_BLOCK = /^(add|cadd|del|cdel|cedit|edit|wipe|regsave|regall|backup|fina
 /* Main Admin can OPEN a form or screen to see how a feature looks, but can never save, delete or send anything from it:
    Save buttons stay hidden, every form submit is stopped, and file choosers are reset. */
 const MA_OPEN = /^(add|cadd|edit|cedit|newcase|upload|indicate|issue|return|addstock|crenew)$/;
-const maBlocked = el => Array.prototype.some.call(el.attributes, a => /^data-.*act$/.test(a.name) && MA_BLOCK.test(a.value) && !(MA_OPEN.test(a.value) && !el.closest('#modal, #sModal')));
+/* Update 'main-admin-print': blank-form PDFs and opening or downloading a saved file only produce a document, so Main Admin keeps them (PDF, Print, Download and Share buttons were never blocked) */
+const MA_PRINT = /^(gen|file|cfile)$/;
+const maBlocked = el => Array.prototype.some.call(el.attributes, a => /^data-.*act$/.test(a.name) && MA_BLOCK.test(a.value) && !(MA_OPEN.test(a.value) && !el.closest('#modal, #sModal')) && !MA_PRINT.test(a.value));
 function maPick() {
   { const o = document.getElementById('maOut'); if (o) o.remove(); }
   user.dept = MAIN_ADMIN; user.role = 'viewer'; user.viewer = true;
