@@ -907,5 +907,21 @@
       "Administration",
       "Planning Officer"
     ]
+  },
+  {
+    "key": "attendance-range",
+    "title": "Planning Officer: Attendance report between two dates",
+    "notes": "The Planning Officer's Attendance list gets a FROM and a TO date with SEARCH and CLEAR buttons. Pressing SEARCH lists only the attendance records between the two dates, with a count of Present, Late, Absent and Off duty for that period. The Download PDF button uses the same dates.",
+    "depts": [
+      "Planning Officer"
+    ]
+  },
+  {
+    "key": "attendance-layout",
+    "title": "Planning Officer: Attendance laid out by division and shift",
+    "notes": "The Planning Officer's Attendance list (and its PDF) shows each division as a heading, for example 1. NORTHERN DIVISION, and under it every shift as a lettered sub-title: (a) WEDNESDAY 16TH, DECEMBER 2026 (DAY SHIFT ATTENDANCE) BY the supervisor, then (b) the night shift, and so on. The next division follows as 2.",
+    "depts": [
+      "Planning Officer"
+    ]
   }
 ]

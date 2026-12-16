@@ -621,7 +621,7 @@ const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c =>
 function list(k) {
   const m = M[k];
   return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '') + (k === 'attendance' && attListPdfOn() ? '<button type="button" class="btn" data-attpdf="1">⇩ Download PDF</button>' : '')) +
-    (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
+    (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : k === 'attendance' && arOn() ? arBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
     `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? admCols() : colsOf(k)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
     (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${(dsOn(k) ? DS_G_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
 }
@@ -652,8 +652,9 @@ function attGroups(rows) {
 }
 function drawRows(k) {
   const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? admCols() : colsOf(k), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
-  const base = dsOn(k) ? dsGuards() : db[k], rows = base.filter(r => !q || (depAdm || supAttOn(k) || dsOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && !dsOn(k) && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).sort((a, b) => key(b).localeCompare(key(a)));
+  const base = dsOn(k) ? dsGuards() : db[k], rows = base.filter(r => !q || (depAdm || supAttOn(k) || dsOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && !dsOn(k) && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).filter(r => k !== 'attendance' || arIn(r)).sort((a, b) => key(b).localeCompare(key(a)));
   $('#count').textContent = rows.length + ' of ' + base.length;
+  if (k === 'attendance') arNote(rows);
   if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
     $('#periodNote').textContent = f || e ? `Sessions from ${f || 'the beginning'} to ${e || 'today onwards'}: ${ss.length ? ss.map(x => nameOf('trProgrammes', x.programmeId) + ' (' + x.startDate + ' to ' + x.endDate + ')').join('; ') : 'none'}. Only trainees on those sessions are listed.` : 'Pick a From date and a To date to list only the trainees who were on a session in that period. All trainees are shown until you search.'; }
   if (k === 'guards' && !dsOn(k) && $('#ghist')) $('#ghist').innerHTML = q && rows.length && rows.length <= 5 ? guardHistPanels(rows) : '';
@@ -663,6 +664,8 @@ function drawRows(k) {
   if (k === 'guards' && $('#rowsV')) {
     const reg = rows.filter(r => guardKind(r) !== 'Reliever'), rel = rows.filter(r => guardKind(r) === 'Reliever');
     fill('#rows', reg); fill('#rowsV', rel); $('#countR').textContent = '(' + reg.length + ')'; $('#countV').textContent = '(' + rel.length + ')';
+  } else if (k === 'attendance' && alOn() && rows.length) {
+    $('#rows').innerHTML = alGroups(rows).map(dv => `<tr><td colspan="${cols.length + 1}" style="font-size:1.1em"><strong>${esc(dv.title)}</strong></td></tr>` + dv.groups.map(g => `<tr><td colspan="${cols.length + 1}" style="padding-left:22px"><strong>${esc(g.title)}</strong></td></tr>` + g.rows.map(rowHtml).join('')).join('')).join('');
   } else if (attDivOn(k) && rows.length) {
     $('#rows').innerHTML = attGroups(rows).map(x => `<tr><td colspan="${cols.length + 1}"><strong>${esc(x.title)}</strong></td></tr>` + x.rows.map(rowHtml).join('')).join('');
   } else fill('#rows', rows);
@@ -671,7 +674,7 @@ function drawRows(k) {
 const attListPdfOn = () => feat('attendance-pdf') && !!user && user.role !== 'guard';
 function attListRows() {
   const k = 'attendance', m = M[k], q = (state.q[k] || '').toLowerCase(), cols = colsOf(k).filter(c => c.k !== '_snd'), key = r => String(r.date || r.created || '');
-  const rows = (db[k] || []).filter(r => !q || (supAttOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q))).sort((a, b) => key(b).localeCompare(key(a)));
+  const rows = (db[k] || []).filter(arIn).filter(r => !q || (supAttOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q))).sort((a, b) => key(b).localeCompare(key(a)));
   return { cols, rows, total: (db[k] || []).length, q: state.q[k] || '' };
 }
 async function attListPdf() {
@@ -681,11 +684,12 @@ async function attListPdf() {
   const section = (title, list) => {
     doc.rule(); doc.text(title, { size: 13, bold: true });
     const ds = list.map(r => String(r.date || '')).filter(Boolean).sort(), span = ds.length ? '   Records from ' + fmtD(ds[0]) + ' to ' + fmtD(ds[ds.length - 1]) : '';
-    doc.text('Printed: ' + fmtD(today()) + '   Total records: ' + list.length + span + (q ? '   Search: ' + q : ''), { gap: 8 });
+    doc.text('Printed: ' + fmtD(today()) + '   Total records: ' + list.length + span + (q ? '   Search: ' + q : '') + arTxt(), { gap: 8 });
     const body = list.map(r => cols.map(f => { const v = f.type === 'date' ? fmtD(r[f.k]) : cell(f, r[f.k], 1, r); return String(v == null || v === '' ? '—' : v); }));
     doc.table(cols.map(f => String(f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l).toUpperCase()), body, widths);
   };
-  if (attDivOn('attendance')) attGroups(rows).forEach((x, i) => { if (i) doc.pageBreak(); section(x.title, x.rows); });
+  if (alOn()) alGroups(rows).forEach((dv, i) => { if (i) doc.pageBreak(); doc.rule(); doc.text(dv.title, { size: 15, bold: true, gap: 4 }); dv.groups.forEach(g => section(g.title, g.rows)); });
+  else if (attDivOn('attendance')) attGroups(rows).forEach((x, i) => { if (i) doc.pageBreak(); section(x.title, x.rows); });
   else section(cn + ' ATTENDANCE', rows);
   return { name: 'attendance-' + today() + '.pdf', blob: doc.build() };
 }
@@ -6594,6 +6598,46 @@ function offDaysPage() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-odf]'); if (!b || !user || !odfOn()) return; state.odfTab = b.dataset.odf; state.q.odf = ''; render(); window.scrollTo(0, 0); });
 document.addEventListener('input', e => { if (e.target.id !== 'odfQ' || !user || !odfOn()) return; state.q.odf = e.target.value; const t = $('#odfTbl'); if (t) t.innerHTML = odfTbl(odfPend() && state.odfTab === 'pend' ? 'pend' : 'off'); });
+
+/* ---------- Update 'attendance-range': the Planning Officer's Attendance list has a FROM and TO date. SEARCH lists the records between the two dates (also in the PDF). ---------- */
+const arOn = () => !!user && isAttO() && feat('attendance-range');
+const arIn = r => !arOn() || ((!state.arFrom || String(r.date || '').slice(0, 10) >= state.arFrom) && (!state.arTo || String(r.date || '').slice(0, 10) <= state.arTo));
+const arTxt = () => arOn() && (state.arFrom || state.arTo) ? '   Period: ' + (state.arFrom ? fmtD(state.arFrom) : 'the beginning') + ' to ' + (state.arTo ? fmtD(state.arTo) : 'today onwards') : '';
+const arBar = () => `<div class="toolbar" id="arBar"><label>FROM <input type="date" id="arFrom" value="${esc(state.arFrom || '')}" aria-label="From date"></label> <label>TO <input type="date" id="arTo" value="${esc(state.arTo || '')}" aria-label="To date"></label> <button type="button" class="btn primary" data-ar="go">SEARCH</button> <button type="button" class="btn" data-ar="clear">CLEAR</button></div><div id="arNote" class="muted" style="margin-bottom:10px"></div>`;
+function arNote(rows) {
+  const el = $('#arNote'); if (!el) return;
+  el.innerHTML = state.arFrom || state.arTo ? `<p>Showing ${rows.length} attendance record${rows.length === 1 ? '' : 's'} from <b>${state.arFrom ? esc(fmtD(state.arFrom)) : 'the beginning'}</b> to <b>${state.arTo ? esc(fmtD(state.arTo)) : 'today onwards'}</b>.</p>${tally(rows, r => r.status)}` : 'Showing every record. Pick a FROM and a TO date, then press SEARCH.';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ar]'); if (!b || !user || !arOn()) return;
+  if (b.dataset.ar === 'clear') { state.arFrom = state.arTo = ''; const f = $('#arFrom'), t = $('#arTo'); if (f) f.value = ''; if (t) t.value = ''; drawRows('attendance'); return; }
+  const f = ($('#arFrom') || {}).value || '', t = ($('#arTo') || {}).value || '';
+  if (!f && !t) return toast('Pick a FROM date and a TO date');
+  if (f && t && f > t) return toast('The FROM date is after the TO date');
+  state.arFrom = f; state.arTo = t; drawRows('attendance');
+});
+
+/* ---------- Update 'attendance-layout': the Planning Officer's Attendance list is laid out by division. Each division is a heading (1. NORTHERN DIVISION), and under it every shift is a
+   sub-title, lettered (a), (b)...: WEDNESDAY 16TH, DECEMBER 2026 (DAY SHIFT ATTENDANCE) BY SUPERVISOR A. The same layout is used in the PDF. ---------- */
+const alOn = () => !!user && isAttO() && feat('attendance-layout');
+const AL_DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'], AL_MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+function alDate(d) {
+  const t = new Date(String(d).slice(0, 10) + 'T00:00:00'); if (isNaN(t)) return String(d || '').toUpperCase();
+  const n = t.getDate(), suf = n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ({ 1: 'ST', 2: 'ND', 3: 'RD' }[n % 10] || 'TH');
+  return AL_DAYS[t.getDay()] + ' ' + n + suf + ', ' + AL_MONTHS[t.getMonth()] + ' ' + t.getFullYear();
+}
+const alLetter = i => i < 26 ? String.fromCharCode(97 + i) : String.fromCharCode(96 + Math.floor(i / 26)) + String.fromCharCode(97 + i % 26);
+function alGroups(rows) {
+  const order = attGroups(rows).map(g => g.div).filter((d, i, a) => a.indexOf(d) === i), byDate = {};
+  rows.forEach(r => { const d = String(r.date || '').slice(0, 10); (byDate[d] = byDate[d] || []).push(r); });
+  const divs = new Map(order.map(d => [d, []]));
+  Object.keys(byDate).sort().reverse().forEach(d => attGroups(byDate[d]).forEach(g => { if (!divs.has(g.div)) divs.set(g.div, []); divs.get(g.div).push({ date: d, shift: g.shift, name: g.name, rows: g.rows }); }));
+  const sh = x => x === 'DAY' ? 0 : x === 'NIGHT' ? 1 : 2;
+  return [...divs.entries()].filter(e => e[1].length).map(([div, gs], i) => ({
+    title: (i + 1) + '. ' + (/DIVISION$/.test(div) ? div : div + ' DIVISION'),
+    groups: gs.sort((a, b) => b.date.localeCompare(a.date) || sh(a.shift) - sh(b.shift) || a.name.localeCompare(b.name)).map((g, j) => ({ title: '(' + alLetter(j) + ') ' + alDate(g.date) + ' (' + g.shift + ' SHIFT ATTENDANCE) BY ' + g.name, rows: g.rows }))
+  }));
+}
 
 /* ---- RESIGNATION button at the bottom of every profile (update 'admin-clearance-types'): fill the form, save, and the person is marked as resigned ---- */
 const resOn = () => !!user && user.role === 'admin' && !user.viewer && feat('admin-clearance-types');
