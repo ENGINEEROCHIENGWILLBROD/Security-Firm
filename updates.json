@@ -861,5 +861,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "attendance-officer",
+    "title": "Attendance Officer: new ATTENDANCE OFFICER department, and Attendance is removed from every other department",
+    "notes": "Adds ATTENDANCE OFFICER to the department chooser (Main Admin), the designation list for new management accounts and the Super Admin Register management form. Attendance (RECORD ATTENDANCE and the Attendance list) is removed from every other department and stays with the Attendance Officer only. His main dashboard has two buttons, ATTENDANCE and CLEARANCE (Unauthorized absentism, Authorized absentism, Sick off and Suspension). His menu has only Dashboard, Reports and Settings. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
