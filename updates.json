@@ -898,5 +898,14 @@
       "Administration",
       "Attendance Officer"
     ]
+  },
+  {
+    "key": "off-days",
+    "title": "Off Days: roster off days and pending off days",
+    "notes": "Administration gets an OFF DAYS button showing each Security Officer's off day and the reliever's off day from the Duty Roster. The Attendance Officer gets OFF DAYS with two tabs, OFF DAYS and PENDINGS. A Security Officer recorded Present or Late on his own off day earns a pending day; an Off duty record on another day uses one. Pending days are worked out from the attendance records, so nothing is typed by hand.",
+    "depts": [
+      "Administration",
+      "Attendance Officer"
+    ]
   }
 ]
