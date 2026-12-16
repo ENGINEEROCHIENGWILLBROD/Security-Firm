@@ -834,5 +834,13 @@
     "depts": [
       "Main Admin"
     ]
+  },
+  {
+    "key": "union",
+    "title": "Union: new UNION department with Cases, Disciplinary and Hearing Panel",
+    "notes": "Adds UNION to the department chooser (Main Admin), the designation list for new management accounts and the Super Admin Register management form. The Union dashboard has three buttons only: CASES, DISCIPLINARY and HEARING PANEL. The Union menu has only Dashboard, Reports and Settings. Union Reports show case and disciplinary summaries, and Settings show his own account (no backup, restore or delete). Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
