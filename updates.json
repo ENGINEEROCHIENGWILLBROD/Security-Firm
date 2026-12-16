@@ -869,5 +869,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "admin-clearance-types",
+    "title": "Administration: Clearance types changed and RESIGNATION button added to every profile",
+    "notes": "In Administration Clearance, Resignation and Requested unpaid days off are removed, Medication is now Sick off, Suspensions is now Suspended, and Unauthorized absentism and Authorized absentism are added. Resignation moves to the bottom of every profile (Security Officers, Supervisors and other staff): press RESIGNATION, choose with notice or instant resignation, attach the notice file when with notice, pick the date and reason, then Save and the person is marked as resigned.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

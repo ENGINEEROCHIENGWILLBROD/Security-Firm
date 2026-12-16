@@ -813,6 +813,7 @@ function staffDetails(s) {
     (isSup(s) ? jdBox(s, 's') + gdocsCard(s) : s.cat ? gdocsCard(s) : '') + ((isSup(s) || s.cat) ? pdBox(s, true) : '') + reportedBox(s, true) +
     ((res || user.role !== 'admin' || s.sa) ? `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${(!res && user.role === 'admin' && (isSup(s) || s.cat) && feat('admin-update-wide')) ? `<button type="button" class="btn primary" data-sact="supd" data-id="${s.id}">Update</button>` : ''}</div>` :
       `<form id="resignForm" data-id="${s.id}"><label>Resignation date<input type="date" name="resignDate" ${s.startDate ? 'min="' + esc(s.startDate) + '"' : ''} required></label><div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button>${(isSup(s) || s.cat) ? `<button type="button" class="btn" data-sact="supd" data-id="${s.id}">Update</button>` : ''}<button class="btn primary" type="submit">Save</button></div></form>`);
+  resStaffBtn(s);
   $('#sModal').hidden = false; if (isSup(s) || s.cat) gdocEnsurePhoto(s);
 }
 const STAFF_UPD_FIELDS = () => [
@@ -1263,16 +1264,19 @@ function clrRows() {
   return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 /* Administration keeps "Contract ended" under CONTRACTS, not under Clearance. Nothing stored is moved or changed. */
-const clrTypes = () => isAdm() && feat('admin-contract-ended') ? CLR_TYPES.filter(t => t !== 'Contract ended') : CLR_TYPES;
+/* Update 'admin-clearance-types': Administration Clearance loses Resignation and Requested unpaid days off, Medication becomes Sick off, Suspensions becomes Suspended, and Unauthorized / Authorized absentism are added. Resignation moves to a RESIGNATION button at the bottom of every profile. */
+const CLR_NEW = ['Unauthorized absentism', 'Authorized absentism'], cltOn = () => isAdm() && feat('admin-clearance-types');
+const clrFormTypes = () => cltOn() ? ['Sickness/illness', 'Summary dismissal', 'Suspended'].concat(CLR_NEW) : CLR_FORM_TYPES;
+const clrTypes = () => { let t = isAdm() && feat('admin-contract-ended') ? CLR_TYPES.filter(x => x !== 'Contract ended') : CLR_TYPES; if (cltOn()) t = t.filter(x => !['Resigned', 'Requested unpaid days off'].includes(x)).concat(CLR_NEW); return t; };
 /* Update 'clearance-reason': the CATEGORY column of the clearance list becomes REASON, and the Notes box of the record form becomes Reason */
 const clrRsn = () => feat('clearance-reason');
 const clrShown = () => clrRows().filter(r => clrTypes().includes(r.type));
-const clrName = t => (feat('admin-clear-names') && { 'Deserter / Absentee': 'Deserters', 'Suspended': 'Suspensions' }[t]) || (feat('admin-resign-medic') && { 'Resigned': 'Resignation', 'Sickness/illness': 'Medications' }[t]) || t;
+const clrName = t => (cltOn() && { 'Sickness/illness': 'Sick off', 'Suspended': 'Suspended' }[t]) || (feat('admin-clear-names') && { 'Deserter / Absentee': 'Deserters', 'Suspended': 'Suspensions' }[t]) || (feat('admin-resign-medic') && { 'Resigned': 'Resignation', 'Sickness/illness': 'Medications' }[t]) || t;
 function clrForm() {
   const people = clrPeople();
   return `<div class="dsh-sec">RECORD CLEARANCE</div><div class="panel"><div id="clrRec" class="clr-form"><datalist id="clrNames">${people.map(p => `<option value="${esc(clrLabel(p))}">${esc(p.cat)}</option>`).join('')}</datalist>` +
     `<label>Security Officer / Supervisor<input id="clrPerson" list="clrNames" autocomplete="off" placeholder="Type a name or ID number"></label>` +
-    `<label>Clearance type<span class="selbox"><select id="clrType2"><option value="">Select…</option>${CLR_FORM_TYPES.map(t => `<option value="${esc(t)}">${esc(clrName(t))}</option>`).join('')}</select></span></label>` +
+    `<label>Clearance type<span class="selbox"><select id="clrType2"><option value="">Select…</option>${clrFormTypes().map(t => `<option value="${esc(t)}">${esc(clrName(t))}</option>`).join('')}</select></span></label>` +
     `<label id="clrResBox" hidden>Type of resignation<span class="selbox"><select id="clrResKind"><option value="">Select…</option>${CLR_RES_KINDS.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
     `<label id="clrFileBox" hidden>Resignation notice file (PDF, Word or photo) *<input id="clrFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="clrFileName">No file chosen</small></label>` +
     calField('Effective date *', 'clrFrom', '', {}) + calField('To (if it ends on a date)', 'clrTo', '', { minFrom: 'clrFrom' }) +
@@ -2373,7 +2377,7 @@ function guardDetails(id) {
     card('Employment', row('Date of enlistment', g.enlisted ? fmtD(g.enlisted) : '') + row('Total service', g.enlisted ? esc(svcText(g.enlisted)) : '') + row('Contract start', g.cStart ? fmtD(g.cStart) : '') + row('Contract end', g.cEnd ? fmtD(g.cEnd) : '') + row('Contract status', `<span class="pill ${cs.c}">${esc(cs.t)}</span>`) + row('Good conduct', esc(g.conduct)) + row('Status', pill(g.status))) +
     card('Current assignment', row('Assignment', rosterOf(id) && rosterOf(id).assignment ? esc(rsAsg(id, '')) + ' <small class="muted">(duty roster)</small>' : r ? esc(r.assignment) : (g.siteId ? esc(nameOf('sites', g.siteId)) + ' <small class="muted">(site)</small>' : 'None')) + row('Client', r ? esc(r.clientName) : '') + row('Shift', esc(shiftOf(id))) + row('Last shift change', shiftLog(id)[0] ? fmtD(shiftLog(id)[0].date) + ' <small class="muted">(' + esc(shiftLog(id)[0].from) + ' → ' + esc(shiftLog(id)[0].to) + ')</small>' : '') + row('Area', rosterOf(id) ? esc(rosterOf(id).area) + ' <small class="muted">(duty roster)</small>' : guardAreaId(g) ? esc(areaName(guardAreaId(g))) : (r ? esc(r.areaName) : '')) + row('Division supervisor', sups.length ? esc(sups.join(', ')) : '') + row('On this assignment since', r ? fmtD(r.from) : '')) +
     pdBox(g) + jdBox(g, 'g') + gdocsCard(g) + `<section class="gp-card">${uniformBlock(g.idno)}</section><section class="gp-card"><h3>All assignments</h3>${histItems(id)}</section><section class="gp-card">${shiftHistHtml(id)}</section>${reportedBox(g, false)}</div>` +
-    `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">Personal details form (PDF)</button>${can('edit') ? `<button type="button" class="btn" data-gpd="upd" data-id="${g.id}">Update</button>` : ''}<button type="button" class="btn" data-sact="close">Close</button></div>`;
+    `<div class="form-acts"><button type="button" class="btn" data-gpd="pdf" data-id="${g.id}">Personal details form (PDF)</button>${can('edit') ? `<button type="button" class="btn" data-gpd="upd" data-id="${g.id}">Update</button>` : ''}${resOn() && !['Resigned', 'Terminated'].includes(g.status) ? `<button type="button" class="btn danger" data-resg="guard" data-id="${g.id}">RESIGNATION</button>` : ''}<button type="button" class="btn" data-sact="close">Close</button></div>`;
   $('#sModal').hidden = false; gdocEnsurePhoto(g);
 }
 function guardHistPanels(rows) {
@@ -6386,6 +6390,47 @@ document.addEventListener('submit', async e => {
     if (!save()) { btn.disabled = false; return; }
     state.dcType = ''; render(); toast('Saved');
   } catch (err) { btn.disabled = false; toast(err.message || 'Could not save'); }
+});
+
+/* ---- RESIGNATION button at the bottom of every profile (update 'admin-clearance-types'): fill the form, save, and the person is marked as resigned ---- */
+const resOn = () => !!user && user.role === 'admin' && !user.viewer && feat('admin-clearance-types');
+function resStaffBtn(s) {
+  if (!resOn() || !s || isResigned(s)) return;
+  const c = $('#sCard'), rf = c.querySelector('#resignForm'); let acts = rf ? null : c.querySelector('.form-acts');
+  if (rf) { const upd = rf.querySelector('[data-sact="supd"]'); acts = document.createElement('div'); acts.className = 'form-acts'; acts.innerHTML = '<button type="button" class="btn" data-sact="close">Close</button>'; if (upd) acts.appendChild(upd.cloneNode(true)); rf.replaceWith(acts); }
+  if (!acts) { acts = document.createElement('div'); acts.className = 'form-acts'; c.appendChild(acts); }
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn danger'; b.dataset.resg = 'staff'; b.dataset.id = s.id; b.textContent = 'RESIGNATION'; acts.appendChild(b);
+}
+function resForm(kind, id) {
+  const p = kind === 'guard' ? db.guards.find(x => x.id === id) : db.staff.find(x => x.id === id); if (!p) return;
+  $('#sCard').innerHTML = `<form id="resgForm" data-kind="${kind}" data-id="${esc(id)}" autocomplete="off"><h2>Resignation: ${esc(kind === 'guard' ? p.name : fullName(p))}</h2><p class="muted">Fill the form and press Save. The person is marked as resigned.</p><div class="op-form">` +
+    `<label>Type of resignation *<span class="selbox"><select name="kind" id="resgKind" required><option value="">Select…</option>${CLR_RES_KINDS.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
+    `<label id="resgFileBox" hidden>Resignation notice file (PDF, Word or photo) *<input type="file" name="file" accept=".pdf,.doc,.docx,image/*"></label>` +
+    `<label>Resignation date *<input type="date" name="from" value="${today()}" required></label>` +
+    `<label class="op-wide">Reason<input type="text" name="notes" maxlength="200" placeholder="Reason for the resignation"></label></div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`;
+  $('#sModal').hidden = false;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-resg]'); if (b && resOn()) resForm(b.dataset.resg, b.dataset.id); });
+document.addEventListener('change', e => { if (e.target.id === 'resgKind') { const fb = $('#resgFileBox'); if (fb) fb.hidden = e.target.value !== 'Resigned with notice'; } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'resgForm') return; e.preventDefault(); if (!resOn()) return;
+  const form = e.target, f = new FormData(form), kind = form.dataset.kind, id = form.dataset.id, k = String(f.get('kind') || ''), from = String(f.get('from') || ''), notes = String(f.get('notes') || '').trim(), fl = form.querySelector('input[type=file]').files[0];
+  const g = kind === 'guard' ? db.guards.find(x => x.id === id) : null, s = kind === 'staff' ? db.staff.find(x => x.id === id) : null, p = g || s; if (!p) return;
+  if (!k) return toast('Choose the type of resignation');
+  if (k === 'Resigned with notice' && !fl) return toast('Upload the resignation notice file');
+  if (!from) return toast('Pick the resignation date');
+  if (s && s.startDate && from < s.startDate) return toast('Resignation date cannot be before the start date');
+  const name = g ? g.name : fullName(s);
+  if (!confirm('Mark ' + name + ' as resigned from ' + fmtD(from) + '?')) return;
+  const done = file => {
+    const at = new Date().toISOString(), pp = clrPeople().find(x => x.pid === id) || { pid: id, kind, name, idno: p.idno || '', job: p.jobNo || p.mno || '', phone: p.phone || '', cat: g ? 'Security Officer' : (p.designation || 'Management'), site: '' };
+    db.clrRecs.push({ id: uid(), pid: id, kind, name: pp.name, idno: pp.idno, job: pp.job, phone: pp.phone, cat: pp.cat, site: pp.site, type: 'Resigned', resKind: k, from, to: '', notes, file: file || null, at, by: user.name });
+    if (g) { g.status = 'Resigned'; g.updated = at; }
+    if (s) { s.status = 'Resigned'; s.empStatus = 'Resigned'; s.resignDate = from; db.departments.forEach(x => { if (x.headId === s.id) x.headId = null; }); }
+    save(); $('#sModal').hidden = true; render(); toast(name + ' marked as resigned');
+  };
+  if (fl && k === 'Resigned with notice') readAgreement(fl, done); else done(null);
 });
 
 /* ---- Hearing Report (update 'hearing-report'): Field officer writes or uploads it, Operation Manager approves or rejects, HR Manager gives the final approval ---- */
