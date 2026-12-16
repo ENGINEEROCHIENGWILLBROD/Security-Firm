@@ -902,7 +902,7 @@
   {
     "key": "off-days",
     "title": "Off Days: roster off days and pending off days",
-    "notes": "Administration gets an OFF DAYS button showing each Security Officer's off day and the reliever's off day from the Duty Roster. The Attendance Officer gets OFF DAYS with two tabs, OFF DAYS and PENDINGS. A Security Officer recorded Present or Late on his own off day earns a pending day; an Off duty record on another day uses one. Pending days are worked out from the attendance records, so nothing is typed by hand.",
+    "notes": "Administration and the Attendance Officer get an OFF DAYS button with two tabs, OFF DAYS (each Security Officer's off day and the reliever's off day from the Duty Roster) and PENDINGS. A Security Officer recorded Present or Late on his own off day earns a pending day; an Off duty record on another day uses one. In the Administration clearance form, choosing Paid > How > Pending off days shows the officer's pending days, and they are deducted when Accounts and Finance gives the final approval. Pending days are worked out from the attendance records, so nothing is typed by hand.",
     "depts": [
       "Administration",
       "Attendance Officer"
