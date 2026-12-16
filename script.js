@@ -1261,6 +1261,12 @@ function clrRows() {
     const bits = [r.resKind, r.from && r.to && r.to !== r.from ? fmtD(r.from) + ' to ' + fmtD(r.to) : '', clrRsn() ? '' : r.notes].filter(Boolean);
     rows.push({ gid: r.pid, name: r.name, idno: liveId(r.pid, r.idno), job: r.job || '', phone: r.phone || '', cat: r.cat || '', reason: r.notes || '', site: r.site || '', type: r.type, date: r.from || '', detail: bits.join(' · ') || 'Recorded', rec: r.id, file: !!r.file });
   });
+  /* Update 'clearance-approval': clearances sent on by Administration stay in the list, with their status */
+  if (isAdm() && dcaOn()) (db.dsClr || []).filter(r => ['ao', 'fin', 'done', 'rejected'].includes(r.cst)).forEach(r => {
+    const g = db.guards.find(x => x.id === r.gid) || db.guards.find(x => String(x.name || '').trim().toLowerCase() === String(r.name || '').trim().toLowerCase());
+    rows.push({ gid: g ? g.id : '', name: r.name, idno: g ? (natId(g) || g.idno || '') : '', job: g ? g.jobNo || '' : '', phone: g ? g.phone || '' : '', cat: 'Security Officer', reason: r.note || '', site: g ? gSite(g) : '', type: DCA_MAP[r.type] || r.type, date: String(r.sentAt || r.created || '').slice(0, 10),
+      detail: [r.act ? r.act + (r.act === 'Paid' ? ' (' + dcaHowTxt(r) + ')' : '') : '', r.cst === 'rejected' ? 'Rejected by ' + (r.rejDept || '-') + ': ' + (r.rejReason || '-') : ''].filter(Boolean).join(' · ') || 'Sent by ' + r.by, status: dcaListStatus(r), stTone: r.cst === 'done' ? 'success' : r.cst === 'rejected' ? 'danger' : 'warning', dsrec: r.id, dsfile: !!r.file });
+  });
   return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 /* Administration keeps "Contract ended" under CONTRACTS, not under Clearance. Nothing stored is moved or changed. */
@@ -1291,12 +1297,12 @@ function clearancePage() {
     dcaAdmBox() + `<div class="dsh-sec">SEARCH CLEARANCE</div><div class="dsh-search"><label for="clq">SECURITY OFFICER / SUPERVISOR NAME / ID NO / JOB NO / PHONE:</label><input id="clq" type="search" autocomplete="off" value="${esc(state.q.clr || '')}"><button type="button" class="dsh-btn" data-clact="search">SEARCH</button><button type="button" class="dsh-btn" data-clact="clear">CLEAR</button>` +
     `<label class="clr-box" for="clType">CLEARANCE TYPE <select id="clType"></select></label></div>` +
     `<div id="clInfo"></div>` + clrForm() + `<div class="dsh-sec">CLEARANCE LIST <span class="muted" id="clCount"></span></div>` +
-    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>${clrRsn() ? 'REASON' : 'CATEGORY'}</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}${adHeads().map(h => `<th>${h}</th>`).join('')}<th>CLEARANCE TYPE</th><th>DATE</th><th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
+    `<div class="panel"><div class="lv-hscroll"><table class="lv-wide"><thead><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>PHONE</th><th>${clrRsn() ? 'REASON' : 'CATEGORY'}</th>${divOn() ? '<th>ASSIGNMENT</th><th>DIVISION</th>' : '<th>SITE / AREA</th>'}${adHeads().map(h => `<th>${h}</th>`).join('')}<th>CLEARANCE TYPE</th><th>DATE</th>${dcaAdm() ? '<th>STATUS</th>' : ''}<th>DETAILS</th></tr></thead><tbody id="clBody"></tbody></table></div></div></div>`;
 }
 function drawClearance() {
   const body = $('#clBody'); if (!body) return;
   const all = clrShown(), q = String(state.q.clr || '').trim().toLowerCase(), ty = state.clrType || '';
-  const hit = r => !q || [r.name, r.idno, r.job, r.phone, clrRsn() ? r.reason : r.cat, r.site, r.type, r.detail, fmtD(r.date)].some(v => String(v || '').toLowerCase().includes(q));
+  const hit = r => !q || [r.name, r.idno, r.job, r.phone, clrRsn() ? r.reason : r.cat, r.site, r.type, r.detail, r.status, fmtD(r.date)].some(v => String(v || '').toLowerCase().includes(q));
   const found = all.filter(hit), rows = found.filter(r => !ty || r.type === ty);
   const sel = $('#clType'); if (sel) sel.innerHTML = `<option value="">All clearance types (${found.length})</option>` + clrTypes().map(t => `<option value="${esc(t)}"${ty === t ? ' selected' : ''}>${esc(clrName(t))} (${found.filter(r => r.type === t).length})</option>`).join('');
   $('#clCount').textContent = '(' + rows.length + ')';
@@ -1311,8 +1317,8 @@ function drawClearance() {
         return `<button type="button" class="clr-who clr-pick" data-clact="pick" data-pid="${esc(p.pid)}"><strong>${esc(p.name)}</strong> <small class="muted">${esc(p.idno || '')} · ${esc(p.cat)}</small> ${t.length ? t.map(x => `<span class="pill ${tone(x)}">${esc(clrName(x))}</span>`).join(' ') : '<small class="muted">No clearance record</small>'}</button>`; }).join('') + (ppl.length > 12 ? `<p class="muted">Showing 12 of ${ppl.length} matches. Keep typing to narrow the list.</p>` : '');
     }
   }
-  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(clrRsn() ? (r.reason || '—') : r.cat)}</td>${divCells(r.site, r.gid)}<td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td><td>${esc(r.detail)}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
-    : `<tr><td colspan="${(divOn() ? 10 : 9) + adHeads().length}" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(clrRsn() ? (r.reason || '—') : r.cat)}</td>${divCells(r.site, r.gid)}<td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td>${dcaAdm() ? `<td>${r.status ? `<span class="pill ${r.stTone}">${esc(r.status)}</span>` : '—'}</td>` : ''}<td>${esc(r.detail)}${r.dsrec && r.dsfile ? `<div class="acts"><button type="button" class="btn sm" data-dcafile="view" data-id="${esc(r.dsrec)}">View file</button></div>` : ''}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
+    : `<tr><td colspan="${(divOn() ? 10 : 9) + adHeads().length + (dcaAdm() ? 1 : 0)}" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
 }
 function clrOpenFile(id, dl) {
   const r = (db.clrRecs || []).find(x => x.id === id); if (!r || !r.file) return toast('No notice file uploaded for this record');
@@ -6367,7 +6373,7 @@ function drawDsc() {
   const all = (db.dsClr || []).filter(r => r.byId === user.staffId || user.role === 'admin').sort((a, b) => String(b.created).localeCompare(String(a.created)));
   el.innerHTML = all.length ? all.map(r => `<div class="aud-card"><div class="aud-head"><span><b>${esc(r.type)}:</b> ${esc(r.name)} &nbsp; <span class="pill">${esc(fmtD(r.date))}</span></span><span class="aud-acts">${r.byId === user.staffId && (!r.cst || r.cst === 'admin' || r.cst === 'rejected') ? `<button type="button" class="btn danger" data-dcact="del" data-id="${r.id}">Delete</button>` : ''}</span></div>` +
     `<div class="ops-kv"><p style="white-space:pre-wrap"><b>Note</b><br>${esc(r.note)}</p><p><b>By</b><br>${esc(r.by)}</p>${r.cst ? `<p><b>Status</b><br>${dcaPill(r)}</p>` : ''}${r.cst === 'rejected' ? `<p><b>Rejected by ${esc(r.rejDept || '-')}</b><br>${esc(r.rejReason || '-')}</p>` : ''}</div>` +
-    (r.file ? `<div class="stmt-pics">${/^data:image\//.test(r.file.data) ? `<a href="${r.file.data}" download="${esc(r.file.name)}"><img class="stmt-th" src="${r.file.data}" alt="${esc(r.file.name)}"></a>` : `<p><a href="${r.file.data}" download="${esc(r.file.name)}">${esc(r.file.name)} (download)</a></p>`}</div>` : '') + `</div>`).join('') : '<p class="empty">Nothing saved yet. Press CLEARANCE TYPE, choose a type and fill the form.</p>';
+    dcaFile(r) + `</div>`).join('') : '<p class="empty">Nothing saved yet. Press CLEARANCE TYPE, choose a type and fill the form.</p>';
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-dcact]'); if (!t || !user || !dscOn()) return;
@@ -6407,7 +6413,29 @@ const dcaBadge = n => n ? ` <span aria-label="${n} waiting" style="display:inlin
 const dcaAdmCount = () => dcaBy('admin').length + dcaBy('rejected').length;
 const dcaStatus = r => r.cst === 'admin' ? ['Waiting for Administration', 'warning'] : r.cst === 'ao' ? ['Waiting for the Attendance Officer', 'warning'] : r.cst === 'fin' ? ['Waiting for Accounts and Finance', 'warning'] : r.cst === 'done' ? ['Approved', 'success'] : r.cst === 'rejected' ? ['Rejected', 'danger'] : ['', ''];
 const dcaPill = r => { const s = dcaStatus(r); return s[0] ? `<span class="pill ${s[1]}">${esc(s[0].toUpperCase())}</span>` : ''; };
-const dcaFile = f => !f ? '' : `<div class="stmt-pics">${/^data:image\//.test(f.data) ? `<a href="${f.data}" download="${esc(f.name)}"><img class="stmt-th" src="${f.data}" alt="${esc(f.name)}"></a>` : `<p><a href="${f.data}" download="${esc(f.name)}">${esc(f.name)} (download)</a></p>`}</div>`;
+const DCA_MAP = { 'Sick off': 'Sickness/illness', 'Suspension': 'Suspended' };
+const dcaFile = r => { const f = r && r.file; return !f ? '' : `<div class="stmt-pics">${/^data:image\//.test(f.data) ? `<a href="#" data-dcafile="view" data-id="${esc(r.id)}"><img class="stmt-th" src="${f.data}" alt="${esc(f.name)}"></a>` : ''}<p>${esc(f.name)}</p><div class="acts"><button type="button" class="btn sm primary" data-dcafile="view" data-id="${esc(r.id)}">VIEW FILE</button> <button type="button" class="btn sm" data-dcafile="dl" data-id="${esc(r.id)}">DOWNLOAD</button></div></div>`; };
+function dcaViewFile(id, dl) {
+  const r = (db.dsClr || []).find(x => x.id === id); if (!r || !r.file) return toast('No file was attached to this clearance');
+  try {
+    const f = r.file, blob = dataBlob(f.data), u = URL.createObjectURL(blob);
+    if (dl) { const a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
+    else if (/^image\//.test(blob.type)) {
+      const old = $('#dcaImgBox'); if (old) old.remove();
+      const o = document.createElement('div'); o.id = 'dcaImgBox'; o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px';
+      o.innerHTML = `<div style="color:#fff;font-weight:700">${esc(f.name)}</div><img src="${u}" alt="${esc(f.name)}" style="max-width:100%;max-height:78vh;object-fit:contain;background:#fff"><div><button type="button" class="btn" data-dcafile="close">CLOSE</button> <button type="button" class="btn" data-dcafile="dl" data-id="${esc(id)}">DOWNLOAD</button></div>`;
+      document.body.appendChild(o);
+    } else if (blob.type === 'application/pdf') { if (!window.open(u, '_blank')) toast('Your browser blocked the new tab. Use Download instead.'); }
+    else { const a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); toast('Word files cannot be shown here, so it was downloaded'); }
+    setTimeout(() => URL.revokeObjectURL(u), 120000);
+  } catch (x) { toast('Could not open the file'); }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-dcafile]'); if (!t || !user) return; e.preventDefault();
+  const a = t.dataset.dcafile;
+  if (a === 'close') { const o = $('#dcaImgBox'); if (o) o.remove(); } else dcaViewFile(t.dataset.id, a === 'dl');
+});
+const dcaListStatus = r => r.cst === 'ao' ? 'Waiting for Attendance Officer approval' : r.cst === 'fin' ? 'Waiting for Accounts and Finance final approval' : r.cst === 'done' ? 'Approved by Accounts and Finance (final approval)' : r.cst === 'rejected' ? 'Rejected' : '';
 const dcaDay = s => fmtD(String(s || '').slice(0, 10));
 P.dcaFin = { title: 'Clearance Approvals', sub: 'Clearances approved by the Attendance Officer, waiting for the final approval.', icon: '✔' };
 ORDER.splice(ORDER.indexOf('salary') + 1, 0, 'dcaFin');
@@ -6418,7 +6446,7 @@ function dcaAoLbl() { if (dcaAo()) state.dcaSel = null; return dcaAo() ? dcaBadg
 /* the record as the Division Supervisor sent it, with everything added after */
 function dcaDetail(r) {
   const kv = (l, v) => `<p><b>${l}</b><br>${esc(v || '-')}</p>`;
-  let h = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${kv('Security Officer', r.name)}${kv('Clearance type', r.type)}${kv('Sent by (Division Supervisor)', r.by)}${kv('Sent on', dcaDay(r.sentAt || r.created))}</div><p style="white-space:pre-wrap"><b>Note</b><br>${esc(r.note)}</p>${dcaFile(r.file)}`;
+  let h = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${kv('Security Officer', r.name)}${kv('Clearance type', r.type)}${kv('Sent by (Division Supervisor)', r.by)}${kv('Sent on', dcaDay(r.sentAt || r.created))}</div><p style="white-space:pre-wrap"><b>Note</b><br>${esc(r.note)}</p>${dcaFile(r)}`;
   if (r.act) h += `<div class="dsh-sec">ADMINISTRATION</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${kv('Action', r.act)}${r.act === 'Paid' ? kv('How', dcaHowTxt(r)) : ''}${kv('Added by', r.admBy)}${kv('Date', dcaDay(r.admAt))}</div>${r.admNote ? `<p style="white-space:pre-wrap"><b>Remarks</b><br>${esc(r.admNote)}</p>` : ''}`;
   if (r.aoAt) h += `<div class="dsh-sec">ATTENDANCE OFFICER</div><p>${r.aoOk ? 'Approved' : 'Rejected'} by ${esc(r.aoBy || '-')} on ${dcaDay(r.aoAt)}</p>`;
   if (r.finAt) h += `<div class="dsh-sec">ACCOUNTS AND FINANCE</div><p>${r.finOk ? 'Approved' : 'Rejected'} by ${esc(r.finBy || '-')} on ${dcaDay(r.finAt)}</p>`;
@@ -7657,10 +7685,21 @@ function attReset() {
     if (save()) { try { logAct('save', 'Attendance test data cleared (' + n + ' records)'); } catch (e) { } toast('Attendance test data cleared'); }
   } catch (e) { console.error(e); }
 }
+/* Update 'clearance-reset': clears the Unauthorized absentism test data (Division Supervisor, Administration and Attendance Officer). Runs ONCE for the whole firm, then writes a marker. */
+function dcaReset() {
+  try {
+    if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || !firmId || !db || !feat('clearance-reset')) return;
+    if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+    if (db.resetDone['clearance-reset']) return;
+    const T = 'Unauthorized absentism', a = (db.dsClr || []).filter(r => r.type === T).length, b = (db.clrRecs || []).filter(r => r.type === T).length;
+    db.dsClr = (db.dsClr || []).filter(r => r.type !== T); db.clrRecs = (db.clrRecs || []).filter(r => r.type !== T); db.resetDone['clearance-reset'] = today();
+    if (save()) { try { logAct('save', 'Unauthorized absentism test data cleared (' + (a + b) + ' records)'); } catch (e) { } toast('Unauthorized absentism test data cleared'); }
+  } catch (e) { console.error(e); }
+}
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); attReset(); asgReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); attReset(); asgReset(); dcaReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }

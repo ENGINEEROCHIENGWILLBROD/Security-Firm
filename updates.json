@@ -888,5 +888,15 @@
       "Attendance Officer",
       "Accounts and Finance"
     ]
+  },
+  {
+    "key": "clearance-reset",
+    "title": "Clearance: clear the Unauthorized absentism test data",
+    "notes": "Runs once. Deletes the Unauthorized absentism records saved by the Division Supervisor, Administration and the Attendance Officer while testing. Nothing else is touched, and it will not run again if published again.",
+    "depts": [
+      "Division Supervisor",
+      "Administration",
+      "Attendance Officer"
+    ]
   }
 ]
