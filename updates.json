@@ -853,5 +853,13 @@
       "Operation manager",
       "HR Manager"
     ]
+  },
+  {
+    "key": "divsup-clearance",
+    "title": "Division Supervisor: CLEARANCE button with Unauthorized absentism, Authorized absentism, Sick off and Suspension",
+    "notes": "Adds a CLEARANCE button on the Division Supervisor dashboard. It has a CLEARANCE TYPE drop-down arrow listing Unauthorized absentism, Authorized absentism, Sick off and Suspension. Choosing a type opens a form: Security Officer name (type or search), a note and an attached file (photo, PDF or Word). Saved clearances are listed below the form.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
