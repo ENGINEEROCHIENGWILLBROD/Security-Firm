@@ -5972,7 +5972,7 @@ document.addEventListener('submit', e => {
 const PANEL_T = { stmt: 'STATEMENT FORM', rep: 'REPORT', inv: 'INVITATION TO DISCIPLINARY HEARING FORM', att: 'HEARING ATTENDANCE REGISTER' };
 function panelPage() {
   /* Update 'hearing-report': REPORT button. Field officer writes or uploads the hearing report, Operation Manager approves, HR Manager gives the final approval */
-  const hr = invHR(), rp = hrpOn(), fo = rp && isField(), op = rp && isOps(), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  const hr = invHR(), rp = hrpOn() && !isUnion(), fo = rp && isField(), op = rp && isOps(), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const keys = op ? ['rep'] : hr ? ['inv', 'att'].concat(rp ? ['rep'] : []) : Object.keys(PANEL_T).filter(k => k !== 'rep' || rp);
   const fixed = hr || fo || op, def = op ? 'rep' : fo ? 'stmt' : hr ? 'inv' : 'home';
   const v = keys.includes(state.phv) ? state.phv : def;
