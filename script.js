@@ -22,9 +22,9 @@ const DEPTS = ['Division Supervisor', 'Field officer', 'Operation manager', 'Sto
 /* Old designations on saved accounts are renamed to the new ones when the app loads */
 const DESIG_RENAME = { 'Area Supervisor': 'Division Supervisor', 'Accountant': 'Accounts and Finance', 'Finance Manager': 'Accounts and Finance', 'Control Room Supervisor': 'Control Room' };
 const LOGIN_DEPTS = ['Administration'].concat(DEPTS);
-const ROLE_OF = { 'Division Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Union': 'supervisor', 'Attendance Officer': 'supervisor', 'Main Admin': 'viewer' };
+const ROLE_OF = { 'Division Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Union': 'supervisor', 'Planning Officer': 'supervisor', 'Main Admin': 'viewer' };
 /* Update 'transport-manager': TRANSPORT MANAGER is added to the department list */
-const deptsNow = () => DEPTS.concat(feat('transport-manager') ? ['Transport Manager'] : [], feat('union') ? ['Union'] : [], feat('attendance-officer') ? ['Attendance Officer'] : []);
+const deptsNow = () => DEPTS.concat(feat('transport-manager') ? ['Transport Manager'] : [], feat('union') ? ['Union'] : [], feat('attendance-officer') ? ['Planning Officer'] : []);
 const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 'Rev.', 'Pastor', 'Sheikh', 'Capt.', 'Maj.', 'Col.', 'Lt.', 'Gen.', 'Amb.', 'Adv.', 'Sir', 'Madam'];
 let user = null;
 const state = { page: 'overview', q: {}, edit: null };
@@ -39,8 +39,8 @@ const isDivSup = () => !!user && user.dept === 'Division Supervisor' && user.rol
 /* Update 'transport-modules': Technicians in the side menu and six transport buttons on the dashboard */
 const tmMods = () => feat('transport-modules'), TM_MODS = ['tVehicles', 'tDrivers', 'tInspect', 'tMaint', 'tIncidents', 'tFuel'];
 /* Update 'union': UNION department. Dashboard has Cases, Disciplinary and Hearing Panel; the menu has only Dashboard, Reports and Settings */
-/* Update 'attendance-officer': ATTENDANCE OFFICER department. Attendance is removed from every other department. His dashboard has Attendance and Clearance; the menu has only Dashboard, Reports and Settings */
-const isAttO = () => !!(user && user.dept === 'Attendance Officer'), AO_NAV = ['overview', 'reports', 'settings'], AO_PAGES = AO_NAV.concat(['attendance', 'dsClear', 'offDays']), AO_BTNS = [['attendance', 'ATTENDANCE'], ['dsClear', 'CLEARANCE'], ['offDays', 'OFF DAYS']];
+/* Update 'attendance-officer': PLANNING OFFICER department. Attendance is removed from every other department. His dashboard has Attendance and Clearance; the menu has only Dashboard, Reports and Settings */
+const isAttO = () => !!(user && (user.dept === 'Planning Officer' || user.dept === 'Attendance Officer')), AO_NAV = ['overview', 'reports', 'settings'], AO_PAGES = AO_NAV.concat(['attendance', 'dsClear', 'offDays']), AO_BTNS = [['attendance', 'ATTENDANCE'], ['dsClear', 'CLEARANCE'], ['offDays', 'OFF DAYS']];
 const attOnly = () => !!user && !isAttO() && user.role !== 'guard' && feat('attendance-officer');
 const isUnion = () => !!(user && user.dept === 'Union'), UN_NAV = ['overview', 'reports', 'settings'], UN_PAGES = UN_NAV.concat(['cases', 'disciplinary', 'panel']), UN_BTNS = ['cases', 'disciplinary', 'panel'];
 const isTM = () => !!(user && user.dept === 'Transport Manager' && (feat('transport-menu') || tmMods()));
@@ -566,7 +566,7 @@ function dash(extra) {
     `<tr><td>${esc(nameOf('guards', r.guardId))}</td><td>${esc(nameOf('sites', r.siteId))}</td><td>${esc(r.assignType || '')}</td><td>${esc(r.startDate || '')}</td><td>${esc(r.endDate || 'None')}</td><td>${days(r.startDate)}</td></tr>`).join('') || '<tr><td colspan="6">No deployments yet</td></tr>';
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   if (isUnion()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (UNION)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${UN_BTNS.map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
-  if (isAttO()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (ATTENDANCE OFFICER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${AO_BTNS.filter(p => p[0] !== 'offDays' || odfOn()).map(p => btn(p[1] + (p[0] === 'dsClear' ? dcaAoLbl() : ''), `data-page="${p[0]}"`)).join('')}</div></div>`;
+  if (isAttO()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (PLANNING OFFICER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${AO_BTNS.filter(p => p[0] !== 'offDays' || odfOn()).map(p => btn(p[1] + (p[0] === 'dsClear' ? dcaAoLbl() : ''), `data-page="${p[0]}"`)).join('')}</div></div>`;
   if (isTM()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (TRANSPORT MANAGER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${(tmMods() ? TM_MODS : tmMenu()).map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => q[0] === 'occurrence' && isField() && feat('field-monthly') ? btn('MONTHLY RETURNS', 'data-page="monthly"') : q[0] === 'occurrence' && obOn() ? btn(q[1], 'data-page="occurrence"') : btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
@@ -739,7 +739,7 @@ function aoReports() {
 function unionSettings() {
   const r = (l, v) => `<div class="drow"><span>${l}</span><strong>${esc(v || '—')}</strong></div>`;
   return `<div class="page-head"><div><h1>Settings</h1><p class="muted">Your account details.</p></div></div>` +
-    `<section class="panel"><div class="panel-head"><h2>Your account</h2></div><div class="dlist">${r('Name', fullName(user))}${r('Email (login)', user.email)}${r('Department', isAttO() ? 'Attendance Officer' : 'Union')}</div></section>` +
+    `<section class="panel"><div class="panel-head"><h2>Your account</h2></div><div class="dlist">${r('Name', fullName(user))}${r('Email (login)', user.email)}${r('Department', isAttO() ? 'Planning Officer' : 'Union')}</div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data.</p></section>`;
 }
 function settings() {
@@ -6400,8 +6400,8 @@ document.addEventListener('submit', async e => {
   } catch (err) { btn.disabled = false; toast(err.message || 'Could not save'); }
 });
 
-/* ---------- Update 'clearance-approval': Division Supervisor clearance goes to Administration, then the Attendance Officer, then Accounts and Finance ----------
-   Division Supervisor saves -> Administration (message with a count) adds ACTION Paid / Unpaid -> Attendance Officer approves or rejects
+/* ---------- Update 'clearance-approval': Division Supervisor clearance goes to Administration, then the Planning Officer, then Accounts and Finance ----------
+   Division Supervisor saves -> Administration (message with a count) adds ACTION Paid / Unpaid -> Planning Officer approves or rejects
    -> Accounts and Finance gives the final approval. A rejection always carries a reason and goes back to Administration. */
 const dcaOn = () => feat('clearance-approval');
 const dcaAdm = () => !!user && isAdm() && dcaOn(), dcaAo = () => !!user && isAttO() && dcaOn(), dcaFin = () => !!user && user.dept === 'Accounts and Finance' && dcaOn();
@@ -6413,7 +6413,7 @@ const dcaHowTxt = r => r.act === 'Paid' ? (r.how === 'Other' ? 'Other: ' + (r.ho
 const dcaPend = r => { const g = (db.guards || []).find(x => x.id === r.gid) || (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === String(r.name || '').trim().toLowerCase()); const c = g ? dofCalc(g.id)[0] : null; return { found: !!g, n: c ? c.pending.length : 0, dates: c ? c.pending : [] }; };
 const dcaBadge = n => n ? ` <span aria-label="${n} waiting" style="display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#c62828;color:#fff">${n}</span>` : '';
 const dcaAdmCount = () => dcaBy('admin').length + dcaBy('rejected').length;
-const dcaStatus = r => r.cst === 'admin' ? ['Waiting for Administration', 'warning'] : r.cst === 'ao' ? ['Waiting for the Attendance Officer', 'warning'] : r.cst === 'fin' ? ['Waiting for Accounts and Finance', 'warning'] : r.cst === 'done' ? ['Approved', 'success'] : r.cst === 'rejected' ? ['Rejected', 'danger'] : ['', ''];
+const dcaStatus = r => r.cst === 'admin' ? ['Waiting for Administration', 'warning'] : r.cst === 'ao' ? ['Waiting for the Planning Officer', 'warning'] : r.cst === 'fin' ? ['Waiting for Accounts and Finance', 'warning'] : r.cst === 'done' ? ['Approved', 'success'] : r.cst === 'rejected' ? ['Rejected', 'danger'] : ['', ''];
 const dcaPill = r => { const s = dcaStatus(r); return s[0] ? `<span class="pill ${s[1]}">${esc(s[0].toUpperCase())}</span>` : ''; };
 const DCA_MAP = { 'Sick off': 'Sickness/illness', 'Suspension': 'Suspended' };
 const dcaFile = r => { const f = r && r.file; return !f ? '' : `<div class="stmt-pics">${/^data:image\//.test(f.data) ? `<a href="#" data-dcafile="view" data-id="${esc(r.id)}"><img class="stmt-th" src="${f.data}" alt="${esc(f.name)}"></a>` : ''}<p>${esc(f.name)}</p><div class="acts"><button type="button" class="btn sm primary" data-dcafile="view" data-id="${esc(r.id)}">VIEW FILE</button> <button type="button" class="btn sm" data-dcafile="dl" data-id="${esc(r.id)}">DOWNLOAD</button></div></div>`; };
@@ -6437,9 +6437,9 @@ document.addEventListener('click', e => {
   const a = t.dataset.dcafile;
   if (a === 'close') { const o = $('#dcaImgBox'); if (o) o.remove(); } else dcaViewFile(t.dataset.id, a === 'dl');
 });
-const dcaListStatus = r => r.cst === 'ao' ? 'Waiting for Attendance Officer approval' : r.cst === 'fin' ? 'Waiting for Accounts and Finance final approval' : r.cst === 'done' ? 'Approved by Accounts and Finance (final approval)' : r.cst === 'rejected' ? 'Rejected' : '';
+const dcaListStatus = r => r.cst === 'ao' ? 'Waiting for Planning Officer approval' : r.cst === 'fin' ? 'Waiting for Accounts and Finance final approval' : r.cst === 'done' ? 'Approved by Accounts and Finance (final approval)' : r.cst === 'rejected' ? 'Rejected' : '';
 const dcaDay = s => fmtD(String(s || '').slice(0, 10));
-P.dcaFin = { title: 'Clearance Approvals', sub: 'Clearances approved by the Attendance Officer, waiting for the final approval.', icon: '✔' };
+P.dcaFin = { title: 'Clearance Approvals', sub: 'Clearances approved by the Planning Officer, waiting for the final approval.', icon: '✔' };
 ORDER.splice(ORDER.indexOf('salary') + 1, 0, 'dcaFin');
 /* the dashboard buttons */
 function dcaFinBtn() { if (!dcaFin()) return ''; state.dcaSel = null; return `<button class="dsh-btn" data-page="dcaFin">CLEARANCE APPROVALS${dcaBadge(dcaBy('fin').length)}</button>`; }
@@ -6450,7 +6450,7 @@ function dcaDetail(r) {
   const kv = (l, v) => `<p><b>${l}</b><br>${esc(v || '-')}</p>`;
   let h = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${kv('Security Officer', r.name)}${kv('Clearance type', r.type)}${kv('Sent by (Division Supervisor)', r.by)}${kv('Sent on', dcaDay(r.sentAt || r.created))}</div><p style="white-space:pre-wrap"><b>Note</b><br>${esc(r.note)}</p>${dcaFile(r)}`;
   if (r.act) h += `<div class="dsh-sec">ADMINISTRATION</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${kv('Action', r.act)}${r.act === 'Paid' ? kv('How', dcaHowTxt(r)) : ''}${r.pdDates && r.pdDates.length ? kv('Pending off days dates', r.pdDates.map(d => dcaDay(d)).join(', ')) : ''}${kv('Added by', r.admBy)}${kv('Date', dcaDay(r.admAt))}</div>${r.admNote ? `<p style="white-space:pre-wrap"><b>Remarks</b><br>${esc(r.admNote)}</p>` : ''}`;
-  if (r.aoAt) h += `<div class="dsh-sec">ATTENDANCE OFFICER</div><p>${r.aoOk ? 'Approved' : 'Rejected'} by ${esc(r.aoBy || '-')} on ${dcaDay(r.aoAt)}</p>`;
+  if (r.aoAt) h += `<div class="dsh-sec">PLANNING OFFICER</div><p>${r.aoOk ? 'Approved' : 'Rejected'} by ${esc(r.aoBy || '-')} on ${dcaDay(r.aoAt)}</p>`;
   if (r.finAt) h += `<div class="dsh-sec">ACCOUNTS AND FINANCE</div><p>${r.finOk ? 'Approved' : 'Rejected'} by ${esc(r.finBy || '-')} on ${dcaDay(r.finAt)}</p>`;
   if (r.cst === 'rejected') h += `<p class="lv-msg"><b>REJECTED</b> by ${esc(r.rejBy || '-')} (${esc(r.rejDept || '-')}) on ${dcaDay(r.rejAt)}.<br><b>Reason:</b> ${esc(r.rejReason || '-')}</p>`;
   return h;
@@ -6468,7 +6468,7 @@ function dcaAdmBox() {
     body = `<div class="panel">${dcaBack}${dcaDetail(sel)}` + (can ? `<div class="dsh-sec">ACTION</div><form id="dcaAdmForm" autocomplete="off" data-id="${esc(sel.id)}"><div class="op-form">` +
       `<p class="op-wide"><label><input type="radio" name="act" value="Paid" required> PAID</label> &nbsp; <label><input type="radio" name="act" value="Unpaid"> UNPAID</label></p>` +
       `<div class="op-wide" id="dcaHowBox" style="display:none"><label>How? *<span class="selbox"><select name="how"><option value="">Select…</option>${dcaHow.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select></span></label><label id="dcaOtherBox" style="display:none">Other, please state *<input type="text" name="howOther" maxlength="200"></label>${(pd => `<p id="dcaPdBox" class="lv-msg" style="display:none"><b>Pending off days: ${pd.n}</b>${pd.dates.length ? '<br>' + pd.dates.map(d => esc(fmtD(d))).join(', ') : ''}<br><small>These days are deducted from his pending off days once Accounts and Finance gives the final approval.</small>${pd.found ? '' : '<br><small>This name is not matched to a Security Officer, so no pending days could be found.</small>'}</p>`)(dcaPend(sel))}</div>` +
-      `<label class="op-wide">Remarks (optional)<textarea name="admNote" rows="3"></textarea></label></div><div class="op-acts"><button type="submit" class="btn primary">SAVE AND SEND TO ATTENDANCE OFFICER</button></div></form>` : '') + `</div>`;
+      `<label class="op-wide">Remarks (optional)<textarea name="admNote" rows="3"></textarea></label></div><div class="op-acts"><button type="submit" class="btn primary">SAVE AND SEND TO PLANNING OFFICER</button></div></form>` : '') + `</div>`;
   } else if (open) {
     const w = dcaRecs().filter(r => r.cst === 'admin' || r.cst === 'rejected').sort((a, b) => String(b.sentAt || b.created).localeCompare(String(a.sentAt || a.created))), s = dcaRecs().filter(r => ['ao', 'fin', 'done'].includes(r.cst)).sort((a, b) => String(b.admAt).localeCompare(String(a.admAt)));
     body = `<div class="dsh-sec">WAITING FOR YOU (${w.length})</div><div class="aud-list">${w.map(r => dcaCard(r, user.viewer ? 'View' : 'Open')).join('') || '<p class="empty">No clearance waiting from the Division Supervisors.</p>'}</div>` +
@@ -6476,9 +6476,9 @@ function dcaAdmBox() {
   }
   return `<div class="dsh-sec">DIVISION SUPERVISOR CLEARANCES</div><div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${open ? ' on' : ''}" data-dcaact="list">MESSAGES${dcaBadge(n)} ${open ? '▲' : '▼'}</button></div>${body}`;
 }
-/* Attendance Officer (inside his Clearance page) and Accounts and Finance (own page): the approve / reject form */
+/* Planning Officer (inside his Clearance page) and Accounts and Finance (own page): the approve / reject form */
 function dcaDecBox(stage) {
-  const open = stage === 'fin' || !!state.dcaOpen, sel = state.dcaSel && dcaRecs().find(x => x.id === state.dcaSel), who = stage === 'ao' ? 'ATTENDANCE OFFICER' : 'ACCOUNTS AND FINANCE', next = stage === 'ao' ? 'Accounts and Finance' : '';
+  const open = stage === 'fin' || !!state.dcaOpen, sel = state.dcaSel && dcaRecs().find(x => x.id === state.dcaSel), who = stage === 'ao' ? 'PLANNING OFFICER' : 'ACCOUNTS AND FINANCE', next = stage === 'ao' ? 'Accounts and Finance' : '';
   let body = '';
   if (open && sel) {
     body = `<div class="panel">${dcaBack}${dcaDetail(sel)}` + (sel.cst === stage && !user.viewer ? `<div class="dsh-sec">${who}: DECISION</div><form id="dcaDecForm" autocomplete="off" data-id="${esc(sel.id)}" data-stage="${stage}"><div class="op-form">` +
@@ -6489,7 +6489,7 @@ function dcaDecBox(stage) {
     body = `<div class="dsh-sec">WAITING FOR YOUR APPROVAL (${w.length})</div><div class="aud-list">${w.map(r => dcaCard(r, user.viewer ? 'View' : 'Review')).join('') || '<p class="empty">No clearance waiting for your approval.</p>'}</div>` +
       `<div class="dsh-sec">DECIDED (${d.length})</div><div class="aud-list">${d.map(r => dcaCard(r, 'View')).join('') || '<p class="empty">Nothing decided yet.</p>'}</div>`;
   }
-  return (stage === 'ao' ? `<div class="dsh-sec">CLEARANCES FROM ADMINISTRATION</div><div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${open ? ' on' : ''}" data-dcaact="list">MESSAGES${dcaBadge(dcaBy('ao').length)} ${open ? '▲' : '▼'}</button></div>` : `<p class="muted">Clearances the Attendance Officer has approved come here for your final approval.${next}</p>`) + body;
+  return (stage === 'ao' ? `<div class="dsh-sec">CLEARANCES FROM ADMINISTRATION</div><div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${open ? ' on' : ''}" data-dcaact="list">MESSAGES${dcaBadge(dcaBy('ao').length)} ${open ? '▲' : '▼'}</button></div>` : `<p class="muted">Clearances the Planning Officer has approved come here for your final approval.${next}</p>`) + body;
 }
 function dcaFinPage() { return `<div class="dsh">${dshTop('CLEARANCE APPROVALS')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>${dcaDecBox('fin')}</div>`; }
 document.addEventListener('click', e => {
@@ -6520,18 +6520,18 @@ document.addEventListener('submit', e => {
     if (act === 'Paid' && how === 'Other' && !g('howOther')) return toast('State the other reason');
     const pdn = act === 'Paid' && how === 'Pending off days' ? dcaPend(r) : null;
     Object.assign(r, { pdDays: pdn ? pdn.n : undefined, pdDates: pdn ? pdn.dates : undefined, act, how: act === 'Paid' ? how : '', howOther: act === 'Paid' && how === 'Other' ? g('howOther') : '', admNote: g('admNote'), admBy: name, admAt: now, cst: 'ao', aoOk: undefined, aoAt: '', aoBy: '', finOk: undefined, finAt: '', finBy: '', rejBy: '', rejDept: '', rejAt: '', rejReason: '' });
-    if (!save()) return; state.dcaSel = null; render(); toast('Saved and sent to the Attendance Officer'); return;
+    if (!save()) return; state.dcaSel = null; render(); toast('Saved and sent to the Planning Officer'); return;
   }
   const stage = form.dataset.stage, ok = g('dec') === 'yes';
   if (!(stage === 'ao' ? dcaAo() : dcaFin()) || r.cst !== stage) return toast('This clearance is no longer waiting for your approval');
   if (!g('dec')) return toast('Choose Approve or Reject');
   if (!ok && !g('reason')) return toast('Give the reason for rejecting');
   if (stage === 'ao') Object.assign(r, { aoOk: ok, aoBy: name, aoAt: now, cst: ok ? 'fin' : 'rejected' }); else Object.assign(r, { finOk: ok, finBy: name, finAt: now, cst: ok ? 'done' : 'rejected' });
-  if (!ok) Object.assign(r, { rejBy: name, rejDept: stage === 'ao' ? 'Attendance Officer' : 'Accounts and Finance', rejAt: now, rejReason: g('reason') });
+  if (!ok) Object.assign(r, { rejBy: name, rejDept: stage === 'ao' ? 'Planning Officer' : 'Accounts and Finance', rejAt: now, rejReason: g('reason') });
   if (!save()) return; state.dcaSel = null; render(); toast(ok ? (stage === 'ao' ? 'Approved. Sent to Accounts and Finance.' : 'Approved. Clearance completed.') : 'Rejected. Administration and the Division Supervisor will see the reason.');
 });
 
-/* ---------- Update 'off-days': OFF DAYS button for Administration (the roster's off days) and the Attendance Officer (OFF DAYS and PENDINGS) ----------
+/* ---------- Update 'off-days': OFF DAYS button for Administration (the roster's off days) and the Planning Officer (OFF DAYS and PENDINGS) ----------
    A Security Officer who is recorded Present or Late on his own off day (from the Duty Roster) earns one pending day. A later "Off duty" record on a day that is
    not his off day uses the oldest pending day. Everything is worked out from the attendance records, so editing or deleting a record corrects the pending days. */
 const odfOn = () => !!user && (isAdm() || isAttO()) && feat('off-days');
@@ -7728,7 +7728,8 @@ loginView(false);
 let relDocs = [], relApplied = new Set(), relSeen = false;
 const relStore = () => 'csms_rel_' + (user ? user.staffId : '');
 const relTok = r => r.key + '@' + (r.rev || 0);
-const relFor = r => !!r && r.status === 'Live' && Array.isArray(r.depts) && !!user && (r.depts.includes('all') || r.depts.includes(user.dept) || (user.dept === 'Division Supervisor' && r.depts.includes('Area Supervisor')));
+const deptAlias = d => d === 'Attendance Officer' ? 'Planning Officer' : d; /* the Planning Officer was first called Attendance Officer: updates published under the old name still reach him */
+const relFor = r => !!r && r.status === 'Live' && Array.isArray(r.depts) && !!user && (r.depts.includes('all') || r.depts.some(x => deptAlias(x) === deptAlias(user.dept)) || (user.dept === 'Division Supervisor' && r.depts.includes('Area Supervisor')));
 const relPending = () => relDocs.filter(r => relFor(r) && !relApplied.has(relTok(r)));
 function feat(key) { return !!window.CSMS_DEMO || relDocs.some(r => r.key === key && relFor(r)); }
 /* Windows horizontal layout: on Windows (the PC app or a PC browser) every screen, popup and form spreads across the width.
@@ -7753,7 +7754,7 @@ function attReset() {
     if (save()) { try { logAct('save', 'Attendance test data cleared (' + n + ' records)'); } catch (e) { } toast('Attendance test data cleared'); }
   } catch (e) { console.error(e); }
 }
-/* Update 'clearance-reset': clears the Unauthorized absentism test data (Division Supervisor, Administration and Attendance Officer). Runs ONCE for the whole firm, then writes a marker. */
+/* Update 'clearance-reset': clears the Unauthorized absentism test data (Division Supervisor, Administration and Planning Officer). Runs ONCE for the whole firm, then writes a marker. */
 function dcaReset() {
   try {
     if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || !firmId || !db || !feat('clearance-reset')) return;

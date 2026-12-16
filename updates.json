@@ -864,8 +864,8 @@
   },
   {
     "key": "attendance-officer",
-    "title": "Attendance Officer: new ATTENDANCE OFFICER department, and Attendance is removed from every other department",
-    "notes": "Adds ATTENDANCE OFFICER to the department chooser (Main Admin), the designation list for new management accounts and the Super Admin Register management form. Attendance (RECORD ATTENDANCE and the Attendance list) is removed from every other department and stays with the Attendance Officer only. His main dashboard has two buttons, ATTENDANCE and CLEARANCE (Unauthorized absentism, Authorized absentism, Sick off and Suspension). His menu has only Dashboard, Reports and Settings. Publish to the whole system.",
+    "title": "Planning Officer: new PLANNING OFFICER department, and Attendance is removed from every other department",
+    "notes": "Adds PLANNING OFFICER to the department chooser (Main Admin), the designation list for new management accounts and the Super Admin Register management form. Attendance (RECORD ATTENDANCE and the Attendance list) is removed from every other department and stays with the Planning Officer only. His main dashboard has two buttons, ATTENDANCE and CLEARANCE (Unauthorized absentism, Authorized absentism, Sick off and Suspension). His menu has only Dashboard, Reports and Settings. Publish to the whole system.",
     "depts": [
       "all"
     ]
@@ -880,32 +880,32 @@
   },
   {
     "key": "clearance-approval",
-    "title": "Clearance approval: Division Supervisor to Administration, Attendance Officer and Accounts and Finance",
-    "notes": "A clearance saved by the Division Supervisor is sent to Administration. In Administration > Clearance a MESSAGES button shows how many clearances are waiting. Administration opens one, chooses ACTION Paid or Unpaid (Paid asks How: Pending off days, Pending leave days, Permitted paternity leave, Permitted Compassionate leave, Permitted Maternity leave or Other) and saves it to the Attendance Officer. The Attendance Officer approves or rejects it under Clearance, and an approved clearance goes to Accounts and Finance for the final approval (CLEARANCE APPROVALS button). Every rejection needs a reason, goes back to Administration and shows on the Division Supervisor's saved clearances. Publish to Division Supervisor, Administration, Attendance Officer and Accounts and Finance.",
+    "title": "Clearance approval: Division Supervisor to Administration, Planning Officer and Accounts and Finance",
+    "notes": "A clearance saved by the Division Supervisor is sent to Administration. In Administration > Clearance a MESSAGES button shows how many clearances are waiting. Administration opens one, chooses ACTION Paid or Unpaid (Paid asks How: Pending off days, Pending leave days, Permitted paternity leave, Permitted Compassionate leave, Permitted Maternity leave or Other) and saves it to the Planning Officer. The Planning Officer approves or rejects it under Clearance, and an approved clearance goes to Accounts and Finance for the final approval (CLEARANCE APPROVALS button). Every rejection needs a reason, goes back to Administration and shows on the Division Supervisor's saved clearances. Publish to Division Supervisor, Administration, Planning Officer and Accounts and Finance.",
     "depts": [
       "Division Supervisor",
       "Administration",
-      "Attendance Officer",
+      "Planning Officer",
       "Accounts and Finance"
     ]
   },
   {
     "key": "clearance-reset",
     "title": "Clearance: clear the Unauthorized absentism test data",
-    "notes": "Runs once. Deletes the Unauthorized absentism records saved by the Division Supervisor, Administration and the Attendance Officer while testing. Nothing else is touched, and it will not run again if published again.",
+    "notes": "Runs once. Deletes the Unauthorized absentism records saved by the Division Supervisor, Administration and the Planning Officer while testing. Nothing else is touched, and it will not run again if published again.",
     "depts": [
       "Division Supervisor",
       "Administration",
-      "Attendance Officer"
+      "Planning Officer"
     ]
   },
   {
     "key": "off-days",
     "title": "Off Days: roster off days and pending off days",
-    "notes": "Administration and the Attendance Officer get an OFF DAYS button with two tabs, OFF DAYS (each Security Officer's off day and the reliever's off day from the Duty Roster) and PENDINGS. A Security Officer recorded Present or Late on his own off day earns a pending day; an Off duty record on another day uses one. In the Administration clearance form, choosing Paid > How > Pending off days shows the officer's pending days, and they are deducted when Accounts and Finance gives the final approval. Pending days are worked out from the attendance records, so nothing is typed by hand.",
+    "notes": "Administration and the Planning Officer get an OFF DAYS button with two tabs, OFF DAYS (each Security Officer's off day and the reliever's off day from the Duty Roster) and PENDINGS. A Security Officer recorded Present or Late on his own off day earns a pending day; an Off duty record on another day uses one. In the Administration clearance form, choosing Paid > How > Pending off days shows the officer's pending days, and they are deducted when Accounts and Finance gives the final approval. Pending days are worked out from the attendance records, so nothing is typed by hand.",
     "depts": [
       "Administration",
-      "Attendance Officer"
+      "Planning Officer"
     ]
   }
 ]

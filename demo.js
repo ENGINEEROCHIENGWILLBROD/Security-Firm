@@ -72,7 +72,7 @@
     sf({ idno: 'D-D21', phone: '0722 111 021', name: 'Collins Otieno' }, [{ name: 'Rain coat', old: 0, new: 1 }, { name: 'Reflector jackets', old: 0, new: 1 }], addDays(d, -1));
   }
 
-  const DEPT_LIST = ['Administration', 'Division Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Union', 'Attendance Officer', 'Main Admin'];
+  const DEPT_LIST = ['Administration', 'Division Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Union', 'Planning Officer', 'Main Admin'];
   function startDemo(dept) {
     firmId = ''; db = {}; COLS().forEach(c => { db[c] = []; });
     Object.assign(db, demoSeed()); demoExtras(); normalize();
