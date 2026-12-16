@@ -1360,9 +1360,6 @@ const lvIso = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDa
 const lvOn = () => db.leaves.filter(l => !(adOn() && adJunk(l.name)) && leaveStatus(l) === 'On leave').sort((a, b) => String(a.end).localeCompare(String(b.end)));
 const lvUp = () => db.leaves.filter(l => !(adOn() && adJunk(l.name)) && leaveStatus(l) === 'Upcoming').sort((a, b) => String(a.start).localeCompare(String(b.start)));
 const lvBack = () => db.leaves.filter(l => !(adOn() && adJunk(l.name)) && leaveStatus(l) === 'Completed').sort((a, b) => String(b.end).localeCompare(String(a.end)));
-function lvTable(heads, rows, cols) {
-  return `<div class="dsh-tbl lv-tbl"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${cols}">Nothing to show here.</td></tr>`}</tbody></table></div>`;
-}
 const LV_MONTH = 30;
 const lvAdd = (d, y) => { const x = new Date(d + 'T00:00:00'), m = x.getMonth(); x.setFullYear(x.getFullYear() + y); if (x.getMonth() !== m) x.setDate(0); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 const lvIsoD = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
@@ -1569,20 +1566,6 @@ document.addEventListener('change', async e => {
   if (!save()) { db.leavePay = JSON.parse(before); return; }
   drawLeavePay(); toast(added + updated + ' record(s) imported');
 });
-function leaveSetup() {
-  const names = db.guards.map(g => `<option value="${esc(g.name + ' (' + g.idno + ')')}"></option>`).concat(db.staff.filter(s => s.status !== 'Resigned').map(s => `<option value="${esc(fullName(s) + ' (' + s.mno + ')')}"></option>`)).join('');
-  return lvFormPanel() + `<div class="dsh-sec">QUICK LEAVE RECORD</div><p class="muted">Record leave for Security Officers and management staff. Enter the ${noL('Security Officer No')} (or M/No for management) and the details fill in.</p>` +
-    `<div class="panel"><form id="leaveForm"><datalist id="lvNames">${names}</datalist><div class="srow srow4 lv-fit">` +
-    `<label>Type<span class="selbox"><select name="type" required><option value="">Select…</option>${LEAVE_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></span></label>` +
-    `<label>Full name<input id="lvName" list="lvNames" autocomplete="off" placeholder="Type a name or number"></label>` +
-    `<label>${noL('Security Officer No')} / M/No<input id="lvNo" name="no" required autocomplete="off"></label>` +
-    `<label>ID No<input id="lvId" readonly tabindex="-1"></label><label>Phone<input id="lvPhone" readonly tabindex="-1"></label></div>` +
-    `<p class="muted lv-msg" id="lvMsg"></p><div id="lvCard"></div>` +
-    `<div class="lv-setup"><button type="button" class="btn primary" data-lact="setup" id="lvSetup">Set up</button></div>` +
-    `<div id="lvDates" class="lv-dates" hidden><div class="srow srow5"><label>Start date<input type="date" name="start" value="${today()}"></label><label>End date<input type="date" name="end"></label><div class="sacts"><button type="button" class="btn" data-lact="cancel">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></div></form></div>` +
-    `<div class="panel"><div class="toolbar"><input class="search" id="lq" type="search" placeholder="Search leave records" aria-label="Search" value="${esc(state.q.leave || '')}"><span class="muted" id="lcount"></span></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>Type</th><th>Name</th><th>${noL('Security Officer No')} / M/No</th><th>ID No</th><th>Phone</th><th>Category</th><th>Site / Designation</th><th>Start</th><th>End</th><th>Days</th><th>Status</th></tr></thead><tbody id="lrows"></tbody></table></div></div>`;
-}
 function drawLeaves() {
   const q = (state.q.leave || '').toLowerCase(), all = db.leaves;
   const rows = all.filter(l => !q || [l.type, l.name, l.number, l.idno, l.phone, l.kind, l.site, l.designation, l.start, l.end, fmtD(l.start), fmtD(l.end), leaveStatus(l)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.start).localeCompare(String(a.start)));
@@ -1669,35 +1652,6 @@ document.addEventListener('submit', e => {
 /* ---------- Employee Leave Application Form (Set up leave): fill, save, print as PDF ---------- */
 const LF_REASONS = ['End of Contract', 'No Assignment to be Deployed After Leave', 'Employee Persistent poor performance', 'Persistent Involvement in Disciplinary Cases'];
 let lfPerson = null;
-function lvFormPanel() {
-  const r = state.lfEdit ? (db.lvForms.find(x => x.id === state.lfEdit) || {}) : {}, e = k => esc(r[k] || '');
-  const tx = (k, l, ty, x) => `<label>${l}<input type="${ty || 'text'}" name="${k}" value="${e(k)}"${x || ''}></label>`;
-  const T = t => `<div class="aud-title">${t}</div>`, G = h => `<div class="op-form">${h}</div>`;
-  const ck = (k, l) => `<label class="ck"><input type="checkbox" name="${k}"${r[k] ? ' checked' : ''}> ${l}</label>`;
-  const types = LEAVE_TYPES.concat('Other', r.type && !LEAVE_TYPES.concat('Other').includes(r.type) ? [r.type] : []).map(t => `<option${r.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  const sel = (k, l, opts) => `<label>${l}<span class="selbox"><select name="${k}"><option value=""></option>${opts.map(o => `<option${r[k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></span></label>`;
-  return `<div class="dsh-sec">EMPLOYEE LEAVE APPLICATION FORM</div><p class="muted">Fill the form, save it, and print or save it as a PDF in the company layout. Part 1 is completed by the applicant, Part I by the HOD or Line Manager and Part II by HR. You can save now and press Edit later to complete the next part.</p>` +
-    `<div class="panel"><form id="lvAppForm" autocomplete="off" data-id="${esc(r.id || '')}">` +
-    T('PART 1: TO BE COMPLETED BY THE APPLICANT') + G(
-      tx('no', noL('Security Officer No') + ' / M/No (fills the details)', 'text', ' id="lfNo"') + tx('name', 'Name of the applicant *', 'text', ' id="lfName" required') + tx('mobile', 'Mobile No', 'text', ' id="lfMob"') +
-      tx('idno', 'ID NO', 'text', ' id="lfId"') + tx('desig', 'Designation', 'text', ' id="lfDes"') +
-      `<label>Type of leave applied for<span class="selbox"><select name="type" id="lfType"><option value=""></option>${types}</select></span></label>` +
-      tx('other', 'Other leave (if Other)') + tx('days', 'Days applied for', 'number', ' min="1" id="lfDays"') + tx('year', 'Year', 'text', ' placeholder="' + today().slice(0, 4) + '"') +
-      tx('from', 'To be taken from', 'date', ' id="lfFrom"') + tx('to', 'To', 'date', ' id="lfTo"') + tx('report', 'Date of reporting on duty', 'date') +
-      tx('aName', 'Applicant name (declaration)') + tx('aDate', 'Applicant date', 'date')) +
-    T('HANDOVER DETAILS: WHILE ON LEAVE THE FOLLOWING EMPLOYEE(S) WILL TAKE OVER MY DUTIES') + G(
-      tx('rName', 'Name of the reliever') + tx('rDesig', 'Designation') + tx('rDate', 'Date', 'date')) +
-    T('PART I: AND APPROVAL STATUS (TO BE COMPLETED BY HOD OR LINE MANAGER)') + G(
-      sel('appr', 'Decision', ['Approved', 'Not Approved']) + tx('cFrom', 'Leave commencement date', 'date') + tx('cTo', 'To', 'date') + tx('cRep', 'Reporting duty on', 'date') +
-      tx('pay', 'Leave pay (Kshs)') + tx('nReason', 'Reason for "Not approved"') + tx('hName', 'Name (HOD / Line Manager)') + tx('hDate', 'Date', 'date')) +
-    T('PART II: VERIFICATION & AUTHORIZATION (TO BE COMPLETED BY HR)') + G(
-      tx('bf', 'Leave balance brought forward from previous year') + tx('bfYear', 'Year') + tx('curBal', "Current year's balance") + tx('applied', 'Number of days applied') + tx('outst', 'Outstanding leave days') +
-      sel('auth', 'Authorization status', ['Authorized', 'Not Authorized']) + tx('aReason', 'Reason for (not authorized), if applicable') + tx('hrName', 'Name (HR)') + tx('hrDate', 'Date', 'date')) +
-    T('EMPLOYEE NON-RENEWAL OF CONTRACT (ONE MONTH): TICK AS APPROPRIATE') + `<p class="muted">Only tick when the employee is not required to report back on duty after annual leave.</p>` + G(LF_REASONS.map((t, i) => ck('nr' + (i + 1), (i + 1) + '. ' + t)).join('')) +
-    (r.id ? '' : G(`<label class="ck"><input type="checkbox" name="addLeave"> Also add this leave to the leave records (On leave / Upcoming). Needs a valid Security Officer No / M/No, a leave type and the dates.</label>`)) +
-    `<div class="op-acts"><button type="button" class="btn" data-lfact="cancel">${r.id ? 'Cancel edit' : 'Clear'}</button><button class="btn primary" type="submit">${r.id ? 'Save changes' : 'Save form'}</button></div></form></div>` +
-    `<div class="panel"><div class="toolbar"><input class="search" id="lfq" type="search" placeholder="Search saved leave forms" aria-label="Search" value="${esc(state.q.lf || '')}"><span class="muted" id="lfCount"></span></div><div id="lfList" class="aud-list"></div></div>`;
-}
 function drawLvForms() {
   const el = $('#lfList'); if (!el) return;
   const q = (state.q.lf || '').toLowerCase(), all = db.lvForms.filter(r => (state.lv === 'form') === (r.ver === 'b')).sort((a, b) => String(b.created).localeCompare(String(a.created)));
@@ -2480,10 +2434,6 @@ const shiftLog = gid => ((db.guards.find(x => x.id === gid) || {}).shiftLog || [
 const shiftSince = gid => { const l = shiftLog(gid)[0], r = curRec(gid); if (l && l.to === shiftOf(gid)) return l.date; return r ? r.from : ''; };
 const shiftGuards = () => db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 const gMatch = (g, q) => !q || [g.name, g.idno, g.jobNo, g.phone, curText(g.id)].join(' ').toLowerCase().includes(q);
-function shiftBand(s) {
-  return `<section class="panel sh-band ${s.toLowerCase()}" style="margin-bottom:14px"><div class="panel-head"><h2>${s.toUpperCase()} SHIFT</h2><span class="pill ${s === 'Day' ? 'warning' : 'info'}" id="shn${s}"></span></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>Security Officer</th><th>${noL('Security Officer no')}</th><th>Current assignment</th>${adHeads().map(h => `<th>${h}</th>`).join('')}<th>Status</th><th>On this shift since</th></tr></thead><tbody id="shb${s}"></tbody></table></div></section>`;
-}
 function shiftPage() { return shiftDash(); }
 function shiftLayer() {
   if (!can('edit')) return;
@@ -6846,10 +6796,6 @@ const swMine = r => (swSt(r) === 'pending' && isOps()) ? 'Waiting for approval' 
 const swSee = () => swList().filter(r => { const t = swSt(r); return swCanAdd() || (isOps() ? t !== 'draft' : isHR() ? !['draft', 'pending'].includes(t) : swIsAcc() && ['hrApproved', 'actioned'].includes(t)); });
 const swNews = r => swSt(r) === 'rejected' && ((isField() && !r.seenField) || (isOps() && !r.seenOps));
 const swTodo = r => swNews(r) || (swSt(r) === 'pending' && swCanOk()) || (swSt(r) === 'approved' && swCanHr()) || (swSt(r) === 'hrApproved' && swCanAct());
-function swBtn() {
-  const n = swList().filter(swTodo).length;
-  return `<button class="dsh-btn" data-page="salary">SALARY WITHHOLD${n ? ` <span aria-label="${n} waiting" style="display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#c62828;color:#fff">${n}</span>` : ''}</button>`;
-}
 const swNotice = () => swList().filter(swNews).map(r => `<p role="alert" style="border-left:4px solid #c62828;background:#fdecec;color:#7a1414;padding:10px"><b>Not approved by HR:</b> ${esc(r.name)}. Reason: ${esc(r.hr.reason)} <button type="button" class="btn" data-sw="${r.id}">Open</button></p>`).join('');
 function swSteps(r) {
   const out = [['Field Officer (requested)', r.by, r.reqDes, r.date, 'Requested', '']];
