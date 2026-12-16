@@ -842,5 +842,16 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "hearing-report",
+    "title": "Hearing Panel: REPORT button (Field officer writes or uploads the hearing report, Operation Manager approves, HR Manager gives the final approval)",
+    "notes": "Adds a REPORT button next to STATEMENT FORM in the Hearing Panel. Field officer gets the HEARING PANEL button: he sees the saved statements, the invitation to disciplinary hearing forms and the hearing attendance registers that Administration approved and sent, and under REPORT he presses FILL REPORT or UPLOAD REPORT and submits the report to the Operation Manager. Operation Manager sees the HEARING PANEL button with REPORT only, and approves or rejects (a reason is written when rejecting). Approved reports go to the HR Manager for the final approval or rejection. Administration sees the reports the Operation Manager approved. A rejected report goes back to the Field officer to correct and send again. Publish to Administration, Field officer, Operation manager and HR Manager.",
+    "depts": [
+      "Administration",
+      "Field officer",
+      "Operation manager",
+      "HR Manager"
+    ]
   }
 ]
