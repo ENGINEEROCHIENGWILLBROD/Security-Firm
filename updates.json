@@ -877,5 +877,16 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "clearance-approval",
+    "title": "Clearance approval: Division Supervisor to Administration, Attendance Officer and Accounts and Finance",
+    "notes": "A clearance saved by the Division Supervisor is sent to Administration. In Administration > Clearance a MESSAGES button shows how many clearances are waiting. Administration opens one, chooses ACTION Paid or Unpaid (Paid asks How: Pending off days, Pending leave days, Permitted paternity leave, Permitted Compassionate leave, Permitted Maternity leave or Other) and saves it to the Attendance Officer. The Attendance Officer approves or rejects it under Clearance, and an approved clearance goes to Accounts and Finance for the final approval (CLEARANCE APPROVALS button). Every rejection needs a reason, goes back to Administration and shows on the Division Supervisor's saved clearances. Publish to Division Supervisor, Administration, Attendance Officer and Accounts and Finance.",
+    "depts": [
+      "Division Supervisor",
+      "Administration",
+      "Attendance Officer",
+      "Accounts and Finance"
+    ]
   }
 ]
