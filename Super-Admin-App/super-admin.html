@@ -256,8 +256,8 @@ function render() {
   flt.innerHTML = '<option value="">All firms</option>' + firms.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
   if (lkeep && firms.some(f => f.id === lkeep)) flt.value = lkeep;
   const fd = depts.filter(d => d.firmId === fsel.value && d.active !== false);
-  dsel.innerHTML = '<option value="">Unassigned</option>' + fd.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
-  if (dkeep && fd.some(d => d.id === dkeep)) dsel.value = dkeep;
+  dsel.innerHTML = '<option value="">Unassigned</option>' + fd.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('') + (fd.some(d => String(d.name).trim().toLowerCase() === 'attendance officer') ? '' : '<option value="__ao__">Attendance Officer</option>');
+  if (dkeep && (dkeep === '__ao__' || fd.some(d => d.id === dkeep))) dsel.value = dkeep;
   const rows = staff.filter(x => !flt.value || x.firmId === flt.value);
   $('staffTable').innerHTML = rows.length ? `<table><tr><th>Name</th><th>Firm</th><th>Designation</th><th>Department</th><th>Email</th><th>Status</th><th>Action</th></tr>${rows.map(x => { const res = x.status === 'Resigned', dl = depts.filter(d => d.firmId === x.firmId && (d.active !== false || d.id === x.deptId)); return `<tr><td>${esc(fullName(x))}<br><small>${esc(x.idno)} · ${esc(x.mno)}</small></td><td>${esc(firmName(x.firmId))}</td><td>${res ? esc(x.designation) : `<select aria-label="Designation for ${esc(fullName(x))}" onchange="setStaffDesig('${esc(x.id)}',this.value)">${Object.keys(ROLE_OF).map(r => `<option ${r === x.designation ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`}${divCell(x, res)}</td><td>${res ? esc((depts.find(d => d.id === x.deptId) || {}).name || 'Unassigned') : `<select aria-label="Department for ${esc(fullName(x))}" onchange="setStaffDept('${esc(x.id)}',this.value)"><option value="">Unassigned</option>${dl.map(d => `<option value="${esc(d.id)}" ${d.id === x.deptId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`}</td><td>${esc(x.email)}</td><td><span class="badge ${res ? 'suspended' : x.mustChange ? 'pending' : ''}">${res ? 'Resigned ' + esc(x.resignDate || '') : x.mustChange ? 'Awaiting first login' : 'Active'}</span></td><td><div class="rowacts">${res ? '' : `<input type="date" id="rd-${esc(x.id)}" value="${todayStr()}" min="${esc(x.startDate || '')}" aria-label="Resignation date"><button class="danger" onclick="resignStaff('${esc(x.id)}')">Resign</button><button onclick="correctStaffEmail('${esc(x.id)}')">Correct email</button> <button onclick="resetStaffPass('${esc(x.id)}')">Reset password</button>`}<button class="danger" onclick="removeStaff('${esc(x.id)}')">Delete account</button></div></td></tr>`; }).join('')}</table>` : '<p>No management staff registered yet.</p>';
   syncDivFields(); ensureAreas(rows.filter(x => x.designation === 'Division Supervisor' && x.status !== 'Resigned').map(x => x.firmId));
@@ -496,13 +496,18 @@ async function passwordUsed(key, emails, password) {
   }
   return false;
 }
+$('staffForm').addEventListener('change', e => {
+  if (e.target.name !== 'designation' || e.target.value !== 'Attendance Officer') return;
+  const d = $('staffDept'), firmId = $('staffForm').elements.firm.value; if (!d || d.value) return;
+  const ex = depts.find(x => x.firmId === firmId && x.active !== false && String(x.name).trim().toLowerCase() === 'attendance officer'); d.value = ex ? ex.id : '__ao__';
+});
 $('staffForm').addEventListener('submit', async e => {
   e.preventDefault(); const f = new FormData(e.target), g = k => String(f.get(k) || '').trim(), firmId = g('firm'), btn = $('staffBtn');
-  const o = { salutation: g('salutation'), name: g('name'), idno: g('idno'), mno: g('mno'), phone: g('phone'), designation: g('designation'), startDate: g('startDate'), email: g('email').toLowerCase() }, pass = g('pass'), deptId = g('deptId');
+  const o = { salutation: g('salutation'), name: g('name'), idno: g('idno'), mno: g('mno'), phone: g('phone'), designation: g('designation'), startDate: g('startDate'), email: g('email').toLowerCase() }, pass = g('pass'); let deptId = g('deptId');
   if (!firms.some(x => x.id === firmId)) return msg('Register a firm first.', true);
   if (!ROLE_OF[o.designation]) return msg('Choose a designation.', true);
   if (pass.length < 8) return msg('Temporary password needs at least 8 characters.', true);
-  if (deptId && !depts.some(d => d.id === deptId && d.firmId === firmId && d.active !== false)) return msg('Choose an active department of that firm.', true);
+  if (deptId && deptId !== '__ao__' && !depts.some(d => d.id === deptId && d.firmId === firmId && d.active !== false)) return msg('Choose an active department of that firm.', true);
   if (staff.some(x => x.firmId === firmId && String(x.idno).toLowerCase() === o.idno.toLowerCase())) return msg('That ID No is already registered in this firm.', true);
   if (o.designation === 'Division Supervisor') {
     const list = await loadAreas(firmId, true), ar = list.find(z => z.id === g('areaId')), sh = g('shift');
@@ -512,6 +517,11 @@ $('staffForm').addEventListener('submit', async e => {
   }
   btn.disabled = true; let cred = null;
   try {
+    /* the Attendance Officer department is created for the firm the first time it is chosen */
+    if (deptId === '__ao__') {
+      const ex = depts.find(d => d.firmId === firmId && String(d.name).trim().toLowerCase() === 'attendance officer');
+      if (ex) deptId = ex.id; else { const r = await addDoc(collection(db, 'departments'), { name: 'Attendance Officer', firmId, headId: '', active: true, target: null, createdAt: serverTimestamp() }); deptId = r.id; await log('Department created', 'Attendance Officer'); }
+    }
     const a = secAuth(), typed = o.email, list = emailVariants(typed);
     if (await passwordUsed(firebaseConfig.apiKey, list, pass)) { msg('Someone sharing this email already uses that password. Choose another temporary password.', true); return; }
     for (const v of list) {
