@@ -750,7 +750,7 @@ function unionSettings() {
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data.</p></section>`;
 }
 function settings() {
-  return head('settings') + companySection() + areaSection() + impAllSection() +
+  return head('settings') + companySection() + areaSection() + impAllSection() + oiSection() +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Backup and restore</h2></div><p class="muted">Download every record as one file, or restore from an earlier backup.</p><div class="head-actions" style="margin-top:12px"><button class="btn" data-act="backup">Download backup</button><label class="btn" style="display:inline-block;cursor:pointer">Restore from backup<input type="file" id="restore" accept=".json" hidden></label></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Delete all records</h2></div><p class="muted">Deletes every record of this firm, online. Download a backup first. Departments and management accounts are kept; they are managed by the Super Admin.</p><div class="head-actions" style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete all records</button></div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data. Officer documents and photos are uploaded to your firm's online storage, so they open on every signed-in device.</p></section>`;
@@ -8592,3 +8592,95 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
   window.addEventListener('scroll', e => { if (pop && !(e.target.closest && e.target.closest('.cbx-pop'))) place(); }, true);
   later();
 })();
+
+/* ---------- Update 'admin-officer-import': Administration > Settings. Excel/CSV officer details: fills EMPTY details only; officers not on record are added only when ticked ---------- */
+const oiOn = () => isAdm() && feat('admin-officer-import');
+const OI_KEYS = ['jobNo', 'idNumber', 'kra', 'nssf', 'shif', 'phone', 'bank', 'account', 'enlisted', 'dob', 'sex', 'age'];
+const oiLbl = k => FIN_F.find(f => f[0] === k)[1];
+const oiHas = (p, k) => k === 'idNumber' ? (p.kind === 'staff' ? p.rec.idno : (p.rec.pd || {}).idNumber) : (k === 'dob' || k === 'sex') ? (p.rec.pd || {})[k] : k === 'jobNo' ? (p.rec.jobNo || (p.kind === 'staff' ? p.rec.mno : '')) : p.rec[k];
+const oiSet = (p, k, v) => { if (k === 'idNumber' && p.kind === 'staff') p.rec.idno = v; else if (['idNumber', 'dob', 'sex'].includes(k)) p.rec.pd = Object.assign({}, p.rec.pd, { [k]: v }); else { p.rec[k] = v; if (k === 'jobNo' && p.kind === 'staff' && finEmpty(p.rec.mno)) p.rec.mno = v; } };
+const oiPeople = () => db.guards.map(rec => ({ kind: 'guard', rec })).concat(db.staff.map(rec => ({ kind: 'staff', rec })));
+function oiFind(o, all) {
+  const same = (a, b) => !finEmpty(a) && !finEmpty(b) && finKey(a) === finKey(b);
+  let hit = o.jobNo ? all.filter(p => same(oiHas(p, 'jobNo'), o.jobNo)) : [], sure = true;
+  if (!hit.length && o.idNumber) hit = all.filter(p => same(oiHas(p, 'idNumber'), o.idNumber) || same(p.rec.idno, o.idNumber));
+  if (!hit.length && o.name) { hit = all.filter(p => finName(p.rec.name) === finName(o.name)); sure = false; }
+  return { hit, sure };
+}
+function oiPlan(list) {
+  const all = oiPeople(), x = { fill: [], add: [], check: [], diff: [], same: 0 }, used = new Set(), seen = new Set();
+  list.forEach(o => {
+    const { hit, sure } = oiFind(o, all), label = (o.jobNo ? o.jobNo + ' · ' : '') + (o.name || o.idNumber || '');
+    if (!hit.length) {
+      const k = finKey(o.jobNo || o.idNumber || o.name);
+      if (!o.name) x.check.push(label + ' (no name in the file)');
+      else if (seen.has(k)) x.check.push(label + ' (repeated in the file)');
+      else { seen.add(k); x.add.push({ o, label, ok: false }); }
+      return;
+    }
+    if (hit.length > 1) return x.check.push(label + ' (matches more than one record)');
+    const p = hit[0]; if (used.has(p.rec.id)) return x.check.push(label + ' (repeated in the file)'); used.add(p.rec.id);
+    const fill = {}, diff = [];
+    OI_KEYS.forEach(k => { if (!o[k]) return; const have = oiHas(p, k); if (finEmpty(have)) fill[k] = o[k]; else if (finKey(have) !== finKey(o[k])) diff.push(oiLbl(k) + ': system ' + have + ', file ' + o[k]); });
+    if (diff.length) x.diff.push(p.rec.name + ' · ' + diff.join(' · '));
+    if (Object.keys(fill).length) x.fill.push({ id: p.rec.id, name: p.rec.name, label, fill, sure, ok: sure });
+    else if (!diff.length) x.same++;
+  });
+  return x;
+}
+function oiApply(x) {
+  const all = oiPeople(); let filled = 0, added = 0;
+  x.fill.filter(r => r.ok).forEach(r => {
+    const p = all.find(q => q.rec.id === r.id); if (!p) return; let n = 0;
+    Object.keys(r.fill).forEach(k => { if (finEmpty(oiHas(p, k))) { oiSet(p, k, r.fill[k]); n++; } });
+    if (n) { p.rec.updated = new Date().toISOString(); filled++; }
+  });
+  x.add.filter(r => r.ok).forEach(r => {
+    if (oiFind(r.o, oiPeople()).hit.length) return; /* added since the preview */
+    const rec = impStamp({ name: r.o.name, idno: '-', status: 'Active', gtype: 'Regular' }), p = { kind: 'guard', rec };
+    OI_KEYS.forEach(k => { if (r.o[k]) oiSet(p, k, r.o[k]); });
+    impDash(rec, IMPALL_DASH.concat('designation')); db.guards.push(rec); added++;
+  });
+  return { filled, added };
+}
+function oiSection() {
+  if (!oiOn()) return '';
+  const x = state.oi, btn = (a, t, c) => `<button type="button" class="btn${c || ''}" data-oi="${a}">${t}</button>`;
+  const tick = (list, key, text) => list.map((r, i) => `<label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" data-oik="${key}" data-oii="${i}"${r.ok ? ' checked' : ''}><span>${text(r)}</span></label>`).join('');
+  const box = (t, n, body) => n ? `<details open><summary><strong>${t} (${n})</strong></summary><div style="max-height:320px;overflow:auto">${body}</div></details>` : '';
+  const lines = a => a.map(t => `<p>${esc(t)}</p>`).join('');
+  const det = o => OI_KEYS.filter(k => o[k]).map(k => oiLbl(k) + ': ' + o[k]).join(' · ');
+  return `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import officer details (Excel / CSV)</h2></div><p class="muted">Fills only empty details, matched by Job No, then ID No. Officers not in the system are added only if you tick them. Other columns are ignored. Nothing is saved until you press SAVE.</p><div class="head-actions" style="margin-top:12px">${btn('pick', '⇪ Choose file', ' primary')}<input type="file" id="oiFile" accept=".xlsx,.csv" hidden></div>` +
+    (!x ? '' : `<p class="muted">Already complete: ${x.same}</p>`
+      + box('WILL BE FILLED', x.fill.length, tick(x.fill, 'fill', r => `<strong>${esc(r.name)}</strong>${r.sure ? '' : ' <em>(matched by name only, tick if correct)</em>'}<br><small>${esc(det(r.fill))}</small>`))
+      + box('NOT IN THE SYSTEM - TICK TO ADD', x.add.length, `<p>${btn('all', 'Tick all')} ${btn('none', 'Untick all')}</p>` + tick(x.add, 'add', r => `<strong>${esc(r.label)}</strong><br><small>${esc(det(r.o))}</small>`))
+      + box('DIFFERENT VALUES - LEFT AS THEY ARE', x.diff.length, lines(x.diff))
+      + box('CHECK THESE - NOT IMPORTED', x.check.length, lines(x.check))
+      + `<p>${btn('save', 'SAVE', ' primary')} ${btn('cancel', 'CANCEL')}</p>`) + '</section>';
+}
+document.addEventListener('change', async e => {
+  const t = e.target; if (!user || !oiOn()) return;
+  if (t.dataset && t.dataset.oik && state.oi) { state.oi[t.dataset.oik][+t.dataset.oii].ok = t.checked; return; }
+  if (t.id !== 'oiFile' || !t.files[0]) return;
+  try {
+    const f = t.files[0], sheets = /\.csv$/i.test(f.name) ? [{ rows: impCsv(await f.text()) }] : await impXlsx(await f.arrayBuffer(), true);
+    const got = finRead(sheets); if (!got.tabs) return toast('No headings were recognised. The first rows need headings such as Name, Job No, ID No.');
+    state.oi = oiPlan(got.list); render();
+  } catch (err) { console.error(err); toast('Could not read that file. Save it as .xlsx or .csv and try again.'); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-oi]'); if (!b || !user || !oiOn()) return;
+  const a = b.dataset.oi;
+  if (a === 'pick') return $('#oiFile').click();
+  if (!state.oi) return;
+  if (a === 'all' || a === 'none') state.oi.add.forEach(r => r.ok = a === 'all');
+  else if (a === 'save') {
+    if (user.viewer) return;
+    const n = oiApply(state.oi);
+    if (!n.filled && !n.added) return toast('Nothing to save. Tick the officers you want.');
+    if (!save()) return;
+    logAct('save', 'Officer import: ' + n.filled + ' filled, ' + n.added + ' added');
+    toast(n.filled + ' officers filled, ' + n.added + ' added'); state.oi = null;
+  } else state.oi = null;
+  render();
+});

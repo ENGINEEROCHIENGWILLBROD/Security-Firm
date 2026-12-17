@@ -1001,5 +1001,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "admin-officer-import",
+    "title": "Administration: import officer details from Excel / CSV in Settings",
+    "notes": "Settings > Import officer details. Fills only empty details, matched by Job No then ID No. Officers not in the system are added only when ticked. Other columns such as Gross and Voluntary are ignored. Publish to Administration.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
