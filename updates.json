@@ -931,5 +931,13 @@
     "depts": [
       "Union"
     ]
+  },
+  {
+    "key": "divsup-asg-change",
+    "title": "Division Supervisor: OCCURRENCE ENTRY removed, ASSIGNMENT CHANGE AND REASON added",
+    "notes": "The OCCURRENCE ENTRY button is removed from the Division Supervisor dashboard and replaced by ASSIGNMENT CHANGE AND REASON. The Division Supervisor presses + NEW CHANGE, picks the Security Officer (the current assignment fills in), types the new assignment, the date of change and the reason, and saves. Saved changes are listed below with a search box and can be deleted by the person who saved them. Publish to Division Supervisor.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
