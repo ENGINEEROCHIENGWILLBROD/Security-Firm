@@ -22,9 +22,9 @@ const DEPTS = ['Division Supervisor', 'Field officer', 'Operation manager', 'Sto
 /* Old designations on saved accounts are renamed to the new ones when the app loads */
 const DESIG_RENAME = { 'Area Supervisor': 'Division Supervisor', 'Accountant': 'Accounts and Finance', 'Finance Manager': 'Accounts and Finance', 'Control Room Supervisor': 'Control Room' };
 const LOGIN_DEPTS = ['Administration'].concat(DEPTS);
-const ROLE_OF = { 'Division Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Union': 'supervisor', 'Planning Officer': 'supervisor', 'Main Admin': 'viewer' };
+const ROLE_OF = { 'Division Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Union': 'supervisor', 'Planning Officer': 'supervisor', 'Office Staff Portal': 'staff', 'Main Admin': 'viewer' };
 /* Update 'transport-manager': TRANSPORT MANAGER is added to the department list */
-const deptsNow = () => DEPTS.concat(feat('transport-manager') ? ['Transport Manager'] : [], feat('union') ? ['Union'] : [], feat('attendance-officer') ? ['Planning Officer'] : []);
+const deptsNow = () => DEPTS.concat(feat('transport-manager') ? ['Transport Manager'] : [], feat('union') ? ['Union'] : [], feat('attendance-officer') ? ['Planning Officer'] : [], feat('office-staff-portal') ? ['Office Staff Portal'] : []);
 const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 'Rev.', 'Pastor', 'Sheikh', 'Capt.', 'Maj.', 'Col.', 'Lt.', 'Gen.', 'Amb.', 'Adv.', 'Sir', 'Madam'];
 let user = null;
 const state = { page: 'overview', q: {}, edit: null };
@@ -43,6 +43,8 @@ const tmMods = () => feat('transport-modules'), TM_MODS = ['tVehicles', 'tDriver
 const isAttO = () => !!(user && (user.dept === 'Planning Officer' || user.dept === 'Attendance Officer')), AO_NAV = ['overview', 'reports', 'settings'], AO_PAGES = AO_NAV.concat(['attendance', 'dsClear', 'offDays']), AO_BTNS = [['attendance', 'ATTENDANCE'], ['dsClear', 'CLEARANCE'], ['offDays', 'OFF DAYS']];
 /* Update 'divsup-attendance-back': the Division Supervisor keeps RECORD ATTENDANCE (he is the one who records the Security Officers). Attendance stays removed from the other departments. */
 const attOnly = () => !!user && !isAttO() && user.role !== 'guard' && feat('attendance-officer') && !(user.dept === 'Division Supervisor' && feat('divsup-attendance-back'));
+/* Update 'office-staff-portal': OFFICE STAFF PORTAL department. Dashboard buttons: DAILY ATTENDANCE, LEAVE APPLICATION, TIME OFF APPLICATION. Menu: Dashboard, the three pages and Settings. */
+const isOS = () => !!(user && user.dept === 'Office Staff Portal' && feat('office-staff-portal')), osOn = isOS, OS_BTNS = ['osAtt', 'osLeave', 'osTime'], OS_NAV = ['overview'].concat(OS_BTNS, ['settings']), OS_KEYS = OS_BTNS;
 const isUnion = () => !!(user && user.dept === 'Union'), UN_NAV = ['overview', 'reports', 'settings'], UN_PAGES = UN_NAV.concat(['cases', 'disciplinary', 'panel']), UN_BTNS = ['cases', 'disciplinary', 'panel'];
 /* Update 'union-kpswu': the Union dashboard keeps only KPSWU (cases of the KPSWU forum) and HEARING PANEL; Disciplinary and the other buttons are removed */
 const unK = () => feat('union-kpswu'), unKp = () => !!(isUnion() && unK()), unPages = () => unK() ? UN_NAV.concat(['cases', 'panel']) : UN_PAGES, unBtns = () => unK() ? ['cases', 'panel'] : UN_BTNS;
@@ -51,7 +53,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isOS() ? OS_NAV.includes(k) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -258,7 +260,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog');
+const COLS = () => Object.keys(M).concat('osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -569,6 +571,7 @@ function dash(extra) {
     `<tr><td>${esc(nameOf('guards', r.guardId))}</td><td>${esc(nameOf('sites', r.siteId))}</td><td>${esc(r.assignType || '')}</td><td>${esc(r.startDate || '')}</td><td>${esc(r.endDate || 'None')}</td><td>${days(r.startDate)}</td></tr>`).join('') || '<tr><td colspan="6">No deployments yet</td></tr>';
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`;
   if (isUnion()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (UNION)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${unBtns().map(p => btn((unK() && p === 'cases' ? 'KPSWU' : P[p].title).toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
+  if (isOS()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (OFFICE STAFF PORTAL)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${OS_BTNS.map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
   if (isAttO()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (PLANNING OFFICER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${AO_BTNS.filter(p => p[0] !== 'offDays' || odfOn()).map(p => btn(p[1] + (p[0] === 'dsClear' ? dcaAoLbl() : ''), `data-page="${p[0]}"`)).join('')}</div></div>`;
   if (isTM()) return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (TRANSPORT MANAGER)</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div><div class="dsh-btns">${(tmMods() ? TM_MODS : tmMenu()).map(p => btn(P[p].title.toUpperCase(), `data-page="${p}"`)).join('')}</div></div>`;
   let btns = [['attendance', 'RECORD ATTENDANCE'], ['occurrence', 'OCCURRENCE ENTRY'], ['incidents', 'REPORT INCIDENT']]
@@ -747,7 +750,7 @@ function aoReports() {
 function unionSettings() {
   const r = (l, v) => `<div class="drow"><span>${l}</span><strong>${esc(v || '—')}</strong></div>`;
   return `<div class="page-head"><div><h1>Settings</h1><p class="muted">Your account details.</p></div></div>` +
-    `<section class="panel"><div class="panel-head"><h2>Your account</h2></div><div class="dlist">${r('Name', fullName(user))}${r('Email (login)', user.email)}${r('Department', isAttO() ? 'Planning Officer' : 'Union')}</div></section>` +
+    `<section class="panel"><div class="panel-head"><h2>Your account</h2></div><div class="dlist">${r('Name', fullName(user))}${r('Email (login)', user.email)}${r('Department', isOS() ? 'Office Staff Portal' : isAttO() ? 'Planning Officer' : 'Union')}</div></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Where your data is kept</h2></div><p class="muted">Records are saved online for your firm only, so every signed-in device sees the same data.</p></section>`;
 }
 function settings() {
@@ -4804,6 +4807,91 @@ document.addEventListener('click', e => {
   }
 });
 
+/* ---------- Update 'office-staff-portal': OFFICE STAFF PORTAL (Daily Attendance, Leave Application, Time Off Application) ----------
+   Each person sees only his or her own records (Main Admin, view only, sees all). Records: db.osAttendance, db.osLeave, db.osTime. */
+P.osAtt = { title: 'Daily Attendance', sub: 'Sign in and sign out each working day.', icon: '◷' };
+P.osLeave = { title: 'Leave Application', sub: 'Apply for leave and follow your applications.', icon: '✉' };
+P.osTime = { title: 'Time Off Application', sub: 'Apply for a few hours off during a working day.', icon: '◔' };
+const OS_LEAVE_TYPES = ['Annual leave', 'Sick leave', 'Maternity leave', 'Paternity leave', 'Compassionate leave', 'Study leave', 'Unpaid leave', 'Other'];
+const osMine = c => (db[c] || []).filter(r => !!user && (user.viewer || r.staffId === user.staffId));
+const osMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+const osHrs = (a, b) => { const x = osMin(a), y = osMin(b); if (x == null || y == null || y < x) return ''; const m = y - x; return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm'; };
+const osPill = st => `<span class="pill ${st === 'Approved' ? 'success' : st === 'Declined' ? 'danger' : 'warning'}">${esc(st || 'Pending')}</span>`;
+const osHead = (t, sub) => `<div class="page-head"><div><h1>${esc(t)}</h1><p class="muted">${esc(sub)}</p></div></div>`;
+const osNameTh = () => user.viewer ? '<th>Name</th>' : '', osNameTd = r => user.viewer ? `<td>${esc(r.name || '')}</td>` : '';
+const osCancel = (c, r) => !user.viewer && (r.status || 'Pending') === 'Pending' ? `<button type="button" class="btn sm" data-osact="del" data-c="${c}" data-id="${esc(r.id)}">Cancel</button>` : '';
+function osAttPage() {
+  const t = today(), all = osMine('osAttendance'), rec = all.find(r => r.date === t);
+  const act = user.viewer ? '' : !rec ? '<button type="button" class="btn primary" data-osact="in">SIGN IN</button>' : !rec.timeOut ? '<button type="button" class="btn primary" data-osact="out">SIGN OUT</button>' : '<span class="pill success">Done for today</span>';
+  const line = user.viewer ? 'View only.' : !rec ? 'You have not signed in today.' : 'Signed in at ' + esc(rec.timeIn) + (rec.timeOut ? ', signed out at ' + esc(rec.timeOut) + '.' : '. Press SIGN OUT when you finish.');
+  const rows = all.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.timeIn || '').localeCompare(String(a.timeIn || ''))).slice(0, 90)
+    .map(r => `<tr>${osNameTd(r)}<td>${esc(fmtD(r.date))}</td><td>${esc(r.timeIn || '—')}</td><td>${esc(r.timeOut || '—')}</td><td>${esc(osHrs(r.timeIn, r.timeOut) || '—')}</td></tr>`).join('') || `<tr><td colspan="${user.viewer ? 5 : 4}">No attendance recorded yet</td></tr>`;
+  return osHead('Daily Attendance', 'Sign in when you start work and sign out when you finish.') +
+    `<section class="panel"><div class="panel-head"><h2>Today: ${esc(longD(t))}</h2>${act}</div><p class="muted">${line}</p></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>My attendance</h2><span class="muted">Latest 90 days</span></div><div class="table-wrap"><table><thead><tr>${osNameTh()}<th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+function osLeavePage() {
+  const rows = osMine('osLeave').slice().sort((a, b) => String(b.created).localeCompare(String(a.created)))
+    .map(r => `<tr>${osNameTd(r)}<td>${esc(r.type)}</td><td>${esc(fmtD(r.start))}</td><td>${esc(fmtD(r.end))}</td><td>${esc(r.days)}</td><td>${esc(r.reason || '')}</td><td>${osPill(r.status)}</td><td>${osCancel('osLeave', r)}</td></tr>`).join('') || `<tr><td colspan="${user.viewer ? 8 : 7}">No leave applications yet</td></tr>`;
+  const form = user.viewer ? '' : `<section class="panel"><div class="panel-head"><h2>New leave application</h2></div><form id="osLeaveForm" autocomplete="off"><div class="op-form">` +
+    `<label>Type of leave *<span class="selbox"><select name="type" required><option value="">Select…</option>${OS_LEAVE_TYPES.map(x => `<option>${esc(x)}</option>`).join('')}</select></span></label>` +
+    `<div>${calField('Start date *', 'start', '')}</div><div>${calField('End date *', 'end', '', { minFrom: 'start' })}</div>` +
+    `<label>Phone while on leave<input name="contact" type="tel" maxlength="30"></label>` +
+    `<label class="op-wide">Reason *<textarea name="reason" rows="3" maxlength="500" required></textarea></label></div>` +
+    `<div class="form-acts"><button class="btn primary" type="submit">Submit application</button></div></form></section>`;
+  return osHead('Leave Application', 'Apply for leave. Days are counted from the start date to the end date, both included.') + form +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>My leave applications</h2></div><div class="table-wrap"><table><thead><tr>${osNameTh()}<th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+function osTimePage() {
+  const rows = osMine('osTime').slice().sort((a, b) => String(b.created).localeCompare(String(a.created)))
+    .map(r => `<tr>${osNameTd(r)}<td>${esc(fmtD(r.date))}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${esc(r.hours || '')}</td><td>${esc(r.reason || '')}</td><td>${osPill(r.status)}</td><td>${osCancel('osTime', r)}</td></tr>`).join('') || `<tr><td colspan="${user.viewer ? 8 : 7}">No time off applications yet</td></tr>`;
+  const form = user.viewer ? '' : `<section class="panel"><div class="panel-head"><h2>New time off application</h2></div><form id="osTimeForm" autocomplete="off"><div class="op-form">` +
+    `<div>${calField('Date *', 'date', '', { min: today() })}</div><label>From (time) *<input name="from" type="time" required></label><label>To (time) *<input name="to" type="time" required></label>` +
+    `<label class="op-wide">Reason *<textarea name="reason" rows="3" maxlength="500" required></textarea></label></div>` +
+    `<div class="form-acts"><button class="btn primary" type="submit">Submit application</button></div></form></section>`;
+  return osHead('Time Off Application', 'Apply for a few hours off during a working day.') + form +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>My time off applications</h2></div><div class="table-wrap"><table><thead><tr>${osNameTh()}<th>Date</th><th>From</th><th>To</th><th>Hours</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-osact]'); if (!b || !user || !osOn() || user.viewer) return;
+  const a = b.dataset.osact, t = today(), mine = osMine('osAttendance');
+  if (a === 'in') {
+    if (mine.some(r => r.date === t)) return;
+    db.osAttendance.push({ id: uid(), staffId: user.staffId, name: fullName(user), date: t, timeIn: nowT(), timeOut: '', created: new Date().toISOString() });
+    if (save()) { toast('Signed in at ' + nowT()); render(); }
+  } else if (a === 'out') {
+    const r = mine.find(x => x.date === t); if (!r || r.timeOut) return;
+    r.timeOut = nowT(); if (save()) { toast('Signed out at ' + r.timeOut); render(); }
+  } else if (a === 'del') {
+    const c = b.dataset.c; if (c !== 'osLeave' && c !== 'osTime') return;
+    const r = db[c].find(x => x.id === b.dataset.id && x.staffId === user.staffId); if (!r || (r.status || 'Pending') !== 'Pending') return;
+    if (!confirm('Cancel this application?')) return;
+    db[c] = db[c].filter(x => x !== r); if (save()) { toast('Application cancelled'); render(); }
+  }
+});
+document.addEventListener('submit', e => {
+  const id = e.target.id; if (id !== 'osLeaveForm' && id !== 'osTimeForm') return; e.preventDefault();
+  if (!user || !osOn() || user.viewer) return;
+  const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim();
+  const base = { id: uid(), staffId: user.staffId, name: fullName(user), status: 'Pending', created: new Date().toISOString() };
+  if (id === 'osLeaveForm') {
+    const o = { type: g('type'), start: g('start'), end: g('end'), contact: g('contact'), reason: g('reason') };
+    if (!o.type || !o.reason) return toast('Fill in the type of leave and the reason');
+    if (!o.start || !o.end) return toast('Pick the start date and the end date from the calendar');
+    if (o.end < o.start) return toast('The end date cannot be before the start date');
+    if (osMine('osLeave').some(r => r.status !== 'Declined' && o.start <= r.end && o.end >= r.start)) return toast('You already have a leave application for some of these days');
+    o.days = dayDiff(o.start, o.end) + 1;
+    db.osLeave.push(Object.assign(base, o)); if (save()) { toast('Leave application submitted'); render(); }
+  } else {
+    const o = { date: g('date'), from: g('from'), to: g('to'), reason: g('reason') };
+    if (!o.date) return toast('Pick the date from the calendar');
+    if (!o.reason) return toast('Write the reason');
+    if (osMin(o.to) == null || osMin(o.from) == null || osMin(o.to) <= osMin(o.from)) return toast('The end time must be after the start time');
+    o.hours = osHrs(o.from, o.to);
+    db.osTime.push(Object.assign(base, o)); if (save()) { toast('Time off application submitted'); render(); }
+  }
+});
+
 /* ---------- Render and routing ---------- */
 function render() {
   const k = state.page; if (syncSessions()) save();
@@ -4812,7 +4900,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -7869,7 +7957,7 @@ function loginView(pw) { ['#loginForm'].forEach(q => $(q).hidden = pw); $('#pwFo
    It is redrawn when the list of live updates arrives, because that arrives a moment after sign-in. */
 function buildNav() {
   if (!user || !$('#nav')) return;
-  $('#nav').innerHTML = (isUnion() ? UN_NAV : isAttO() ? AO_NAV : isTM() ? ['overview'].concat(tmMenu()) : isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)) && !(isDivSup() && DS_NAV_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
+  $('#nav').innerHTML = (isOS() ? OS_NAV : isUnion() ? UN_NAV : isAttO() ? AO_NAV : isTM() ? ['overview'].concat(tmMenu()) : isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)) && !(isDivSup() && DS_NAV_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
     + (user.viewAs ? '<button class="nav-item" data-ma="__back"><span class="nav-icon">⌂</span><span>All departments</span></button>' : '');
   document.querySelectorAll('#nav .nav-item[data-page]').forEach(b => { const on = b.dataset.page === state.page; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
 }

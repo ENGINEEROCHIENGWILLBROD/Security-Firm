@@ -1041,5 +1041,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "office-staff-portal",
+    "title": "Office Staff Portal: new OFFICE STAFF PORTAL department with Daily Attendance, Leave Application and Time Off Application",
+    "notes": "Adds OFFICE STAFF PORTAL to the department chooser (Main Admin), the designation list for new management accounts and the Super Admin Register management form. The dashboard has three buttons: DAILY ATTENDANCE (sign in and sign out each day, with a list of the person's own days and hours), LEAVE APPLICATION (type, start and end date from the calendar, reason, days counted automatically, overlapping applications refused) and TIME OFF APPLICATION (date, from and to time, hours counted automatically, reason). Each person sees only his or her own records and can cancel an application that is still Pending. The menu has Dashboard, the three pages and Settings. Applications are saved as Pending; no approval step yet. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

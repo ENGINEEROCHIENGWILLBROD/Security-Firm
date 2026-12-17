@@ -70,9 +70,14 @@
     sf(made[2], [{ name: 'Trouser', old: 0, new: 2 }, { name: 'Shirts', old: 0, new: 2 }, { name: 'Cap', old: 1, new: 0 }, { name: 'Boots', old: 0, new: 1 }], addDays(d, -5));
     sf(made[4], [{ name: 'Holder', old: 0, new: 1 }, { name: 'Whistle', old: 0, new: 1 }, { name: 'Batton', old: 1, new: 0 }], addDays(d, -2));
     sf({ idno: 'D-D21', phone: '0722 111 021', name: 'Collins Otieno' }, [{ name: 'Rain coat', old: 0, new: 1 }, { name: 'Reflector jackets', old: 0, new: 1 }], addDays(d, -1));
+    /* Office Staff Portal sample records (shown for the demo person 'Demo Office Staff Portal') */
+    const osN = 'Demo Office Staff Portal';
+    db.osAttendance = [-3, -2, -1].map((n, i) => mk({ staffId: 'demo', name: osN, date: addDays(d, n), timeIn: ['07:52', '08:05', '07:58'][i], timeOut: ['17:04', '17:10', '16:58'][i] }));
+    db.osLeave = [mk({ staffId: 'demo', name: osN, type: 'Annual leave', start: addDays(d, 14), end: addDays(d, 20), days: 7, contact: '0711 000 321', reason: 'Family visit upcountry.', status: 'Pending' })];
+    db.osTime = [mk({ staffId: 'demo', name: osN, date: addDays(d, 2), from: '14:00', to: '16:00', hours: '2h 00m', reason: 'Bank appointment.', status: 'Pending' })];
   }
 
-  const DEPT_LIST = ['Administration', 'Division Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Union', 'Planning Officer', 'Main Admin'];
+  const DEPT_LIST = ['Administration', 'Division Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Union', 'Planning Officer', 'Office Staff Portal', 'Main Admin'];
   function startDemo(dept) {
     firmId = ''; db = {}; COLS().forEach(c => { db[c] = []; });
     Object.assign(db, demoSeed()); demoExtras(); normalize();
