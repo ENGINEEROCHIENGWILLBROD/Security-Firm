@@ -8636,6 +8636,12 @@ function oiByName(o, all, taken) {
   const exact = c.filter(c => finName(c.p.rec.name) === finName(o.name));
   return (exact.length ? exact : c).map(c => c.p);
 }
+/* Update 'admin-officer-import-addall': people not on record are ticked for adding, unless they look like someone already saved */
+function oiAlike(name, all) {
+  const words = n => finName(n).split(' ').filter(w => w.length > 2), mine = words(name);
+  const hit = all.find(p => { const rest = words(p.rec.name); return mine.filter(w => { const i = rest.findIndex(t => oiDist(w, t) <= (w.length >= 6 ? 2 : 1)); if (i < 0) return false; rest.splice(i, 1); return true; }).length >= 2; });
+  return hit ? hit.rec.name : '';
+}
 function oiPlan(list) {
   const all = oiPeople(), x = { fill: [], add: [], check: [], diff: [], same: 0 }, used = new Set(), seen = new Set();
   const names = feat('admin-officer-import-names'), strong = new Set(), byName = new Map(), claims = {};
@@ -8653,7 +8659,7 @@ function oiPlan(list) {
       const k = finKey(o.jobNo || o.idNumber || o.name);
       if (!o.name) x.check.push(label + ' (no name in the file)');
       else if (seen.has(k)) x.check.push(label + ' (repeated in the file)');
-      else { seen.add(k); x.add.push({ o, label, ok: false }); }
+      else { seen.add(k); const auto = feat('admin-officer-import-addall'), like = auto ? oiAlike(o.name, all) : ''; x.add.push({ o, label, like, ok: auto && !like }); }
       return;
     }
     if (hit.length > 1 && !(full && sameName())) return x.check.push(label + ' (could be: ' + hit.map(p => p.rec.name).join(' / ') + ')');
@@ -8691,10 +8697,10 @@ function oiSection() {
   const box = (t, n, body) => n ? `<details open><summary><strong>${t} (${n})</strong></summary><div style="max-height:320px;overflow:auto">${body}</div></details>` : '';
   const lines = a => a.map(t => `<p>${esc(t)}</p>`).join('');
   const det = o => OI_KEYS.filter(k => o[k]).map(k => oiLbl(k) + ': ' + o[k]).join(' · ');
-  return `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import officer details (Excel / CSV)</h2></div><p class="muted">Fills only empty details, matched by Job No, then ID No. Officers not in the system are added only if you tick them. Other columns are ignored. Nothing is saved until you press SAVE.</p><div class="head-actions" style="margin-top:12px">${btn('pick', '⇪ Choose file', ' primary')}<input type="file" id="oiFile" accept=".xlsx,.csv" hidden></div>` +
+  return `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import officer details (Excel / CSV)</h2></div><p class="muted">Fills only empty details, matched by Job No, then ID No. Officers not in the system are added when ticked. Other columns are ignored. Nothing is saved until you press SAVE.</p><div class="head-actions" style="margin-top:12px">${btn('pick', '⇪ Choose file', ' primary')}<input type="file" id="oiFile" accept=".xlsx,.csv" hidden></div>` +
     (!x ? '' : `<p class="muted">Already complete: ${x.same}</p>`
       + box('WILL BE FILLED', x.fill.length, tick(x.fill, 'fill', r => `<strong>${esc(r.name)}</strong>${r.sure ? '' : r.file ? ' <em>(matched by name, file says ' + esc(r.file) + ')</em>' : ' <em>(matched by name only, tick if correct)</em>'}<br><small>${esc(det(r.fill))}</small>`))
-      + box('NOT IN THE SYSTEM - TICK TO ADD', x.add.length, `<p>${btn('all', 'Tick all')} ${btn('none', 'Untick all')}</p>` + tick(x.add, 'add', r => `<strong>${esc(r.label)}</strong><br><small>${esc(det(r.o))}</small>`))
+      + box('NOT IN THE SYSTEM - TICK TO ADD', x.add.length, `<p>${btn('all', 'Tick all')} ${btn('none', 'Untick all')}</p>` + tick(x.add, 'add', r => `<strong>${esc(r.label)}</strong>${r.like ? ' <em>(looks like ' + esc(r.like) + ' already in the system, tick only if different)</em>' : ''}<br><small>${esc(det(r.o))}</small>`))
       + box('DIFFERENT VALUES - LEFT AS THEY ARE', x.diff.length, lines(x.diff))
       + box('CHECK THESE - NOT IMPORTED', x.check.length, lines(x.check))
       + (x.missing ? box('IN THE SYSTEM BUT NOT MATCHED IN THIS FILE', x.missing.length, lines(x.missing)) : '')
@@ -8715,7 +8721,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.oi;
   if (a === 'pick') return $('#oiFile').click();
   if (!state.oi) return;
-  if (a === 'all' || a === 'none') state.oi.add.forEach(r => r.ok = a === 'all');
+  if (a === 'all' || a === 'none') state.oi.add.forEach(r => r.ok = a === 'all' && !r.like);
   else if (a === 'save') {
     if (user.viewer) return;
     const n = oiApply(state.oi);

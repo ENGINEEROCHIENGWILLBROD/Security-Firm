@@ -1025,5 +1025,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-officer-import-addall",
+    "title": "Administration: officer import also adds those not in the system",
+    "notes": "People in the file who are not on record are ticked for adding as Security Officers. Look-alikes of existing records are left unticked. The earlier officer import updates must be live first. Publish to Administration.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
