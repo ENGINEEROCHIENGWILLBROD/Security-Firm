@@ -1008,7 +1008,8 @@ const deptLabel = a => (a || []).map(x => x === 'all' ? 'Whole system' : x).join
 /* The list of updates = updates.json PLUS every feature key found in the live script.js.
    So a feature that was built in the demo always shows here with a Publish live button, even if it was forgotten in updates.json. */
 const niceKey = k => { const t = String(k).replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
-let listInfo = { ok: false, at: '', fromCode: 0, err: '' };
+let listInfo = { ok: false, at: '', fromCode: 0, err: '' }, updDept = '';
+window.pickUpdDept = d => { updDept = (updDept === d) ? '' : d; renderUpdates(); };
 function allUpdates() {
   const list = planned.map(x => ({ key: x.key, title: x.title || niceKey(x.key), notes: x.notes || '', depts: Array.isArray(x.depts) ? x.depts : [] })).filter(x => x.key);
   Object.keys(releases).forEach(k => { if (!list.some(x => x.key === k)) list.push({ key: k, title: releases[k].title || niceKey(k), notes: releases[k].notes || '', depts: releases[k].depts || [] }); });
@@ -1026,9 +1027,16 @@ function renderUpdates() {
     const stt = isL ? '<span class="badge">LIVE</span> ' + esc(deptLabel(r.depts)) + '<div class="adopt" data-adopt="' + esc(u.key) + '"></div>' : r.status === 'Withdrawn' ? '<span class="badge pending">WITHDRAWN</span>' : '<span class="badge pending">WAITING</span>';
     return `<tr><td><b>${i + 1}</b></td><td><b>${esc(u.title)}</b><br><small>${esc(u.notes)}</small></td><td>${esc(u.depts.length ? deptLabel(u.depts) : 'Whole system')}</td><td>${stt}</td><td><div class="rowacts">${isL ? `<span class="badge" style="align-self:center">&#10003; Published</span>` : ''}<select id="to-${i}" data-key="${esc(u.key)}">${opts(u)}</select><button class="primary" onclick="publishUpdate(${i})">${isL ? 'Publish again' : 'Publish live'}</button>${isL ? `<button class="danger" onclick="withdrawUpdate(${i})">Withdraw</button>` : ''}</div></td></tr>`; };
   const head = '<tr><th>No.</th><th>Update</th><th>Built for</th><th>Status</th><th>Publish</th></tr>';
-  const order = L.map((u, i) => ({ u, i })).sort((a, b) => (isLive(a.u) - isLive(b.u)) || (a.i - b.i));
-  $('updatesTable').innerHTML = (waitN ? `<div class="note"><b>${waitN} update${waitN > 1 ? 's' : ''} waiting to be published. Choose where it goes, then press Publish live.</b></div>` : '<div class="note">No updates are waiting. Everything built so far is already live (listed below).</div>')
-    + (L.length ? `<div style="overflow-x:auto"><table>${head}${order.map(x => row(x.u, x.i)).join('')}</table></div>` : '');
+  const all = L.map((u, i) => ({ u, i })), waiting = all.filter(x => !isLive(x.u)), live = all.filter(x => isLive(x.u));
+  const inDept = (x, d) => { const dl = (releases[x.u.key] || {}).depts || []; return d === 'all' ? dl.includes('all') : (dl.includes(d) || dl.includes('all')); };
+  const cols = [{ id: 'all', name: 'Whole system' }].concat(DEPT_NAMES.map(d => ({ id: d, name: d })));
+  if (updDept && !cols.some(c => c.id === updDept)) updDept = '';
+  const chips = cols.map(c => { const n = live.filter(x => inDept(x, c.id)).length; return `<button type="button" class="stat${updDept === c.id ? ' sel' : ''}" onclick="pickUpdDept('${esc(c.id)}')">${esc(c.name)}<b>${n}</b></button>`; }).join('');
+  const shown = updDept ? live.filter(x => inDept(x, updDept)).sort((a, b) => (Number((releases[b.u.key] || {}).rev) || 0) - (Number((releases[a.u.key] || {}).rev) || 0)) : [];
+  const dname = (cols.find(c => c.id === updDept) || {}).name || '';
+  $('updatesTable').innerHTML = (waitN ? `<div class="note"><b>${waitN} update${waitN > 1 ? 's' : ''} waiting to be published. Choose where it goes, then press Publish live. It then moves to its department below.</b></div><div style="overflow-x:auto"><table>${head}${waiting.map((x, k) => row(x.u, x.i)).join('')}</table></div>` : '<div class="note">No updates are waiting. Everything built so far is already live. Open a department below to see its updates.</div>')
+    + `<h2 style="margin-top:22px">Published updates by department</h2><p>Tap a department to see every update published to it.</p><div class="grid">${chips}</div>`
+    + (updDept ? `<h3 style="margin-top:16px">${esc(dname)}: ${shown.length} published update${shown.length === 1 ? '' : 's'}</h3>` + (shown.length ? `<div style="overflow-x:auto"><table>${head}${shown.map((x, k) => row(x.u, x.i)).join('')}</table></div>` : '<p>No updates have been published to this department yet.</p>') : '');
   document.querySelectorAll('#updatesTable select[data-key]').forEach(x => { if (keep[x.dataset.key]) x.value = keep[x.dataset.key]; });
   renderAdoption();
 }
