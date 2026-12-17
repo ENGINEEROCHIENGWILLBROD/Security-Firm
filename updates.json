@@ -993,5 +993,13 @@
     "depts": [
       "HR Manager"
     ]
+  },
+  {
+    "key": "firm-status-lock",
+    "title": "Registered firms: Suspended and Pending now lock the live system with a contact message",
+    "notes": "When the Super Admin sets a firm to Suspended or Pending (Security firms > Action), everyone in that firm who is signed in sees a full-screen message at once: the system has been suspended (or is pending), kindly contact the software engineer department, call +254140899384 or WhatsApp +254718169936. The system stays closed until the firm is set to Active again. Sign-in shows the same message. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

@@ -398,7 +398,7 @@ function remoteChanged() {
     try { render(); } catch (e) { console.error(e); }
   }, 600);
 }
-function stopFirm() { relDocs = []; try { document.documentElement.classList.remove('win-h'); } catch (e) { } saReady = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
+function stopFirm() { relDocs = []; try { firmLastSnap = null; const fl = document.getElementById('firmLock'); if (fl) fl.remove(); } catch (e) { } try { document.documentElement.classList.remove('win-h'); } catch (e) { } saReady = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
 async function loadFirm(fid) {
   stopFirm(); firmId = fid; db = {}; COLS().forEach(c => db[c] = []);
   const first = { rec: false, dep: false, stf: false }, ready = [];
@@ -7896,7 +7896,7 @@ async function enterInner(fu) {
     if (u.status === 'Locked') { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr('This account is locked. Please contact the Super Admin.'); return; }
     const fm = await FB.getDoc(FB.doc(FB.fdb, 'firms', u.firmId));
     const fd = fm.exists() ? fm.data() : null;
-    if (!fd || fd.status !== 'Active') { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr(fd ? 'Access for ' + fd.name + ' is ' + String(fd.status).toLowerCase() + '. Please contact the Super Admin.' : 'This firm is no longer registered.'); return; }
+    if (!fd || fd.status !== 'Active') { logFail(fu.email, 'blocked'); await FB.signOut(FB.auth); loginErr(fd ? 'The system has been ' + (String(fd.status).toLowerCase() === 'suspended' ? 'suspended' : 'put on pending') + '. Kindly contact your software engineer department: call +254140899384 or WhatsApp +254718169936.' : 'This firm is no longer registered.'); return; }
     if (u.mustChange) { pending = { fu, u, fd }; $('#pwWho').textContent = fullName(u); $('#loginForm').reset(); loginView(true); $('#pwForm').querySelector('input').focus(); return; }
     await startFirm(fu, u, fd);
   } catch (e) {
@@ -7908,7 +7908,42 @@ async function startFirm(fu, u, fd) {
   await loadFirm(u.firmId); setTimeout(gdocSyncAll, 3000);
   if (u.role !== 'viewer' && (!db.company || !db.company.name)) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
   signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, deptId: u.deptId || '', staffId: fu.uid, firmId: u.firmId });
-  relWatch(); presenceStart(); netGate();
+  relWatch(); presenceStart(); netGate(); firmStatusWatch(u.firmId);
+}
+/* ---------- Firm status lock (update 'firm-status-lock') ----------
+   Super Admin > Security firms > Action sets a firm to Active, Pending or Suspended. Anyone already signed in is told at once:
+   a full-screen message with the software engineer department's numbers, and the system is closed until the firm is Active again. */
+const FIRM_LOCK_PHONE = '+254140899384', FIRM_LOCK_WA = '+254718169936';
+function firmLockHide() { const o = document.getElementById('firmLock'); if (o) o.remove(); }
+function firmLockShow(status, name) {
+  if (document.getElementById('firmLock')) { const t = document.getElementById('firmLockTitle'); if (t) t.textContent = status === 'suspended' ? 'The system has been suspended' : 'The system is pending'; return; }
+  const sus = status === 'suspended', o = document.createElement('div');
+  o.id = 'firmLock'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true');
+  o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b1b33;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;font-family:inherit';
+  const waNum = FIRM_LOCK_WA.replace(/\D/g, '');
+  o.innerHTML = '<div style="max-width:520px;width:100%;background:#fff;color:#15233b;border-radius:14px;padding:28px 26px;text-align:center;box-shadow:0 20px 60px #0008">'
+    + '<div style="font-size:44px;line-height:1">' + (sus ? '⛔' : '⏳') + '</div>'
+    + '<h2 id="firmLockTitle" style="margin:12px 0 8px;font-size:22px">' + (sus ? 'The system has been suspended' : 'The system is pending') + '</h2>'
+    + '<p style="margin:0 0 6px;font-size:15px;line-height:1.5">' + (name ? 'Access for <b>' + String(name).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '</b> is ' + (sus ? 'suspended' : 'pending') + '. ' : '') + 'Kindly contact your software engineer department.</p>'
+    + '<p style="margin:14px 0 4px;font-size:15px"><b>Call:</b> <a href="tel:' + FIRM_LOCK_PHONE + '" style="color:#0b5ed7;font-weight:700">' + FIRM_LOCK_PHONE + '</a></p>'
+    + '<p style="margin:0 0 18px;font-size:15px"><b>WhatsApp:</b> <a href="https://wa.me/' + waNum + '" target="_blank" rel="noopener" style="color:#0b5ed7;font-weight:700">' + FIRM_LOCK_WA + '</a></p>'
+    + '<button type="button" id="firmLockOut" style="background:#0b1b33;color:#fff;border:0;border-radius:8px;padding:11px 22px;font-size:15px;font-weight:600;cursor:pointer">Sign out</button></div>';
+  document.body.appendChild(o);
+  document.getElementById('firmLockOut').addEventListener('click', () => { firmLockHide(); const lo = document.getElementById('logout'); if (lo) lo.click(); });
+}
+let firmLastSnap = null;
+function firmStatusRecheck() { if (!user || user.viewer || !firmLastSnap || !feat('firm-status-lock')) return; const st = String(firmLastSnap.status || '').toLowerCase(); if (st && st !== 'active') firmLockShow(st === 'suspended' ? 'suspended' : 'pending', firmLastSnap.name); }
+function firmStatusWatch(fid) {
+  try {
+    if (window.CSMS_DEMO || !FB || !FB.onSnapshot || !fid) return;
+    unsubs.push(FB.onSnapshot(FB.doc(FB.fdb, 'firms', fid), snap => {
+      if (!user || user.viewer || !snap.exists()) return;
+      const d = snap.data(), st = String(d.status || '').toLowerCase(); firmLastSnap = d;
+      if (st === 'active') { firmLockHide(); return; }
+      if (!feat('firm-status-lock')) return;
+      firmLockShow(st === 'suspended' ? 'suspended' : 'pending', d.name);
+    }, () => { }));
+  } catch (e) { }
 }
 /* Shared email: two or three people in a department may use one address. Each has his own password, which tells them apart.
    Behind it, the 2nd to 5th accounts are stored as name+2@..., name+3@... (mail to these reaches the same inbox on Gmail and Outlook). */
@@ -8092,7 +8127,7 @@ function dcaReset() {
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); attReset(); asgReset(); dcaReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }
