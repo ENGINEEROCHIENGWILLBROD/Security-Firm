@@ -923,5 +923,13 @@
     "depts": [
       "Planning Officer"
     ]
+  },
+  {
+    "key": "union-kpswu",
+    "title": "Union: dashboard keeps only KPSWU and HEARING PANEL",
+    "notes": "The Union dashboard now has two buttons only: KPSWU and HEARING PANEL. KPSWU opens the KPSWU cases straight away (Plaintiff and Defendant, employees, third parties and case files), and the Union cannot open the other forums. The CASES and DISCIPLINARY buttons are removed from the Union account. Publish to Union.",
+    "depts": [
+      "Union"
+    ]
   }
 ]
