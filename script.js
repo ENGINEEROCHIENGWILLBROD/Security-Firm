@@ -4714,7 +4714,7 @@ function render() {
   if (k === 'cof') drawCof();
   if (k === 'dsClear' && dscOn()) drawDsc();
   if (k === 'asgChg' && acgOn()) drawAcg();
-  if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); drawRep(); }
+  if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); drawHrp(); }
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'salary') drawSalary();
@@ -6002,7 +6002,7 @@ document.addEventListener('submit', e => {
 const PANEL_T = { stmt: 'STATEMENT FORM', rep: 'REPORT', inv: 'INVITATION TO DISCIPLINARY HEARING FORM', att: 'HEARING ATTENDANCE REGISTER' };
 function panelPage() {
   /* Update 'hearing-report': REPORT button. Field officer writes or uploads the hearing report, Operation Manager approves, HR Manager gives the final approval */
-  const hr = invHR(), rp = hrpOn() && !isUnion(), fo = rp && isField(), op = rp && isOps(), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  const hr = invHR(), rp = hrpOn() && (!isUnion() || hraOn()), fo = rp && isField(), op = rp && isOps(), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const keys = op ? ['rep'] : hr ? ['inv', 'att'].concat(rp ? ['rep'] : []) : Object.keys(PANEL_T).filter(k => k !== 'rep' || rp);
   const fixed = hr || fo || op, def = op ? 'rep' : fo ? 'stmt' : hr ? 'inv' : 'home';
   const v = keys.includes(state.phv) ? state.phv : def;
@@ -6741,9 +6741,11 @@ document.addEventListener('submit', e => {
 /* ---- Hearing Report (update 'hearing-report'): Field officer writes or uploads it, Operation Manager approves or rejects, HR Manager gives the final approval ---- */
 const HRP_ST = { o: 'Awaiting Operation Manager', h: 'Approved by Operation Manager, awaiting HR Manager', a: 'Approved by HR Manager', xo: 'Rejected by Operation Manager', xh: 'Rejected by HR Manager' };
 const hrpOn = () => !!user && feat('hearing-report');
+/* Update 'hearing-report-all': REPORT button in every Hearing Panel; a report the HR Manager gave final approval to is seen in all of them */
+const hraOn = () => hrpOn() && feat('hearing-report-all');
 const hrpRole = () => !hrpOn() ? '' : isField() ? 'f' : isOps() ? 'o' : invHR() ? 'h' : user.role === 'admin' ? 'a' : '';
 const hrpWait = () => { if (!hrpOn()) return 0; const r = hrpRole(); return r === 'o' ? db.hearRep.filter(x => x.status === 'o').length : r === 'h' ? db.hearRep.filter(x => x.status === 'h').length : 0; };
-const hrpRows = () => { const r = hrpRole(); return (db.hearRep || []).filter(x => r === 'f' ? x.byId === user.staffId : r === 'o' ? true : ['h', 'a', 'xh'].includes(x.status)); };
+const hrpRows = () => { const r = hrpRole(), all = hraOn(); return (db.hearRep || []).filter(x => r === 'f' ? (x.byId === user.staffId || (all && x.status === 'a')) : r === 'o' ? true : all && !['h', 'a'].includes(r) ? x.status === 'a' : ['h', 'a', 'xh'].includes(x.status)); };
 function repPage() {
   const role = hrpRole(), bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`, ed = state.rpEdit ? db.hearRep.find(x => x.id === state.rpEdit) : null;
   const top = role === 'f' ? `<div class="dsh-btns op-tabs ph-sub">${bt('FILL REPORT', 'data-rpact="fill"', state.rpAdd === 'fill')}${bt('UPLOAD REPORT', 'data-rpact="upload"', state.rpAdd === 'upload')}</div>` + (state.rpAdd ? repForm(state.rpAdd, ed) : '') : '';
@@ -6779,14 +6781,14 @@ function repCard(r) {
     (r.text ? `<div class="ops-kv"><p style="white-space:pre-wrap"><b>${r.kind === 'upload' ? 'Note' : 'Report'}</b><br>${esc(r.text)}</p></div>` : '') +
     ((r.files || []).length ? `<div class="stmt-pics">${repFilesHtml(r)}</div>` : '') + `</div>`;
 }
-function drawRep() {
-  const el = $('#rpb'); if (!el) return;
+function drawHrp() {
+  const el = $('#rpb'); if (!el || el.tagName === 'TBODY') return;
   const q = (state.q.rep || '').trim().toLowerCase(), rank = { o: 0, h: 0, xo: 1, xh: 1, a: 2 }, all = hrpRows().sort((a, b) => (rank[a.status] || 0) - (rank[b.status] || 0) || String(b.created).localeCompare(String(a.created))), ar = all.filter(r => !q || repText(r).includes(q));
   $('#rpcount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' report' + (all.length === 1 ? '' : 's');
-  const none = hrpRole() === 'f' ? 'No reports yet. Press FILL REPORT or UPLOAD REPORT.' : hrpRole() === 'o' ? 'No reports have been sent to you yet.' : hrpRole() === 'h' ? 'Nothing is waiting for your approval.' : 'No reports have been approved by the Operation Manager yet.';
+  const none = !['f', 'o', 'h', 'a'].includes(hrpRole()) ? 'No report has received the final approval of the HR Manager yet.' : hrpRole() === 'f' ? 'No reports yet. Press FILL REPORT or UPLOAD REPORT.' : hrpRole() === 'o' ? 'No reports have been sent to you yet.' : hrpRole() === 'h' ? 'Nothing is waiting for your approval.' : 'No reports have been approved by the Operation Manager yet.';
   el.innerHTML = ar.length ? ar.map(repCard).join('') : `<p class="empty">${q ? 'No reports match your search.' : none}</p>`;
 }
-function repPdf(r) {
+function hrpPdf(r) {
   const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
   const v = x => String(x || '').trim() || '-';
   doc.rule(); doc.text('HEARING REPORT', { size: 13, bold: true, gap: 4 });
@@ -6804,19 +6806,19 @@ document.addEventListener('click', e => {
   const a = t.dataset.rpact, role = hrpRole(), find = () => db.hearRep.find(x => x.id === t.dataset.id);
   if (user.viewer && !t.dataset.rppdf && a !== 'search') return;
   try {
-    if (t.dataset.rppdf) { const r = db.hearRep.find(x => x.id === t.dataset.rppdf); if (r) cofShowPdf(repPdf(r), 'PDF ready', 'The hearing report of ' + r.name + ' is ready to print, save or share.'); }
-    else if (a === 'search') drawRep();
+    if (t.dataset.rppdf) { const r = db.hearRep.find(x => x.id === t.dataset.rppdf); if (r) cofShowPdf(hrpPdf(r), 'PDF ready', 'The hearing report of ' + r.name + ' is ready to print, save or share.'); }
+    else if (a === 'search') drawHrp();
     else if ((a === 'fill' || a === 'upload') && role === 'f') { state.rpEdit = null; state.rpAdd = state.rpAdd === a ? '' : a; render(); }
     else if (a === 'cancel') { state.rpAdd = ''; state.rpEdit = null; render(); }
     else if (a === 'edit' && role === 'f') { const r = find(); if (r && r.byId === user.staffId && (r.status === 'xo' || r.status === 'xh')) { state.rpEdit = r.id; state.rpAdd = r.kind === 'upload' ? 'upload' : 'fill'; render(); } }
-    else if (a === 'del' && role === 'f') { const r = find(); if (r && r.byId === user.staffId && (r.status === 'xo' || r.status === 'xh') && confirm('Delete the rejected report for ' + r.name + '?')) { db.hearRep = db.hearRep.filter(x => x.id !== r.id); save(); drawRep(); toast('Deleted'); } }
-    else if (a === 'ok' && role === 'o') { const r = find(); if (r && r.status === 'o' && confirm('Approve the report for ' + r.name + ' and send it to the HR Manager?')) { Object.assign(r, { status: 'h', opsBy: user.name, opsAt: today(), opsNote: '' }); save(); drawRep(); toast('Approved and sent to the HR Manager'); } }
-    else if (a === 'no' && role === 'o') { const r = find(); if (r && r.status === 'o') { const n = prompt('Write the reason for rejecting the report for ' + r.name + ':'); if (n === null) return; if (!n.trim()) return toast('Write the reason for rejecting'); Object.assign(r, { status: 'xo', opsBy: user.name, opsAt: today(), opsNote: n.trim() }); save(); drawRep(); toast('Report rejected and sent back to the Field officer'); } }
-    else if (a === 'final' && role === 'h') { const r = find(); if (r && r.status === 'h' && confirm('Give final approval to the report for ' + r.name + '?')) { Object.assign(r, { status: 'a', hrBy: user.name, hrAt: today(), hrNote: '' }); save(); drawRep(); toast('Final approval given'); } }
-    else if (a === 'nohr' && role === 'h') { const r = find(); if (r && r.status === 'h') { const n = prompt('Write the reason for rejecting the report for ' + r.name + ':'); if (n === null) return; if (!n.trim()) return toast('Write the reason for rejecting'); Object.assign(r, { status: 'xh', hrBy: user.name, hrAt: today(), hrNote: n.trim() }); save(); drawRep(); toast('Report rejected and sent back to the Field officer'); } }
+    else if (a === 'del' && role === 'f') { const r = find(); if (r && r.byId === user.staffId && (r.status === 'xo' || r.status === 'xh') && confirm('Delete the rejected report for ' + r.name + '?')) { db.hearRep = db.hearRep.filter(x => x.id !== r.id); save(); drawHrp(); toast('Deleted'); } }
+    else if (a === 'ok' && role === 'o') { const r = find(); if (r && r.status === 'o' && confirm('Approve the report for ' + r.name + ' and send it to the HR Manager?')) { Object.assign(r, { status: 'h', opsBy: user.name, opsAt: today(), opsNote: '' }); save(); drawHrp(); toast('Approved and sent to the HR Manager'); } }
+    else if (a === 'no' && role === 'o') { const r = find(); if (r && r.status === 'o') { const n = prompt('Write the reason for rejecting the report for ' + r.name + ':'); if (n === null) return; if (!n.trim()) return toast('Write the reason for rejecting'); Object.assign(r, { status: 'xo', opsBy: user.name, opsAt: today(), opsNote: n.trim() }); save(); drawHrp(); toast('Report rejected and sent back to the Field officer'); } }
+    else if (a === 'final' && role === 'h') { const r = find(); if (r && r.status === 'h' && confirm('Give final approval to the report for ' + r.name + '?')) { Object.assign(r, { status: 'a', hrBy: user.name, hrAt: today(), hrNote: '' }); save(); drawHrp(); toast('Final approval given'); } }
+    else if (a === 'nohr' && role === 'h') { const r = find(); if (r && r.status === 'h') { const n = prompt('Write the reason for rejecting the report for ' + r.name + ':'); if (n === null) return; if (!n.trim()) return toast('Write the reason for rejecting'); Object.assign(r, { status: 'xh', hrBy: user.name, hrAt: today(), hrNote: n.trim() }); save(); drawHrp(); toast('Report rejected and sent back to the Field officer'); } }
   } catch (err) { toast('Could not complete: ' + err.message); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'rpq') { state.q.rep = e.target.value; drawRep(); } });
+document.addEventListener('input', e => { if (e.target.id === 'rpq' && !e.target.dataset.rpf) { state.q.rep = e.target.value; drawHrp(); } });
 document.addEventListener('change', e => {
   if (e.target.id !== 'rpInv') return; const o = e.target.selectedOptions[0], n = $('#rpName'), d = $('#rpDate');
   if (o && o.value) { if (n) n.value = o.dataset.name || ''; if (d) d.value = o.dataset.date || ''; }

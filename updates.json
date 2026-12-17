@@ -939,5 +939,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "hearing-report-all",
+    "title": "Hearing Panel: REPORT button in every Hearing Panel, showing the reports the HR Manager gave final approval to",
+    "notes": "The report written or uploaded by the Field officer goes to the Operation Manager for approval, then to the HR Manager for the final approval. This adds the REPORT button to every Hearing Panel (including the Union), and once the HR Manager gives the final approval the report is seen there, with its PDF. Field officer, Administration and the other panels see only what is finally approved (plus the Field officer's own reports). The Hearing Panel REPORT update must be live first. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
