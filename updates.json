@@ -1009,5 +1009,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-officer-import-names",
+    "title": "Administration: officer import matches names spelled slightly differently",
+    "notes": "Close spellings are matched and filled automatically. Names that could be more than one person are listed to check. The officer import update must be live first. Publish to Administration.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

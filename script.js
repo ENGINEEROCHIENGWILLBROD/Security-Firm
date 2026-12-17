@@ -8607,10 +8607,46 @@ function oiFind(o, all) {
   if (!hit.length && o.name) { hit = all.filter(p => finName(p.rec.name) === finName(o.name)); sure = false; }
   return { hit, sure };
 }
+/* Update 'admin-officer-import-names': names spelled slightly differently still match */
+function oiDist(a, b) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const row = [i]; for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = row; }
+  return prev[b.length];
+}
+/* total spelling difference between two names, or -1 when they are not the same name. Needs two or more names that all match */
+function oiNear(a, b) {
+  let x = finName(a).split(' ').filter(Boolean), y = finName(b).split(' ').filter(Boolean);
+  if (x.length > y.length) [x, y] = [y, x];
+  if (x.length < 2) return -1;
+  let total = 0;
+  for (const w of x) {
+    let best = 9, at = -1;
+    y.forEach((t, i) => { const d = oiDist(w, t); if (d < best) { best = d; at = i; } });
+    if (best > (w.length >= 6 ? 2 : w.length >= 4 ? 1 : 0)) return -1;
+    total += best; y.splice(at, 1);
+  }
+  return total <= 3 ? total : -1;
+}
+function oiByName(o, all, taken) {
+  const clash = (a, b) => !finEmpty(a) && !finEmpty(b) && finKey(a) !== finKey(b);
+  const c = all.filter(p => !taken.has(p.rec.id) && !clash(oiHas(p, 'jobNo'), o.jobNo) && !clash(oiHas(p, 'idNumber'), o.idNumber))
+    .map(p => ({ p, d: oiNear(p.rec.name, o.name) })).filter(c => c.d >= 0);
+  const exact = c.filter(c => finName(c.p.rec.name) === finName(o.name));
+  return (exact.length ? exact : c).map(c => c.p);
+}
 function oiPlan(list) {
   const all = oiPeople(), x = { fill: [], add: [], check: [], diff: [], same: 0 }, used = new Set(), seen = new Set();
+  const names = feat('admin-officer-import-names'), strong = new Set(), byName = new Map(), claims = {};
+  if (names) {
+    list.forEach(o => { const f = oiFind(o, all); if (f.sure) f.hit.forEach(p => strong.add(p.rec.id)); });
+    list.forEach(o => { const f = oiFind(o, all); if (f.hit.length && f.sure || !o.name) return; const c = oiByName(o, all, strong); byName.set(o, c); if (c.length === 1) claims[c[0].rec.id] = (claims[c[0].rec.id] || 0) + 1; });
+  }
   list.forEach(o => {
-    const { hit, sure } = oiFind(o, all), label = (o.jobNo ? o.jobNo + ' · ' : '') + (o.name || o.idNumber || '');
+    let { hit, sure } = oiFind(o, all), near = false;
+    if (byName.has(o)) { hit = byName.get(o); sure = false; near = hit.length === 1 && claims[hit[0].rec.id] === 1; if (hit.length === 1 && !near) return x.check.push((o.jobNo ? o.jobNo + ' · ' : '') + o.name + ' (more than one row looks like ' + hit[0].rec.name + ')'); }
+    const label = (o.jobNo ? o.jobNo + ' · ' : '') + (o.name || o.idNumber || '');
     if (!hit.length) {
       const k = finKey(o.jobNo || o.idNumber || o.name);
       if (!o.name) x.check.push(label + ' (no name in the file)');
@@ -8618,12 +8654,12 @@ function oiPlan(list) {
       else { seen.add(k); x.add.push({ o, label, ok: false }); }
       return;
     }
-    if (hit.length > 1) return x.check.push(label + ' (matches more than one record)');
+    if (hit.length > 1) return x.check.push(label + ' (could be: ' + hit.map(p => p.rec.name).join(' / ') + ')');
     const p = hit[0]; if (used.has(p.rec.id)) return x.check.push(label + ' (repeated in the file)'); used.add(p.rec.id);
     const fill = {}, diff = [];
     OI_KEYS.forEach(k => { if (!o[k]) return; const have = oiHas(p, k); if (finEmpty(have)) fill[k] = o[k]; else if (finKey(have) !== finKey(o[k])) diff.push(oiLbl(k) + ': system ' + have + ', file ' + o[k]); });
     if (diff.length) x.diff.push(p.rec.name + ' · ' + diff.join(' · '));
-    if (Object.keys(fill).length) x.fill.push({ id: p.rec.id, name: p.rec.name, label, fill, sure, ok: sure });
+    if (Object.keys(fill).length) x.fill.push({ id: p.rec.id, name: p.rec.name, label, fill, sure, ok: sure || near, file: near ? o.name : '' });
     else if (!diff.length) x.same++;
   });
   return x;
@@ -8652,7 +8688,7 @@ function oiSection() {
   const det = o => OI_KEYS.filter(k => o[k]).map(k => oiLbl(k) + ': ' + o[k]).join(' · ');
   return `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import officer details (Excel / CSV)</h2></div><p class="muted">Fills only empty details, matched by Job No, then ID No. Officers not in the system are added only if you tick them. Other columns are ignored. Nothing is saved until you press SAVE.</p><div class="head-actions" style="margin-top:12px">${btn('pick', '⇪ Choose file', ' primary')}<input type="file" id="oiFile" accept=".xlsx,.csv" hidden></div>` +
     (!x ? '' : `<p class="muted">Already complete: ${x.same}</p>`
-      + box('WILL BE FILLED', x.fill.length, tick(x.fill, 'fill', r => `<strong>${esc(r.name)}</strong>${r.sure ? '' : ' <em>(matched by name only, tick if correct)</em>'}<br><small>${esc(det(r.fill))}</small>`))
+      + box('WILL BE FILLED', x.fill.length, tick(x.fill, 'fill', r => `<strong>${esc(r.name)}</strong>${r.sure ? '' : r.file ? ' <em>(matched by name, file says ' + esc(r.file) + ')</em>' : ' <em>(matched by name only, tick if correct)</em>'}<br><small>${esc(det(r.fill))}</small>`))
       + box('NOT IN THE SYSTEM - TICK TO ADD', x.add.length, `<p>${btn('all', 'Tick all')} ${btn('none', 'Untick all')}</p>` + tick(x.add, 'add', r => `<strong>${esc(r.label)}</strong><br><small>${esc(det(r.o))}</small>`))
       + box('DIFFERENT VALUES - LEFT AS THEY ARE', x.diff.length, lines(x.diff))
       + box('CHECK THESE - NOT IMPORTED', x.check.length, lines(x.check))
