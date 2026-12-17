@@ -5227,7 +5227,11 @@ function hrBody() {
     .concat(db.deployment.filter(d => d.assignType === 'Reliever' && d.reliefReason === 'Off day' && d.startDate <= tdy && (d.endDate || '9999-12-31') >= tdy)
       .map(d => ({ n: d.replacesId ? nameOf('guards', d.replacesId) : '—', s: nameOf('sites', d.siteId), note: 'Off day, covered by ' + nameOf('guards', d.guardId) })));
   const offRows = off.map(o => `<tr><td class="l">${esc(o.n)}</td><td>${esc(o.s)}</td><td class="l">${esc(o.note)}</td></tr>`).join('');
-  const asChRows = db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
+  const asChRows = acxOn()
+    ? db.asgLog.map(l => ({ at: l.at, date: l.date, gid: l.guardId, name: l.guardName, type: l.type, from: l.from, to: l.to, reason: l.reason, by: l.by }))
+      .concat((db.asgChg || []).map(r => ({ at: r.created, date: r.date, gid: r.gid, name: r.name, type: 'Changed', from: r.from, to: r.to, reason: r.reason, by: r.by, atype: r.atype })))
+      .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => { const g = acxG(l.gid, l.name); return `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.name)}</td><td>${esc(acxType(g, l.atype))}</td><td>${esc(acxSvc(g))}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`; }).join('')
+    : db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
   const svcHtml = `<div class="dsh-sec">DATE OF ENLISTMENT AND TOTAL YEARS OF SERVICE</div>${tbl('tall wide', [noL('SECURITY OFFICER NO'), 'NAME', 'DATE OF ENLISTMENT', 'TOTAL SERVICE'], svcRows)}`;
   const expHtml = `<div class="dsh-sec">EXPIRING CONTRACTS (WITHIN ONE MONTH)</div>${exp.length ? `<div class="dsh-alert">⚠ ${exp.length} contract${exp.length === 1 ? '' : 's'} expire within one month or already expired</div>` : '<p class="dsh-note">No contract expires within the next month.</p>'}${exp.length ? tbl('', [noL('SECURITY OFFICER NO'), 'NAME', 'CONTRACT END', 'STATUS'], expRows) : ''}`;
@@ -5237,7 +5241,7 @@ function hrBody() {
     `<div class="dsh-sec">LEAVE (CURRENT AND UPCOMING)</div>${tbl('wide', ['NAME', 'TYPE', 'START', 'END', 'DAYS', 'STATUS'], lv)}` + (allowed('leave') ? `<div class="dsh-btns">${btn('OPEN LEAVE', 'data-page="leave"')}</div>` : '') +
     `<div class="dsh-sec">OFF DUTIES TODAY</div>${tbl('wide', ['SECURITY OFFICER', 'SITE', 'NOTE'], offRows)}` +
     `<div class="dsh-sec">CASES</div><div class="dsh-cards two">${box('ACTIVE CASES', caseN())}${box('CLOSED CASES', db.caseFiles.filter(c => c.status === 'Closed').length)}</div><div class="dsh-btns">${btn('OPEN CASES', 'data-page="cases"')}</div>` +
-    `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', ['DATE', 'SECURITY OFFICER', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'], asChRows)}` +
+    `<div class="dsh-sec">ASSIGNMENT CHANGES AND REASONS</div>${tbl('tall wide', (acxOn() ? ['DATE', 'SECURITY OFFICER', 'ASSIGNMENT TYPE', 'YEARS OF SERVICE', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY'] : ['DATE', 'SECURITY OFFICER', 'CHANGE', 'FROM', 'TO', 'REASON', 'CHANGED BY']), asChRows)}` +
     `<div class="dsh-sec">GOOD CONDUCT STATUS</div><div class="dsh-cards two">${box('ACTIVE', good)}${box('INACTIVE', bad)}</div>${unset ? `<p class="dsh-note">${unset} employee${unset === 1 ? ' has' : 's have'} no good conduct status recorded yet. Set it with HR details on the All Security Officers page.</p>` : ''}` + discDashboard();
 }
 let hrJumpBtns = '';
@@ -6409,6 +6413,11 @@ document.addEventListener('submit', async e => {
 
 /* ---- Update 'divsup-asg-change': the Division Supervisor loses OCCURRENCE ENTRY and gets ASSIGNMENT CHANGE AND REASON ---- */
 const acgOn = () => !!user && user.dept === 'Division Supervisor' && user.role === 'supervisor' && feat('divsup-asg-change');
+/* Update 'asg-type-service': ASSIGNMENT TYPE (Regular / Reliever) and YEARS OF SERVICE next to every assignment change, and the Division Supervisor's changes are listed in the dashboard table with the officer's details */
+const acxOn = () => feat('asg-type-service');
+const acxG = (gid, name) => (db.guards || []).find(x => x.id === gid) || (name ? (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === String(name).trim().toLowerCase()) : null) || null;
+const acxType = (g, saved) => g ? adInfo(g.id).typ : (saved || '—');
+const acxSvc = g => g && g.enlisted ? svcText(g.enlisted) : '—';
 P.asgChg = { title: 'Assignment Change and Reason', sub: 'Record a change of assignment for a Security Officer and the reason for it.', icon: '⇄' };
 function asgChgPage() {
   const list = (isDivSup() && dsGuards().length ? dsGuards() : db.guards).map(g => String(g.name || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
@@ -6433,7 +6442,7 @@ function drawAcg() {
   const rows = all.filter(r => !q || [r.name, r.from, r.to, r.reason, r.by].join(' ').toLowerCase().includes(q));
   const c = $('#acgcount'); if (c) c.textContent = q ? rows.length + ' of ' + all.length : all.length + ' saved';
   el.innerHTML = rows.length ? rows.map(r => `<div class="aud-card"><div class="aud-head"><span><b>${esc(r.name)}</b> &nbsp; <span class="pill">${esc(fmtD(r.date))}</span></span><span class="aud-acts">${r.byId === user.staffId && !user.viewer ? `<button type="button" class="btn danger" data-acg="del" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>` +
-    `<div class="ops-kv"><p><b>From</b><br>${esc(r.from)}</p><p><b>To</b><br>${esc(r.to)}</p><p><b>By</b><br>${esc(r.by)}</p></div><p style="white-space:pre-wrap"><b>Reason</b><br>${esc(r.reason)}</p></div>`).join('') : `<p class="empty">${q ? 'No saved change matches your search.' : 'Nothing saved yet. Press + NEW CHANGE and fill the form.'}</p>`;
+    (acxOn() ? (() => { const g = acxG(r.gid, r.name); return `<div class="ops-kv"><p><b>Officer No</b><br>${esc(g ? noV(g) : '—')}</p><p><b>Designation</b><br>${esc(g ? adInfo(g.id).des : '—')}</p><p><b>Assignment type</b><br>${esc(acxType(g, r.atype))}</p><p><b>Date of enlistment</b><br>${esc(g && g.enlisted ? fmtD(g.enlisted) : '—')}</p><p><b>Years of service</b><br>${esc(acxSvc(g))}</p></div>`; })() : '') + `<div class="ops-kv"><p><b>From</b><br>${esc(r.from)}</p><p><b>To</b><br>${esc(r.to)}</p><p><b>By</b><br>${esc(r.by)}</p></div><p style="white-space:pre-wrap"><b>Reason</b><br>${esc(r.reason)}</p></div>`).join('') : `<p class="empty">${q ? 'No saved change matches your search.' : 'Nothing saved yet. Press + NEW CHANGE and fill the form.'}</p>`;
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-acg]'); if (!t || !user || !acgOn()) return;
@@ -6458,7 +6467,7 @@ document.addEventListener('submit', e => {
   if (!g('to')) return toast('Enter the new assignment');
   if (!g('reason')) return toast('Write the reason for the change');
   const gd = db.guards.find(x => String(x.name || '').trim().toLowerCase() === g('name').toLowerCase());
-  db.asgChg.push({ id: uid(), created: new Date().toISOString(), date: g('date') || today(), name: g('name'), gid: gd ? gd.id : '', from: g('from'), to: g('to'), reason: g('reason'), by: user.name, byId: user.staffId });
+  db.asgChg.push({ id: uid(), created: new Date().toISOString(), date: g('date') || today(), name: g('name'), gid: gd ? gd.id : '', from: g('from'), to: g('to'), reason: g('reason'), by: user.name, byId: user.staffId, atype: acxOn() && gd ? adInfo(gd.id).typ : '' });
   if (!save()) return; state.acgOpen = false; render(); toast('Saved');
 });
 

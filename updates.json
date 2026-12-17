@@ -947,5 +947,14 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "asg-type-service",
+    "title": "Assignment changes: ASSIGNMENT TYPE and YEARS OF SERVICE columns",
+    "notes": "Adds ASSIGNMENT TYPE (Regular or Reliever) and YEARS OF SERVICE to the ASSIGNMENT CHANGES AND REASONS table. The changes a Division Supervisor saves are also listed in that table, and each saved change shows the officer's number, designation, assignment type, date of enlistment and years of service. The Assignment Change and Reason update must be live first. Publish to Administration and Division Supervisor.",
+    "depts": [
+      "Administration",
+      "Division Supervisor"
+    ]
   }
 ]
