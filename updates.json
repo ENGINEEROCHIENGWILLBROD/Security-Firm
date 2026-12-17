@@ -965,5 +965,16 @@
       "Administration",
       "HR Manager"
     ]
+  },
+  {
+    "key": "asg-approval",
+    "title": "Assignment changes: Field officer can fill it, and every change goes through approval up to the HR Manager",
+    "notes": "The Field officer gets the ASSIGNMENT CHANGE AND REASON button. A Division Supervisor's change goes to the Field officer, then the Operation Manager, then the HR Manager for the final approval. A Field officer's own change goes to the Operation Manager, then the HR Manager. Each approver gets an ASSIGNMENT APPROVALS button with a count of what is waiting, and can approve or not approve with a reason (a rejected change goes back to the sender, who can correct it and send it again). Only fully approved changes show in ASSIGNMENT CHANGES AND REASONS. The Assignment Change and Reason update must be live first. Publish to Division Supervisor, Field officer, Operation manager and HR Manager.",
+    "depts": [
+      "Division Supervisor",
+      "Field officer",
+      "Operation manager",
+      "HR Manager"
+    ]
   }
 ]

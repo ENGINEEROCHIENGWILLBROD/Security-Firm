@@ -50,7 +50,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'asgLog' ? alsOn() : k === 'asgChg' ? acgOn() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -574,8 +574,9 @@ function dash(extra) {
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => q[0] === 'occurrence' && acgOn() ? btn('ASSIGNMENT CHANGE AND REASON', 'data-page="asgChg"') : q[0] === 'occurrence' && isField() && feat('field-monthly') ? btn('MONTHLY RETURNS', 'data-page="monthly"') : q[0] === 'occurrence' && obOn() ? btn(q[1], 'data-page="occurrence"') : btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') && !isDivSup() ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE' + dcaAdmLbl(), 'data-page="clearance"') : '') + (allowed('dsClear') ? btn('CLEARANCE', 'data-page="dsClear"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (rrOn() ? btn('SUPERVISORS REPORTED INCIDENTS', 'data-page="rrep"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
-  btns += lvaBtn() + finListBtn() + dcaFinBtn() + odfBtn();
+  btns += lvaBtn() + finListBtn() + dcaFinBtn() + odfBtn() + aapBtn();
   if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') + (allowed('panel') ? btn('HEARING PANEL' + (hrpWait() ? ' (' + hrpWait() + ')' : ''), 'data-page="panel"') : '');
+  if (isOps()) btns += aapBtn();
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
     '<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>',
@@ -4692,7 +4693,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgChg' && acgOn() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -4713,7 +4714,8 @@ function render() {
   if (k === 'ops') drawOps();
   if (k === 'cof') drawCof();
   if (k === 'dsClear' && dscOn()) drawDsc();
-  if (k === 'asgChg' && acgOn()) drawAcg();
+  if (k === 'asgChg' && acgPg()) drawAcg();
+  if (k === 'asgAppr' && aapStage()) drawAap();
   if (k === 'asgLog' && alsOn()) drawAls();
   if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); drawHrp(); }
   if (k === 'cases') drawCases();
@@ -5230,7 +5232,7 @@ function hrBody() {
   const offRows = off.map(o => `<tr><td class="l">${esc(o.n)}</td><td>${esc(o.s)}</td><td class="l">${esc(o.note)}</td></tr>`).join('');
   const asChRows = acxOn()
     ? db.asgLog.map(l => ({ at: l.at, date: l.date, gid: l.guardId, name: l.guardName, type: l.type, from: l.from, to: l.to, reason: l.reason, by: l.by }))
-      .concat((db.asgChg || []).map(r => ({ at: r.created, date: r.date, gid: r.gid, name: r.name, type: 'Changed', from: r.from, to: r.to, reason: r.reason, by: r.by, atype: r.atype })))
+      .concat((db.asgChg || []).filter(aapShown).map(r => ({ at: r.created, date: r.date, gid: r.gid, name: r.name, type: 'Changed', from: r.from, to: r.to, reason: r.reason, by: r.by, atype: r.atype })))
       .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => { const g = acxG(l.gid, l.name); return `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.name)}</td><td>${esc(acxType(g, l.atype))}</td><td>${esc(acxSvc(g))}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`; }).join('')
     : db.asgLog.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 25).map(l => `<tr><td>${fmtD(l.date)}</td><td class="l">${esc(l.guardName)}</td><td>${esc(l.type)}</td><td class="l">${esc(l.from)}</td><td class="l">${esc(l.to)}</td><td class="l">${l.reason ? esc(l.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(l.by || '')}</td></tr>`).join('');
   const good = emps.filter(g => g.conduct === 'Active').length, bad = emps.filter(g => g.conduct === 'Inactive').length, unset = emps.length - good - bad;
@@ -6443,8 +6445,8 @@ function drawAcg() {
   const all = (db.asgChg || []).filter(r => r.byId === user.staffId || user.role === 'admin').sort((a, b) => String(b.created).localeCompare(String(a.created)));
   const rows = all.filter(r => !q || [r.name, r.from, r.to, r.reason, r.by].join(' ').toLowerCase().includes(q));
   const c = $('#acgcount'); if (c) c.textContent = q ? rows.length + ' of ' + all.length : all.length + ' saved';
-  el.innerHTML = rows.length ? rows.map(r => `<div class="aud-card"><div class="aud-head"><span><b>${esc(r.name)}</b> &nbsp; <span class="pill">${esc(fmtD(r.date))}</span></span><span class="aud-acts">${r.byId === user.staffId && !user.viewer ? `<button type="button" class="btn danger" data-acg="del" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>` +
-    (acxOn() ? (() => { const g = acxG(r.gid, r.name); return `<div class="ops-kv"><p><b>Officer No</b><br>${esc(g ? noV(g) : '—')}</p><p><b>Designation</b><br>${esc(g ? adInfo(g.id).des : '—')}</p><p><b>Assignment type</b><br>${esc(acxType(g, r.atype))}</p><p><b>Date of enlistment</b><br>${esc(g && g.enlisted ? fmtD(g.enlisted) : '—')}</p><p><b>Years of service</b><br>${esc(acxSvc(g))}</p></div>`; })() : '') + `<div class="ops-kv"><p><b>From</b><br>${esc(r.from)}</p><p><b>To</b><br>${esc(r.to)}</p><p><b>By</b><br>${esc(r.by)}</p></div><p style="white-space:pre-wrap"><b>Reason</b><br>${esc(r.reason)}</p></div>`).join('') : `<p class="empty">${q ? 'No saved change matches your search.' : 'Nothing saved yet. Press + NEW CHANGE and fill the form.'}</p>`;
+  el.innerHTML = rows.length ? rows.map(r => `<div class="aud-card"><div class="aud-head"><span><b>${esc(r.name)}</b> &nbsp; <span class="pill">${esc(fmtD(r.date))}</span></span><span class="aud-acts">${r.byId === user.staffId && !user.viewer && aapCanDel(r) ? `<button type="button" class="btn danger" data-acg="del" data-id="${esc(r.id)}">Delete</button>` : ''}${r.byId === user.staffId && !user.viewer && r.st === 'rejected' ? `<button type="button" class="btn primary" data-acg="resub" data-id="${esc(r.id)}">Send again</button>` : ''}</span></div>` +
+    (acxOn() ? (() => { const g = acxG(r.gid, r.name); return `<div class="ops-kv"><p><b>Officer No</b><br>${esc(g ? noV(g) : '—')}</p><p><b>Designation</b><br>${esc(g ? adInfo(g.id).des : '—')}</p><p><b>Assignment type</b><br>${esc(acxType(g, r.atype))}</p><p><b>Date of enlistment</b><br>${esc(g && g.enlisted ? fmtD(g.enlisted) : '—')}</p><p><b>Years of service</b><br>${esc(acxSvc(g))}</p></div>`; })() : '') + `<div class="ops-kv"><p><b>From</b><br>${esc(r.from)}</p><p><b>To</b><br>${esc(r.to)}</p><p><b>By</b><br>${esc(r.by)}</p></div><p style="white-space:pre-wrap"><b>Reason</b><br>${esc(r.reason)}</p>${r.st ? `<p><b>Status:</b> ${esc(aapStatus(r))}${r.st === 'rejected' ? ' Correct it if needed and press Send again.' : ''}</p>` : ''}</div>`).join('') : `<p class="empty">${q ? 'No saved change matches your search.' : 'Nothing saved yet. Press + NEW CHANGE and fill the form.'}</p>`;
 }
 /* Update 'asg-own-screen': ASSIGNMENT CHANGES AND REASONS opens on its own screen instead of scrolling down the dashboard */
 const alsOn = () => !!user && (user.role === 'admin' || isHR()) && feat('asg-own-screen');
@@ -6452,7 +6454,7 @@ P.asgLog = { title: 'Assignment Changes and Reasons', sub: 'Every change of assi
 function alsData() {
   const x = acxOn();
   return db.asgLog.map(l => ({ at: l.at, date: l.date, gid: l.guardId, name: l.guardName, type: l.type, from: l.from, to: l.to, reason: l.reason, by: l.by }))
-    .concat(x ? (db.asgChg || []).map(r => ({ at: r.created, date: r.date, gid: r.gid, name: r.name, type: 'Changed', from: r.from, to: r.to, reason: r.reason, by: r.by, atype: r.atype })) : [])
+    .concat(x ? (db.asgChg || []).filter(aapShown).map(r => ({ at: r.created, date: r.date, gid: r.gid, name: r.name, type: 'Changed', from: r.from, to: r.to, reason: r.reason, by: r.by, atype: r.atype })) : [])
     .sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 function asgLogPage() {
@@ -6470,14 +6472,15 @@ function drawAls() {
 }
 document.addEventListener('input', e => { if (e.target.id === 'alsq') { state.q.als = e.target.value; drawAls(); } });
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-acg]'); if (!t || !user || !acgOn()) return;
+  const t = e.target.closest('[data-acg]'); if (!t || !user || !acgPg()) return;
   const a = t.dataset.acg;
   if (a === 'new') { state.acgOpen = true; render(); }
   else if (a === 'cancel') { state.acgOpen = false; render(); }
-  else if (a === 'del' && !user.viewer) { const r = (db.asgChg || []).find(x => x.id === t.dataset.id); if (r && r.byId === user.staffId && confirm('Delete the assignment change for ' + r.name + '?')) { db.asgChg = db.asgChg.filter(x => x.id !== r.id); save(); drawAcg(); toast('Deleted'); } }
+  else if (a === 'resub' && !user.viewer) { const r = (db.asgChg || []).find(x => x.id === t.dataset.id); if (r && r.byId === user.staffId && r.st === 'rejected') { r.st = aapFirst(); r.rejReason = ''; r.rejBy = ''; (r.log = r.log || []).push({ stage: 'resent', by: user.name, at: new Date().toISOString() }); save(); drawAcg(); toast('Sent again to the ' + AAP_NAME[r.st]); } }
+  else if (a === 'del' && !user.viewer) { const r = (db.asgChg || []).find(x => x.id === t.dataset.id); if (r && r.byId === user.staffId && aapCanDel(r) && confirm('Delete the assignment change for ' + r.name + '?')) { db.asgChg = db.asgChg.filter(x => x.id !== r.id); save(); drawAcg(); toast('Deleted'); } }
 });
 document.addEventListener('input', e => {
-  if (!user || !acgOn()) return;
+  if (!user || !acgPg()) return;
   if (e.target.id === 'acgq') { state.q.acg = e.target.value; drawAcg(); }
   else if (e.target.name === 'name' && e.target.closest('#acgForm')) {
     const gd = db.guards.find(x => String(x.name || '').trim().toLowerCase() === e.target.value.trim().toLowerCase()), fr = e.target.closest('form').elements.from;
@@ -6485,15 +6488,78 @@ document.addEventListener('input', e => {
   } else if (e.target.name === 'from' && e.target.closest('#acgForm')) e.target.dataset.touched = '1';
 });
 document.addEventListener('submit', e => {
-  if (e.target.id !== 'acgForm') return; e.preventDefault(); if (!acgOn() || user.viewer) return;
+  if (e.target.id !== 'acgForm') return; e.preventDefault(); if (!acgPg() || user.viewer) return;
   const f = new FormData(e.target), g = k => String(f.get(k) || '').trim();
   if (!g('name')) return toast('Enter the name of the Security Officer');
   if (!g('from')) return toast('Enter the current assignment');
   if (!g('to')) return toast('Enter the new assignment');
   if (!g('reason')) return toast('Write the reason for the change');
   const gd = db.guards.find(x => String(x.name || '').trim().toLowerCase() === g('name').toLowerCase());
-  db.asgChg.push({ id: uid(), created: new Date().toISOString(), date: g('date') || today(), name: g('name'), gid: gd ? gd.id : '', from: g('from'), to: g('to'), reason: g('reason'), by: user.name, byId: user.staffId, atype: acxOn() && gd ? adInfo(gd.id).typ : '' });
-  if (!save()) return; state.acgOpen = false; render(); toast('Saved');
+  const rec = { id: uid(), created: new Date().toISOString(), date: g('date') || today(), name: g('name'), gid: gd ? gd.id : '', from: g('from'), to: g('to'), reason: g('reason'), by: user.name, byId: user.staffId, atype: acxOn() && gd ? adInfo(gd.id).typ : '' };
+  if (aapOn()) { rec.st = aapFirst(); rec.dept = user.dept; rec.log = [{ stage: 'sent', by: user.name, at: rec.created }]; }
+  db.asgChg.push(rec);
+  if (!save()) return; state.acgOpen = false; render(); toast(aapOn() ? 'Submitted to the ' + AAP_NAME[rec.st] : 'Saved');
+});
+
+/* Update 'asg-approval': an assignment change goes Division Supervisor -> Field officer -> Operation Manager -> HR Manager (final approval).
+   The Field officer can also fill one, and it then goes to the Operation Manager and the HR Manager. A rejection carries a reason and goes back to the sender. */
+const aapOn = () => feat('asg-approval');
+const AAP_NAME = { field: 'Field officer', ops: 'Operation Manager', hr: 'HR Manager' };
+const aapStage = () => !user || !aapOn() ? '' : isField() ? 'field' : isOps() ? 'ops' : isHR() ? 'hr' : '';
+const acgPg = () => !!user && (acgOn() || (aapOn() && isField()));
+const aapFirst = () => isField() ? 'ops' : 'field';
+const aapShown = r => !r.st || r.st === 'approved';
+const aapCanDel = r => !r.st || r.st === 'rejected' || (r.log || []).length <= 1;
+const aapWait = () => { const m = aapStage(); return m ? (db.asgChg || []).filter(r => r.st === m).length : 0; };
+const aapStatus = r => !r.st ? '' : r.st === 'approved' ? 'Approved by the HR Manager' + (r.doneAt ? ' on ' + fmtD(String(r.doneAt).slice(0, 10)) : '') + '.' : r.st === 'rejected' ? 'Not approved by the ' + (AAP_NAME[r.rejBy] || 'approver') + '. Reason: ' + (r.rejReason || '-') + '.' : 'Waiting for the ' + AAP_NAME[r.st] + '.';
+P.asgAppr = { title: 'Assignment Approvals', sub: 'Assignment changes waiting for your approval and their progress.', icon: '✔' };
+function aapBtn() {
+  if (!aapStage()) return '';
+  state.aapOpen = null;
+  return (isField() ? '<button class="dsh-btn" data-page="asgChg">ASSIGNMENT CHANGE AND REASON</button>' : '') + `<button class="dsh-btn" data-page="asgAppr">ASSIGNMENT APPROVALS${lvaBadge(aapWait())}</button>`;
+}
+function asgApprPage() {
+  const head = dshTop('ASSIGNMENT APPROVALS'), me = aapStage(), r = state.aapOpen && (db.asgChg || []).find(x => x.id === state.aapOpen && x.st);
+  if (r) {
+    const g = acxG(r.gid, r.name);
+    const rows = [['Security Officer', r.name], ['Officer No', g ? noV(g) : '—'], ['Designation', g ? adInfo(g.id).des : '—'], ['Assignment type', acxType(g, r.atype)], ['Date of enlistment', g && g.enlisted ? fmtD(g.enlisted) : '—'], ['Years of service', acxSvc(g)], ['Date of change', fmtD(r.date)], ['From', r.from], ['To', r.to], ['Submitted by', (r.by || '') + (r.dept ? ' (' + r.dept + ')' : '')], ['Status', aapStatus(r)]];
+    const trail = (r.log || []).filter(l => l.stage !== 'sent' && l.stage !== 'resent').map(l => `<p>${esc(AAP_NAME[l.stage] || l.stage)}: <b>${l.dec === 'yes' ? 'APPROVED' : 'NOT APPROVED'}</b> by ${esc(l.by || '')} on ${fmtD(String(l.at || '').slice(0, 10))}${l.note ? '. Reason: ' + esc(l.note) : ''}</p>`).join('');
+    const ttl = me === 'hr' ? 'HR MANAGER: FINAL APPROVAL' : me === 'ops' ? 'OPERATION MANAGER: APPROVAL' : 'FIELD OFFICER: APPROVAL';
+    return `<div class="dsh">${head}<div class="dsh-backrow"><button class="dsh-btn" data-aapback="1">‹ BACK TO ASSIGNMENT APPROVALS</button></div><div class="panel"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${rows.map(x => `<p><b>${x[0]}</b><br>${esc(x[1] || '-')}</p>`).join('')}</div><p style="white-space:pre-wrap"><b>Reason for the change</b><br>${esc(r.reason || '-')}</p>${trail}` +
+      (r.st === me && !user.viewer ? `<div class="dsh-sec">${ttl}</div><form id="aapForm" autocomplete="off" data-id="${esc(r.id)}"><p><label><input type="radio" name="dec" value="yes" required> APPROVED</label> &nbsp; <label><input type="radio" name="dec" value="no"> NOT APPROVED</label></p><label class="cf-row">If not approved, give the reason<textarea name="reason" rows="3"></textarea></label><div class="op-acts"><button type="submit" class="btn primary">Submit decision</button></div></form>` : '') + `</div></div>`;
+  }
+  return `<div class="dsh">${head}${lvaBack}<p class="muted">Assignment changes come here in turn. Your approval sends the change to the next person. The HR Manager gives the final approval.</p>` +
+    `<div class="dsh-search"><label for="aapq">SEARCH:</label><input id="aapq" type="search" autocomplete="off" placeholder="Name, assignment, reason or sender" value="${esc(state.q.aap || '')}"><span class="muted" id="aapCount"></span></div><div id="aapBody"></div></div>`;
+}
+function drawAap() {
+  const el = $('#aapBody'); if (!el) return;
+  const me = aapStage(), q = String(state.q.aap || '').toLowerCase(), all = (db.asgChg || []).filter(r => r.st);
+  const hit = r => !q || [r.name, r.from, r.to, r.reason, r.by, r.dept].join(' ').toLowerCase().includes(q);
+  const pend = all.filter(r => r.st === me && hit(r)).sort((a, b) => String(a.created).localeCompare(String(b.created)));
+  const rest = all.filter(r => r.st !== me && hit(r)).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+  const row = (r, go) => { const g = acxG(r.gid, r.name), pill = r.st === 'approved' ? '<span class="pill success">APPROVED</span>' : r.st === 'rejected' ? '<span class="pill danger">NOT APPROVED</span>' : `<span class="pill warning">WAITING: ${esc(AAP_NAME[r.st].toUpperCase())}</span>`; return `<tr><td>${fmtD(r.date)}</td><td class="l">${esc(r.name)}</td><td>${esc(acxType(g, r.atype))}</td><td>${esc(acxSvc(g))}</td><td class="l">${esc(r.from)}</td><td class="l">${esc(r.to)}</td><td class="l">${esc(r.by || '')}</td><td>${pill}</td><td><button type="button" class="btn sm${go ? ' primary' : ''}" data-aapopen="${esc(r.id)}">${go ? 'Review' : 'View'}</button></td></tr>`; };
+  const heads = ['DATE', 'SECURITY OFFICER', 'ASSIGNMENT TYPE', 'YEARS OF SERVICE', 'FROM', 'TO', 'SUBMITTED BY', 'STATUS', ''];
+  const c = $('#aapCount'); if (c) c.textContent = pend.length + ' waiting';
+  el.innerHTML = `<div class="dsh-sec">WAITING FOR YOUR APPROVAL (${pend.length})</div>` + lvaTbl(heads, pend.map(r => row(r, true)).join('') || '<tr><td colspan="9">Nothing waiting for your approval</td></tr>') +
+    `<div class="dsh-sec">ALL OTHER ASSIGNMENT CHANGES</div>` + lvaTbl(heads, rest.map(r => row(r, false)).join('') || '<tr><td colspan="9">Nothing to show</td></tr>');
+}
+document.addEventListener('click', e => {
+  if (!user || !aapStage()) return;
+  const o = e.target.closest('[data-aapopen]'), b = e.target.closest('[data-aapback]');
+  if (o) { state.aapOpen = o.dataset.aapopen; render(); window.scrollTo(0, 0); } else if (b) { state.aapOpen = null; render(); window.scrollTo(0, 0); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'aapq' && user && aapStage()) { state.q.aap = e.target.value; drawAap(); } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'aapForm') return; e.preventDefault();
+  const me = aapStage(), f = new FormData(e.target), r = (db.asgChg || []).find(x => x.id === e.target.dataset.id);
+  if (!me || user.viewer || !r || r.st !== me) return toast('This change is no longer waiting for you');
+  const dec = f.get('dec'), note = String(f.get('reason') || '').trim(), at = new Date().toISOString();
+  if (dec !== 'yes' && dec !== 'no') return toast('Choose APPROVED or NOT APPROVED');
+  if (dec === 'no' && !note) return toast('Give the reason it is not approved');
+  (r.log = r.log || []).push({ stage: me, by: fullName(user), at, dec, note: dec === 'no' ? note : '' });
+  if (dec === 'yes') { r.st = { field: 'ops', ops: 'hr', hr: 'approved' }[me]; if (r.st === 'approved') r.doneAt = at; } else { r.st = 'rejected'; r.rejBy = me; r.rejReason = note; }
+  if (!save()) return; state.aapOpen = null; render(); window.scrollTo(0, 0);
+  toast(dec === 'no' ? 'Not approved. The sender will see the reason.' : r.st === 'approved' ? 'Approved. The change now shows in Assignment Changes and Reasons.' : 'Approved. Sent to the ' + AAP_NAME[r.st] + '.');
 });
 
 /* ---------- Update 'clearance-approval': Division Supervisor clearance goes to Administration, then the Planning Officer, then Accounts and Finance ----------
