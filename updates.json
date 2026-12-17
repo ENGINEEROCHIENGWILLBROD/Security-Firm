@@ -976,5 +976,22 @@
       "Operation manager",
       "HR Manager"
     ]
+  },
+  {
+    "key": "shift-form-crest",
+    "title": "Shift: the Change of Shift Notification Form for Security Officers now matches the Crest form",
+    "notes": "The Security Officers' Change of Shift Notification Form is replaced with the Crest form: From and To Day / Night boxes, REASON, Effective from, Or Until Further Notice, For Official Use Only, Operation Managers' Comments, Human Resources and Administrator, and Accounts/Payroll Officer, with the same layout in the PDF. The Change of Shift Notification Form update must be live first. Publish to Administration and HR Manager.",
+    "depts": [
+      "Administration",
+      "HR Manager"
+    ]
+  },
+  {
+    "key": "emp-shift",
+    "title": "HR Manager: EMPLOYEE SHIFT button with the employees' Change of Shift Notification Form",
+    "notes": "Adds an EMPLOYEE SHIFT button to the HR Manager, working like the Security Officers' Shift page (TYPE OF SHIFTS, SHIFT CHANGES + REASONS, CHANGE SHIFT, form and PDF). It uses the earlier Change of Shift Notification Form, which is for employees. Employee shift changes are kept separately from the Security Officers' shift changes. Publish to HR Manager.",
+    "depts": [
+      "HR Manager"
+    ]
   }
 ]

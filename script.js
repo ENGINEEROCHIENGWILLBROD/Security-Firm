@@ -50,7 +50,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -257,7 +257,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList');
+const COLS = () => Object.keys(M).concat('depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -2522,7 +2522,7 @@ function changeShift(gid, reason, form) {
   render(); shiftLayer(); toast(g.name + ' moved from ' + from + ' to ' + to + ' shift on ' + fmtD(today()));
 }
 const SHF_STYLE = 'width:100%;box-sizing:border-box';
-function shFormHtml(g, f, from, to, ro) {
+function shFormHtmlEmp(g, f, from, to, ro) {
   const T = shTypes(), hrs = n => { const t = T.find(x => x.name === n); return t ? t.from + ' - ' + t.to : ''; };
   const v = k => esc(f[k] || ''), dis = ro ? ' disabled' : '';
   const inp = (k, l, t) => `<label style="display:block;margin:6px 0">${l}<input data-shf="${k}" type="${t || 'text'}" value="${v(k)}" style="${SHF_STYLE}"${dis}></label>`;
@@ -2541,6 +2541,25 @@ function shFormHtml(g, f, from, to, ro) {
     two(inp('opsSig', 'Signature'), inp('opsDate', 'Date', 'date')) +
     box('Human Resources and Administration', two(inp('hrBy', 'Received by'), inp('hrDesig', 'Designation')) + two(inp('hrSig', 'Signature'), inp('hrDate', 'Date', 'date'))) +
     box('Accounts / Payroll Officer', two(inp('accBy', 'Received and actioned by'), inp('accDesig', 'Designation')) + two(inp('accSig', 'Signature'), inp('accDate', 'Date', 'date')));
+}
+function shFormHtml(g, f, from, to, ro) {
+  if (!feat('shift-form-crest')) return shFormHtmlEmp(g, f, from, to, ro);
+  const v = k => esc(f[k] || ''), dis = ro ? ' disabled' : '';
+  const inp = (k, l, t) => `<label style="display:block;margin:6px 0">${l}<input data-shf="${k}" type="${t || 'text'}" value="${v(k)}" style="${SHF_STYLE}"${dis}></label>`;
+  const two = (a, b) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${a}${b}</div>`;
+  const box = (t, inner) => `<fieldset style="border:1px dashed #888;border-radius:6px;margin:10px 0;padding:6px 10px"><legend style="font-weight:700;text-decoration:underline">${t}</legend>${inner}</fieldset>`;
+  const c = 'border:1px solid #555;padding:4px 10px;text-align:center', tk = (a, b) => a === b ? '&#9746;' : '&#9744;';
+  const tbl = `<table style="border-collapse:collapse;margin:8px 0"><tr><td style="${c}"><b>From</b></td><td style="${c}">Day</td><td style="${c};font-size:18px">${tk(from, 'Day')}</td><td style="${c}">Night</td><td style="${c};font-size:18px">${tk(from, 'Night')}</td><td style="${c}"><b>To</b></td><td style="${c}">Day</td><td style="${c};font-size:18px">${tk(to, 'Day')}</td><td style="${c}">Night</td><td style="${c};font-size:18px">${tk(to, 'Night')}</td></tr></table>`;
+  return `<h2 style="text-align:center;text-decoration:underline;margin:0 0 8px">CHANGE OF SHIFT NOTIFICATION FORM</h2>` +
+    `<label style="display:block;margin:6px 0">Name of staff being changed<input value="${esc(g.name)}" readonly style="${SHF_STYLE}"></label>` +
+    two(inp('desig', 'Designation'), inp('div', 'Division')) + tbl +
+    `<label style="display:block;margin:6px 0"><u>REASON</u> *<textarea data-shf="reason" rows="4" maxlength="400" placeholder="Why is this Security Officer changing shift?" style="${SHF_STYLE}"${dis}>${v('reason')}</textarea></label>` +
+    two(inp('effFrom', 'Effective from', 'date'), inp('effTo', 'To', 'date')) +
+    `<label style="display:block;margin:6px 0"><input type="checkbox" data-shf="further" ${f.further ? 'checked' : ''}${dis}> Or Until Further Notice: Yes</label>` +
+    box('For Official Use Only', two(inp('execBy', 'Change Executed By'), inp('execDesig', 'Designation')) + two(inp('execSig', 'Signature'), inp('execDate', 'Date', 'date'))) +
+    box("Operation Managers' Comments (if any)", `<textarea data-shf="opsComment" rows="3" style="${SHF_STYLE}"${dis}>${v('opsComment')}</textarea>` + two(inp('opsSig', 'Signature'), inp('opsDate', 'Date', 'date'))) +
+    box('Human Resources and Administrator', two(inp('hrBy', 'Received By'), inp('hrDesig', 'Designation')) + two(inp('hrSig', 'Signature'), inp('hrDate', 'Date', 'date'))) +
+    box('Accounts/Payroll Officer', two(inp('accBy', 'Received & Actioned By'), inp('accDesig', 'Designation')) + two(inp('accSig', 'Signature'), inp('accDate', 'Date', 'date')));
 }
 function shFormRead() {
   const f = {}; document.querySelectorAll('#sCard [data-shf]').forEach(el => { f[el.dataset.shf] = el.type === 'checkbox' ? el.checked : String(el.value || '').trim(); });
@@ -2572,17 +2591,21 @@ function shiftFormView(gid, lid) {
 }
 function shiftFormPdf(gid, lid) {
   const g = db.guards.find(x => x.id === gid), x = g && (g.shiftLog || []).find(y => y.id === lid); if (!x) return;
+  shiftPdf(g, x, feat('shift-form-crest'));
+}
+function shiftPdf(g, x, v2) {
   const f = x.form || {}, doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
-  const P = (t, o) => doc.text(t, Object.assign({ size: 10, gap: 3 }, o || {})), D = k => f[k] ? fmtD(f[k]) : '';
+  const P = (t, o) => doc.text(t, Object.assign({ size: 10, gap: 3 }, o || {})), D = k => f[k] ? fmtD(f[k]) : '', m = (a, b) => a === b ? '[X]' : '[ ]';
   doc.rule(); P('CHANGE OF SHIFT NOTIFICATION FORM', { size: 12, bold: true, gap: 6 });
   P('Name of staff being changed: ' + g.name); P('Designation: ' + (f.desig || '') + '      Division: ' + (f.div || ''));
-  P('Change: ' + String(x.from).toUpperCase() + ' to ' + String(x.to).toUpperCase(), { bold: true });
+  if (v2) P('From:  Day ' + m(x.from, 'Day') + '   Night ' + m(x.from, 'Night') + '          To:  Day ' + m(x.to, 'Day') + '   Night ' + m(x.to, 'Night'), { bold: true });
+  else P('Change: ' + String(x.from).toUpperCase() + ' to ' + String(x.to).toUpperCase(), { bold: true });
   P('REASON: ' + (f.reason || x.reason || ''), { gap: 6 });
-  P('Effective from: ' + D('effFrom') + '      To: ' + D('effTo') + '      Until further notice: ' + (f.further ? 'Yes' : ''), { gap: 8 });
-  P('For Official Use Only', { bold: true }); P('Change executed by: ' + (f.execBy || '') + '      Designation: ' + (f.execDesig || '')); P('Signature: ' + (f.execSig || '') + '      Date: ' + D('execDate'), { gap: 8 });
+  P('Effective from: ' + D('effFrom') + '      To: ' + D('effTo') + '      ' + (v2 ? 'Or Until Further Notice: ' : 'Until further notice: ') + (f.further ? 'Yes' : ''), { gap: 8 });
+  P('For Official Use Only', { bold: true }); P((v2 ? 'Change Executed By: ' : 'Change executed by: ') + (f.execBy || '') + '      Designation: ' + (f.execDesig || '')); P('Signature: ' + (f.execSig || '') + '      Date: ' + D('execDate'), { gap: 8 });
   P("Operation Managers' Comments (if any):", { bold: true }); P(f.opsComment || ''); P('Signature: ' + (f.opsSig || '') + '      Date: ' + D('opsDate'), { gap: 8 });
-  P('Human Resources and Administration', { bold: true }); P('Received by: ' + (f.hrBy || '') + '      Designation: ' + (f.hrDesig || '')); P('Signature: ' + (f.hrSig || '') + '      Date: ' + D('hrDate'), { gap: 8 });
-  P('Accounts / Payroll Officer', { bold: true }); P('Received and actioned by: ' + (f.accBy || '') + '      Designation: ' + (f.accDesig || '')); P('Signature: ' + (f.accSig || '') + '      Date: ' + D('accDate'));
+  P(v2 ? 'Human Resources and Administrator' : 'Human Resources and Administration', { bold: true }); P((v2 ? 'Received By: ' : 'Received by: ') + (f.hrBy || '') + '      Designation: ' + (f.hrDesig || '')); P('Signature: ' + (f.hrSig || '') + '      Date: ' + D('hrDate'), { gap: 8 });
+  P(v2 ? 'Accounts/Payroll Officer' : 'Accounts / Payroll Officer', { bold: true }); P((v2 ? 'Received & Actioned By: ' : 'Received and actioned by: ') + (f.accBy || '') + '      Designation: ' + (f.accDesig || '')); P('Signature: ' + (f.accSig || '') + '      Date: ' + D('accDate'));
   cofShowPdf({ name: 'change-of-shift-' + String(g.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf', blob: doc.build() }, 'PDF ready', 'The Change of Shift Notification Form is ready to print, save or share.');
 }
 function shiftHistHtml(gid) {
@@ -2605,6 +2628,101 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'shq') { state.q.shifts = e.target.value; drawShifts(); } else if (e.target.id === 'csq') drawChangeList();
+});
+
+/* ---------- Update 'emp-shift': HR Manager > EMPLOYEE SHIFT, the same as the Security Officers' Shift page, with the older form ---------- */
+const empShiftOn = () => !!user && isHR() && feat('emp-shift');
+const empShiftOf = gid => { const l = (db.empShiftLog || []).filter(x => x.gid === gid).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]; return l ? l.to : shiftOf(gid); };
+P.empShift = { title: 'Employee Shift', sub: 'Day and night shift of employees. Search an employee or use Change shift.', icon: '◐' };
+ORDER.splice(ORDER.indexOf('employees') + 1, 0, 'empShift');
+function empShiftPage() {
+  const v = state.esv === 'types' ? 'types' : 'changes', bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`, ed = can('edit');
+  const searchRow = `<div class="dsh-search"><label for="esq">SEARCH EMPLOYEE:</label><input id="esq" type="search" autocomplete="off" placeholder="Name, number, designation or reason" value="${esc(state.q.emps || '')}"><span class="muted" id="escount"></span>` + (ed ? bt('CHANGE SHIFT', 'data-esact="open"') : '') + `</div>`;
+  let body;
+  if (v === 'types') {
+    const gs = hrEmps();
+    body = `<div class="dsh-sec">TYPE OF SHIFTS</div><div class="sh-cards">` + SHIFTS.map(s => {
+      const t = shTypes().find(x => x.name === s), list = gs.filter(g => empShiftOf(g.id) === s);
+      return `<div class="sh-card ${s.toLowerCase()}"><div class="sh-title">${s.toUpperCase()} SHIFT</div><div class="sh-hours"><label>From<input type="time" value="${t.from}" disabled></label><label>To<input type="time" value="${t.to}" disabled></label></div><div class="sh-num">${list.length}<small>employee${list.length === 1 ? '' : 's'} on this shift</small></div><div class="sh-names">${list.map(g => esc(g.name)).join(', ') || '—'}</div></div>`;
+    }).join('') + `</div><p class="dsh-note">The hours of each shift are the ones set on the Security Officers' Shift page. To move an employee between Day and Night, open Shift changes + reasons and press Change shift.</p>` + searchRow +
+      SHIFTS.map(s => `<div class="dsh-sec">${s.toUpperCase()} SHIFT EMPLOYEES <span class="muted" id="esn${s}"></span></div><div class="dsh-tbl tall wide"><table><thead><tr><th>EMPLOYEE</th><th>EMPLOYEE NO</th><th>DESIGNATION</th><th>STATUS</th><th>ON THIS SHIFT SINCE</th></tr></thead><tbody id="esb${s}"></tbody></table></div>`).join('');
+  } else {
+    body = `<div class="dsh-sec">SHIFT CHANGES + REASONS</div>` + searchRow + `<div class="dsh-tbl tall wide"><table><thead><tr><th>DATE</th><th>EMPLOYEE</th><th>CHANGE</th><th>REASON</th><th>CHANGED BY</th><th>FORM</th></tr></thead><tbody id="escb"></tbody></table></div>`;
+  }
+  return `<div class="dsh">${dshTop('EMPLOYEE SHIFT')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns">${bt('TYPE OF SHIFTS', 'data-esv="types"', v === 'types')}${bt('SHIFT CHANGES + REASONS', 'data-esv="changes"', v === 'changes')}</div>${body}</div>`;
+}
+function drawEmpShift() {
+  const q = (state.q.emps || '').trim().toLowerCase(), all = hrEmps(), log = db.empShiftLog || [];
+  if ($('#escb')) {
+    const sh = log.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).filter(x => !q || [x.name, x.from, x.to, x.from + ' to ' + x.to, x.reason, x.by].concat(x.form ? [x.form.reason, x.form.desig, x.form.div, x.form.opsComment] : []).join(' ').toLowerCase().includes(q));
+    $('#escb').innerHTML = sh.length ? sh.map(x => `<tr><td>${fmtD(x.date)}</td><td class="l">${esc(x.name)}</td><td><strong>${esc(x.from).toUpperCase()} → ${esc(x.to).toUpperCase()}</strong></td><td class="l">${x.reason ? esc(x.reason) : '<span class="muted">Not recorded</span>'}</td><td>${esc(x.by || '')}</td><td><button type="button" class="btn sm" data-esact="form" data-lid="${x.id}">Form</button></td></tr>`).join('') : `<tr><td class="empty" colspan="6">${q ? 'No shift changes match your search.' : 'No shift changes recorded yet.'}</td></tr>`;
+    $('#escount').textContent = sh.length + ' change' + (sh.length === 1 ? '' : 's');
+  }
+  if (!$('#esnDay')) return;
+  let shown = 0;
+  const since = gid => { const l = log.filter(x => x.gid === gid).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]; return l ? l.date : shiftSince(gid); };
+  SHIFTS.forEach(s => {
+    const gs = all.filter(g => empShiftOf(g.id) === s && (!q || [g.name, g.idno, g.jobNo, g.phone, g.designation].join(' ').toLowerCase().includes(q))); shown += gs.length;
+    $('#esn' + s).textContent = '(' + gs.length + ' employee' + (gs.length === 1 ? '' : 's') + ')';
+    $('#esb' + s).innerHTML = gs.length ? gs.map(g => `<tr><td class="l">${esc(g.name)}</td><td>${esc(g.idno || '')}</td><td class="l">${esc(g.designation || '—')}</td><td>${pill(g.status)}</td><td>${fmtD(since(g.id))}</td></tr>`).join('') : `<tr><td class="empty" colspan="5">${q ? 'No ' + s.toLowerCase() + ' shift employees match your search.' : 'No employees on the ' + s.toLowerCase() + ' shift.'}</td></tr>`;
+  });
+  $('#escount').textContent = q ? shown + ' of ' + all.length + ' employees' : all.length + ' employees';
+}
+function empShiftLayer() {
+  if (!can('edit')) return;
+  $('#sCard').innerHTML = `<h2>Change shift</h2><p class="muted">Search the employee, then press Change shift. The employee moves from Day to Night (or Night to Day) and the change is saved with the date.</p>` +
+    `<input class="search" id="ecsq" type="search" placeholder="Search employee by name, number or designation" aria-label="Search employees" autocomplete="off" style="width:100%"><div id="ecslist" class="cs-list"></div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button></div>`;
+  $('#sModal').hidden = false; drawEmpChangeList(); $('#ecsq').focus();
+}
+function drawEmpChangeList() {
+  const box = $('#ecslist'); if (!box) return;
+  const q = ($('#ecsq').value || '').trim().toLowerCase(), gs = hrEmps().filter(g => !q || [g.name, g.idno, g.jobNo, g.phone, g.designation].join(' ').toLowerCase().includes(q)), top = box.scrollTop;
+  box.innerHTML = gs.length ? gs.map(g => {
+    const s = empShiftOf(g.id), o = s === 'Day' ? 'Night' : 'Day';
+    return `<div class="cs-row"><div class="grow"><strong>${esc(g.name)}</strong><small class="muted">${esc(g.idno || '')}${g.designation ? ' · ' + esc(g.designation) : ''}</small></div><span class="pill ${s === 'Day' ? 'warning' : 'info'}">${s}</span><button type="button" class="btn sm primary" data-esact="do" data-id="${g.id}" title="Move to ${o} shift">Change shift</button></div>`;
+  }).join('') : '<p class="empty">No employees match your search.</p>';
+  box.scrollTop = top;
+}
+function empShiftReasonForm(gid) {
+  const g = db.guards.find(x => x.id === gid); if (!g || !can('edit')) return;
+  const from = empShiftOf(gid), to = from === 'Day' ? 'Night' : 'Day', d = today();
+  const f = { desig: g.designation || '', div: '', effFrom: d, execBy: fullName(user), execDesig: user.dept || user.role || '', execDate: d };
+  $('#sCard').innerHTML = `<div style="max-height:75vh;overflow:auto;padding-right:6px">${shFormHtmlEmp(g, f, from, to, false).replace('Why is this Security Officer changing shift?', 'Why is this employee changing shift?')}</div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-esact="back">Back</button><button type="button" class="btn primary" data-esact="confirm" data-id="${gid}">Confirm change</button></div>`;
+  const t = $('#sCard [data-shf="reason"]'); if (t) t.focus();
+}
+function empShiftFormView(lid) {
+  const x = (db.empShiftLog || []).find(y => y.id === lid); if (!x) return;
+  const g = db.guards.find(y => y.id === x.gid) || { name: x.name };
+  const f = Object.assign({ reason: x.reason || '', effFrom: x.date || '', execBy: x.by || '', execDate: x.date || '' }, x.form || {});
+  $('#sCard').innerHTML = `<div style="max-height:75vh;overflow:auto;padding-right:6px">${shFormHtmlEmp(g, f, x.from, x.to, !can('edit'))}</div>` +
+    `<div class="form-acts"><button type="button" class="btn" data-sact="close">Close</button><button type="button" class="btn" data-esact="pdf" data-lid="${lid}">Print / PDF</button>` + (can('edit') ? `<button type="button" class="btn primary" data-esact="saveform" data-lid="${lid}">Save form</button>` : '') + `</div>`;
+  $('#sModal').hidden = false;
+}
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-esv]'); if (v && user && empShiftOn()) { state.esv = v.dataset.esv; render(); return; }
+  const b = e.target.closest('[data-esact]'); if (!b || !user || !empShiftOn()) return; const a = b.dataset.esact;
+  if (a === 'open' || a === 'back') empShiftLayer(); else if (a === 'do') empShiftReasonForm(b.dataset.id);
+  else if (a === 'confirm') {
+    if (!can('edit')) return; const g = db.guards.find(x => x.id === b.dataset.id); if (!g) return;
+    const f = shFormRead(); if (!f.reason) return toast('Write the reason for the shift change first');
+    const from = empShiftOf(g.id), to = from === 'Day' ? 'Night' : 'Day', entry = { id: uid(), gid: g.id, name: g.name, from, to, date: today(), at: new Date().toISOString(), by: user.name, reason: f.reason, form: f };
+    db.empShiftLog.push(entry); if (!save()) { db.empShiftLog.pop(); return; }
+    render(); empShiftLayer(); toast(g.name + ' moved from ' + from + ' to ' + to + ' shift on ' + fmtD(today()));
+  }
+  else if (a === 'form') empShiftFormView(b.dataset.lid);
+  else if (a === 'pdf') { const x = (db.empShiftLog || []).find(y => y.id === b.dataset.lid); if (x) try { shiftPdf(db.guards.find(y => y.id === x.gid) || { name: x.name }, x, false); } catch (err) { toast('Could not make the PDF: ' + err.message); } }
+  else if (a === 'saveform') {
+    if (!can('edit')) return; const x = (db.empShiftLog || []).find(y => y.id === b.dataset.lid); if (!x) return;
+    const f = shFormRead(); if (!f.reason) return toast('Write the reason for the shift change first');
+    const old = JSON.stringify(x); x.form = f; x.reason = f.reason;
+    if (!save()) { Object.assign(x, JSON.parse(old)); return; }
+    $('#sModal').hidden = true; render(); toast('Change of shift form saved');
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'esq') { state.q.emps = e.target.value; drawEmpShift(); } else if (e.target.id === 'ecsq') drawEmpChangeList();
 });
 
 /* ---------- Area and assignment details (clickable Areas list) ---------- */
@@ -4693,7 +4811,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -4720,6 +4838,7 @@ function render() {
   if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); drawHrp(); }
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
+  if (k === 'empShift' && empShiftOn()) drawEmpShift();
   if (k === 'salary') drawSalary();
   if (k === 'finList' && finListOn()) drawFinList();
   if (k === 'lvAppr' && lvaHr()) drawLvAppr();
@@ -5253,7 +5372,7 @@ function hrJump(h) {
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   if (alsOn()) h = h.replace(/<div class="dsh-sec" id="hrs\d+">ASSIGNMENT CHANGES AND REASONS<\/div><span class="asglog-ph"><\/span>/, '');
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
