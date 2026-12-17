@@ -956,5 +956,14 @@
       "Administration",
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "asg-own-screen",
+    "title": "Administration and HR Manager: ASSIGNMENT + REASONS opens on its own screen",
+    "notes": "The ASSIGNMENT + REASONS button on the dashboard now opens ASSIGNMENT CHANGES AND REASONS on its own screen (with a search box and a Back to dashboard button) instead of scrolling down the dashboard. The table is removed from the bottom of the dashboard. Publish to Administration and HR Manager.",
+    "depts": [
+      "Administration",
+      "HR Manager"
+    ]
   }
 ]
