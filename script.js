@@ -41,7 +41,8 @@ const tmMods = () => feat('transport-modules'), TM_MODS = ['tVehicles', 'tDriver
 /* Update 'union': UNION department. Dashboard has Cases, Disciplinary and Hearing Panel; the menu has only Dashboard, Reports and Settings */
 /* Update 'attendance-officer': PLANNING OFFICER department. Attendance is removed from every other department. His dashboard has Attendance and Clearance; the menu has only Dashboard, Reports and Settings */
 const isAttO = () => !!(user && (user.dept === 'Planning Officer' || user.dept === 'Attendance Officer')), AO_NAV = ['overview', 'reports', 'settings'], AO_PAGES = AO_NAV.concat(['attendance', 'dsClear', 'offDays']), AO_BTNS = [['attendance', 'ATTENDANCE'], ['dsClear', 'CLEARANCE'], ['offDays', 'OFF DAYS']];
-const attOnly = () => !!user && !isAttO() && user.role !== 'guard' && feat('attendance-officer');
+/* Update 'divsup-attendance-back': the Division Supervisor keeps RECORD ATTENDANCE (he is the one who records the Security Officers). Attendance stays removed from the other departments. */
+const attOnly = () => !!user && !isAttO() && user.role !== 'guard' && feat('attendance-officer') && !(user.dept === 'Division Supervisor' && feat('divsup-attendance-back'));
 const isUnion = () => !!(user && user.dept === 'Union'), UN_NAV = ['overview', 'reports', 'settings'], UN_PAGES = UN_NAV.concat(['cases', 'disciplinary', 'panel']), UN_BTNS = ['cases', 'disciplinary', 'panel'];
 /* Update 'union-kpswu': the Union dashboard keeps only KPSWU (cases of the KPSWU forum) and HEARING PANEL; Disciplinary and the other buttons are removed */
 const unK = () => feat('union-kpswu'), unKp = () => !!(isUnion() && unK()), unPages = () => unK() ? UN_NAV.concat(['cases', 'panel']) : UN_PAGES, unBtns = () => unK() ? ['cases', 'panel'] : UN_BTNS;

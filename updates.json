@@ -1033,5 +1033,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "divsup-attendance-back",
+    "title": "Division Supervisor: RECORD ATTENDANCE button and Attendance page restored",
+    "notes": "The Planning Officer update removed Attendance from every other department, including the Division Supervisor by mistake. This brings RECORD ATTENDANCE and the Attendance list back for the Division Supervisor only. Other departments stay as they are. Publish to Division Supervisor.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
