@@ -1017,5 +1017,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "admin-officer-import-all",
+    "title": "Administration: officer import fills blanks for every matching name",
+    "notes": "Covers officers, supervisors, crew, drivers and other staff, including a name saved more than once. Lists who in the system was not matched. The two earlier officer import updates must be live first. Publish to Administration.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

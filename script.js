@@ -8597,7 +8597,7 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
 const oiOn = () => isAdm() && feat('admin-officer-import');
 const OI_KEYS = ['jobNo', 'idNumber', 'kra', 'nssf', 'shif', 'phone', 'bank', 'account', 'enlisted', 'dob', 'sex', 'age'];
 const oiLbl = k => FIN_F.find(f => f[0] === k)[1];
-const oiHas = (p, k) => k === 'idNumber' ? (p.kind === 'staff' ? p.rec.idno : (p.rec.pd || {}).idNumber) : (k === 'dob' || k === 'sex') ? (p.rec.pd || {})[k] : k === 'jobNo' ? (p.rec.jobNo || (p.kind === 'staff' ? p.rec.mno : '')) : p.rec[k];
+const oiHas = (p, k) => k === 'idNumber' ? (p.kind === 'staff' ? p.rec.idno : (p.rec.pd || {}).idNumber) : (k === 'dob' || k === 'sex') ? (p.rec.pd || {})[k] : k === 'jobNo' ? (feat('admin-officer-import-all') && p.kind === 'guard' && finKey(p.rec.jobNo) === finKey(p.rec.idno) ? '' : p.rec.jobNo || (p.kind === 'staff' ? p.rec.mno : '')) : p.rec[k];
 const oiSet = (p, k, v) => { if (k === 'idNumber' && p.kind === 'staff') p.rec.idno = v; else if (['idNumber', 'dob', 'sex'].includes(k)) p.rec.pd = Object.assign({}, p.rec.pd, { [k]: v }); else { p.rec[k] = v; if (k === 'jobNo' && p.kind === 'staff' && finEmpty(p.rec.mno)) p.rec.mno = v; } };
 const oiPeople = () => db.guards.map(rec => ({ kind: 'guard', rec })).concat(db.staff.map(rec => ({ kind: 'staff', rec })));
 function oiFind(o, all) {
@@ -8646,6 +8646,8 @@ function oiPlan(list) {
   list.forEach(o => {
     let { hit, sure } = oiFind(o, all), near = false;
     if (byName.has(o)) { hit = byName.get(o); sure = false; near = hit.length === 1 && claims[hit[0].rec.id] === 1; if (hit.length === 1 && !near) return x.check.push((o.jobNo ? o.jobNo + ' · ' : '') + o.name + ' (more than one row looks like ' + hit[0].rec.name + ')'); }
+    const full = feat('admin-officer-import-all'), sameName = () => hit.every(p => finName(p.rec.name) === finName(o.name));
+    if (full && !hit.length && o.name) { const c = all.filter(p => !used.has(p.rec.id) && finName(p.rec.name) === finName(o.name)); if (c.length) { hit = c; sure = false; near = false; } } /* same name, different number: blanks can still be filled once ticked */
     const label = (o.jobNo ? o.jobNo + ' · ' : '') + (o.name || o.idNumber || '');
     if (!hit.length) {
       const k = finKey(o.jobNo || o.idNumber || o.name);
@@ -8654,14 +8656,17 @@ function oiPlan(list) {
       else { seen.add(k); x.add.push({ o, label, ok: false }); }
       return;
     }
-    if (hit.length > 1) return x.check.push(label + ' (could be: ' + hit.map(p => p.rec.name).join(' / ') + ')');
-    const p = hit[0]; if (used.has(p.rec.id)) return x.check.push(label + ' (repeated in the file)'); used.add(p.rec.id);
+    if (hit.length > 1 && !(full && sameName())) return x.check.push(label + ' (could be: ' + hit.map(p => p.rec.name).join(' / ') + ')');
+    (hit.length > 1 ? hit : [hit[0]]).forEach(p => { /* the same person saved more than once: every copy gets the details */
+    if (used.has(p.rec.id)) return x.check.push(label + ' (repeated in the file)'); used.add(p.rec.id);
     const fill = {}, diff = [];
     OI_KEYS.forEach(k => { if (!o[k]) return; const have = oiHas(p, k); if (finEmpty(have)) fill[k] = o[k]; else if (finKey(have) !== finKey(o[k])) diff.push(oiLbl(k) + ': system ' + have + ', file ' + o[k]); });
     if (diff.length) x.diff.push(p.rec.name + ' · ' + diff.join(' · '));
     if (Object.keys(fill).length) x.fill.push({ id: p.rec.id, name: p.rec.name, label, fill, sure, ok: sure || near, file: near ? o.name : '' });
     else if (!diff.length) x.same++;
+    });
   });
+  if (feat('admin-officer-import-all')) x.missing = all.filter(p => !used.has(p.rec.id)).map(p => p.rec.name);
   return x;
 }
 function oiApply(x) {
@@ -8692,6 +8697,7 @@ function oiSection() {
       + box('NOT IN THE SYSTEM - TICK TO ADD', x.add.length, `<p>${btn('all', 'Tick all')} ${btn('none', 'Untick all')}</p>` + tick(x.add, 'add', r => `<strong>${esc(r.label)}</strong><br><small>${esc(det(r.o))}</small>`))
       + box('DIFFERENT VALUES - LEFT AS THEY ARE', x.diff.length, lines(x.diff))
       + box('CHECK THESE - NOT IMPORTED', x.check.length, lines(x.check))
+      + (x.missing ? box('IN THE SYSTEM BUT NOT MATCHED IN THIS FILE', x.missing.length, lines(x.missing)) : '')
       + `<p>${btn('save', 'SAVE', ' primary')} ${btn('cancel', 'CANCEL')}</p>`) + '</section>';
 }
 document.addEventListener('change', async e => {
