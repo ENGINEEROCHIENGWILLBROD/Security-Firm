@@ -5477,7 +5477,7 @@ const bdmList = () => db.bdmRecs || (db.bdmRecs = []);
 const bdmRows = () => {
   const q = (state.q.bdm || '').trim().toLowerCase(), ro = !!user.viewer;
   const rows = bdmList().slice().sort((a, b) => String(b.created || '').localeCompare(String(a.created || ''))).filter(r => !q || [r.division, r.purpose, r.outcome, r.followUp].join(' ').toLowerCase().includes(q));
-  return rows.length ? rows.map(r => `<tr><td class="l"><b>${esc(r.division)}</b><br><small class="muted">${esc(fmtD(String(r.created || '').slice(0, 10)))}</small></td><td class="l">${esc(r.purpose)}</td><td class="l">${esc(r.outcome)}</td><td class="l">${esc(r.followUp || '—')}</td>` +
+  return rows.length ? rows.map(r => `<tr><td class="l"><b>${esc(r.division)}</b><br><small class="muted">${esc(fmtD(String(r.created || '').slice(0, 10)))}</small></td><td class="l">${esc(r.purpose).replace(/\n/g, '<br>')}</td><td class="l">${esc(r.outcome)}</td><td class="l">${esc(r.followUp || '—')}</td>` +
     `<td class="acts">${ro ? '' : `<button type="button" class="btn sm" data-bdm="edit" data-id="${esc(r.id)}">Edit</button> <button type="button" class="btn sm" data-bdm="del" data-id="${esc(r.id)}" aria-label="Delete">✕</button>`}</td></tr>`).join('')
     : `<tr><td class="empty" colspan="5">${q ? 'Nothing matches your search.' : 'Nothing added yet. Press ADD.'}</td></tr>`;
 };
@@ -5485,7 +5485,11 @@ function bdmPanel() {
   const ro = !!user.viewer, e = state.bdmAdd ? (bdmList().find(x => x.id === state.bdmEdit) || {}) : null, v = k => esc((e && e[k]) || '');
   const form = e ? `<div class="panel" style="margin-top:14px"><h3 class="sub-h">${e.id ? 'EDIT' : 'ADD'}</h3><form id="bdmForm" autocomplete="off"><div class="op-form">` +
     `<label>Division *<span class="selbox"><select name="division" required><option value="">Select…</option>${divList().concat(e.division && !divList().includes(e.division) ? [e.division] : []).map(d => `<option${e.division === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></span></label>` +
-    `<label class="op-wide">Purpose *<textarea name="purpose" rows="3" maxlength="800" required>${v('purpose')}</textarea></label>` +
+    `<div class="op-wide"><b>Purpose *</b>` +
+    `<div style="margin:8px 0"><b>1. Installation</b> <span class="selbox"><select name="inst" id="bdmInst" required><option value="">Select…</option>${['YES', 'NO'].map(x => `<option${e.inst === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span>` +
+    `<label id="bdmInstL"${e.inst === 'YES' ? '' : ' hidden'}>a. NAME OF SITE *<input name="instSite" type="text" maxlength="120" value="${v('instSite')}"></label></div>` +
+    `<div style="margin:8px 0"><b>2. Business Development</b> <span class="selbox"><select name="bd" id="bdmBd" required><option value="">Select…</option>${['YES', 'NO'].map(x => `<option${e.bd === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span>` +
+    `<label id="bdmBdL"${e.bd === 'YES' ? '' : ' hidden'}>a. If yes, name the site *<input name="bdSite" type="text" maxlength="120" value="${v('bdSite')}"></label></div></div>` +
     `<label class="op-wide">Status / outcome *<textarea name="outcome" rows="3" maxlength="800" required>${v('outcome')}</textarea></label>` +
     `<label class="op-wide">Further follow up<textarea name="followUp" rows="3" maxlength="800">${v('followUp')}</textarea></label></div>` +
     `<div class="form-acts"><button class="btn primary" type="submit">Save</button><button type="button" class="btn" data-bdm="cancel">Cancel</button></div></form></div>` : '';
@@ -5500,12 +5504,18 @@ document.addEventListener('click', e => {
   else if (a === 'cancel') { state.bdmAdd = false; state.bdmEdit = ''; render(); }
   else if (a === 'del') { const r = bdmList().find(x => x.id === b.dataset.id); if (!r || !confirm('Delete this entry?')) return; db.bdmRecs = db.bdmRecs.filter(x => x !== r); if (save()) { toast('Entry deleted'); render(); } }
 });
+document.addEventListener('change', e => {
+  if (!isBD()) return; const i = e.target.id; if (i !== 'bdmInst' && i !== 'bdmBd') return;
+  const l = $(i === 'bdmInst' ? '#bdmInstL' : '#bdmBdL'); if (l) l.hidden = e.target.value !== 'YES';
+});
 document.addEventListener('input', e => { if (e.target.id === 'bdmQ' && isBD()) { state.q.bdm = e.target.value; const t = $('#bdmRows'); if (t) t.innerHTML = bdmRows(); } });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'bdmForm') return; e.preventDefault(); if (!isBD() || user.viewer) return;
   const f = new FormData(e.target), g = k => String(f.get(k) || '').trim();
-  if (!g('division') || !g('purpose') || !g('outcome')) return toast('Fill in all the fields marked *');
-  const old = bdmList().find(x => x.id === state.bdmEdit), o = { division: g('division'), purpose: g('purpose'), outcome: g('outcome'), followUp: g('followUp') };
+  if (!g('division') || !g('inst') || !g('bd') || !g('outcome')) return toast('Fill in all the fields marked *');
+  if ((g('inst') === 'YES' && !g('instSite')) || (g('bd') === 'YES' && !g('bdSite'))) return toast('Write the name of the site');
+  const inst = g('inst'), bd = g('bd'), instSite = inst === 'YES' ? g('instSite') : '', bdSite = bd === 'YES' ? g('bdSite') : '';
+  const old = bdmList().find(x => x.id === state.bdmEdit), o = { division: g('division'), inst, instSite, bd, bdSite, purpose: 'Installation: ' + inst + (instSite ? ' - ' + instSite : '') + '\nBusiness Development: ' + bd + (bdSite ? ' - ' + bdSite : ''), outcome: g('outcome'), followUp: g('followUp') };
   if (old) Object.assign(old, o, { updated: new Date().toISOString() }); else bdmList().push(Object.assign({ id: uid(), by: user.name, created: new Date().toISOString() }, o));
   if (save()) { state.bdmAdd = false; state.bdmEdit = ''; toast('Saved'); render(); }
 });
