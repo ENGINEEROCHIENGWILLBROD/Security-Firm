@@ -5416,17 +5416,33 @@ function omPage() {
     `<div class="toolbar"><input class="search" id="hoQ" type="search" placeholder="Search assignment, concern, action, time…" aria-label="Search" autocomplete="off" value="${esc(state.q.ho || '')}"></div>` +
     `<div class="table-wrap"><table><thead><tr><th>NAME OF ASSIGNMENTS VISITED</th><th>ANY CONCERN STATUS</th><th>IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN</th><th>SITE OB SIGN IN TIME</th><th>ATTACHED FILE</th><th>FIELD OFFICER REPORTS ATTACHED</th><th></th></tr></thead><tbody id="hoRows">${omRows()}</tbody></table></div></div>`;
 }
+const omAsg = t => Array.from(new Set(String(t || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).map(x => x.toLowerCase()))).length;
 async function omPdf(r) {
   const doc = PdfDoc(true); await pdfHead(doc);
-  const st = x => hoSt(x) === 'approved' ? 'APPROVED' : hoSt(x) === 'rejected' ? 'REJECTED' : 'AWAITING APPROVAL', at = r.attached || [];
+  const st = x => hoSt(x) === 'approved' ? 'APPROVED' : hoSt(x) === 'rejected' ? 'REJECTED' : 'AWAITING APPROVAL', at = r.attached || [], night = r.shift === 'night';
+  const per = {}; at.forEach(x => { const k = x.by || '—'; (per[k] = per[k] || []).push(x.assignment); });
+  const fo = Object.keys(per).map(k => [k, Array.from(new Set(per[k].join(',').split(/[,;\n]+/).map(x => x.trim().toLowerCase()).filter(Boolean))).length]), foTotal = fo.reduce((n, x) => n + x[1], 0), omTotal = omAsg(r.assignment);
   doc.rule(); doc.text(OM_SH[r.shift] || 'OPERATION MANAGER HANDING OVER REPORT', { size: 13, bold: true });
-  doc.text('Date: ' + fmtD(r.date) + '   Prepared by: ' + (r.by || '') + '   Printed: ' + fmtD(today()), { gap: 8 });
+  doc.text('Date: ' + fmtD(r.date) + '   Prepared by: ' + (r.by || '') + '   Printed: ' + fmtD(today()), { gap: 6 });
+  doc.text('TOTAL ASSIGNMENTS VISITED:   Operation Manager: ' + omTotal + '   |   Field officers: ' + foTotal + (fo.length ? ' (by ' + fo.length + ' Field officer' + (fo.length === 1 ? '' : 's') + ')' : ''), { size: 11, bold: true, gap: 8 });
   doc.table(['NAME OF ASSIGNMENTS VISITED', 'ANY CONCERN STATUS', 'IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN', 'SITE OB SIGN IN TIME', 'ATTACHED FILE'], [[r.assignment || '—', r.concern || '—', r.action || '—', r.obTime || '—', r.file ? r.file.name : '—']], [200, 90, 260, 90, 117]);
-  doc.rule(); doc.text('FIELD OFFICER ' + (r.shift === 'night' ? 'NIGHT' : 'DAY') + ' SHIFT HANDING OVER REPORTS ATTACHED (' + at.length + ')', { size: 12, bold: true, gap: 4 });
-  if (at.length) doc.table(['FIELD OFFICER', 'DATE', 'NAME OF ASSIGNMENTS VISITED', 'ANY CONCERN STATUS', 'IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN', 'SITE OB SIGN IN TIME', 'ATTACHED FILE', 'STATUS'],
-    at.map(x => [x.by || '—', fmtD(x.date), x.assignment || '—', x.concern || '—', x.action || '—', x.obTime || '—', x.fileName || '—', st(x)]), [110, 70, 140, 70, 137, 70, 90, 70]);
-  else doc.text('No Field officer report was attached.', { gap: 4 });
-  return { name: 'operation-manager-' + (r.shift === 'night' ? 'night' : 'day') + '-shift-handing-over-' + r.date + '.pdf', blob: doc.build() };
+  doc.rule(); doc.text('FIELD OFFICER ' + (night ? 'NIGHT' : 'DAY') + ' SHIFT HANDING OVER REPORTS ATTACHED (' + at.length + ')', { size: 12, bold: true, gap: 4 });
+  if (at.length) {
+    doc.table(['FIELD OFFICER', 'DATE', 'NAME OF ASSIGNMENTS VISITED', 'ANY CONCERN STATUS', 'IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN', 'SITE OB SIGN IN TIME', 'ATTACHED FILE', 'STATUS'],
+      at.map(x => [x.by || '—', fmtD(x.date), x.assignment || '—', x.concern || '—', x.action || '—', x.obTime || '—', x.fileName || '—', st(x)]), [110, 70, 140, 70, 137, 70, 90, 70]);
+    doc.text('Total assignments visited by each Field officer', { size: 11, bold: true, gap: 4 });
+    doc.table(['FIELD OFFICER', 'TOTAL ASSIGNMENTS VISITED'], fo.map(x => [x[0], String(x[1])]).concat([['TOTAL', String(foTotal)]]), [400, 357]);
+  } else doc.text('No Field officer report was attached.', { gap: 4 });
+  /* the attached files, shown as the pictures they are */
+  const pics = [];
+  if (r.file) pics.push({ f: r.file, cap: 'OPERATION MANAGER ATTACHED FILE: ' + r.file.name + ' (' + (r.assignment || '') + ')' });
+  at.forEach(x => { const o = (db.handOverReps || []).find(y => y.id === x.id); if (o && o.file) pics.push({ f: o.file, cap: 'FIELD OFFICER ' + (x.by || '') + ' ATTACHED FILE: ' + o.file.name + ' (' + (x.assignment || '') + ', ' + fmtD(x.date) + ')' }); });
+  for (const p of pics) {
+    doc.pageBreak();
+    const im = /^data:image\//i.test(p.f.data || '') ? await incImg(p.f.data) : null;
+    if (im) doc.image(im.data, im.w, im.h, p.cap, 0, true); else doc.text(p.cap + ' (this file is not a picture, so it is not shown here).', { size: 9, gap: 4 });
+  }
+  return { name: 'operation-manager-' + (night ? 'night' : 'day') + '-shift-handing-over-' + r.date + '.pdf', blob: doc.build() };
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ho]'); if (!b || !hoG()) return;
