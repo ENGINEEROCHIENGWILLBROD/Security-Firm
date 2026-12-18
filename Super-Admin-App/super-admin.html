@@ -117,7 +117,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <div id="workspace" class="hidden">
 <section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms and departments, see the project demo, and publish updates to the departments you choose. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
 <div class="grid"><button type="button" class="stat" data-stat="firms">Registered firms<b id="firmCount">0</b></button><button type="button" class="stat" data-stat="depts">Departments<b id="deptCount">0</b></button><button type="button" class="stat" data-stat="staff">Management staff<b id="staffCount">0</b></button><button type="button" class="stat" data-stat="live">Live updates<b id="liveCount">0</b></button><button type="button" class="stat" data-stat="active">Active now<b id="onlineCount">0</b></button></div><div id="statDetail" class="hidden" style="margin-top:14px"></div></section>
-<nav class="panel"><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="graphs">Graphs</button><button class="tab" data-tab="firms">Security firms</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="incidents">Security incidents</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="duty">Duty monitoring</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
+<nav class="panel"><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="graphs">Graphs</button><button class="tab" data-tab="firms">Security firms</button><button class="tab" data-tab="bio">Fingerprint device</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="incidents">Security incidents</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="duty">Duty monitoring</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
 <section id="today" class="panel tabpage"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Today at a glance</h2><p>Sign-ins, failed attempts, alerts and quiet firms for today, and what needs your attention.</p></div><span class="badge" id="todayDate"></span></div><div id="todayBody"></div></section>
 <section id="graphs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Graphs</h2><p>Tap a graph to open it on the whole screen, then tap any part of it for the details behind it. <span class="gLiveTag"><i></i>LIVE</span> <small>updated <span id="gLive">…</span></small></p></div></div>
 <div id="gGrid" class="gGrid"></div></section>
@@ -134,6 +134,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <section id="departments" class="panel tabpage hidden"><h2>Create department</h2><form id="deptForm" class="grid"><label>Department name<input name="name" required></label><label>Security firm<select name="firm" id="firmSelect" required></select></label><label>Target employees (optional)<input name="target" type="number" min="1" max="9999" inputmode="numeric"></label><div class="actions"><button class="primary">Add department</button></div></form><h2 style="margin-top:22px">Departments</h2><div id="deptTable"></div></section>
 <section id="management" class="panel tabpage hidden"><h2>Register management</h2><p>Create a management account for a firm. The person signs in with the email and temporary password, then creates their own password. Give them these details yourself.</p><div id="staffNotice"></div><form id="staffForm" class="grid"><label>Security firm<select name="firm" id="staffFirm" required></select></label><label>Title<select name="salutation" required><option value="">Select…</option><option>Mr</option><option>Mrs</option><option>Miss</option><option>Ms</option><option>Mx</option><option>Dr</option><option>Prof</option><option>Eng.</option><option>Hon.</option><option>Rev.</option><option>Pastor</option><option>Sheikh</option><option>Capt.</option><option>Maj.</option><option>Col.</option><option>Lt.</option><option>Gen.</option><option>Amb.</option><option>Adv.</option><option>Sir</option><option>Madam</option></select></label><label>Full name<input name="name" required autocomplete="off"></label><label>ID No<input name="idno" required autocomplete="off"></label><label>M/No<input name="mno" required autocomplete="off"></label><label>Phone<input name="phone" type="tel" required></label><label>Designation<select name="designation" required><option value="">Select…</option><option>Administration</option><option>Division Supervisor</option><option>Field officer</option><option>Operation manager</option><option>Store officer</option><option>Accounts and Finance</option><option>HR Manager</option><option>Control Room</option><option>Training Manager</option><option>Transport Manager</option><option>Union</option><option>Planning Officer</option><option>Office Staff Portal</option><option>Main Admin</option></select></label><label>Department<select name="deptId" id="staffDept"></select></label><label id="staffDivWrap" class="hidden">Division (Division Supervisor)<select name="areaId" id="staffArea"></select></label><label id="staffShiftWrap" class="hidden">Shift (Division Supervisor)<select name="shift" id="staffShift"><option value="">Select…</option><option>Day</option><option>Night</option></select></label><label>Start date<input name="startDate" type="date" required></label><label>Email (their login)<input name="email" type="email" required autocomplete="off"></label><label>Temporary password<input name="pass" id="staffPass" required minlength="8" autocomplete="off"></label><div class="actions"><button class="primary" id="staffBtn">Create account</button></div></form><h2 style="margin-top:22px">Management staff</h2><label>Show firm<select id="staffFilter"></select></label><div id="staffTable"></div><h2 style="margin-top:26px">Read-only Super Admin accounts</h2><p>Give someone a login that can watch everything you see (Today, Runs, Alerts, Audit log and the rest) but cannot change anything. First create the person in the Firebase console under Authentication, then copy their User UID and paste it here.</p>
 <form id="viewerForm" class="grid"><label>Name or email (so you remember who it is)<input name="label" required></label><label>User UID from Firebase<input name="uid" required autocomplete="off"></label><div class="actions"><button class="primary">Add read-only account</button></div></form><div id="viewerTable" style="margin-top:10px"></div></section>
+<section id="bio" class="panel tabpage hidden"><h2>Fingerprint device</h2><p>When the clocking device is bought, choose the firm, enter the API address and the API key from the supplier and press <b>Save and connect</b>. When it shows <b>Connected</b>, the Office Staff Portal attendance starts receiving punches. The HR Manager only sees the result, and gives each person a device user number.</p><div id="bioBody"></div></section>
 <section id="runs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Runs — live system monitor</h2><p>Who is in the system right now. A person shows <b>Active</b> from the moment they sign in or open the system, and <b>Inactive</b> when they sign out or close it. A department is Active while at least one of its people is Active.</p></div><span class="badge">LIVE</span></div>
 <div class="portal" id="strPanel" style="margin:10px 0 18px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:0">System strength</h2><p style="margin:4px 0 0">Live strength of the internet, the database, the Super Admin server and the management system. It is checked every 5 seconds while this window is open.</p></div><label style="margin:0;display:flex;flex-direction:row;align-items:center;gap:8px">Graph<select id="sRange" style="width:auto"><option value="900000">Last 15 minutes</option><option value="3600000" selected>Last hour</option><option value="7200000">Last 2 hours</option></select></label></div>
 <div class="sTop"><strong id="sLevel" class="sLevel">CHECKING…</strong><div class="sTrack" aria-hidden="true"><div class="sFill" id="sFill"></div></div></div>
@@ -293,7 +294,7 @@ function start() {
   audFlush();
   const onErr = e => { lsErr.push({ name: 'Live data', code: (e && e.code) || 'error', t: Date.now() }); fail(e); if (e && e.code === 'permission-denied') { stop(); signOut(auth); } };
   unsubs = [
-    onSnapshot(query(collection(db, 'firms'), orderBy('createdAt')), s => { firms = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
+    onSnapshot(query(collection(db, 'firms'), orderBy('createdAt')), s => { firms = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); renderBio(); }, onErr),
     onSnapshot(query(collection(db, 'departments'), orderBy('createdAt')), s => { depts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(query(collection(db, 'staff'), orderBy('createdAt')), s => { staff = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'releases'), s => { releases = {}; s.docs.forEach(d => releases[d.id] = d.data()); render(); }, e => { console.error(e); msg('Updates are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
@@ -304,6 +305,7 @@ function start() {
     onSnapshot(query(collection(db, 'activityLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { alog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderLive(); renderToday(); }, e => { console.error(e); msg('Live activity is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'loginAttempts'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { atts = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.att = true; renderAlerts(); }, e => { console.error(e); alertReady.att = true; msg('Alerts for sign-in attempts are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'clientErrors'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(200)), s => { cerrs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderHealthMore(); }, e => { console.error(e); lsErr.push({ name: 'Failed operations feed', code: e.code || 'error', t: Date.now() }); }),
+    onSnapshot(collection(db, 'bioDevice'), s => { bioDocs = {}; bioErr = false; s.docs.forEach(d => bioDocs[d.id] = d.data()); renderBio(); }, e => { console.error(e); bioErr = true; renderBio(); }),
     onSnapshot(collection(db, 'superViewers'), s => { viewers = s.docs.map(d => ({ id: d.id, ...d.data() })); renderViewers(); }, () => { }),
     onSnapshot(collection(db, 'alertAck'), s => { acks = {}; s.docs.forEach(d => acks[d.id] = d.data()); alertReady.ack = true; renderAlerts(); }, e => { console.error(e); alertReady.ack = true; })
   ];
@@ -2195,7 +2197,7 @@ setInterval(ssProbe, SS_STEP); setTimeout(ssProbe, 800); setInterval(ssRender, 1
 window.addEventListener('online', ssProbe); window.addEventListener('offline', ssProbe);
 $('sRange').addEventListener('change', ssDraw);
 document.querySelector('.tab[data-tab="runs"]').addEventListener('click', () => { ssRender(); setTimeout(ssDraw, 0); });
-document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); if (b.dataset.tab === 'bio') renderBio(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
 /* Read-only guard: every changing action is switched off for a read-only account (set up where the actions are all defined) */
 ['forceOutStaff', 'lockStaff', 'publishUpdate', 'removeDept', 'removeFirm', 'removeStaff', 'resetStaffPass', 'resignStaff', 'setDeptActive', 'setFirmStatus', 'setHead', 'setStaffDept', 'setStaffDesig', 'setStaffDiv', 'setStaffShift', 'withdrawUpdate', 'removeViewer'].forEach(n => { const f = window[n]; if (typeof f === 'function') window[n] = (...a) => viewerOnly ? msg(RO_MSG, true) : f(...a); });
 </script><script>
@@ -2276,5 +2278,64 @@ const APP_VERSION = 'dev';
     else click.call(this);
   };
 })();
+
+/* ---------- Fingerprint device: API address and key for each firm (document bioDevice/<firm>) ---------- */
+let bioDocs = {}, bioErr = false, bioSel = '';
+function bioLast4(k) { return k ? '\u2022\u2022\u2022\u2022' + String(k).slice(-4) : ''; }
+function renderBio() {
+  const box = document.getElementById('bioBody'); if (!box) return;
+  const a = document.activeElement; if (a && box.contains(a) && ['INPUT', 'SELECT'].includes(a.tagName) && a.id !== 'bioFirm') return;
+  if (!firms.length) { box.innerHTML = '<p>No security firm is registered yet.</p>'; return; }
+  if (!bioSel || !firms.some(f => f.id === bioSel)) bioSel = firms[0].id;
+  const d = bioDocs[bioSel] || {}, ok = d.ok === true && d.url && d.key, last = d.lastSync ? new Date(d.lastSync).toLocaleString('en-GB') : 'never';
+  const st = ok ? '<span class="badge" style="background:#e3f5e8;color:#1b6b34">\u25CF Connected</span>' : '<span class="badge" style="background:#fdecea;color:#a12622">\u25CF Not connected</span>';
+  const f = (l, n, v, ph, t) => '<label>' + l + '<input name="' + n + '" type="' + (t || 'text') + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off"></label>';
+  box.innerHTML = (bioErr ? '<p class="err">The fingerprint device is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reopen this tab.</p>' : '') +
+    '<label style="max-width:360px">Security firm<select id="bioFirm">' + firms.map(x => '<option value="' + esc(x.id) + '"' + (x.id === bioSel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' +
+    '<p style="margin:12px 0">' + st + ' <small>Last check: ' + esc(last) + '</small><br><small>' + esc(d.lastMsg || 'Not connected yet.') + '</small></p>' +
+    '<form id="bioForm" class="grid">' + f('Device name / model', 'name', d.name, 'e.g. Main office fingerprint clock') + f('API address (URL)', 'url', d.url, 'https://\u2026', 'url') +
+    f('API key header name', 'keyHdr', d.keyHdr || 'Authorization', 'Authorization') + '<label>API key<input name="key" type="password" value="" placeholder="' + (d.key ? 'Saved ' + bioLast4(d.key) + '. Leave empty to keep it' : 'Paste the API key from the supplier') + '" autocomplete="new-password"></label>' +
+    f('Name of the user number in the device data', 'fUser', d.fUser || 'userId', 'userId') + f('Name of the date and time in the device data', 'fTime', d.fTime || 'time', 'time') +
+    f('Send "since" to the device as (optional)', 'since', d.since, 'e.g. from') +
+    '<label>Auto-sync (runs while the HR Manager is signed in)<select name="auto">' + [[0, 'Off'], [5, 'Every 5 minutes'], [15, 'Every 15 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour']].map(([v, l]) => '<option value="' + v + '"' + (Number(d.auto) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+    '<div class="actions"><button class="primary">Save and connect</button> <button type="button" id="bioTestBtn">Test connection</button> <button type="button" id="bioOffBtn" class="danger">Disconnect</button></div></form>';
+}
+async function bioTest(fid) {
+  const d = bioDocs[fid] || {}; const now = new Date().toISOString();
+  if (!d.url || !d.key) { msg('Enter the API address and the API key first.', true); return; }
+  try {
+    const h = { Accept: 'application/json' }; h[d.keyHdr || 'Authorization'] = d.key;
+    const r = await fetch(d.url, { headers: h, cache: 'no-store' });
+    if (!r.ok) throw new Error('the device server answered ' + r.status);
+    const j = await r.json(), l = Array.isArray(j) ? j : (j.data || j.records || j.punches || j.logs || j.result || j.items);
+    if (!Array.isArray(l)) throw new Error('the answer has no list of punches');
+    await setDoc(doc(db, 'bioDevice', fid), { ok: true, lastSync: now, lastOk: now, lastMsg: 'Connection test passed (' + l.length + ' punch' + (l.length === 1 ? '' : 'es') + ' returned)' }, { merge: true });
+    msg('Connected. The device answered and its data was read.');
+  } catch (e) {
+    try { await setDoc(doc(db, 'bioDevice', fid), { ok: false, lastSync: now, lastMsg: 'Connection test failed: ' + ((e && e.message) || e) + (e instanceof TypeError ? ' (check the address and the internet, and that the device server allows this page)' : '') }, { merge: true }); } catch (x) { }
+    msg('Not connected: ' + ((e && e.message) || e), true);
+  }
+}
+document.addEventListener('change', e => { if (e.target.id === 'bioFirm') { bioSel = e.target.value; renderBio(); } });
+document.addEventListener('click', async e => {
+  if (e.target.id === 'bioTestBtn') { if (document.body.classList.contains('ro')) return; await bioTest(bioSel); }
+  else if (e.target.id === 'bioOffBtn') {
+    if (document.body.classList.contains('ro')) return;
+    const fm = firms.find(x => x.id === bioSel); if (!bioDocs[bioSel] || !confirm('Disconnect the fingerprint device for ' + (fm ? fm.name : 'this firm') + '? The API key will be removed.')) return;
+    try { await setDoc(doc(db, 'bioDevice', bioSel), { key: '', ok: false, lastMsg: 'Disconnected by the Super Admin', lastSync: new Date().toISOString() }, { merge: true }); await log('Fingerprint device disconnected', fm ? fm.name : bioSel); msg('Fingerprint device disconnected.'); } catch (x) { fail(x); }
+  }
+});
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'bioForm') return; e.preventDefault(); if (document.body.classList.contains('ro')) return;
+  const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim(), url = g('url'), fm = firms.find(x => x.id === bioSel);
+  if (!url || !/^https?:\/\//i.test(url)) return msg('The API address must start with https:// or http://', true);
+  const old = bioDocs[bioSel] || {}, key = g('key') || old.key || ''; if (!key) return msg('Paste the API key from the supplier.', true);
+  try {
+    await setDoc(doc(db, 'bioDevice', bioSel), { firmId: bioSel, name: g('name'), url, keyHdr: g('keyHdr') || 'Authorization', key, fUser: g('fUser') || 'userId', fTime: g('fTime') || 'time', since: g('since'), auto: Number(g('auto')) || 0, updatedAt: serverTimestamp(), by: me ? me.email : '' }, { merge: true });
+    await log('Fingerprint device saved', fm ? fm.name : bioSel);
+    bioDocs[bioSel] = Object.assign({}, old, { url, keyHdr: g('keyHdr') || 'Authorization', key });
+    await bioTest(bioSel);
+  } catch (x) { fail(x); }
+});
 </script>
 </body></html>
