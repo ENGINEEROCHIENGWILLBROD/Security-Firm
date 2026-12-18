@@ -53,7 +53,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => isOS() ? OS_NAV.includes(k) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isOS() ? OS_NAV.includes(k) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'osBio' ? bioAdm() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -260,7 +260,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog');
+const COLS = () => Object.keys(M).concat('osAttendance', 'osLeave', 'osTime', 'osBio', 'osBioLog', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -4822,8 +4822,8 @@ const osNameTh = () => user.viewer ? '<th>Name</th>' : '', osNameTd = r => user.
 const osCancel = (c, r) => !user.viewer && (r.status || 'Pending') === 'Pending' ? `<button type="button" class="btn sm" data-osact="del" data-c="${c}" data-id="${esc(r.id)}">Cancel</button>` : '';
 function osAttPage() {
   const t = today(), all = osMine('osAttendance'), rec = all.find(r => r.date === t);
-  const act = user.viewer ? '' : !rec ? '<button type="button" class="btn primary" data-osact="in">SIGN IN</button>' : !rec.timeOut ? '<button type="button" class="btn primary" data-osact="out">SIGN OUT</button>' : '<span class="pill success">Done for today</span>';
-  const line = user.viewer ? 'View only.' : !rec ? 'You have not signed in today.' : 'Signed in at ' + esc(rec.timeIn) + (rec.timeOut ? ', signed out at ' + esc(rec.timeOut) + '.' : '. Press SIGN OUT when you finish.');
+  const act = user.viewer || bioOnly() ? '' : !rec ? '<button type="button" class="btn primary" data-osact="in">SIGN IN</button>' : !rec.timeOut ? '<button type="button" class="btn primary" data-osact="out">SIGN OUT</button>' : '<span class="pill success">Done for today</span>';
+  const line = user.viewer ? 'View only.' : bioOnly() ? (!rec ? 'Attendance is recorded by the fingerprint device. Place your finger on the device when you arrive and when you leave.' : 'Fingerprint: in at ' + esc(rec.timeIn) + (rec.timeOut ? ', out at ' + esc(rec.timeOut) + '.' : '. Your last fingerprint of the day sets your time out.')) : !rec ? 'You have not signed in today.' : 'Signed in at ' + esc(rec.timeIn) + (rec.timeOut ? ', signed out at ' + esc(rec.timeOut) + '.' : '. Press SIGN OUT when you finish.');
   const rows = all.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.timeIn || '').localeCompare(String(a.timeIn || ''))).slice(0, 90)
     .map(r => `<tr>${osNameTd(r)}<td>${esc(fmtD(r.date))}</td><td>${esc(r.timeIn || '—')}</td><td>${esc(r.timeOut || '—')}</td><td>${esc(osHrs(r.timeIn, r.timeOut) || '—')}</td></tr>`).join('') || `<tr><td colspan="${user.viewer ? 5 : 4}">No attendance recorded yet</td></tr>`;
   return osHead('Daily Attendance', 'Sign in when you start work and sign out when you finish.') +
@@ -4856,6 +4856,7 @@ function osTimePage() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-osact]'); if (!b || !user || !osOn() || user.viewer) return;
   const a = b.dataset.osact, t = today(), mine = osMine('osAttendance');
+  if ((a === 'in' || a === 'out') && bioOnly()) return;
   if (a === 'in') {
     if (mine.some(r => r.date === t)) return;
     db.osAttendance.push({ id: uid(), staffId: user.staffId, name: fullName(user), date: t, timeIn: nowT(), timeOut: '', created: new Date().toISOString() });
@@ -4973,6 +4974,141 @@ document.addEventListener('submit', e => {
   if (save()) { state.otAdd = false; toast('Time off request sent to the HR Manager'); render(); }
 });
 
+/* ---------- Update 'os-fingerprint': OFFICE STAFF PORTAL attendance ready for the fingerprint clocking device ----------
+   HR Manager page FINGERPRINT DEVICE: device connection (API address, key, field names), each person's device user number,
+   SYNC NOW / auto-sync, import of punches from a file or pasted text, and a log of every punch received.
+   Single entry point for punches: osBioIngest([{ uid, t }], source). First punch of the day = time in, last punch = time out.
+   Records go to db.osAttendance (the same list as the Daily Attendance page). Settings: db.osBio. Log: db.osBioLog.
+   The API key is kept only in the browser of the HR computer, not in the shared data. */
+const bioOn = () => feat('os-fingerprint'), bioAdm = () => !!user && isHR() && !user.viewer && bioOn();
+const BIO_DEF = { id: 'cfg', name: '', url: '', keyHdr: 'Authorization', fUser: 'userId', fTime: 'time', since: '', auto: 0, deviceOnly: false, lastSync: '', lastOk: '', lastMsg: '' };
+const bioCfg = () => Object.assign({}, BIO_DEF, (db.osBio || []).find(x => x.id === 'cfg') || {});
+const bioCfgW = () => { let c = db.osBio.find(x => x.id === 'cfg'); if (!c) { c = Object.assign({}, BIO_DEF); db.osBio.push(c); } return c; };
+const bioOnly = () => !!user && bioOn() && bioCfg().deviceOnly === true;
+const bioKeyName = () => 'csms.bio.key.' + (firmId || '');
+const bioKey = () => { try { return localStorage.getItem(bioKeyName()) || ''; } catch (e) { return ''; } };
+const bioStaff = () => (db.staff || []).filter(x => x.designation === 'Office Staff Portal').sort((a, b) => String(a.name).localeCompare(String(b.name)));
+P.osBio = { title: 'Fingerprint Device', sub: 'Connect the fingerprint clocking device to the Office Staff Portal attendance.', icon: '☝' };
+ORDER.splice(ORDER.indexOf('empShift') + 1, 0, 'osBio');
+const bioPad = n => String(n).padStart(2, '0');
+function bioTs(v) {
+  if (v == null || v === '') return null;
+  const t = String(v).trim(); let d;
+  if (/^\d{10,13}$/.test(t)) { let n = Number(t); if (n < 1e11) n *= 1000; d = new Date(n); }
+  else {
+    d = new Date(t.replace(' ', 'T'));
+    if (isNaN(d)) { const m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})[ T](\d{1,2}):(\d{2})/.exec(t); if (m) d = new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]); }
+  }
+  return !d || isNaN(d) ? null : d;
+}
+function osBioIngest(punches, src) {
+  const res = { added: 0, same: 0, unknown: 0, bad: 0 }, staff = (db.staff || []).filter(x => x.bioId);
+  const keys = new Set(db.osBioLog.map(x => x.key));
+  (punches || []).slice().sort((a, b) => { const x = bioTs(a.t), y = bioTs(b.t); return (x ? +x : 0) - (y ? +y : 0); }).forEach(p => {
+    const raw = String(p.uid == null ? '' : p.uid).trim(), d = bioTs(p.t);
+    if (!raw || !d) { res.bad++; return; }
+    const date = d.getFullYear() + '-' + bioPad(d.getMonth() + 1) + '-' + bioPad(d.getDate()), hm = bioPad(d.getHours()) + ':' + bioPad(d.getMinutes());
+    const key = raw + '|' + date + 'T' + hm;
+    if (keys.has(key)) { res.same++; return; } keys.add(key);
+    const st = staff.find(x => String(x.bioId).trim() === raw);
+    const e = { id: uid(), key, dev: raw, at: new Date().toISOString(), punch: date + ' ' + hm, src: src || 'api', name: st ? fullName(st) : '', res: '' };
+    if (!st) { e.res = 'Unknown device user number'; res.unknown++; }
+    else {
+      let r = db.osAttendance.find(x => x.staffId === st.id && x.date === date);
+      if (!r) { db.osAttendance.push({ id: uid(), staffId: st.id, name: fullName(st), date, timeIn: hm, timeOut: '', src: 'fingerprint', created: new Date().toISOString() }); e.res = 'Time in'; res.added++; }
+      else if (osMin(hm) < osMin(r.timeIn)) { r.timeIn = hm; e.res = 'Time in (earlier punch)'; res.added++; }
+      else if (!r.timeOut && osMin(hm) - osMin(r.timeIn) < 2) e.res = 'Ignored (double tap)';
+      else if (!r.timeOut || osMin(hm) > osMin(r.timeOut)) { r.timeOut = hm; e.res = 'Time out'; res.added++; }
+      else e.res = 'Between time in and time out (kept)';
+    }
+    db.osBioLog.push(e);
+  });
+  if (db.osBioLog.length > 400) db.osBioLog = db.osBioLog.slice(-400);
+  return res;
+}
+const bioSum = r => r.added + ' recorded, ' + r.same + ' already received' + (r.unknown ? ', ' + r.unknown + ' unknown device user' + (r.unknown === 1 ? '' : 's') : '') + (r.bad ? ', ' + r.bad + ' unreadable' : '');
+let bioBusy = false;
+async function osBioSync(silent) {
+  const c = bioCfg(); if (bioBusy) return;
+  if (!c.url) { if (!silent) toast('Enter the device API address first'); return; }
+  bioBusy = true; const cw = bioCfgW();
+  try {
+    const h = { Accept: 'application/json' }, k = bioKey(); if (k) h[c.keyHdr || 'Authorization'] = k;
+    let url = c.url; if (c.since && c.lastOk) url += (url.includes('?') ? '&' : '?') + encodeURIComponent(c.since) + '=' + encodeURIComponent(c.lastOk);
+    const r = await fetch(url, { headers: h, cache: 'no-store' });
+    if (!r.ok) throw new Error('the device server answered ' + r.status);
+    const j = await r.json(), list = Array.isArray(j) ? j : (j.data || j.records || j.punches || j.logs || j.result || j.items || []);
+    if (!Array.isArray(list)) throw new Error('the answer has no list of punches');
+    const res = osBioIngest(list.map(x => ({ uid: x[c.fUser || 'userId'], t: x[c.fTime || 'time'] })), 'api');
+    cw.lastSync = cw.lastOk = new Date().toISOString(); cw.lastMsg = 'Synced: ' + bioSum(res);
+    save(); if (!silent || res.added) toast(cw.lastMsg);
+  } catch (e) {
+    cw.lastSync = new Date().toISOString(); cw.lastMsg = 'Sync failed: ' + (e && e.message ? e.message : e) + (e instanceof TypeError ? ' (check the address and the internet, and that the device server allows this app)' : '');
+    save(); if (!silent) toast(cw.lastMsg);
+  }
+  bioBusy = false; if (state.page === 'osBio') render();
+}
+function bioParseText(txt) {
+  const c = bioCfg(), t = String(txt || '').trim(); if (!t) return [];
+  if (t[0] === '[' || t[0] === '{') { try { const j = JSON.parse(t), l = Array.isArray(j) ? j : (j.data || j.records || j.punches || j.logs || j.result || j.items || []); return l.map(x => ({ uid: x[c.fUser || 'userId'], t: x[c.fTime || 'time'] })); } catch (e) { return []; } }
+  const rows = t.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(x => x.trim().replace(/^"|"$/g, ''))).filter(r => r.length >= 2);
+  let iu = 0, it = 1; const h = rows[0] || [];
+  if (h.some(x => x.toLowerCase() === String(c.fUser).toLowerCase()) && h.some(x => x.toLowerCase() === String(c.fTime).toLowerCase())) { iu = h.findIndex(x => x.toLowerCase() === String(c.fUser).toLowerCase()); it = h.findIndex(x => x.toLowerCase() === String(c.fTime).toLowerCase()); rows.shift(); }
+  else if (!bioTs(h[it])) rows.shift();
+  return rows.map(r => ({ uid: r[iu], t: r[it] }));
+}
+function bioImport(txt, src) {
+  const l = bioParseText(txt); if (!l.length) return toast('No punches found. Each line needs the device user number and the date and time.');
+  const res = osBioIngest(l, src); const cw = bioCfgW(); cw.lastMsg = 'Imported: ' + bioSum(res); save(); toast(cw.lastMsg); render();
+}
+function osBioPage() {
+  const c = bioCfg(), inp = (l, n, v, ph, t) => `<label>${l}<input name="${n}" type="${t || 'text'}" value="${esc(v || '')}" placeholder="${esc(ph || '')}" autocomplete="off"></label>`;
+  const last = c.lastSync ? new Date(c.lastSync).toLocaleString('en-GB') : 'never';
+  return `<div class="dsh">${dshTop('FINGERPRINT DEVICE')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<section class="panel"><div class="panel-head"><h2>Device connection</h2><span class="muted">Last sync: ${esc(last)}</span></div>` +
+    `<form id="bioCfgForm" autocomplete="off"><div class="op-form">` + inp('Device name / model', 'name', c.name, 'e.g. Main office fingerprint clock') + inp('Device API address (URL)', 'url', c.url, 'https://…', 'url') +
+    inp('API key header name', 'keyHdr', c.keyHdr, 'Authorization') + `<label>API key (kept on this computer only)<input name="key" type="password" value="" placeholder="${bioKey() ? 'Saved. Leave empty to keep it' : 'Paste the key given with the API'}" autocomplete="new-password"></label>` +
+    inp('Name of the user number in the device data', 'fUser', c.fUser, 'userId') + inp('Name of the date and time in the device data', 'fTime', c.fTime, 'time') +
+    inp('Send "since" to the device as (optional)', 'since', c.since, 'e.g. from') +
+    `<label>Auto-sync while this page\'s account is signed in<span class="selbox"><select name="auto">${[[0, 'Off'], [5, 'Every 5 minutes'], [15, 'Every 15 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour']].map(([v, l]) => `<option value="${v}"${Number(c.auto) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></span></label>` +
+    `<label>Attendance mode<span class="selbox"><select name="deviceOnly"><option value="0"${c.deviceOnly ? '' : ' selected'}>Fingerprint device and manual SIGN IN / SIGN OUT</option><option value="1"${c.deviceOnly ? ' selected' : ''}>Fingerprint device only (hide SIGN IN / SIGN OUT)</option></select></span></label></div>` +
+    `<div class="form-acts"><button class="btn primary" type="submit">Save settings</button> <button type="button" class="btn" data-bioact="sync">SYNC NOW</button></div></form>` +
+    `<p class="muted">${esc(c.lastMsg || 'Not connected yet. Enter the API address and key when the device supplier gives them, then press SYNC NOW.')}</p></section>` +
+    `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import punches</h2><span class="muted">From a file exported from the device, or pasted text</span></div>` +
+    `<p class="muted">One punch per line: device user number, then date and time (for example 12, 2026-12-18 08:01:00). A JSON list also works. The first punch of the day is the time in and the last punch is the time out.</p>` +
+    `<textarea id="bioPaste" rows="4" style="width:100%" placeholder="12, 2026-12-18 08:01:00"></textarea><div class="form-acts"><button type="button" class="btn primary" data-bioact="paste">Import pasted punches</button> <label class="btn">Choose file<input type="file" id="bioFile" accept=".csv,.txt,.json" style="display:none"></label></div></section>` +
+    `<div class="dsh-sec">DEVICE USER NUMBER OF EACH OFFICE STAFF</div><div class="dsh-tbl tall"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>DEVICE USER NUMBER</th></tr></thead><tbody id="bioMap"></tbody></table></div>` +
+    `<div class="dsh-sec">LATEST PUNCHES RECEIVED</div><div class="dsh-tbl tall wide"><table><thead><tr><th>RECEIVED</th><th>DEVICE USER</th><th>NAME</th><th>PUNCH</th><th>SOURCE</th><th>RESULT</th></tr></thead><tbody id="bioLog"></tbody></table></div></div>`;
+}
+function drawBio() {
+  const m = $('#bioMap'), l = $('#bioLog');
+  if (m) { const st = bioStaff(); m.innerHTML = st.length ? st.map(x => `<tr><td class="l">${esc(fullName(x))}</td><td class="l">${esc(x.email || '')}</td><td><input class="bio-id" data-sid="${esc(x.id)}" value="${esc(x.bioId || '')}" maxlength="30" placeholder="e.g. 12" style="width:110px"></td></tr>`).join('') : '<tr><td class="empty" colspan="3">No Office Staff Portal accounts yet.</td></tr>'; }
+  if (l) { const g = db.osBioLog.slice(-60).reverse(); l.innerHTML = g.length ? g.map(x => `<tr><td>${esc(new Date(x.at).toLocaleString('en-GB'))}</td><td>${esc(x.dev)}</td><td class="l">${esc(x.name || '—')}</td><td>${esc(x.punch)}</td><td>${esc(x.src === 'api' ? 'Device API' : 'Import')}</td><td class="l">${esc(x.res)}</td></tr>`).join('') : '<tr><td class="empty" colspan="6">No punches received yet.</td></tr>'; }
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'bioCfgForm') return; e.preventDefault(); if (!bioAdm()) return;
+  const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim(), c = bioCfgW();
+  const url = g('url'); if (url && !/^https?:\/\//i.test(url)) return toast('The API address must start with https:// or http://');
+  Object.assign(c, { name: g('name'), url, keyHdr: g('keyHdr') || 'Authorization', fUser: g('fUser') || 'userId', fTime: g('fTime') || 'time', since: g('since'), auto: Number(g('auto')) || 0, deviceOnly: g('deviceOnly') === '1' });
+  const k = g('key'); if (k) { try { localStorage.setItem(bioKeyName(), k); } catch (err) { toast('This browser could not keep the API key'); } }
+  if (save()) { toast('Fingerprint device settings saved'); render(); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-bioact]'); if (!b || !bioAdm()) return;
+  if (b.dataset.bioact === 'sync') osBioSync(false);
+  else if (b.dataset.bioact === 'paste') { const t = $('#bioPaste'); bioImport(t ? t.value : '', 'import'); }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!bioAdm()) return;
+  if (t.id === 'bioFile' && t.files && t.files[0]) { const f = t.files[0], r = new FileReader(); r.onload = () => bioImport(String(r.result || ''), 'import'); r.readAsText(f); t.value = ''; }
+  else if (t.classList && t.classList.contains('bio-id')) {
+    const st = (db.staff || []).find(x => x.id === t.dataset.sid); if (!st) return; const v = t.value.trim();
+    if (v && (db.staff || []).some(x => x.id !== st.id && String(x.bioId || '').trim() === v)) { toast('Device user number ' + v + ' already belongs to another person'); t.value = st.bioId || ''; return; }
+    st.bioId = v; if (save()) toast(v ? fullName(st) + ' is device user ' + v : 'Device user number cleared');
+  }
+});
+setInterval(() => { try { if (!bioAdm() || !navigator.onLine) return; const c = bioCfg(); if (!(c.auto > 0) || !c.url) return; if (!c.lastSync || Date.now() - new Date(c.lastSync).getTime() >= c.auto * 60000) osBioSync(true); } catch (e) { } }, 60000);
+
 /* ---------- Render and routing ---------- */
 function render() {
   const k = state.page; if (syncSessions()) save();
@@ -4981,7 +5117,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'osTimeAppr' && otApprOn() ? osTimeApprPage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'osTimeAppr' && otApprOn() ? osTimeApprPage() : k === 'osBio' && bioAdm() ? osBioPage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -5009,6 +5145,7 @@ function render() {
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'empShift' && empShiftOn()) drawEmpShift();
+  if (k === 'osBio' && bioAdm()) drawBio();
   if ((k === 'osTime' && osOn() && otOn()) || (k === 'osTimeAppr' && otApprOn())) drawOt();
   if (k === 'salary') drawSalary();
   if (k === 'finList' && finListOn()) drawFinList();
@@ -5543,7 +5680,7 @@ function hrJump(h) {
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   if (alsOn()) h = h.replace(/<div class="dsh-sec" id="hrs\d+">ASSIGNMENT CHANGES AND REASONS<\/div><span class="asglog-ph"><\/span>/, '');
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + (otApprOn() ? '<button class="dsh-btn" data-page="osTimeAppr">TIME OFF APPROVALS' + ((db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length ? ' (' + (db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length + ')' : '') + '</button>' : '') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + (bioAdm() ? '<button class="dsh-btn" data-page="osBio">FINGERPRINT DEVICE</button>' : '') + (otApprOn() ? '<button class="dsh-btn" data-page="osTimeAppr">TIME OFF APPROVALS' + ((db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length ? ' (' + (db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length + ')' : '') + '</button>' : '') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });

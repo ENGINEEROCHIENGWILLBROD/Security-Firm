@@ -1058,5 +1058,14 @@
       "Office Staff Portal",
       "HR Manager"
     ]
+  },
+  {
+    "key": "os-fingerprint",
+    "title": "Office Staff Portal attendance: ready for the fingerprint clocking device",
+    "notes": "HR Manager gets a FINGERPRINT DEVICE button: the device API address, key and field names are entered when the supplier gives them, each Office Staff person is given a device user number, and punches come in by SYNC NOW, automatic sync, or an import of the device file. The first punch of the day becomes the time in and the last punch the time out on the Daily Attendance page. A log shows every punch received and any unknown device user. Attendance can be set to fingerprint device only, which hides SIGN IN and SIGN OUT. Nothing changes until the device is connected. Publish to Office Staff Portal and HR Manager.",
+    "depts": [
+      "Office Staff Portal",
+      "HR Manager"
+    ]
   }
 ]
