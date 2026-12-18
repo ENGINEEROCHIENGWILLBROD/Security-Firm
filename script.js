@@ -262,7 +262,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog', 'handOverReps');
+const COLS = () => Object.keys(M).concat('osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog', 'handOverReps', 'handOverOps');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -5317,9 +5317,10 @@ const hoRows = () => {
     : `<tr><td class="empty" colspan="${op ? 8 : 7}">${q ? 'Nothing matches your search.' : op ? 'No report has been submitted yet.' : 'No report added yet. Press ADD.'}</td></tr>`;
 };
 function handoverPage() {
+  if (hoG() && state.hoOm) return omPage();
   const sh = state.hoShift, op = hoO(), back = `<button type="button" class="btn" data-ho="back">← Back</button>`;
   if (!sh) return head('handover', `<button type="button" class="btn" data-page="overview">← Back</button>`).replace('Handing Over Reports', op ? 'Field Officer Handing Over Reports' : 'Handing Over Reports') +
-    `<div class="panel"><div class="toolbar" style="flex-wrap:wrap;gap:12px"><button type="button" class="btn primary" data-ho="shift" data-s="day">${HO_SH.day}${op && hoPend('day') ? ' (' + hoPend('day') + ')' : ''}</button><button type="button" class="btn primary" data-ho="shift" data-s="night">${HO_SH.night}${op && hoPend('night') ? ' (' + hoPend('night') + ')' : ''}</button></div></div>`;
+    `<div class="panel"><div class="toolbar" style="flex-wrap:wrap;gap:12px"><button type="button" class="btn primary" data-ho="shift" data-s="day">${HO_SH.day}${op && hoPend('day') ? ' (' + hoPend('day') + ')' : ''}</button><button type="button" class="btn primary" data-ho="shift" data-s="night">${HO_SH.night}${op && hoPend('night') ? ' (' + hoPend('night') + ')' : ''}</button>${hoG() ? '<button type="button" class="btn primary" data-ho="om">OPERATION MANAGER GENERAL REPORT</button>' : ''}</div></div>`;
   if (state.hoAdd) {
     const names = Array.from(new Set((db.asgList || []).map(a => a.name).filter(Boolean)));
     return head('handover', back) + `<div class="panel"><h3 class="sub-h">${HO_SH[sh]}: ADD</h3><form id="hoForm" autocomplete="off"><div class="op-form">` +
@@ -5343,12 +5344,12 @@ const hoOpen = f => {
     if (!w) { const a = document.createElement('a'); a.href = url; a.download = f.name || 'file'; document.body.appendChild(a); a.click(); a.remove(); }
   } catch (err) { toast('The file could not be opened'); }
 };
-document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-page="handover"]')) { state.hoShift = ''; state.hoAdd = false; state.hoFile = null; state.q.ho = ''; } }, true);
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-page="handover"]')) { state.hoShift = ''; state.hoOm = false; state.hoAdd = false; state.hoFile = null; state.q.ho = ''; } }, true);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ho]'); if (!b || !hoOn()) return;
   const a = b.dataset.ho;
   if (a === 'shift') { state.hoShift = b.dataset.s === 'night' ? 'night' : 'day'; state.hoAdd = false; state.q.ho = ''; render(); }
-  else if (a === 'back') { if (state.hoAdd) state.hoAdd = false; else state.hoShift = ''; state.hoFile = null; render(); }
+  else if (a === 'back') { if (state.hoAdd) state.hoAdd = false; else if (state.hoShift) state.hoShift = ''; else state.hoOm = false; state.hoFile = null; render(); }
   else if ((a === 'ok' || a === 'no') && hoO()) {
     const r = (db.handOverReps || []).find(x => x.id === b.dataset.id); if (!r || hoSt(r) !== 'submitted') return;
     if (a === 'ok') { if (!confirm('Approve this handing over report?')) return; r.status = 'approved'; r.decNote = ''; }
@@ -5362,7 +5363,7 @@ document.addEventListener('click', e => {
     db.handOverReps = db.handOverReps.filter(x => x !== r); if (save()) { toast('Report deleted'); render(); }
   }
 });
-document.addEventListener('input', e => { if (e.target.id === 'hoQ' && hoOn()) { state.q.ho = e.target.value; const t = $('#hoRows'); if (t) t.innerHTML = hoRows(); } });
+document.addEventListener('input', e => { if (e.target.id === 'hoQ' && hoOn()) { state.q.ho = e.target.value; const t = $('#hoRows'); if (t) t.innerHTML = hoG() && state.hoOm ? omRows() : hoRows(); } });
 document.addEventListener('change', e => {
   if (!hoOn()) return;
   if (e.target.id === 'hoFile') {
@@ -5378,6 +5379,78 @@ document.addEventListener('submit', e => {
   db.handOverReps = db.handOverReps || [];
   db.handOverReps.push({ id: uid(), shift: state.hoShift, date: g('date'), assignment: g('assignment'), concern: g('concern'), action: g('concern') === 'YES' ? g('action') : '', obTime: g('obTime'), file: state.hoFile || null, by: user.name, staffId: user.staffId || '', status: 'submitted', created: new Date().toISOString() });
   if (save()) { state.hoAdd = false; state.hoFile = null; toast('Report submitted to the Operation Manager'); render(); }
+});
+
+/* ---------- Update 'ops-general-report': OPERATION MANAGER GENERAL REPORT (day shift / night shift handing over) ----------
+   The Operation Manager adds his own handing over report (same columns and form as the Field officer's), attaches his file and the Field officer reports of that shift and
+   date, saves it and downloads a PDF that carries the attached Field officer data. Records: db.handOverOps. */
+const hoG = () => hoO() && feat('ops-general-report');
+const OM_SH = { day: 'OPERATION MANAGER DAY SHIFT HANDING OVER REPORT', night: 'OPERATION MANAGER NIGHT SHIFT HANDING OVER REPORT' };
+const omCands = (sh, d) => (db.handOverReps || []).filter(r => r.shift === sh && r.date === d && hoSt(r) !== 'rejected');
+const omPickList = (sh, d) => { const l = omCands(sh, d); return l.length ? l.map(r => `<label style="display:block;margin:4px 0"><input type="checkbox" class="omPick" value="${esc(r.id)}" checked> <b>${esc(r.by || '—')}</b>: ${esc(r.assignment)}, OB ${esc(r.obTime || '—')}, concern ${esc(r.concern)} <small class="muted">(${esc(hoSt(r))})</small></label>`).join('') : '<p class="muted">No Field officer report of this shift was submitted on this date.</p>'; };
+const omRows = () => {
+  const q = (state.q.ho || '').trim().toLowerCase();
+  const rows = (db.handOverOps || []).filter(r => r.shift === state.hoShift).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.created || '').localeCompare(String(a.created || '')))
+    .filter(r => !q || [r.assignment, r.concern, r.action, r.obTime, r.date, r.by, r.file && r.file.name].concat((r.attached || []).map(x => x.by + ' ' + x.assignment)).join(' ').toLowerCase().includes(q));
+  return rows.length ? rows.map(r => `<tr><td class="l"><b>${esc(r.assignment)}</b><br><small class="muted">${esc(fmtD(r.date))} · ${esc(r.by || '')}</small></td><td>${esc(r.concern)}</td><td class="l">${esc(r.action || '—')}</td><td>${esc(r.obTime || '—')}</td>` +
+    `<td>${r.file ? `<button type="button" class="btn sm" data-ho="omfile" data-id="${esc(r.id)}">${esc(r.file.name)}</button>` : '—'}</td><td>${(r.attached || []).length}</td>` +
+    `<td class="acts"><button type="button" class="btn sm primary" data-ho="pdf" data-id="${esc(r.id)}">PDF</button> <button type="button" class="btn sm" data-ho="omdel" data-id="${esc(r.id)}" aria-label="Delete">✕</button></td></tr>`).join('')
+    : `<tr><td class="empty" colspan="7">${q ? 'Nothing matches your search.' : 'No report added yet. Press ADD.'}</td></tr>`;
+};
+function omPage() {
+  const sh = state.hoShift, back = `<button type="button" class="btn" data-ho="back">← Back</button>`, hd = x => head('handover', x).replace('Handing Over Reports', 'Operation Manager General Report');
+  if (!sh) return hd(back) + `<div class="panel"><div class="toolbar" style="flex-wrap:wrap;gap:12px"><button type="button" class="btn primary" data-ho="shift" data-s="day">${OM_SH.day}</button><button type="button" class="btn primary" data-ho="shift" data-s="night">${OM_SH.night}</button></div></div>`;
+  if (state.hoAdd) {
+    const names = Array.from(new Set((db.asgList || []).map(a => a.name).filter(Boolean)));
+    return hd(back) + `<div class="panel"><h3 class="sub-h">${OM_SH[sh]}: ADD</h3><form id="omForm" autocomplete="off"><div class="op-form">` +
+      `<label>Date *<input name="date" id="omDate" type="date" value="${esc(today())}" required></label>` +
+      `<label>Name of assignment visited *<input name="assignment" type="text" list="hoAsg" maxlength="120" required><datalist id="hoAsg">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>` +
+      `<label>Any concern? *<span class="selbox"><select name="concern" id="hoConcern" required><option value="">Select…</option><option>NO</option><option>YES</option></select></span></label>` +
+      `<label>Site OB sign in time *<input name="obTime" type="time" required></label>` +
+      `<label class="op-wide">If concern available, what action was taken<textarea name="action" id="hoAction" rows="3" maxlength="800"></textarea></label>` +
+      `<label class="op-wide">Attach your report (PDF, Word file or photo)<input id="hoFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="hoFileName">No file chosen</small></label>` +
+      `<div class="op-wide"><b>Field officer ${sh} shift handing over reports to attach</b><div id="omList">${omPickList(sh, today())}</div></div></div>` +
+      `<div class="form-acts"><button class="btn primary" type="submit">Save</button><button type="button" class="btn" data-ho="back">Cancel</button></div></form></div>`;
+  }
+  return hd(back + `<button type="button" class="btn primary" data-ho="omadd">+ ADD</button>`) + `<div class="panel"><h3 class="sub-h">${OM_SH[sh]}</h3>` +
+    `<div class="toolbar"><input class="search" id="hoQ" type="search" placeholder="Search assignment, concern, action, time…" aria-label="Search" autocomplete="off" value="${esc(state.q.ho || '')}"></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>NAME OF ASSIGNMENTS VISITED</th><th>ANY CONCERN STATUS</th><th>IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN</th><th>SITE OB SIGN IN TIME</th><th>ATTACHED FILE</th><th>FIELD OFFICER REPORTS ATTACHED</th><th></th></tr></thead><tbody id="hoRows">${omRows()}</tbody></table></div></div>`;
+}
+async function omPdf(r) {
+  const doc = PdfDoc(true); await pdfHead(doc);
+  const st = x => hoSt(x) === 'approved' ? 'APPROVED' : hoSt(x) === 'rejected' ? 'REJECTED' : 'AWAITING APPROVAL', at = r.attached || [];
+  doc.rule(); doc.text(OM_SH[r.shift] || 'OPERATION MANAGER HANDING OVER REPORT', { size: 13, bold: true });
+  doc.text('Date: ' + fmtD(r.date) + '   Prepared by: ' + (r.by || '') + '   Printed: ' + fmtD(today()), { gap: 8 });
+  doc.table(['NAME OF ASSIGNMENTS VISITED', 'ANY CONCERN STATUS', 'IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN', 'SITE OB SIGN IN TIME', 'ATTACHED FILE'], [[r.assignment || '—', r.concern || '—', r.action || '—', r.obTime || '—', r.file ? r.file.name : '—']], [200, 90, 260, 90, 117]);
+  doc.rule(); doc.text('FIELD OFFICER ' + (r.shift === 'night' ? 'NIGHT' : 'DAY') + ' SHIFT HANDING OVER REPORTS ATTACHED (' + at.length + ')', { size: 12, bold: true, gap: 4 });
+  if (at.length) doc.table(['FIELD OFFICER', 'DATE', 'NAME OF ASSIGNMENTS VISITED', 'ANY CONCERN STATUS', 'IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN', 'SITE OB SIGN IN TIME', 'ATTACHED FILE', 'STATUS'],
+    at.map(x => [x.by || '—', fmtD(x.date), x.assignment || '—', x.concern || '—', x.action || '—', x.obTime || '—', x.fileName || '—', st(x)]), [110, 70, 140, 70, 137, 70, 90, 70]);
+  else doc.text('No Field officer report was attached.', { gap: 4 });
+  return { name: 'operation-manager-' + (r.shift === 'night' ? 'night' : 'day') + '-shift-handing-over-' + r.date + '.pdf', blob: doc.build() };
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ho]'); if (!b || !hoG()) return;
+  const a = b.dataset.ho, rec = () => (db.handOverOps || []).find(x => x.id === b.dataset.id);
+  if (a === 'om') { state.hoOm = true; state.hoShift = ''; state.hoAdd = false; state.q.ho = ''; render(); }
+  else if (a === 'omadd') { state.hoAdd = true; state.hoFile = null; render(); }
+  else if (a === 'omfile') { const r = rec(); if (r && r.file) hoOpen(r.file); }
+  else if (a === 'omdel') { const r = rec(); if (!r || !confirm('Delete this report?')) return; db.handOverOps = db.handOverOps.filter(x => x !== r); if (save()) { toast('Report deleted'); render(); } }
+  else if (a === 'pdf') { const r = rec(); if (r) omPdf(r).then(o => cofShowPdf(o, 'PDF ready', 'The report with the attached Field officer reports is ready. Open or print it, save it, or share it.')).catch(err => toast('PDF problem: ' + err.message)); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'omDate' || !hoG()) return;
+  const l = $('#omList'); if (l) l.innerHTML = omPickList(state.hoShift, e.target.value || today());
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'omForm') return; e.preventDefault(); if (!hoG() || !state.hoShift || !state.hoOm) return;
+  const f = new FormData(e.target), g = k => String(f.get(k) || '').trim();
+  if (!g('assignment') || !g('concern') || !g('obTime') || !g('date')) return toast('Fill in all the fields marked *');
+  if (g('concern') === 'YES' && !g('action')) return toast('Write the action that was taken on the concern');
+  const ids = Array.from(document.querySelectorAll('.omPick:checked')).map(x => x.value);
+  const attached = omCands(state.hoShift, g('date')).filter(r => ids.includes(r.id)).map(r => ({ id: r.id, by: r.by, date: r.date, assignment: r.assignment, concern: r.concern, action: r.action || '', obTime: r.obTime, fileName: r.file ? r.file.name : '', status: hoSt(r) }));
+  db.handOverOps = db.handOverOps || [];
+  db.handOverOps.push({ id: uid(), shift: state.hoShift, date: g('date'), assignment: g('assignment'), concern: g('concern'), action: g('concern') === 'YES' ? g('action') : '', obTime: g('obTime'), file: state.hoFile || null, attached, by: user.name, created: new Date().toISOString() });
+  if (save()) { state.hoAdd = false; state.hoFile = null; toast('Report saved'); render(); }
 });
 
 /* ---------- Render and routing ---------- */

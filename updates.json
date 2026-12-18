@@ -1145,5 +1145,13 @@
     "depts": [
       "Operation manager"
     ]
+  },
+  {
+    "key": "ops-general-report",
+    "title": "Operation Manager: OPERATION MANAGER GENERAL REPORT (day and night shift handing over, with PDF)",
+    "notes": "In FIELD OFFICER HANDING OVER REPORTS the Operation Manager gets a third button, OPERATION MANAGER GENERAL REPORT, with OPERATION MANAGER DAY SHIFT HANDING OVER REPORT and OPERATION MANAGER NIGHT SHIFT HANDING OVER REPORT. Each has the same search box and columns as the Field officer's, and an ADD form (date, assignment, any concern, action taken, OB sign in time) where he attaches his own file and ticks the Field officer reports of that shift and date. After Save, the PDF button downloads a PDF that shows his report and the attached Field officer reports with their data. The Operation Manager FIELD OFFICER HANDING OVER REPORTS update must be live. Publish to Operation manager.",
+    "depts": [
+      "Operation manager"
+    ]
   }
 ]
