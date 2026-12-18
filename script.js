@@ -5238,14 +5238,49 @@ const bioOn = () => feat('os-fingerprint'), bioOnly = () => !!user && bioOn() &&
    Staff are registered in Super Admin > Fingerprint device with Name, Device No (001, 002 ...) and Designation. When a person clocks on the device,
    the Super Admin app finds the person by the device number and writes the name, device number, designation, SIGN IN (first fingerprint) and
    SIGN OUT (last fingerprint) into db.osAttendance. This list shows them for the chosen day (today by default) with a search box. */
-const osRegOn = () => feat('os-att-register');
+const osRegOn = () => feat('os-att-register') || feat('os-att-monthly');
+/* Update 'os-att-monthly': Daily Attendance becomes the monthly sheet. Top: DATE; columns DEVICE NO, EMPLOYEE NAME, DESIGNATION, DAYS OF THE MONTH (every day of the month with IN, OUT, HRS) and DAYS WORKED */
+const osmOn = () => feat('os-att-monthly');
+const osmMonth = () => /^\d{4}-\d{2}$/.test(state.osRegMonth || '') ? state.osRegMonth : today().slice(0, 7);
+const osmDate = d => { const x = new Date(d + 'T00:00:00'); if (isNaN(x)) return ''; const n = x.getDate(), sf = n % 10 === 1 && n !== 11 ? 'ST' : n % 10 === 2 && n !== 12 ? 'ND' : n % 10 === 3 && n !== 13 ? 'RD' : 'TH'; return (x.toLocaleDateString('en-GB', { weekday: 'long' }) + ' ' + n + sf + ', ' + x.toLocaleDateString('en-GB', { month: 'long' }) + ' ' + x.getFullYear()).toUpperCase(); };
+const osmDays = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
+const osmHrs = (a, b) => { const x = osMin(a), y = osMin(b); if (x == null || y == null || y < x) return ''; const m = y - x; return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+const osmCell = (w, l) => `min-width:${w}px;max-width:${w}px;width:${w}px;position:sticky;left:${l}px;background:#fff;z-index:2`;
+function osmPanel() {
+  return `<section class="panel" style="margin-top:14px"><h2 style="margin-bottom:10px">DATE: ${esc(osmDate(today()))}</h2><div class="toolbar"><label class="muted" for="osrm">Month</label><input type="month" id="osrm" value="${esc(osmMonth())}">` +
+    `<input class="search" id="osrq" type="search" placeholder="Search name, device no, designation…" aria-label="Search" autocomplete="off" value="${esc(state.q.osReg || '')}"><span class="muted" id="osrcount"></span></div>` +
+    `<div class="table-wrap" style="max-height:70vh;overflow:auto"><table class="os-month" style="border-collapse:collapse;font-size:12px"><thead id="osrh"></thead><tbody id="osrb"></tbody></table></div></section>`;
+}
+function drawOsMonth() {
+  const tb = $('#osrb'), th = $('#osrh'); if (!tb || !th) return;
+  const m = osmMonth(), n = osmDays(m), q = (state.q.osReg || '').trim().toLowerCase(), cs = 'border:1px solid #cfd5dc;padding:3px 5px;text-align:center;white-space:nowrap';
+  const days = Array.from({ length: n }, (_, i) => i + 1), dk = d => m + '-' + String(d).padStart(2, '0');
+  th.innerHTML = `<tr><th rowspan="3" style="${cs};${osmCell(70, 0)}">DEVICE NO</th><th rowspan="3" style="${cs};${osmCell(170, 70)}">EMPLOYEE NAME</th><th rowspan="3" style="${cs};${osmCell(150, 240)}">DESIGNATION</th><th colspan="${n * 3}" style="${cs}">DAYS OF THE MONTH</th><th rowspan="3" style="${cs}">DAYS WORKED</th></tr>` +
+    `<tr>${days.map(d => `<th colspan="3" style="${cs}">${d}</th>`).join('')}</tr><tr>${days.map(() => ['IN', 'OUT', 'HRS'].map(x => `<th style="${cs};font-weight:600">${x}</th>`).join('')).join('')}</tr>`;
+  const per = {};
+  (db.osAttendance || []).filter(r => String(r.date || '').slice(0, 7) === m).forEach(r => {
+    const k = String(r.staffId || r.devNo || r.name || ''), p = per[k] || (per[k] = { devNo: '', name: '', desig: '', by: {} });
+    if (r.devNo) p.devNo = String(r.devNo); if (r.name) p.name = r.name; if (r.desig) p.desig = r.desig; p.by[+r.date.slice(8, 10)] = r;
+  });
+  const all = Object.values(per).sort((a, b) => (a.devNo ? 0 : 1) - (b.devNo ? 0 : 1) || a.devNo.localeCompare(b.devNo, undefined, { numeric: true }) || a.name.localeCompare(b.name));
+  const rows = all.filter(p => !q || [p.name, p.devNo, p.desig].join(' ').toLowerCase().includes(q));
+  tb.innerHTML = rows.length ? rows.map(p => {
+    const worked = days.filter(d => p.by[d] && p.by[d].timeIn).length;
+    return `<tr><td style="${cs};${osmCell(70, 0)}">${esc(p.devNo || '—')}</td><td style="${cs};text-align:left;${osmCell(170, 70)}">${esc(p.name || '—')}</td><td style="${cs};text-align:left;${osmCell(150, 240)}">${esc(p.desig || '—')}</td>` +
+      days.map(d => { const r = p.by[d]; return r ? `<td style="${cs}">${esc(r.timeIn || '')}</td><td style="${cs}">${esc(r.timeOut || '')}</td><td style="${cs}">${esc(osmHrs(r.timeIn, r.timeOut))}</td>` : `<td style="${cs}"></td><td style="${cs}"></td><td style="${cs}"></td>`; }).join('') +
+      `<td style="${cs};font-weight:700">${worked}</td></tr>`;
+  }).join('') : `<tr><td style="${cs}" colspan="${n * 3 + 4}">${q ? 'Nobody matches your search.' : 'No attendance was recorded in this month.'}</td></tr>`;
+  const c = $('#osrcount'); if (c) c.textContent = q ? rows.length + ' of ' + all.length : all.length + ' ' + (all.length === 1 ? 'person' : 'people');
+}
 function osRegPanel() {
+  if (osmOn()) return osmPanel();
   const d = state.osRegDate || today();
   return `<section class="panel" style="margin-top:14px"><div class="toolbar"><label class="muted" for="osrd">Date</label><input type="date" id="osrd" value="${esc(d)}">` +
     `<input class="search" id="osrq" type="search" placeholder="Search name, device no, designation…" aria-label="Search" autocomplete="off" value="${esc(state.q.osReg || '')}"><span class="muted" id="osrcount"></span></div>` +
     `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>DEVICE NO</th><th>DESIGNATION</th><th>SIGN IN</th><th>SIGN OUT</th></tr></thead><tbody id="osrb"></tbody></table></div></section>`;
 }
 function drawOsReg() {
+  if (osmOn()) return drawOsMonth();
   const tb = $('#osrb'); if (!tb) return;
   const d = state.osRegDate || today(), q = (state.q.osReg || '').trim().toLowerCase(), no = r => String(r.devNo || '');
   const day = (db.osAttendance || []).filter(r => r.date === d).sort((a, b) => (no(a) ? 0 : 1) - (no(b) ? 0 : 1) || no(a).localeCompare(no(b), undefined, { numeric: true }) || String(a.name || '').localeCompare(String(b.name || '')));
@@ -5255,8 +5290,8 @@ function drawOsReg() {
   const c = $('#osrcount'); if (c) c.textContent = q ? rows.length + ' of ' + day.length : day.length + ' ' + (day.length === 1 ? 'person' : 'people');
 }
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
-  const i = e.target && e.target.id; if ((i !== 'osrq' && i !== 'osrd') || !user || !osOn() || !osRegOn()) return;
-  if (i === 'osrq') state.q.osReg = e.target.value; else state.osRegDate = e.target.value || '';
+  const i = e.target && e.target.id; if ((i !== 'osrq' && i !== 'osrd' && i !== 'osrm') || !user || !osOn() || !osRegOn()) return;
+  if (i === 'osrq') state.q.osReg = e.target.value; else if (i === 'osrm') state.osRegMonth = e.target.value || ''; else state.osRegDate = e.target.value || '';
   drawOsReg();
 }));
 

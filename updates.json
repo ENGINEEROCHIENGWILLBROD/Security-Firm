@@ -1121,5 +1121,13 @@
     "depts": [
       "Operation manager"
     ]
+  },
+  {
+    "key": "os-att-monthly",
+    "title": "Office Staff Portal: Daily Attendance as a monthly sheet (IN, OUT, HRS for every day and DAYS WORKED)",
+    "notes": "Daily Attendance now shows DATE (e.g. THURSDAY 18TH, DECEMBER 2026) on top and the monthly table: DEVICE NO, EMPLOYEE NAME, DESIGNATION, DAYS OF THE MONTH (every day from 1 to 30 or 31, each with IN, OUT and HRS) and DAYS WORKED. IN and OUT come from the fingerprint device (sign in and sign out), HRS is the hours worked from IN to OUT, and DAYS WORKED counts the days the person signed in. A month picker and a search box are above the table. Publish to Office Staff Portal.",
+    "depts": [
+      "Office Staff Portal"
+    ]
   }
 ]
