@@ -581,7 +581,7 @@ function dash(extra) {
     + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') && !isDivSup() ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE' + dcaAdmLbl(), 'data-page="clearance"') : '') + (allowed('dsClear') ? btn('CLEARANCE', 'data-page="dsClear"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (rrOn() ? btn('SUPERVISORS REPORTED INCIDENTS', 'data-page="rrep"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   btns += lvaBtn() + finListBtn() + dcaFinBtn() + odfBtn() + aapBtn();
-  if (isOps()) btns = btn('MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') + (allowed('panel') ? btn('HEARING PANEL' + (hrpWait() ? ' (' + hrpWait() + ')' : ''), 'data-page="panel"') : '');
+  if (isOps()) btns = btn(opnOn() ? 'CLIENT MANAGEMENT &amp; RISK ASSESSMENT FORM' : 'MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') + (allowed('panel') ? btn('HEARING PANEL' + (hrpWait() ? ' (' + hrpWait() + ')' : ''), 'data-page="panel"') : '');
   if (isOps()) btns += aapBtn();
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
@@ -6337,6 +6337,9 @@ const OPS = {
     { k: 'details', l: 'Issues Raised by Security Staff (Equipment, Client Requests, Shift Hazard, Facilities)', t: 'area', rows: 6, req: 1 }] }
 };
 const OPS_KEYS = ['visit', 'risk', 'client', 'guard', 'action'];
+/* Update 'ops-button-names': new names of the Operation Manager form and its buttons */
+const opnOn = () => !!user && feat('ops-button-names'), OPS_NEW = { visit: 'ASSIGNMENT VISIT &amp; SITE DETAILS', risk: 'ON SITE SECURITY RISK ASSESSMENT', client: 'CLIENTS FEEDBACK AND CONCERNS', guard: 'SECURITY OFFICER/CLIENTS REPRESENTATIVE CONCERNS AND SITE STATUS' };
+const opsBtnTxt = k => (opnOn() && OPS_NEW[k]) || OPS[k].btn, opsFormName = () => opnOn() ? 'CLIENT MANAGEMENT & RISK ASSESSMENT FORM' : 'MANAGEMENT CLIENT & RISK ASSESSMENT FORM';
 const AUDIT_ITEMS = ['Guards Turnout, Uniform & PPE Compliance', 'Access Control, Occurrence Book & Visitor Logs', 'Perimeter Security, Lighting & CCTV Coverage', 'Emergency Equipment & First Aid Readiness', 'Guard Welfare, Shift Fatigue & Communications'], AUD_STATUS = ['Satisfactory', 'Needs Improvement'], AUD_LEVEL = ['Low', 'Med', 'High'];
 const audHead = '<thead><tr><th>Audit / Risk Item Evaluated</th><th>Status / Rating</th><th>Risk / Defect Level</th><th>Observed Findings &amp; Corrective Action</th></tr></thead>';
 function auditForm(dls) {
@@ -6437,7 +6440,7 @@ function drawOpsHome() {
 }
 function opsPackPdf(p) {
   const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
-  doc.rule(); doc.text('MANAGEMENT CLIENT & RISK ASSESSMENT FORM', { size: 13, bold: true });
+  doc.rule(); doc.text(opsFormName(), { size: 13, bold: true });
   doc.text('Client: ' + p.name + (p.assignment ? '        Assignment: ' + p.assignment : ''), { size: 10, gap: 1 });
   doc.text('Printed on: ' + fmtD(today()), { size: 9 });
   OPS_KEYS.forEach(t => {
@@ -7597,8 +7600,8 @@ document.addEventListener('submit', async e => {
 });
 const opsRows = t => db.opsRec.filter(r => r.type === t).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
 function opsPage() {
-  const TITLE = 'MANAGEMENT CLIENT & RISK ASSESSMENT FORM';
-  if (!OPS[state.opv]) return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns op-tabs">${OPS_KEYS.map(k => `<button class="dsh-btn" data-opsv="${k}">${OPS[k].btn}</button>`).join('')}</div>` +
+  const TITLE = opsFormName();
+  if (!OPS[state.opv]) return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div><div class="dsh-btns op-tabs">${OPS_KEYS.map(k => `<button class="dsh-btn" data-opsv="${k}">${opsBtnTxt(k)}</button>`).join('')}</div>` +
     `<div class="dsh-sec">FILLED FORMS</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search by client name or assignment" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><button type="button" class="dsh-btn" data-opdelall="1">DELETE ALL</button><span class="muted" id="opcount"></span></div><div id="ophb" class="aud-list"></div></div>`;
   const v = state.opv, c = OPS[v], bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
   const fld = f => {
@@ -7611,7 +7614,7 @@ function opsPage() {
   const form = state.opAdd && v === 'risk' ? auditForm(dls) : state.opAdd && v === 'action' ? actionForm(dls) : state.opAdd ? `<div class="panel"><form id="opForm" autocomplete="off">${dls}<div class="op-form${c.h ? ' op-h' : ''}">${c.f.map(fld).join('')}</div><div class="op-acts"><button type="button" class="btn" data-opact="cancel">Cancel</button><button class="btn primary" type="submit">${c.done || 'Save ' + c.noun}</button></div></form></div>` : '';
   const heads = (c.cols ? c.cols.map(x => x[0]) : c.f.map(f => f.l.toUpperCase())).concat(c.st ? ['STATUS'] : [], opsCanDel() ? [''] : []);
   return `<div class="dsh">${dshTop(TITLE)}<div class="dsh-backrow"><button class="dsh-btn" data-opsv="home">← BACK</button></div>` +
-    `<div class="dsh-btns op-tabs">${OPS_KEYS.map(k => bt(OPS[k].btn, `data-opsv="${k}"`, k === v)).join('')}</div>` +
+    `<div class="dsh-btns op-tabs">${OPS_KEYS.map(k => bt(opsBtnTxt(k), `data-opsv="${k}"`, k === v)).join('')}</div>` +
     `<div class="dsh-sec">${esc(c.title)}</div><div class="dsh-search"><label for="opq">SEARCH:</label><input id="opq" type="search" autocomplete="off" placeholder="Search ${c.noun} records" value="${esc(state.q.ops || '')}"><button type="button" class="dsh-btn" data-opact="search">SEARCH</button><span class="muted" id="opcount"></span>${bt(state.opAdd ? 'CLOSE FORM' : c.add || '+ ADD ' + c.noun.toUpperCase(), 'data-opact="' + (state.opAdd ? 'cancel' : 'add') + '"')}</div>${form}` +
     (v === 'risk' || v === 'action' ? '<div id="opb" class="aud-list"></div>' : `<div class="dsh-tbl tall wide"><table><thead><tr><th>${heads.join('</th><th>')}</th></tr></thead><tbody id="opb"></tbody></table></div>`) + '</div>';
 }

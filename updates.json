@@ -1113,5 +1113,13 @@
       "Administration",
       "HR Manager"
     ]
+  },
+  {
+    "key": "ops-button-names",
+    "title": "Operation Manager: new names for the form and its buttons",
+    "notes": "MANAGEMENT CLIENT & RISK ASSESSMENT FORM becomes CLIENT MANAGEMENT & RISK ASSESSMENT FORM. Inside it the buttons, left to right, become ASSIGNMENT VISIT & SITE DETAILS, ON SITE SECURITY RISK ASSESSMENT, CLIENTS FEEDBACK AND CONCERNS and SECURITY OFFICER/CLIENTS REPRESENTATIVE CONCERNS AND SITE STATUS (ACTION ITEMS & OFFICIAL SIGN OFF stays). Publish to Operation manager.",
+    "depts": [
+      "Operation manager"
+    ]
   }
 ]
