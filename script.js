@@ -5330,7 +5330,7 @@ function handoverPage() {
       `<label>Site OB sign in time *<input name="obTime" type="time" required></label>` +
       `<label class="op-wide">If concern available, what action was taken<textarea name="action" id="hoAction" rows="3" maxlength="800"></textarea></label>` +
       `<label class="op-wide">Attached file (PDF, Word file or photo)<input id="hoFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="hoFileName">No file chosen</small></label></div>` +
-      `<div class="form-acts"><button class="btn primary" type="submit">Save &amp; submit to Operation Manager</button><button type="button" class="btn" data-ho="back">Cancel</button></div></form></div>`;
+      `<div class="form-acts"><button class="btn primary" type="submit">Save &amp; submit to Operation Manager</button><button type="button" class="btn" data-ho="back">Cancel</button></div><p style="margin-top:12px"><b>N/B: TO BE SHARED EVERY DAY BY C.O.B TO H.O.D PLATFORMS</b></p></form></div>`;
   }
   return head('handover', back + (op ? '' : `<button type="button" class="btn primary" data-ho="add">+ ADD</button>`)) + `<div class="panel"><h3 class="sub-h">${HO_SH[sh]}</h3>` +
     `<div class="toolbar"><input class="search" id="hoQ" type="search" placeholder="${op ? 'Search field officer, assignment, concern, action, time…' : 'Search assignment, concern, action, time…'}" aria-label="Search" autocomplete="off" value="${esc(state.q.ho || '')}"></div>` +
@@ -5410,7 +5410,7 @@ function omPage() {
       `<label class="op-wide">If concern available, what action was taken<textarea name="action" id="hoAction" rows="3" maxlength="800"></textarea></label>` +
       `<label class="op-wide">Attach your report (PDF, Word file or photo)<input id="hoFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="hoFileName">No file chosen</small></label>` +
       `<div class="op-wide"><b>Field officer ${sh} shift handing over reports to attach</b><div id="omList">${omPickList(sh, today())}</div></div></div>` +
-      `<div class="form-acts"><button class="btn primary" type="submit">Save</button><button type="button" class="btn" data-ho="back">Cancel</button></div></form></div>`;
+      `<div class="form-acts"><button class="btn primary" type="submit">Save</button><button type="button" class="btn" data-ho="back">Cancel</button></div><p style="margin-top:12px"><b>N/B: TO BE SHARED EVERY DAY BY C.O.B TO H.O.D PLATFORMS</b></p></form></div>`;
   }
   return hd(back + `<button type="button" class="btn primary" data-ho="omadd">+ ADD</button>`) + `<div class="panel"><h3 class="sub-h">${OM_SH[sh]}</h3>` +
     `<div class="toolbar"><input class="search" id="hoQ" type="search" placeholder="Search assignment, concern, action, time…" aria-label="Search" autocomplete="off" value="${esc(state.q.ho || '')}"></div>` +
