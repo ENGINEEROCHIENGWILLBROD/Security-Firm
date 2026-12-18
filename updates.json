@@ -1102,5 +1102,16 @@
       "HR Manager",
       "Accounts and Finance"
     ]
+  },
+  {
+    "key": "hearing-panel-staff-ops",
+    "title": "Hearing Panel added to the Office Staff Portal and the Operation Manager (view only); only the Office Staff writes the minutes",
+    "notes": "Office Staff Portal gets a HEARING PANEL button with STATEMENT FORM, REPORT, INVITATION TO DISCIPLINARY HEARING FORM, HEARING ATTENDANCE REGISTER and MINUTES. Everything is view only (search and PDF) except MINUTES: the Office Staff is the only one who writes the minutes (save draft, send to the HR Manager, correct a returned copy); Administration and the others only view them, and the HR Manager still approves or returns them. The Operation Manager Hearing Panel now has all the same sections, view only, and in REPORT he views the report of the Field officer and presses Submit to HR Manager or Reject (with a reason, it goes back to the Field officer). The Hearing Panel REPORT update must be live first. Publish to Office Staff Portal, Operation manager, Administration and HR Manager.",
+    "depts": [
+      "Office Staff Portal",
+      "Operation manager",
+      "Administration",
+      "HR Manager"
+    ]
   }
 ]
