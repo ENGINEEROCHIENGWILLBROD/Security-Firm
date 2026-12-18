@@ -53,7 +53,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => isOS() ? OS_NAV.includes(k) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isOS() ? OS_NAV.includes(k) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -4843,6 +4843,7 @@ function osLeavePage() {
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>My leave applications</h2></div><div class="table-wrap"><table><thead><tr>${osNameTh()}<th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 function osTimePage() {
+  if (otOn()) return otPage();
   const rows = osMine('osTime').slice().sort((a, b) => String(b.created).localeCompare(String(a.created)))
     .map(r => `<tr>${osNameTd(r)}<td>${esc(fmtD(r.date))}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${esc(r.hours || '')}</td><td>${esc(r.reason || '')}</td><td>${osPill(r.status)}</td><td>${osCancel('osTime', r)}</td></tr>`).join('') || `<tr><td colspan="${user.viewer ? 8 : 7}">No time off applications yet</td></tr>`;
   const form = user.viewer ? '' : `<section class="panel"><div class="panel-head"><h2>New time off application</h2></div><form id="osTimeForm" autocomplete="off"><div class="op-form">` +
@@ -4892,6 +4893,86 @@ document.addEventListener('submit', e => {
   }
 });
 
+/* ---------- Update 'time-off-v2': TIME OFF APPLICATION with request form, search list, HR Manager approval and TIME BACK ----------
+   Office Staff Portal: small NEW REQUEST button (top left) opens the form (Name, Designation, Department, Reason, Hours requested, Time out) and sends it to the HR Manager.
+   Search lists every request. After approval the person enters TIME BACK and the hours he or she was out are worked out automatically.
+   HR Manager: TIME OFF APPROVALS page (Approve / Decline). Records stay in db.osTime. */
+const otOn = () => feat('time-off-v2'), otApprOn = () => !!user && isHR() && otOn();
+P.osTimeAppr = { title: 'Time Off Approvals', sub: 'Approve or decline time off requests from the Office Staff Portal.', icon: '◔' };
+ORDER.splice(ORDER.indexOf('empShift') + 1, 0, 'osTimeAppr');
+const otOut = r => r.timeBack ? osHrs(r.timeOut || r.from, r.timeBack) : '';
+const otReq = r => r.hoursReq != null && r.hoursReq !== '' ? r.hoursReq + (Number(r.hoursReq) === 1 ? ' hour' : ' hours') : (r.hours || '');
+const otText = r => [r.date, r.name, r.desig, r.dept, r.reason, otReq(r), r.timeOut || r.from, r.status || 'Pending', r.timeBack, otOut(r), r.hrBy, r.hrNote].join(' ').toLowerCase();
+function otRow(r, hr) {
+  const st = r.status || 'Pending', o = r.timeOut || r.from || '', out = otOut(r);
+  const over = out && r.hoursReq != null && r.hoursReq !== '' && osMin(r.timeBack) - osMin(o) > Math.round(Number(r.hoursReq) * 60);
+  const canBack = !hr && osOn() && !user.viewer && r.staffId === user.staffId && st === 'Approved' && !r.timeBack;
+  const back = r.timeBack ? esc(r.timeBack) : canBack ? `<input type="time" id="tb-${esc(r.id)}" style="width:110px"> <button type="button" class="btn sm primary" data-otact="back" data-id="${esc(r.id)}">Save</button>` : '—';
+  const act = hr ? (st === 'Pending' ? `<button type="button" class="btn sm primary" data-otact="ok" data-id="${esc(r.id)}">Approve</button> <button type="button" class="btn sm" data-otact="no" data-id="${esc(r.id)}">Decline</button>` : esc(r.hrBy ? (st === 'Declined' ? 'Declined by ' : 'Approved by ') + r.hrBy : '')) : osCancel('osTime', r);
+  return `<tr><td>${esc(fmtD(r.date))}</td><td class="l">${esc(r.name || '')}</td><td class="l">${esc(r.desig || '—')}</td><td class="l">${esc(r.dept || '—')}</td><td class="l">${esc(r.reason || '')}</td><td>${esc(otReq(r))}</td><td>${esc(o || '—')}</td><td>${osPill(st)}${st === 'Declined' && r.hrNote ? `<br><small>${esc(r.hrNote)}</small>` : ''}</td><td>${back}</td><td>${out ? '<b>' + esc(out) + '</b>' + (over ? ' <span class="pill danger">Over requested hours</span>' : '') : '—'}</td><td>${act}</td></tr>`;
+}
+const OT_HEAD = '<th>DATE</th><th>NAME</th><th>DESIGNATION</th><th>DEPARTMENT</th><th>REASON FOR TIME OUT REQUEST</th><th>HOURS REQUESTED</th><th>TIME OUT</th><th>STATUS</th><th>TIME BACK</th><th>HOURS OUT</th><th></th>';
+function otPage() {
+  const v = !!user.viewer;
+  const form = state.otAdd && !v ? `<section class="panel"><div class="panel-head"><h2>New time off request</h2><span class="muted">Goes to the HR Manager for approval</span></div><form id="otForm" autocomplete="off"><div class="op-form">` +
+    `<label>Name *<input name="name" maxlength="80" required value="${esc(fullName(user))}"></label>` +
+    `<label>Designation *<input name="desig" maxlength="80" required value="${esc(user.designation || '')}"></label>` +
+    `<label>Department *<input name="dept" maxlength="80" required></label>` +
+    `<label>Hours requested *<input name="hoursReq" type="number" min="0.25" max="12" step="0.25" required></label>` +
+    `<label>Time out *<input name="timeOut" type="time" required value="${nowT()}"></label>` +
+    `<label class="op-wide">Reason for time out request *<textarea name="reason" rows="3" maxlength="500" required></textarea></label></div>` +
+    `<div class="form-acts"><button class="btn primary" type="submit">Send to HR Manager</button></div></form></section>` : '';
+  const bar = `<div class="toolbar">${v ? '' : `<button type="button" class="btn sm primary" data-otact="add">${state.otAdd ? '✕ CLOSE' : '＋ NEW REQUEST'}</button>`}<input class="search" id="otq" type="search" placeholder="Search name, designation, department, reason, status…" aria-label="Search" value="${esc(state.q.osTime || '')}"><span class="muted" id="otcount"></span></div>`;
+  return osHead('Time Off Application', 'Press NEW REQUEST to apply. After the HR Manager approves, enter your TIME BACK and your hours out are worked out for you.') + form +
+    `<section class="panel" style="margin-top:14px">${bar}<div class="table-wrap"><table><thead><tr>${OT_HEAD}</tr></thead><tbody id="otb"></tbody></table></div></section>`;
+}
+function osTimeApprPage() {
+  return `<div class="dsh">${dshTop('TIME OFF APPROVALS')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-search"><label for="otaq">SEARCH:</label><input id="otaq" type="search" autocomplete="off" placeholder="Name, designation, department, reason or status" value="${esc(state.q.otAppr || '')}"><span class="muted" id="otcount"></span></div>` +
+    `<div class="dsh-sec">TIME OFF REQUESTS</div><div class="dsh-tbl tall wide"><table><thead><tr>${OT_HEAD}</tr></thead><tbody id="otab"></tbody></table></div></div>`;
+}
+function drawOt() {
+  const hr = !!$('#otab'), tb = hr ? $('#otab') : $('#otb'); if (!tb) return;
+  const q = (state.q[hr ? 'otAppr' : 'osTime'] || '').trim().toLowerCase(), pend = r => (r.status || 'Pending') === 'Pending' ? 0 : 1;
+  const all = (hr ? (db.osTime || []) : osMine('osTime')).slice().sort((a, b) => (hr ? pend(a) - pend(b) : 0) || String(b.created).localeCompare(String(a.created)));
+  const rows = all.filter(r => !q || otText(r).includes(q));
+  tb.innerHTML = rows.length ? rows.map(r => otRow(r, hr)).join('') : `<tr><td class="empty" colspan="11">${q ? 'No time off requests match your search.' : 'No time off requests yet.'}</td></tr>`;
+  const c = $('#otcount'); if (c) c.textContent = q ? rows.length + ' of ' + all.length : all.length + ' request' + (all.length === 1 ? '' : 's');
+}
+document.addEventListener('input', e => { const i = e.target.id; if (i === 'otq' || i === 'otaq') { state.q[i === 'otq' ? 'osTime' : 'otAppr'] = e.target.value; drawOt(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-otact]'); if (!b || !user || !otOn()) return;
+  const a = b.dataset.otact;
+  if (a === 'add') { if (!osOn() || user.viewer) return; state.otAdd = !state.otAdd; render(); return; }
+  const r = (db.osTime || []).find(x => x.id === b.dataset.id); if (!r) return;
+  if (a === 'back') {
+    if (!osOn() || user.viewer || r.staffId !== user.staffId || r.status !== 'Approved' || r.timeBack) return;
+    const i = document.getElementById('tb-' + r.id), v = i ? i.value : '', o = r.timeOut || r.from;
+    if (!v) return toast('Enter the time you came back');
+    if (osMin(v) == null || osMin(v) <= osMin(o)) return toast('Time back must be after your time out (' + o + ')');
+    r.timeBack = v; r.backAt = new Date().toISOString(); r.hoursOut = osHrs(o, v);
+    if (save()) { toast('Time back saved. You were out for ' + r.hoursOut); render(); }
+  } else if ((a === 'ok' || a === 'no') && otApprOn()) {
+    if ((r.status || 'Pending') !== 'Pending') return;
+    let note = '';
+    if (a === 'no') { const n = prompt('Write the reason for declining the request of ' + (r.name || '') + ':'); if (n === null) return; note = n.trim(); if (!note) return toast('Write the reason for declining'); }
+    r.status = a === 'ok' ? 'Approved' : 'Declined'; r.hrBy = fullName(user); r.hrAt = today(); r.hrNote = note;
+    if (save()) { toast('Request ' + r.status.toLowerCase() + ' for ' + (r.name || '')); render(); }
+  }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'otForm') return; e.preventDefault();
+  if (!user || !osOn() || !otOn() || user.viewer) return;
+  const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim();
+  const o = { name: g('name'), desig: g('desig'), dept: g('dept'), reason: g('reason'), hoursReq: Number(g('hoursReq')), timeOut: g('timeOut') };
+  if (!o.name || !o.desig || !o.dept) return toast('Fill in your name, designation and department');
+  if (!o.reason) return toast('Write the reason for the time out request');
+  if (!(o.hoursReq > 0 && o.hoursReq <= 12)) return toast('Hours requested must be between 0.25 and 12');
+  if (osMin(o.timeOut) == null) return toast('Enter the time out');
+  db.osTime.push(Object.assign({ id: uid(), staffId: user.staffId, status: 'Pending', created: new Date().toISOString(), date: today() }, o));
+  if (save()) { state.otAdd = false; toast('Time off request sent to the HR Manager'); render(); }
+});
+
 /* ---------- Render and routing ---------- */
 function render() {
   const k = state.page; if (syncSessions()) save();
@@ -4900,7 +4981,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'osTimeAppr' && otApprOn() ? osTimeApprPage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -4928,6 +5009,7 @@ function render() {
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'empShift' && empShiftOn()) drawEmpShift();
+  if ((k === 'osTime' && osOn() && otOn()) || (k === 'osTimeAppr' && otApprOn())) drawOt();
   if (k === 'salary') drawSalary();
   if (k === 'finList' && finListOn()) drawFinList();
   if (k === 'lvAppr' && lvaHr()) drawLvAppr();
@@ -5461,7 +5543,7 @@ function hrJump(h) {
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   if (alsOn()) h = h.replace(/<div class="dsh-sec" id="hrs\d+">ASSIGNMENT CHANGES AND REASONS<\/div><span class="asglog-ph"><\/span>/, '');
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + (otApprOn() ? '<button class="dsh-btn" data-page="osTimeAppr">TIME OFF APPROVALS' + ((db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length ? ' (' + (db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length + ')' : '') + '</button>' : '') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });

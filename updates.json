@@ -1049,5 +1049,14 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "time-off-v2",
+    "title": "Time Off Application: request form, search, HR Manager approval and Time Back",
+    "notes": "Office Staff Portal: a small NEW REQUEST button (top left) opens the form with Name, Designation, Department, Reason for time out request, Hours requested and Time out, and sends it to the HR Manager. A search box lists every request with its details. After approval the person enters TIME BACK and the hours he or she was out are worked out automatically. HR Manager: new TIME OFF APPROVALS button to approve or decline (a reason is written when declining). Publish to Office Staff Portal and HR Manager.",
+    "depts": [
+      "Office Staff Portal",
+      "HR Manager"
+    ]
   }
 ]
