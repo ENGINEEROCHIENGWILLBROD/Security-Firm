@@ -134,7 +134,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <section id="departments" class="panel tabpage hidden"><h2>Create department</h2><form id="deptForm" class="grid"><label>Department name<input name="name" required></label><label>Security firm<select name="firm" id="firmSelect" required></select></label><label>Target employees (optional)<input name="target" type="number" min="1" max="9999" inputmode="numeric"></label><div class="actions"><button class="primary">Add department</button></div></form><h2 style="margin-top:22px">Departments</h2><div id="deptTable"></div></section>
 <section id="management" class="panel tabpage hidden"><h2>Register management</h2><p>Create a management account for a firm. The person signs in with the email and temporary password, then creates their own password. Give them these details yourself.</p><div id="staffNotice"></div><form id="staffForm" class="grid"><label>Security firm<select name="firm" id="staffFirm" required></select></label><label>Title<select name="salutation" required><option value="">Select…</option><option>Mr</option><option>Mrs</option><option>Miss</option><option>Ms</option><option>Mx</option><option>Dr</option><option>Prof</option><option>Eng.</option><option>Hon.</option><option>Rev.</option><option>Pastor</option><option>Sheikh</option><option>Capt.</option><option>Maj.</option><option>Col.</option><option>Lt.</option><option>Gen.</option><option>Amb.</option><option>Adv.</option><option>Sir</option><option>Madam</option></select></label><label>Full name<input name="name" required autocomplete="off"></label><label>ID No<input name="idno" required autocomplete="off"></label><label>M/No<input name="mno" required autocomplete="off"></label><label>Phone<input name="phone" type="tel" required></label><label>Designation<select name="designation" required><option value="">Select…</option><option>Administration</option><option>Division Supervisor</option><option>Field officer</option><option>Operation manager</option><option>Store officer</option><option>Accounts and Finance</option><option>HR Manager</option><option>Control Room</option><option>Training Manager</option><option>Transport Manager</option><option>Union</option><option>Planning Officer</option><option>Office Staff Portal</option><option>Main Admin</option></select></label><label>Department<select name="deptId" id="staffDept"></select></label><label id="staffDivWrap" class="hidden">Division (Division Supervisor)<select name="areaId" id="staffArea"></select></label><label id="staffShiftWrap" class="hidden">Shift (Division Supervisor)<select name="shift" id="staffShift"><option value="">Select…</option><option>Day</option><option>Night</option></select></label><label>Start date<input name="startDate" type="date" required></label><label>Email (their login)<input name="email" type="email" required autocomplete="off"></label><label>Temporary password<input name="pass" id="staffPass" required minlength="8" autocomplete="off"></label><div class="actions"><button class="primary" id="staffBtn">Create account</button></div></form><h2 style="margin-top:22px">Management staff</h2><label>Show firm<select id="staffFilter"></select></label><div id="staffTable"></div><h2 style="margin-top:26px">Read-only Super Admin accounts</h2><p>Give someone a login that can watch everything you see (Today, Runs, Alerts, Audit log and the rest) but cannot change anything. First create the person in the Firebase console under Authentication, then copy their User UID and paste it here.</p>
 <form id="viewerForm" class="grid"><label>Name or email (so you remember who it is)<input name="label" required></label><label>User UID from Firebase<input name="uid" required autocomplete="off"></label><div class="actions"><button class="primary">Add read-only account</button></div></form><div id="viewerTable" style="margin-top:10px"></div></section>
-<section id="bio" class="panel tabpage hidden"><h2>Fingerprint device</h2><p>When the clocking device is bought, choose the firm, enter the API address and the API key from the supplier and press <b>Save and connect</b>. When it shows <b>Connected</b>, the Office Staff Portal attendance starts receiving punches. The HR Manager only sees the result, and gives each person a device user number.</p><div id="bioBody"></div></section>
+<section id="bio" class="panel tabpage hidden"><h2>Fingerprint device</h2><p>Everything for the clocking device is set here: the API address and API key, each person's device user number, the attendance mode, and syncing or importing punches. When it shows <b>Connected</b>, the staff can start clocking. Keep this Super Admin app open to bring punches in automatically.</p><div id="bioBody"></div></section>
 <section id="runs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Runs — live system monitor</h2><p>Who is in the system right now. A person shows <b>Active</b> from the moment they sign in or open the system, and <b>Inactive</b> when they sign out or close it. A department is Active while at least one of its people is Active.</p></div><span class="badge">LIVE</span></div>
 <div class="portal" id="strPanel" style="margin:10px 0 18px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:0">System strength</h2><p style="margin:4px 0 0">Live strength of the internet, the database, the Super Admin server and the management system. It is checked every 5 seconds while this window is open.</p></div><label style="margin:0;display:flex;flex-direction:row;align-items:center;gap:8px">Graph<select id="sRange" style="width:auto"><option value="900000">Last 15 minutes</option><option value="3600000" selected>Last hour</option><option value="7200000">Last 2 hours</option></select></label></div>
 <div class="sTop"><strong id="sLevel" class="sLevel">CHECKING…</strong><div class="sTrack" aria-hidden="true"><div class="sFill" id="sFill"></div></div></div>
@@ -296,7 +296,7 @@ function start() {
   unsubs = [
     onSnapshot(query(collection(db, 'firms'), orderBy('createdAt')), s => { firms = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); renderBio(); }, onErr),
     onSnapshot(query(collection(db, 'departments'), orderBy('createdAt')), s => { depts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
-    onSnapshot(query(collection(db, 'staff'), orderBy('createdAt')), s => { staff = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
+    onSnapshot(query(collection(db, 'staff'), orderBy('createdAt')), s => { staff = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); renderBio(); }, onErr),
     onSnapshot(collection(db, 'releases'), s => { releases = {}; s.docs.forEach(d => releases[d.id] = d.data()); render(); }, e => { console.error(e); msg('Updates are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(1000)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); renderAdoption(); renderDormant(); renderToday(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
@@ -2279,36 +2279,130 @@ const APP_VERSION = 'dev';
   };
 })();
 
-/* ---------- Fingerprint device: API address and key for each firm (document bioDevice/<firm>) ---------- */
-let bioDocs = {}, bioErr = false, bioSel = '';
-function bioLast4(k) { return k ? '\u2022\u2022\u2022\u2022' + String(k).slice(-4) : ''; }
+/* ---------- Fingerprint device: everything for one firm (document bioDevice/<firm>; mode on the firm document) ---------- */
+let bioDocs = {}, bioErr = false, bioSel = '', bioBusy = false;
+const bioPad = n => String(n).padStart(2, '0'), bioName = x => (x.salutation ? x.salutation + ' ' : '') + x.name;
+const bioMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+const bioYmd = d => d.getFullYear() + '-' + bioPad(d.getMonth() + 1) + '-' + bioPad(d.getDate());
+const bioRecKey = id => encodeURIComponent('osAttendance') + '__' + encodeURIComponent(id);
+const bioListOf = j => Array.isArray(j) ? j : (j && (j.data || j.records || j.punches || j.logs || j.result || j.items));
+const bioLast4 = k => k ? '\u2022\u2022\u2022\u2022' + String(k).slice(-4) : '';
+const bioStaffOf = fid => staff.filter(x => x.firmId === fid && x.designation === 'Office Staff Portal' && x.status !== 'Resigned').sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const bioSum = r => r.added + ' recorded, ' + r.same + ' already received' + (r.unknown ? ', ' + r.unknown + ' unknown device user' + (r.unknown === 1 ? '' : 's') : '') + (r.bad ? ', ' + r.bad + ' unreadable' : '');
+const bioRo = () => document.body.classList.contains('ro');
+function bioTs(v) {
+  if (v == null || v === '') return null;
+  const t = String(v).trim(); let d;
+  if (/^\d{10,13}$/.test(t)) { let n = Number(t); if (n < 1e11) n *= 1000; d = new Date(n); }
+  else {
+    d = new Date(t.replace(' ', 'T'));
+    if (isNaN(d)) { const m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})[ T](\d{1,2}):(\d{2})/.exec(t); if (m) d = new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]); }
+  }
+  return !d || isNaN(d) ? null : d;
+}
 function renderBio() {
   const box = document.getElementById('bioBody'); if (!box) return;
-  const a = document.activeElement; if (a && box.contains(a) && ['INPUT', 'SELECT'].includes(a.tagName) && a.id !== 'bioFirm') return;
+  const a = document.activeElement; if (a && box.contains(a) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(a.tagName) && a.id !== 'bioFirm') return;
   if (!firms.length) { box.innerHTML = '<p>No security firm is registered yet.</p>'; return; }
   if (!bioSel || !firms.some(f => f.id === bioSel)) bioSel = firms[0].id;
-  const d = bioDocs[bioSel] || {}, ok = d.ok === true && d.url && d.key, last = d.lastSync ? new Date(d.lastSync).toLocaleString('en-GB') : 'never';
+  const fm = firms.find(x => x.id === bioSel), d = bioDocs[bioSel] || {}, ok = d.ok === true && d.url && d.key, last = d.lastSync ? new Date(d.lastSync).toLocaleString('en-GB') : 'never', map = d.map || {};
   const st = ok ? '<span class="badge" style="background:#e3f5e8;color:#1b6b34">\u25CF Connected</span>' : '<span class="badge" style="background:#fdecea;color:#a12622">\u25CF Not connected</span>';
   const f = (l, n, v, ph, t) => '<label>' + l + '<input name="' + n + '" type="' + (t || 'text') + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off"></label>';
+  const people = bioStaffOf(bioSel), lg = (d.log || []).slice(-40).reverse();
   box.innerHTML = (bioErr ? '<p class="err">The fingerprint device is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reopen this tab.</p>' : '') +
     '<label style="max-width:360px">Security firm<select id="bioFirm">' + firms.map(x => '<option value="' + esc(x.id) + '"' + (x.id === bioSel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' +
-    '<p style="margin:12px 0">' + st + ' <small>Last check: ' + esc(last) + '</small><br><small>' + esc(d.lastMsg || 'Not connected yet.') + '</small></p>' +
-    '<form id="bioForm" class="grid">' + f('Device name / model', 'name', d.name, 'e.g. Main office fingerprint clock') + f('API address (URL)', 'url', d.url, 'https://\u2026', 'url') +
+    '<p style="margin:12px 0">' + st + ' <small>Last check: ' + esc(last) + '</small><br><small>' + esc(d.lastMsg || 'Not connected yet. Enter the API address and the API key, then press Save and connect.') + '</small></p>' +
+    '<h3>1. Connect the device</h3><form id="bioForm" class="grid">' + f('Device name / model', 'name', d.name, 'e.g. Main office fingerprint clock') + f('API address (URL)', 'url', d.url, 'https://\u2026', 'url') +
     f('API key header name', 'keyHdr', d.keyHdr || 'Authorization', 'Authorization') + '<label>API key<input name="key" type="password" value="" placeholder="' + (d.key ? 'Saved ' + bioLast4(d.key) + '. Leave empty to keep it' : 'Paste the API key from the supplier') + '" autocomplete="new-password"></label>' +
     f('Name of the user number in the device data', 'fUser', d.fUser || 'userId', 'userId') + f('Name of the date and time in the device data', 'fTime', d.fTime || 'time', 'time') +
     f('Send "since" to the device as (optional)', 'since', d.since, 'e.g. from') +
-    '<label>Auto-sync (runs while the HR Manager is signed in)<select name="auto">' + [[0, 'Off'], [5, 'Every 5 minutes'], [15, 'Every 15 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour']].map(([v, l]) => '<option value="' + v + '"' + (Number(d.auto) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
-    '<div class="actions"><button class="primary">Save and connect</button> <button type="button" id="bioTestBtn">Test connection</button> <button type="button" id="bioOffBtn" class="danger">Disconnect</button></div></form>';
+    '<label>Auto-sync (runs while this Super Admin app is open)<select name="auto">' + [[0, 'Off'], [5, 'Every 5 minutes'], [15, 'Every 15 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour']].map(([v, l]) => '<option value="' + v + '"' + (Number(d.auto) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+    '<label>Attendance mode<select name="deviceOnly"><option value="1"' + (fm && fm.bioDeviceOnly === true ? ' selected' : '') + '>Fingerprint device only (hides SIGN IN / SIGN OUT)</option><option value="0"' + (fm && fm.bioDeviceOnly === true ? '' : ' selected') + '>Fingerprint device and manual SIGN IN / SIGN OUT</option></select></label>' +
+    '<div class="actions"><button class="primary">Save and connect</button> <button type="button" id="bioTestBtn">Test connection</button> <button type="button" id="bioSyncBtn">Sync now</button> <button type="button" id="bioOffBtn" class="danger">Disconnect</button></div></form>' +
+    '<h3 style="margin-top:22px">2. Device user number of each Office Staff person</h3><p>The number the person was given on the fingerprint device.</p>' +
+    '<table><thead><tr><th>Name</th><th>Email</th><th>Device user number</th></tr></thead><tbody>' + (people.length ? people.map(x => '<tr><td>' + esc(bioName(x)) + '</td><td>' + esc(x.email || '') + '</td><td><input class="bio-id" data-sid="' + esc(x.id) + '" value="' + esc(map[x.id] || '') + '" maxlength="30" placeholder="e.g. 12" style="width:110px"></td></tr>').join('') : '<tr><td colspan="3">No Office Staff Portal accounts for this firm yet. Register them under Management.</td></tr>') + '</tbody></table>' +
+    '<h3 style="margin-top:22px">3. Import punches (file from the device, or pasted text)</h3><p>One punch per line: device user number, then date and time, for example 12, 2026-12-18 08:01:00. A JSON list also works.</p>' +
+    '<textarea id="bioPaste" rows="4" style="width:100%" placeholder="12, 2026-12-18 08:01:00"></textarea><div class="actions"><button type="button" id="bioPasteBtn" class="primary">Import pasted punches</button> <label class="btnlike" style="cursor:pointer">Choose file <input type="file" id="bioFile" accept=".csv,.txt,.json" style="display:none"></label></div>' +
+    '<h3 style="margin-top:22px">Latest punches received</h3><table><thead><tr><th>Received</th><th>Device user</th><th>Name</th><th>Punch</th><th>Source</th><th>Result</th></tr></thead><tbody>' + (lg.length ? lg.map(x => '<tr><td>' + esc(new Date(x.at).toLocaleString('en-GB')) + '</td><td>' + esc(x.dev) + '</td><td>' + esc(x.name || '\u2014') + '</td><td>' + esc(x.punch) + '</td><td>' + esc(x.src === 'api' ? 'Device API' : 'Import') + '</td><td>' + esc(x.res) + '</td></tr>').join('') : '<tr><td colspan="6">No punches received yet.</td></tr>') + '</tbody></table>';
+}
+async function bioIngest(fid, punches, src, recentDays) {
+  const d = bioDocs[fid] || {}, map = d.map || {}, byNo = {}; Object.keys(map).forEach(sid => { const n = String(map[sid] || '').trim(); if (n) byNo[n] = sid; });
+  const res = { added: 0, same: 0, unknown: 0, bad: 0, log: [] }, log = (d.log || []).slice(), seen = new Set(log.map(x => x.key)), items = [], nowIso = new Date().toISOString();
+  const minDate = recentDays ? bioYmd(new Date(Date.now() - recentDays * 86400000)) : '';
+  (punches || []).forEach(p => {
+    const raw = String(p.uid == null ? '' : p.uid).trim(), t = bioTs(p.t); if (!raw || !t) { res.bad++; return; }
+    const date = bioYmd(t); if (minDate && date < minDate) return;
+    items.push({ raw, date, hm: bioPad(t.getHours()) + ':' + bioPad(t.getMinutes()), ts: +t });
+  });
+  items.sort((x, y) => x.ts - y.ts);
+  const cache = {}, touched = new Set();
+  for (const it of items) {
+    const key = it.raw + '|' + it.date + 'T' + it.hm, sid = byNo[it.raw];
+    if (!sid) { if (seen.has(key)) { res.same++; continue; } seen.add(key); res.unknown++; log.push({ key, at: nowIso, dev: it.raw, name: '', punch: it.date + ' ' + it.hm, src, res: 'Unknown device user number' }); continue; }
+    const person = staff.find(x => x.id === sid); if (!person) { res.bad++; continue; }
+    const ck = sid + '|' + it.date; let c = cache[ck];
+    if (!c) {
+      const id = 'fp-' + sid + '-' + it.date, snap = await getDoc(doc(db, 'firms', fid, 'records', bioRecKey(id))); let rec = null;
+      if (snap.exists()) { try { rec = JSON.parse(snap.data().j); } catch (e) { rec = null; } }
+      c = cache[ck] = { id, rec };
+    }
+    let r = c.rec, out = '';
+    if (!r) { r = c.rec = { id: c.id, staffId: sid, name: bioName(person), date: it.date, timeIn: it.hm, timeOut: '', src: 'fingerprint', created: nowIso }; out = 'Time in'; }
+    else if (bioMin(it.hm) < bioMin(r.timeIn)) { r.timeIn = it.hm; out = 'Time in (earlier punch)'; }
+    else if (!r.timeOut && bioMin(it.hm) - bioMin(r.timeIn) < 2) out = '';
+    else if (!r.timeOut || bioMin(it.hm) > bioMin(r.timeOut)) { r.timeOut = it.hm; out = 'Time out'; }
+    if (out) { touched.add(ck); res.added++; if (!seen.has(key)) { seen.add(key); log.push({ key, at: nowIso, dev: it.raw, name: bioName(person), punch: it.date + ' ' + it.hm, src, res: out }); } } else res.same++;
+  }
+  const ks = [...touched];
+  for (let n = 0; n < ks.length; n += 400) {
+    const b = writeBatch(db);
+    ks.slice(n, n + 400).forEach(k => { const c = cache[k]; b.set(doc(db, 'firms', fid, 'records', bioRecKey(c.id)), { c: 'osAttendance', i: c.id, j: JSON.stringify(c.rec), by: 'super-admin', at: serverTimestamp() }); });
+    await b.commit();
+  }
+  res.log = log.slice(-150); return res;
+}
+async function bioSync(fid, silent) {
+  if (bioBusy || bioRo()) return; const d = bioDocs[fid] || {};
+  if (!d.url || !d.key) { if (!silent) msg('Enter the API address and the API key first.', true); return; }
+  bioBusy = true;
+  try {
+    const h = { Accept: 'application/json' }; h[d.keyHdr || 'Authorization'] = d.key;
+    let url = d.url; if (d.since && d.lastOk) url += (url.includes('?') ? '&' : '?') + encodeURIComponent(d.since) + '=' + encodeURIComponent(d.lastOk);
+    const r = await fetch(url, { headers: h, cache: 'no-store' });
+    if (!r.ok) throw new Error('the device server answered ' + r.status);
+    const l = bioListOf(await r.json()); if (!Array.isArray(l)) throw new Error('the answer has no list of punches');
+    const res = await bioIngest(fid, l.map(x => ({ uid: x[d.fUser || 'userId'], t: x[d.fTime || 'time'] })), 'api', silent ? 3 : 0), now = new Date().toISOString();
+    await setDoc(doc(db, 'bioDevice', fid), { ok: true, lastSync: now, lastOk: now, lastMsg: 'Synced: ' + bioSum(res), log: res.log }, { merge: true });
+    if (!silent || res.added) msg('Synced: ' + bioSum(res));
+  } catch (e) {
+    const m = 'Sync failed: ' + ((e && e.message) || e) + (e instanceof TypeError ? ' (check the address and the internet, and that the device server allows this page)' : '');
+    try { await setDoc(doc(db, 'bioDevice', fid), { ok: false, lastSync: new Date().toISOString(), lastMsg: m }, { merge: true }); } catch (x) { }
+    if (!silent) msg(m, true);
+  }
+  bioBusy = false;
+}
+function bioParse(fid, txt) {
+  const d = bioDocs[fid] || {}, fu = d.fUser || 'userId', ft = d.fTime || 'time', t = String(txt || '').trim(); if (!t) return [];
+  if (t[0] === '[' || t[0] === '{') { try { const l = bioListOf(JSON.parse(t)) || []; return l.map(x => ({ uid: x[fu], t: x[ft] })); } catch (e) { return []; } }
+  const rows = t.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(x => x.trim().replace(/^"|"$/g, ''))).filter(r => r.length >= 2);
+  let iu = 0, it = 1; const hd = (rows[0] || []).map(x => x.toLowerCase());
+  if (hd.includes(fu.toLowerCase()) && hd.includes(ft.toLowerCase())) { iu = hd.indexOf(fu.toLowerCase()); it = hd.indexOf(ft.toLowerCase()); rows.shift(); } else if (!bioTs((rows[0] || [])[1])) rows.shift();
+  return rows.map(r => ({ uid: r[iu], t: r[it] }));
+}
+async function bioImport(fid, txt) {
+  if (bioRo() || bioBusy) return; const l = bioParse(fid, txt); if (!l.length) return msg('No punches found. Each line needs the device user number and the date and time.', true);
+  bioBusy = true;
+  try { const res = await bioIngest(fid, l, 'import', 0); await setDoc(doc(db, 'bioDevice', fid), { lastMsg: 'Imported: ' + bioSum(res), log: res.log }, { merge: true }); msg('Imported: ' + bioSum(res)); } catch (e) { fail(e); }
+  bioBusy = false;
 }
 async function bioTest(fid) {
-  const d = bioDocs[fid] || {}; const now = new Date().toISOString();
+  const d = bioDocs[fid] || {}, now = new Date().toISOString();
   if (!d.url || !d.key) { msg('Enter the API address and the API key first.', true); return; }
   try {
     const h = { Accept: 'application/json' }; h[d.keyHdr || 'Authorization'] = d.key;
     const r = await fetch(d.url, { headers: h, cache: 'no-store' });
     if (!r.ok) throw new Error('the device server answered ' + r.status);
-    const j = await r.json(), l = Array.isArray(j) ? j : (j.data || j.records || j.punches || j.logs || j.result || j.items);
-    if (!Array.isArray(l)) throw new Error('the answer has no list of punches');
+    const l = bioListOf(await r.json()); if (!Array.isArray(l)) throw new Error('the answer has no list of punches');
     await setDoc(doc(db, 'bioDevice', fid), { ok: true, lastSync: now, lastOk: now, lastMsg: 'Connection test passed (' + l.length + ' punch' + (l.length === 1 ? '' : 'es') + ' returned)' }, { merge: true });
     msg('Connected. The device answered and its data was read.');
   } catch (e) {
@@ -2316,26 +2410,39 @@ async function bioTest(fid) {
     msg('Not connected: ' + ((e && e.message) || e), true);
   }
 }
-document.addEventListener('change', e => { if (e.target.id === 'bioFirm') { bioSel = e.target.value; renderBio(); } });
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'bioFirm') { bioSel = t.value; renderBio(); }
+  else if (t.id === 'bioFile' && t.files && t.files[0]) { const f = t.files[0], rd = new FileReader(); rd.onload = () => bioImport(bioSel, String(rd.result || '')); rd.readAsText(f); t.value = ''; }
+  else if (t.classList && t.classList.contains('bio-id')) {
+    if (bioRo()) return; const sid = t.dataset.sid, v = t.value.trim(), map = (bioDocs[bioSel] || {}).map || {};
+    if (v && Object.keys(map).some(k => k !== sid && String(map[k] || '').trim() === v)) { msg('Device user number ' + v + ' already belongs to another person.', true); t.value = map[sid] || ''; return; }
+    try { const o = {}; o[sid] = v; await setDoc(doc(db, 'bioDevice', bioSel), { firmId: bioSel, map: o }, { merge: true }); const p = staff.find(x => x.id === sid); await log('Fingerprint device number ' + (v ? 'set' : 'cleared'), (p ? bioName(p) : sid) + (v ? ' = ' + v : '')); msg(v ? 'Device user number saved.' : 'Device user number cleared.'); } catch (x) { fail(x); }
+  }
+});
 document.addEventListener('click', async e => {
-  if (e.target.id === 'bioTestBtn') { if (document.body.classList.contains('ro')) return; await bioTest(bioSel); }
-  else if (e.target.id === 'bioOffBtn') {
-    if (document.body.classList.contains('ro')) return;
+  const id = e.target.id; if (!['bioTestBtn', 'bioSyncBtn', 'bioOffBtn', 'bioPasteBtn'].includes(id) || bioRo()) return;
+  if (id === 'bioTestBtn') await bioTest(bioSel);
+  else if (id === 'bioSyncBtn') await bioSync(bioSel, false);
+  else if (id === 'bioPasteBtn') { const t = document.getElementById('bioPaste'); await bioImport(bioSel, t ? t.value : ''); }
+  else {
     const fm = firms.find(x => x.id === bioSel); if (!bioDocs[bioSel] || !confirm('Disconnect the fingerprint device for ' + (fm ? fm.name : 'this firm') + '? The API key will be removed.')) return;
     try { await setDoc(doc(db, 'bioDevice', bioSel), { key: '', ok: false, lastMsg: 'Disconnected by the Super Admin', lastSync: new Date().toISOString() }, { merge: true }); await log('Fingerprint device disconnected', fm ? fm.name : bioSel); msg('Fingerprint device disconnected.'); } catch (x) { fail(x); }
   }
 });
 document.addEventListener('submit', async e => {
-  if (e.target.id !== 'bioForm') return; e.preventDefault(); if (document.body.classList.contains('ro')) return;
+  if (e.target.id !== 'bioForm') return; e.preventDefault(); if (bioRo()) return;
   const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim(), url = g('url'), fm = firms.find(x => x.id === bioSel);
   if (!url || !/^https?:\/\//i.test(url)) return msg('The API address must start with https:// or http://', true);
   const old = bioDocs[bioSel] || {}, key = g('key') || old.key || ''; if (!key) return msg('Paste the API key from the supplier.', true);
   try {
     await setDoc(doc(db, 'bioDevice', bioSel), { firmId: bioSel, name: g('name'), url, keyHdr: g('keyHdr') || 'Authorization', key, fUser: g('fUser') || 'userId', fTime: g('fTime') || 'time', since: g('since'), auto: Number(g('auto')) || 0, updatedAt: serverTimestamp(), by: me ? me.email : '' }, { merge: true });
+    await updateDoc(doc(db, 'firms', bioSel), { bioDeviceOnly: g('deviceOnly') === '1' });
     await log('Fingerprint device saved', fm ? fm.name : bioSel);
-    bioDocs[bioSel] = Object.assign({}, old, { url, keyHdr: g('keyHdr') || 'Authorization', key });
+    bioDocs[bioSel] = Object.assign({}, old, { url, keyHdr: g('keyHdr') || 'Authorization', key, fUser: g('fUser') || 'userId', fTime: g('fTime') || 'time', since: g('since') });
     await bioTest(bioSel);
   } catch (x) { fail(x); }
 });
+setInterval(() => { try { if (!me || bioRo() || bioBusy || !navigator.onLine) return; Object.keys(bioDocs).forEach(fid => { const d = bioDocs[fid]; if (d && d.url && d.key && Number(d.auto) > 0 && (!d.lastSync || Date.now() - new Date(d.lastSync).getTime() >= Number(d.auto) * 60000)) bioSync(fid, true); }); } catch (e) { } }, 60000);
 </script>
 </body></html>
