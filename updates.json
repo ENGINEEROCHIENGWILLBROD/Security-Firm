@@ -1161,5 +1161,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "bdm-status",
+    "title": "Business Development Manager: Installation status, Service required, follow up dates, compulsory file and HR Manager final approval",
+    "notes": "Business Development Manager: choosing YES or NO under 1. Installation shows STATUS (COMPLETE YES/NO, INCOMPLETE YES/NO with reasons, FOLLOW UP REQUIRED YES/NO with the date). Under 2. Business Development, STATUS has SERVICE REQUIRED (drop-down: ALARM SYSTEM, ELECTRIC FENCE INSTALLATION, GUARDING SERVICES), a status / outcome box and FURTHER FOLLOW UP REQUIRED YES/NO with the date. Attaching a file is compulsory. Save and submit sends the report to the HR Manager, who gets a BUSINESS DEVELOPMENT APPROVALS button on the dashboard to open the file and Approve or mark Not approved (with a reason; the Business Development Manager can then correct and resend). The BUSINESS DEVELOPMENT MANAGER department update must be live. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

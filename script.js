@@ -57,7 +57,7 @@ const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites
 const hpvOn = () => !!user && feat('hearing-panel-staff-ops'), hpvRO = () => hpvOn() && (isOS() || isOps()), mnW = () => hpvOn() ? isOS() : isAdm();
 /* Update 'business-dev-manager': BUSINESS DEVELOPMENT MANAGER department. His screen is a search box and a table (DIVISIONS, PURPOSE, STATUS/OUTCOME, FURTHER FOLLOW UP) with an ADD button. Records: db.bdmRecs */
 const isBD = () => !!(user && user.dept === 'Business Development Manager' && feat('business-dev-manager')), BD_NAV = ['overview', 'settings'];
-const allowed = k => isBD() ? BD_NAV.includes(k) : isOS() ? (OS_NAV.includes(k) || (hpvOn() && (k === 'panel' || k === 'minutes'))) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'lvHub' ? slAny() : k === 'lvStaff' ? slHr() : k === 'lvStaffAcc' ? slAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'handover' ? !!((isField() && feat('field-handover')) || (isOps() && feat('ops-field-handover'))) : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR() || (hpvOn() && isOps()))) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isBD() ? BD_NAV.includes(k) : isOS() ? (OS_NAV.includes(k) || (hpvOn() && (k === 'panel' || k === 'minutes'))) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'bdmAppr' ? bdaOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'lvHub' ? slAny() : k === 'lvStaff' ? slHr() : k === 'lvStaffAcc' ? slAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'handover' ? !!((isField() && feat('field-handover')) || (isOps() && feat('ops-field-handover'))) : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR() || (hpvOn() && isOps()))) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -5475,6 +5475,7 @@ document.addEventListener('submit', e => {
 /* ---------- Update 'business-dev-manager': BUSINESS DEVELOPMENT MANAGER screen ---------- */
 const bdmList = () => db.bdmRecs || (db.bdmRecs = []);
 const bdmRows = () => {
+  if (bdsOn()) return bdmRows2();
   const q = (state.q.bdm || '').trim().toLowerCase(), ro = !!user.viewer;
   const rows = bdmList().slice().sort((a, b) => String(b.created || '').localeCompare(String(a.created || ''))).filter(r => !q || [r.division, r.purpose, r.outcome, r.followUp].join(' ').toLowerCase().includes(q));
   return rows.length ? rows.map(r => `<tr><td class="l"><b>${esc(r.division)}</b><br><small class="muted">${esc(fmtD(String(r.created || '').slice(0, 10)))}</small></td><td class="l">${esc(r.purpose).replace(/\n/g, '<br>')}</td><td class="l">${esc(r.outcome)}</td><td class="l">${esc(r.followUp || '—')}</td>` +
@@ -5482,6 +5483,7 @@ const bdmRows = () => {
     : `<tr><td class="empty" colspan="5">${q ? 'Nothing matches your search.' : 'Nothing added yet. Press ADD.'}</td></tr>`;
 };
 function bdmPanel() {
+  if (bdsOn()) return bdmPanel2();
   const ro = !!user.viewer, e = state.bdmAdd ? (bdmList().find(x => x.id === state.bdmEdit) || {}) : null, v = k => esc((e && e[k]) || '');
   const form = e ? `<div class="panel" style="margin-top:14px"><h3 class="sub-h">${e.id ? 'EDIT' : 'ADD'}</h3><form id="bdmForm" autocomplete="off"><div class="op-form">` +
     `<label>Division *<span class="selbox"><select name="division" required><option value="">Select…</option>${divList().concat(e.division && !divList().includes(e.division) ? [e.division] : []).map(d => `<option${e.division === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></span></label>` +
@@ -5510,7 +5512,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'bdmQ' && isBD()) { state.q.bdm = e.target.value; const t = $('#bdmRows'); if (t) t.innerHTML = bdmRows(); } });
 document.addEventListener('submit', e => {
-  if (e.target.id !== 'bdmForm') return; e.preventDefault(); if (!isBD() || user.viewer) return;
+  if (e.target.id !== 'bdmForm') return; e.preventDefault(); if (!isBD() || user.viewer || bdsOn()) return;
   const f = new FormData(e.target), g = k => String(f.get(k) || '').trim();
   if (!g('division') || !g('inst') || !g('bd') || !g('outcome')) return toast('Fill in all the fields marked *');
   if ((g('inst') === 'YES' && !g('instSite')) || (g('bd') === 'YES' && !g('bdSite'))) return toast('Write the name of the site');
@@ -5518,6 +5520,114 @@ document.addEventListener('submit', e => {
   const old = bdmList().find(x => x.id === state.bdmEdit), o = { division: g('division'), inst, instSite, bd, bdSite, purpose: 'Installation: ' + inst + (instSite ? ' - ' + instSite : '') + '\nBusiness Development: ' + bd + (bdSite ? ' - ' + bdSite : ''), outcome: g('outcome'), followUp: g('followUp') };
   if (old) Object.assign(old, o, { updated: new Date().toISOString() }); else bdmList().push(Object.assign({ id: uid(), by: user.name, created: new Date().toISOString() }, o));
   if (save()) { state.bdmAdd = false; state.bdmEdit = ''; toast('Saved'); render(); }
+});
+
+/* ---------- Update 'bdm-status': Installation status, Service required, follow up dates, compulsory file and HR Manager final approval ---------- */
+const bdsOn = () => feat('bdm-status');
+const bdaOn = () => !!user && user.dept === 'HR Manager' && feat('bdm-status');
+const BD_SERVICES = ['ALARM SYSTEM', 'ELECTRIC FENCE INSTALLATION', 'GUARDING SERVICES'];
+P.bdmAppr = { title: 'Business Development Approvals', sub: 'Business Development reports sent for the HR Manager\'s final approval.', icon: '✔' };
+ORDER.splice(ORDER.indexOf('lvApproved') + 1, 0, 'bdmAppr');
+const bdaPending = () => bdmList().filter(r => r.status === 'Pending HR');
+const bdaBtn = () => bdaOn() ? `<button class="dsh-btn" data-page="bdmAppr">BUSINESS DEVELOPMENT APPROVALS${lvaBadge(bdaPending().length)}</button>` : '';
+const bdsApprTxt = r => r.status === 'Pending HR' ? '<b>Awaiting HR Manager</b>' : r.status === 'Approved' ? `<b>Approved</b><br><small class="muted">${esc(r.hrBy || '')} ${esc(fmtD(r.hrAt))}</small>` : r.status === 'Not approved' ? `<b>Not approved</b><br><small>${esc(r.hrReason || '')}</small><br><small class="muted">${esc(r.hrBy || '')} ${esc(fmtD(r.hrAt))}</small>` : '—';
+const bdmRows2 = () => {
+  const q = (state.q.bdm || '').trim().toLowerCase(), ro = !!user.viewer;
+  const rows = bdmList().slice().sort((a, b) => String(b.created || '').localeCompare(String(a.created || ''))).filter(r => !q || [r.division, r.purpose, r.outcome, r.followUp, r.status].join(' ').toLowerCase().includes(q));
+  return rows.length ? rows.map(r => { const lock = r.status === 'Pending HR' || r.status === 'Approved';
+    return `<tr><td class="l"><b>${esc(r.division)}</b><br><small class="muted">${esc(fmtD(String(r.created || '').slice(0, 10)))}</small></td><td class="l">${esc(r.purpose).replace(/\n/g, '<br>')}</td><td class="l">${esc(r.outcome).replace(/\n/g, '<br>')}</td><td class="l">${esc(r.followUp || '—').replace(/\n/g, '<br>')}</td><td class="l">${bdsApprTxt(r)}</td>` +
+      `<td class="acts">${r.file ? `<button type="button" class="btn sm" data-bdm="file" data-id="${esc(r.id)}">File</button> ` : ''}${ro || lock ? '' : `<button type="button" class="btn sm" data-bdm="edit" data-id="${esc(r.id)}">${r.status === 'Not approved' ? 'Edit and resend' : 'Edit'}</button> <button type="button" class="btn sm" data-bdm="del" data-id="${esc(r.id)}" aria-label="Delete">✕</button>`}</td></tr>`; }).join('')
+    : `<tr><td class="empty" colspan="6">${q ? 'Nothing matches your search.' : 'Nothing added yet. Press ADD.'}</td></tr>`;
+};
+function bdmYN(name, e, id) { return `<span class="selbox"><select name="${name}"${id ? ` id="${id}"` : ''}><option value="">Select…</option>${['YES', 'NO'].map(x => `<option${e[name] === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span>`; }
+function bdmPanel2() {
+  const ro = !!user.viewer, e = state.bdmAdd ? (bdmList().find(x => x.id === state.bdmEdit) || {}) : null, v = k => esc((e && e[k]) || '');
+  const sh = (dep, val) => { const cur = e ? (e[dep] || '') : ''; return (val === '*' ? cur : cur === val) ? '' : ' hidden'; };
+  const fileName = state.bdmFile ? state.bdmFile.name : (e && e.file ? e.file.name : 'No file chosen');
+  const form = e ? `<div class="panel" style="margin-top:14px"><h3 class="sub-h">${e.id ? 'EDIT' : 'ADD'}</h3>${e.status === 'Not approved' ? `<p><b>Not approved by the HR Manager:</b> ${esc(e.hrReason || '')}. Correct it and send it again.</p>` : ''}<form id="bdmForm2" autocomplete="off"><div class="op-form">` +
+    `<label>Division *<span class="selbox"><select name="division" required><option value="">Select…</option>${divList().concat(e.division && !divList().includes(e.division) ? [e.division] : []).map(d => `<option${e.division === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></span></label>` +
+    `<div class="op-wide"><b>Purpose *</b>` +
+    /* 1. Installation */
+    `<div style="margin:10px 0"><b>1. Installation</b> ${bdmYN('inst', e, 'bdmInst')}` +
+    `<div data-dep="inst" data-val="YES"${sh('inst', 'YES')}><label>a. NAME OF SITE *<input name="instSite" type="text" maxlength="120" value="${v('instSite')}"></label></div>` +
+    `<div data-dep="inst" data-val="*"${sh('inst', '*')}><div style="margin:6px 0"><b>STATUS</b></div>` +
+    `<div>COMPLETE ${bdmYN('instComplete', e)}</div><div style="margin:6px 0">INCOMPLETE ${bdmYN('instIncomplete', e)}</div>` +
+    `<label data-dep="instIncomplete" data-val="NO"${sh('instIncomplete', 'NO')}>If NO, give the reasons *<textarea name="instReason" rows="2" maxlength="600">${v('instReason')}</textarea></label>` +
+    `<div style="margin:6px 0">FOLLOW UP REQUIRED ${bdmYN('instFu', e)}</div>` +
+    `<label data-dep="instFu" data-val="YES"${sh('instFu', 'YES')}>If YES, which date? *<input name="instFuDate" type="date" value="${v('instFuDate')}"></label></div></div>` +
+    /* 2. Business development */
+    `<div style="margin:10px 0"><b>2. Business Development</b> ${bdmYN('bd', e, 'bdmBd')}` +
+    `<div data-dep="bd" data-val="YES"${sh('bd', 'YES')}><label>a. If yes, name the site *<input name="bdSite" type="text" maxlength="120" value="${v('bdSite')}"></label></div>` +
+    `<div data-dep="bd" data-val="*"${sh('bd', '*')}><div style="margin:6px 0"><b>STATUS</b></div>` +
+    `<label>SERVICE REQUIRED *<span class="selbox"><select name="bdService"><option value="">Select…</option>${BD_SERVICES.map(x => `<option${e.bdService === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label>` +
+    `<label>Status / outcome *<textarea name="bdStatus" rows="3" maxlength="800">${v('bdStatus')}</textarea></label>` +
+    `<div style="margin:6px 0">FURTHER FOLLOW UP REQUIRED ${bdmYN('bdFu', e)}</div>` +
+    `<label data-dep="bdFu" data-val="YES"${sh('bdFu', 'YES')}>If YES, which date? *<input name="bdFuDate" type="date" value="${v('bdFuDate')}"></label></div></div></div>` +
+    `<label class="op-wide">Attach file * (PDF, Word file or photo) <small class="muted">compulsory, it cannot be sent to the HR Manager without it</small><input id="bdmFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="bdmFileName">${esc(fileName)}</small></label></div>` +
+    `<div class="form-acts"><button class="btn primary" type="submit">Save and submit to HR Manager</button><button type="button" class="btn" data-bdm="cancel">Cancel</button></div></form></div>` : '';
+  return `<div class="panel" style="margin-top:14px"><div class="toolbar"><input class="search" id="bdmQ" type="search" placeholder="Search division, purpose, status / outcome, follow up…" aria-label="Search" autocomplete="off" value="${esc(state.q.bdm || '')}">${ro ? '' : '<button type="button" class="btn primary" data-bdm="add">+ ADD</button>'}</div>` +
+    `<div class="table-wrap"><table><thead><tr><th>DIVISIONS</th><th>PURPOSE</th><th>STATUS/OUTCOME</th><th>FURTHER FOLLOW UP</th><th>HR APPROVAL</th><th></th></tr></thead><tbody id="bdmRows">${bdmRows2()}</tbody></table></div></div>` + (ro ? '' : form);
+}
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('[data-bdm="add"],[data-bdm="edit"],[data-bdm="cancel"]')) state.bdmFile = null;
+  const b = e.target.closest && e.target.closest('[data-bdm="file"]'); if (!b || !isBD() || !bdsOn()) return;
+  const r = bdmList().find(x => x.id === b.dataset.id); if (r && r.file) hoOpen(r.file);
+}, true);
+document.addEventListener('change', e => {
+  const f = e.target.closest && e.target.closest('#bdmForm2'); if (!f || !isBD() || !bdsOn()) return;
+  if (e.target.id === 'bdmFile') {
+    const file = e.target.files && e.target.files[0], fn = $('#bdmFileName'); state.bdmFile = null; if (fn) fn.textContent = 'No file chosen'; if (!file) return;
+    readAgreement(file, d => { state.bdmFile = d; if (fn) fn.textContent = d.name; }); return;
+  }
+  f.querySelectorAll('[data-dep]').forEach(x => { const c = f.elements[x.dataset.dep], val = c ? c.value : ''; x.hidden = x.dataset.val === '*' ? !val : val !== x.dataset.val; });
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'bdmForm2') return; e.preventDefault(); if (!isBD() || user.viewer || !bdsOn()) return;
+  const f = new FormData(e.target), g = k => String(f.get(k) || '').trim();
+  const inst = g('inst'), bd = g('bd');
+  if (!g('division') || !inst || !bd) return toast('Fill in all the fields marked *');
+  if (inst === 'YES' && !g('instSite')) return toast('Write the name of the site for the Installation');
+  if (!g('instComplete') || !g('instIncomplete') || !g('instFu')) return toast('Installation: answer COMPLETE, INCOMPLETE and FOLLOW UP REQUIRED');
+  if (g('instIncomplete') === 'NO' && !g('instReason')) return toast('Installation: give the reasons');
+  if (g('instFu') === 'YES' && !g('instFuDate')) return toast('Installation: choose the follow up date');
+  if (bd === 'YES' && !g('bdSite')) return toast('Write the name of the site for the Business Development');
+  if (!g('bdService')) return toast('Business Development: choose the SERVICE REQUIRED');
+  if (!g('bdStatus')) return toast('Business Development: write the status / outcome');
+  if (!g('bdFu')) return toast('Business Development: answer FURTHER FOLLOW UP REQUIRED');
+  if (g('bdFu') === 'YES' && !g('bdFuDate')) return toast('Business Development: choose the follow up date');
+  const old = bdmList().find(x => x.id === state.bdmEdit), file = state.bdmFile || (old && old.file) || null;
+  if (!file) return toast('Attach the file. It cannot be sent to the HR Manager without it');
+  const instSite = inst === 'YES' ? g('instSite') : '', bdSite = bd === 'YES' ? g('bdSite') : '', iFu = g('instFu') === 'YES' ? g('instFuDate') : '', bFu = g('bdFu') === 'YES' ? g('bdFuDate') : '';
+  const o = { division: g('division'), inst, instSite, instComplete: g('instComplete'), instIncomplete: g('instIncomplete'), instReason: g('instIncomplete') === 'NO' ? g('instReason') : '', instFu: g('instFu'), instFuDate: iFu,
+    bd, bdSite, bdService: g('bdService'), bdStatus: g('bdStatus'), bdFu: g('bdFu'), bdFuDate: bFu, file,
+    purpose: 'Installation: ' + inst + (instSite ? ' - ' + instSite : '') + '\nBusiness Development: ' + bd + (bdSite ? ' - ' + bdSite : ''),
+    outcome: 'Installation: Complete ' + g('instComplete') + ', Incomplete ' + g('instIncomplete') + (g('instIncomplete') === 'NO' ? ' (' + g('instReason') + ')' : '') + '\nService required: ' + g('bdService') + ' - ' + g('bdStatus'),
+    followUp: 'Installation: ' + (iFu ? fmtD(iFu) : 'No') + '\nBusiness Development: ' + (bFu ? fmtD(bFu) : 'No'),
+    status: 'Pending HR', submittedAt: new Date().toISOString(), hrReason: '', hrBy: '', hrAt: '' };
+  if (old) Object.assign(old, o, { updated: new Date().toISOString() }); else bdmList().push(Object.assign({ id: uid(), by: user.name, created: new Date().toISOString() }, o));
+  if (save()) { state.bdmAdd = false; state.bdmEdit = ''; state.bdmFile = null; toast('Saved and submitted to the HR Manager for final approval'); render(); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'bdaQ' && bdaOn()) { state.q.bda = e.target.value; const t = $('#bdaRows'); if (t) t.innerHTML = bdaRows(); } });
+/* HR Manager: final approval page */
+const bdaRows = () => {
+  const q = (state.q.bda || '').trim().toLowerCase();
+  const rows = bdmList().filter(r => r.status && r.status !== '').slice().sort((a, b) => (a.status === 'Pending HR' ? 0 : 1) - (b.status === 'Pending HR' ? 0 : 1) || String(b.submittedAt || b.created || '').localeCompare(String(a.submittedAt || a.created || ''))).filter(r => !q || [r.division, r.purpose, r.outcome, r.followUp, r.status, r.by].join(' ').toLowerCase().includes(q));
+  return rows.length ? rows.map(r => `<tr><td class="l"><b>${esc(r.division)}</b><br><small class="muted">${esc(fmtD(String(r.submittedAt || r.created || '').slice(0, 10)))} by ${esc(r.by || '')}</small></td><td class="l">${esc(r.purpose).replace(/\n/g, '<br>')}</td><td class="l">${esc(r.outcome).replace(/\n/g, '<br>')}</td><td class="l">${esc(r.followUp || '—').replace(/\n/g, '<br>')}</td><td class="l">${bdsApprTxt(r)}</td>` +
+    `<td class="acts">${r.file ? `<button type="button" class="btn sm" data-bda="file" data-id="${esc(r.id)}">File</button> ` : ''}${r.status === 'Pending HR' ? `<button type="button" class="btn sm primary" data-bda="yes" data-id="${esc(r.id)}">Approve</button> <button type="button" class="btn sm" data-bda="no" data-id="${esc(r.id)}">Not approved</button>` : ''}</td></tr>`).join('')
+    : `<tr><td class="empty" colspan="6">${q ? 'Nothing matches your search.' : 'Nothing has been sent for approval yet.'}</td></tr>`;
+};
+function bdmApprPage() {
+  return `<div class="panel" style="margin-top:14px"><div class="toolbar"><input class="search" id="bdaQ" type="search" placeholder="Search division, purpose, status…" aria-label="Search" autocomplete="off" value="${esc(state.q.bda || '')}"></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>DIVISION</th><th>PURPOSE</th><th>STATUS/OUTCOME</th><th>FURTHER FOLLOW UP</th><th>DECISION</th><th></th></tr></thead><tbody id="bdaRows">${bdaRows()}</tbody></table></div></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-bda]'); if (!b || !bdaOn()) return;
+  const r = bdmList().find(x => x.id === b.dataset.id); if (!r) return; const a = b.dataset.bda;
+  if (a === 'file') { if (r.file) hoOpen(r.file); return; }
+  if (r.status !== 'Pending HR') return;
+  if (a === 'yes') { if (!confirm('Approve this Business Development report?')) return; Object.assign(r, { status: 'Approved', hrBy: fullName(user), hrAt: today(), hrReason: '' }); }
+  else { const why = (prompt('Reason it is not approved:') || '').trim(); if (!why) return toast('Write the reason'); Object.assign(r, { status: 'Not approved', hrBy: fullName(user), hrAt: today(), hrReason: why }); }
+  if (save()) { toast(a === 'yes' ? 'Approved' : 'Sent back to the Business Development Manager'); render(); }
 });
 
 /* ---------- Render and routing ---------- */
@@ -5528,7 +5638,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'osTimeAppr' && otApprOn() ? osTimeApprPage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'handover' && allowed('handover') ? handoverPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'lvHub' && slAny() ? lvHubPage() : k === 'lvStaff' && slHr() ? lvStaffPage() : k === 'lvStaffAcc' && slAcc() ? lvStaffAccPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'osTimeAppr' && otApprOn() ? osTimeApprPage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'handover' && allowed('handover') ? handoverPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'bdmAppr' && bdaOn() ? bdmApprPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'lvHub' && slAny() ? lvHubPage() : k === 'lvStaff' && slHr() ? lvStaffPage() : k === 'lvStaffAcc' && slAcc() ? lvStaffAccPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -6095,7 +6205,7 @@ function hrJump(h) {
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   if (alsOn()) h = h.replace(/<div class="dsh-sec" id="hrs\d+">ASSIGNMENT CHANGES AND REASONS<\/div><span class="asglog-ph"><\/span>/, '');
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + (otApprOn() ? '<button class="dsh-btn" data-page="osTimeAppr">TIME OFF APPROVALS' + ((db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length ? ' (' + (db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length + ')' : '') + '</button>' : '') + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + (otApprOn() ? '<button class="dsh-btn" data-page="osTimeAppr">TIME OFF APPROVALS' + ((db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length ? ' (' + (db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length + ')' : '') + '</button>' : '') + bdaBtn() + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
