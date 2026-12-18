@@ -24,8 +24,9 @@ service cloud.firestore {
       allow write: if isSuper();
     }
 
-    // Each firm's working data (used by the main app in the next update)
-    match /firms/{firmId}/{document=**} {
+    // Each firm's working data (records, guardDocs ...). The extra {sub} segment makes this apply ONLY to documents
+    // inside the firm's sub-collections, never to the firm document itself (so a firm member can never edit or delete the firm).
+    match /firms/{firmId}/{sub}/{document=**} {
       allow read: if canWatch() || isMember(firmId);
       // Main Admin (role 'viewer') can only view, never change
       allow write: if isSuper() || (isMember(firmId) && userDoc().role != 'viewer');
@@ -48,7 +49,7 @@ service cloud.firestore {
     // One record per sign-in account: which firm, role and department. A person may read their own
     // and may only switch "mustChange" to false (after creating their own password).
     match /users/{uid} {
-      allow read: if isSuper() || (signedIn() && request.auth.uid == uid);
+      allow read: if canWatch() || (signedIn() && request.auth.uid == uid);
       allow create, delete: if isSuper();
       allow update: if isSuper() || (
         signedIn() && request.auth.uid == uid &&
@@ -109,7 +110,7 @@ service cloud.firestore {
     // Fingerprint clocking device: the API address, key, device user numbers and punch log are set and kept by the Super Admin only.
     match /bioDevice/{firmId} { allow read: if canWatch(); allow write: if isSuper(); }
 
-    match /portals/{id} { allow read, write: if isSuper(); }
+    match /portals/{id} { allow read: if canWatch(); allow write: if isSuper(); }
     match /audit/{id}   { allow read: if canWatch(); allow create: if isSuper(); }
 
     match /{document=**} { allow read, write: if false; }
