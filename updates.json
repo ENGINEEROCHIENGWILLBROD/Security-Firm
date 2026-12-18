@@ -1082,5 +1082,15 @@
     "depts": [
       "Main Admin"
     ]
+  },
+  {
+    "key": "staff-leave",
+    "title": "Leave split into SECURITY OFFICER LEAVE and STAFF LEAVE for the HR Manager and Accounts and Finance, with daily and monthly reports and PDF",
+    "notes": "HR Manager and Accounts and Finance: the LEAVE APPROVALS / APPROVED LEAVES dashboard button becomes one LEAVE button (with a count) that opens two buttons, SECURITY OFFICER LEAVE and STAFF LEAVE. SECURITY OFFICER LEAVE is the existing flow for leave forms filled under Administration. STAFF LEAVE is the leave applied for under Office Staff Portal > Leave Application. HR Manager sees who applied, who is on leave today, and approves or declines (a reason is written when declining; the applicant sees the answer). Approved staff leave goes to Accounts and Finance, who see only approved leave, grouped by month with a NEW mark and a count. Accounts and Finance can pick a date for a DAILY report or a month for a MONTHLY report (by leave dates or by date approved), view it and download it as a PDF, for both Security Officer leave and Staff leave. Publish to Office Staff Portal, HR Manager and Accounts and Finance. Security Officer leave needs the 'leave-approval' update to be live for HR Manager and Accounts and Finance.",
+    "depts": [
+      "Office Staff Portal",
+      "HR Manager",
+      "Accounts and Finance"
+    ]
   }
 ]

@@ -53,7 +53,7 @@ const tmMenu = () => ['drivers', 'supervisors', 'crews', 'crew'].concat(tmMods()
 const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.viewer && state.page === 'crews')));
 /* Administration: these buttons are removed from the main dashboard and the menu */
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
-const allowed = k => isOS() ? OS_NAV.includes(k) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isOS() ? OS_NAV.includes(k) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'lvHub' ? slAny() : k === 'lvStaff' ? slHr() : k === 'lvStaffAcc' ? slAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR())) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -1886,6 +1886,7 @@ P.lvAppr = { title: 'Leave Approvals', sub: 'Leave forms sent by Administration 
 P.lvApproved = { title: 'Approved Leaves', sub: 'Leaves approved by the HR Manager, listed by month.', icon: '✔' };
 ORDER.splice(ORDER.indexOf('salary') + 1, 0, 'lvAppr', 'lvApproved');
 function lvaBtn() {
+  if (slAny()) { state.lvaOpen = null; state.lvaNew = null; state.slNew = null; return `<button class="dsh-btn" data-page="lvHub">LEAVE${lvaBadge(slHr() ? (lvaHr() ? lvaPending().length : 0) + slPending().length : (lvaAcc() ? lvaUnseen().length : 0) + slUnseen().length)}</button>`; }
   if (lvaHr()) { state.lvaOpen = null; return `<button class="dsh-btn" data-page="lvAppr">LEAVE APPROVALS${lvaBadge(lvaPending().length)}</button>`; }
   if (lvaAcc()) { state.lvaNew = null; return `<button class="dsh-btn" data-page="lvApproved">APPROVED LEAVES${lvaBadge(lvaUnseen().length)}</button>`; }
   return '';
@@ -1926,7 +1927,7 @@ function drawLvAppr() {
 function lvApprovedPage() {
   if (!state.lvaNew) state.lvaNew = new Set(lvaUnseen().map(r => r.id));
   return `<div class="dsh">${dshTop('APPROVED LEAVES')}${lvaBack}<p class="muted">Security Officers whose leave the HR Manager has approved, listed by the month of approval. New approvals are marked NEW.</p>` +
-    `<div class="dsh-search"><label for="lvaq">SEARCH:</label><input id="lvaq" type="search" autocomplete="off" placeholder="Name, ID no, job no, mobile, assignment, shift, dates…" value="${esc(state.q.lva || '')}"><span class="muted" id="lvaCount"></span></div><div id="lvaBody"></div></div>`;
+    `${slAcc() ? slRepPanel('so') : ''}<div class="dsh-search"><label for="lvaq">SEARCH:</label><input id="lvaq" type="search" autocomplete="off" placeholder="Name, ID no, job no, mobile, assignment, shift, dates…" value="${esc(state.q.lva || '')}"><span class="muted" id="lvaCount"></span></div><div id="lvaBody"></div></div>`;
 }
 function drawLvApproved() {
   const el = $('#lvaBody'); if (!el) return;
@@ -1962,6 +1963,159 @@ document.addEventListener('submit', e => {
   }
   if (!save()) return;
   state.lvaOpen = null; render(); toast(ok ? 'Approved. Sent to Accounts and Finance.' : 'Not approved. Administration will see the reason.');
+});
+
+/* ---------- Update 'staff-leave': LEAVE under HR Manager and Accounts and Finance is split into SECURITY OFFICER LEAVE and STAFF LEAVE ----------
+   SECURITY OFFICER LEAVE = the leave forms filled under Administration (the existing approval flow, unchanged).
+   STAFF LEAVE = the leave applications filled by office staff under Office Staff Portal > Leave Application (db.osLeave).
+   HR Manager sees who applied and approves or declines. Approved staff leave goes to Accounts and Finance, who see only approved leave,
+   with a daily / monthly report (pick a date or a month) and a PDF for both lists. */
+const slOn = () => feat('staff-leave');
+const slHr = () => !!user && isHR() && slOn();
+const slAcc = () => !!user && user.dept === 'Accounts and Finance' && slOn();
+const slAny = () => slHr() || slAcc();
+P.lvHub = { title: 'Leave', sub: 'Security Officer leave and Staff leave.', icon: '☰' };
+P.lvStaff = { title: 'Staff Leave', sub: 'Leave applications from the Office Staff Portal.', icon: '✔' };
+P.lvStaffAcc = { title: 'Staff Leave', sub: 'Approved staff leave.', icon: '✔' };
+ORDER.splice(ORDER.indexOf('salary') + 1, 0, 'lvHub', 'lvStaff', 'lvStaffAcc');
+const slSt = r => r.status || 'Pending';
+const slList = () => db.osLeave || [];
+const slPending = () => slList().filter(r => slSt(r) === 'Pending');
+const slApproved = () => slList().filter(r => slSt(r) === 'Approved');
+const slUnseen = () => slApproved().filter(r => !r.accSeen);
+const slDays = r => r.days || (r.start && r.end ? dayDiff(r.start, r.end) + 1 : '');
+const slWhen = r => { const t = today(); return !r.start || !r.end ? '' : t < r.start ? 'Upcoming' : t > r.end ? 'Completed' : 'On leave'; };
+const slApprOn = r => String(r.hrAt || '').slice(0, 10);
+const SL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/* The LEAVE page: two buttons */
+function lvHubPage() {
+  const hr = slHr(), so = hr ? lvaHr() : lvaAcc();
+  const n1 = so ? (hr ? lvaPending().length : lvaUnseen().length) : 0, n2 = hr ? slPending().length : slUnseen().length;
+  return `<div class="dsh">${dshTop('LEAVE')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<p class="muted">${hr ? 'Security Officer leave comes from Administration. Staff leave comes from the Office Staff Portal. Approve each one and it goes to Accounts and Finance.' : 'You see only the leave the HR Manager has approved. Open a list to search it, print a daily or monthly report and download the PDF.'}</p>` +
+    `<div class="dsh-btns">${so ? `<button class="dsh-btn" data-page="${hr ? 'lvAppr' : 'lvApproved'}">SECURITY OFFICER LEAVE${lvaBadge(n1)}</button>` : ''}<button class="dsh-btn" data-page="${hr ? 'lvStaff' : 'lvStaffAcc'}">STAFF LEAVE${lvaBadge(n2)}</button></div></div>`;
+}
+
+/* HR Manager: STAFF LEAVE (approve or decline) */
+function lvStaffPage() {
+  return `<div class="dsh">${dshTop('STAFF LEAVE')}<div class="dsh-backrow"><button class="dsh-btn" data-page="lvHub">← BACK TO LEAVE</button></div>` +
+    `<p class="muted">Leave applications filled by office staff under Office Staff Portal > Leave Application. Approve or decline each one. Approved leave goes to Accounts and Finance.</p>` +
+    `<div class="dsh-search"><label for="slq">SEARCH:</label><input id="slq" type="search" autocomplete="off" placeholder="Name, designation, leave type, reason, date or status" value="${esc(state.q.slh || '')}"><span class="muted" id="slCount"></span></div><div id="slBody"></div></div>`;
+}
+const slText = r => [r.name, r.desig, r.type, r.reason, r.contact, r.start, r.end, fmtD(r.start), fmtD(r.end), slSt(r), slWhen(r), r.hrBy, r.hrNote].join(' ').toLowerCase();
+function drawSlHr() {
+  const el = $('#slBody'); if (!el) return;
+  const q = String(state.q.slh || '').trim().toLowerCase(), all = slList(), rows = all.filter(r => !q || slText(r).includes(q)), by = st => rows.filter(r => slSt(r) === st);
+  const pend = by('Pending').sort((a, b) => String(a.created).localeCompare(String(b.created))), ok = by('Approved').sort((a, b) => String(b.hrAt).localeCompare(String(a.hrAt))), no = by('Declined').sort((a, b) => String(b.hrAt).localeCompare(String(a.hrAt)));
+  const onNow = ok.filter(r => slWhen(r) === 'On leave').length, c = $('#slCount'); if (c) c.textContent = q ? rows.length + ' of ' + all.length : pend.length + ' waiting';
+  const base = r => `<td class="l">${esc(r.name || '-')}</td><td class="l">${esc(r.desig || '-')}</td><td>${esc(r.type || '-')}</td><td>${r.start ? fmtD(r.start) : '-'}</td><td>${r.end ? fmtD(r.end) : '-'}</td><td>${esc(slDays(r) || '-')}</td><td class="l">${esc(r.reason || '')}</td>`;
+  const H = ['NAME', 'DESIGNATION', 'LEAVE TYPE', 'START DATE', 'END DATE', 'DAYS', 'REASON'];
+  el.innerHTML = `<div class="dsh-sec">WAITING FOR YOUR APPROVAL (${pend.length})</div>` + lvaTbl(H.concat('PHONE', 'APPLIED ON', ''), pend.map(r => `<tr>${base(r)}<td>${esc(r.contact || '-')}</td><td>${fmtD(String(r.created || '').slice(0, 10))}</td><td><button type="button" class="btn sm primary" data-slact="ok" data-id="${esc(r.id)}">Approve</button> <button type="button" class="btn sm" data-slact="no" data-id="${esc(r.id)}">Decline</button></td></tr>`).join('') || '<tr><td colspan="10">No staff leave waiting for approval</td></tr>') +
+    `<div class="dsh-sec">APPROVED (${ok.length}): ${onNow} ON LEAVE TODAY</div>` + lvaTbl(H.concat('LEAVE STATUS', 'APPROVED ON'), ok.map(r => `<tr>${base(r)}<td><span class="pill ${slWhen(r) === 'On leave' ? 'warning' : slWhen(r) === 'Upcoming' ? 'info' : 'success'}">${esc((slWhen(r) || 'Approved').toUpperCase())}</span></td><td>${fmtD(slApprOn(r))}</td></tr>`).join('') || '<tr><td colspan="9">Nothing approved yet</td></tr>') +
+    `<div class="dsh-sec">DECLINED (${no.length})</div>` + lvaTbl(H.concat('REASON GIVEN', 'DECLINED ON'), no.map(r => `<tr>${base(r)}<td class="l">${esc(r.hrNote || '-')}</td><td>${fmtD(slApprOn(r))}</td></tr>`).join('') || '<tr><td colspan="9">Nothing declined</td></tr>');
+}
+
+/* Accounts and Finance: STAFF LEAVE (approved only, by month of approval) */
+function lvStaffAccPage() {
+  if (!state.slNew) state.slNew = new Set(slUnseen().map(r => r.id));
+  return `<div class="dsh">${dshTop('STAFF LEAVE')}<div class="dsh-backrow"><button class="dsh-btn" data-page="lvHub">← BACK TO LEAVE</button></div>` +
+    `<p class="muted">Office staff leave the HR Manager has approved, listed by the month of approval. New approvals are marked NEW.</p>${slRepPanel('staff')}` +
+    `<div class="dsh-search"><label for="slaq">SEARCH:</label><input id="slaq" type="search" autocomplete="off" placeholder="Name, designation, leave type, dates, month…" value="${esc(state.q.sla || '')}"><span class="muted" id="slaCount"></span></div><div id="slaBody"></div></div>`;
+}
+function drawSlAcc() {
+  const el = $('#slaBody'); if (!el) return;
+  const q = String(state.q.sla || '').trim().toLowerCase(), nw = state.slNew || new Set(), all = slApproved();
+  const rows = all.filter(r => !q || slText(r).includes(q) || lvaMonthLbl(String(r.hrAt || '').slice(0, 7)).toLowerCase().includes(q));
+  const by = {}; rows.forEach(r => { const m = String(r.apprMonth || r.hrAt || '').slice(0, 7); (by[m] = by[m] || []).push(r); });
+  const months = Object.keys(by).sort((a, b) => b.localeCompare(a));
+  $('#slaCount').textContent = rows.length + ' of ' + all.length;
+  el.innerHTML = months.length ? months.map(m => `<div class="dsh-sec">${esc(lvaMonthLbl(m))} (${by[m].length})</div>` + lvaTbl(['NAME', 'DESIGNATION', 'LEAVE TYPE', 'START DATE', 'END DATE', 'DAYS', 'APPROVED ON', 'APPROVED BY', 'STATUS'],
+    by[m].sort((a, b) => String(b.hrAt).localeCompare(String(a.hrAt)) || String(a.name).localeCompare(String(b.name))).map(r => `<tr><td class="l">${esc(r.name || '-')}</td><td class="l">${esc(r.desig || '-')}</td><td>${esc(r.type || '-')}</td><td>${r.start ? fmtD(r.start) : '-'}</td><td>${r.end ? fmtD(r.end) : '-'}</td><td>${esc(slDays(r) || '-')}</td><td>${fmtD(slApprOn(r))}</td><td>${esc(r.hrBy || '-')}</td><td><span class="pill success">APPROVED</span>${nw.has(r.id) ? ' <span class="pill warning">NEW</span>' : ''}</td></tr>`).join(''))).join('')
+    : `<div class="dsh-sec">NO APPROVED STAFF LEAVE</div><p class="muted">${all.length ? 'No matches for your search.' : 'No staff leave has been approved yet.'}</p>`;
+  const un = slUnseen(); if (un.length && slAcc() && !state.slSeenBusy) { un.forEach(r => { r.accSeen = true; }); state.slSeenBusy = true; try { save(); } finally { state.slSeenBusy = false; } }
+}
+
+/* Daily / monthly report and PDF. kind 'staff' = staff leave, kind 'so' = Security Officer leave (both for Accounts and Finance) */
+function slRepPanel(kind) {
+  state.slRep = state.slRep || {};
+  const s = state.slRep[kind] = state.slRep[kind] || { mode: 'day', date: today(), month: today().slice(5, 7), year: today().slice(0, 4), basis: 'leave', shown: false };
+  const yr = +today().slice(0, 4), ys = []; for (let y = yr + 1; y >= yr - 5; y--) ys.push(y);
+  const sel = (n, opts, v) => `<span class="selbox"><select name="${n}">${opts.map(o => `<option value="${o[0]}"${String(o[0]) === String(v) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></span>`;
+  const hid = on => on ? '' : ' style="display:none"';
+  return `<form id="slRep-${kind}" class="period" data-kind="${kind}" autocomplete="off" onsubmit="return false"><div class="period-t">REPORT AND PDF: DAILY OR MONTHLY</div><div class="period-r">` +
+    `<label>Report${sel('mode', [['day', 'Daily (pick a date)'], ['month', 'Monthly (pick a month)'], ['all', 'All approved leave']], s.mode)}</label>` +
+    `<div class="sl-day"${hid(s.mode === 'day')}>${calField('Date', 'sdate', s.date)}</div>` +
+    `<label class="sl-mon"${hid(s.mode === 'month')}>Month${sel('month', SL_MONTHS.map((m, i) => [String(i + 1).padStart(2, '0'), m]), s.month)}</label>` +
+    `<label class="sl-mon"${hid(s.mode === 'month')}>Year${sel('year', ys.map(y => [y, y]), s.year)}</label>` +
+    `<label>Based on${sel('basis', [['leave', 'Leave dates (who is on leave)'], ['appr', 'Date approved']], s.basis)}</label>` +
+    `<div class="period-b"><button type="button" class="btn primary" data-slact="show">Show report</button><button type="button" class="btn" data-slact="pdf">⇩ Download PDF</button></div></div><div id="slOut-${kind}"></div></form>`;
+}
+const slRecs = kind => kind === 'staff'
+  ? slApproved().map(r => ({ name: r.name || '', no: '', desig: r.desig || '', type: r.type || '', start: r.start || '', end: r.end || '', days: slDays(r), appr: slApprOn(r), by: r.hrBy || '' }))
+  : lvaApproved().map(r => ({ name: r.name || '', no: r.idno || r.no || '', desig: r.desig || '', type: lvaType(r), start: r.cFrom || r.from || '', end: r.cTo || r.to || '', days: r.days || ((r.cFrom || r.from) && (r.cTo || r.to) ? dayDiff(r.cFrom || r.from, r.cTo || r.to) + 1 : ''), appr: String(r.hrDate || r.hrAt || '').slice(0, 10), by: r.hrBy || r.hrName || '' }));
+function slRepData(kind, s) {
+  let ps = '', pe = '', title = 'ALL APPROVED LEAVE';
+  if (s.mode === 'day') { ps = pe = s.date; title = 'DAILY REPORT: ' + longD(s.date).toUpperCase(); }
+  else if (s.mode === 'month') { const last = new Date(+s.year, +s.month, 0).getDate(); ps = s.year + '-' + s.month + '-01'; pe = s.year + '-' + s.month + '-' + String(last).padStart(2, '0'); title = 'MONTHLY REPORT: ' + SL_MONTHS[+s.month - 1].toUpperCase() + ' ' + s.year; }
+  const all = slRecs(kind), by = s.mode !== 'all' && s.basis === 'leave';
+  let rows = all;
+  if (s.mode !== 'all') rows = all.filter(x => s.basis === 'leave' ? (x.start && x.end && x.start <= pe && x.end >= ps) : (x.appr && x.appr >= ps && x.appr <= pe));
+  rows = rows.map(x => by ? Object.assign({}, x, { inPeriod: dayDiff(x.start > ps ? x.start : ps, x.end < pe ? x.end : pe) + 1 }) : x).sort((a, b) => String(a.start).localeCompare(String(b.start)) || String(a.name).localeCompare(String(b.name)));
+  const days = rows.reduce((n, x) => n + (Number(by ? x.inPeriod : x.days) || 0), 0);
+  const note = s.mode === 'all' ? 'Every leave approved by the HR Manager.' : s.basis === 'leave' ? 'Leave that falls on the days of this period (DAYS IN PERIOD counts only those days).' : 'Leave approved by the HR Manager within this period.';
+  return { title, rows, by, days, note };
+}
+const slHeads = (kind, by) => ['NO', 'NAME'].concat(kind === 'so' ? ['ID NO'] : [], ['DESIGNATION', 'LEAVE TYPE', 'START DATE', 'END DATE', 'DAYS'], by ? ['DAYS IN PERIOD'] : [], ['APPROVED ON', 'APPROVED BY']);
+const slCells = (kind, x, i, by) => [String(i + 1), x.name || '-'].concat(kind === 'so' ? [x.no || '-'] : [], [x.desig || '-', x.type || '-', x.start ? fmtD(x.start) : '-', x.end ? fmtD(x.end) : '-', String(x.days || '-')], by ? [String(x.inPeriod)] : [], [x.appr ? fmtD(x.appr) : '-', x.by || '-']);
+const slSum = d => d.rows.length + ' leave' + (d.rows.length === 1 ? '' : 's') + ', ' + d.days + ' leave day' + (d.days === 1 ? '' : 's');
+function slDrawRep(kind) {
+  const el = document.getElementById('slOut-' + kind); if (!el) return;
+  const s = state.slRep && state.slRep[kind]; if (!s || !s.shown) { el.innerHTML = ''; return; }
+  const d = slRepData(kind, s), heads = slHeads(kind, d.by);
+  el.innerHTML = `<div class="dsh-sec">${esc(d.title)}</div><p class="muted">${esc(d.note)} ${esc(slSum(d))}.</p>` + lvaTbl(heads, d.rows.map((x, i) => `<tr>${slCells(kind, x, i, d.by).map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">No approved leave for this selection</td></tr>`);
+}
+async function slRepPdf(kind, s) {
+  const d = slRepData(kind, s), heads = slHeads(kind, d.by), doc = PdfDoc(true);
+  await pdfHead(doc);
+  doc.rule(); doc.text((kind === 'so' ? 'SECURITY OFFICER LEAVE' : 'STAFF LEAVE') + ' REPORT', { size: 13, bold: true });
+  doc.text(d.title + '   Printed: ' + fmtD(today()) + '   ' + slSum(d), { gap: 4 });
+  doc.text(d.note, { size: 8, gap: 8 });
+  const W = 757, wt = heads.map(h => h === 'NO' ? 0.5 : /^NAME$|DESIGNATION|LEAVE TYPE/.test(h) ? 2 : /APPROVED/.test(h) ? 1.4 : 1), sum = wt.reduce((a, b) => a + b, 0);
+  doc.table(heads, d.rows.map((x, i) => slCells(kind, x, i, d.by)), wt.map(x => x * W / sum));
+  return { name: (kind === 'so' ? 'security-officer' : 'staff') + '-leave-report-' + (s.mode === 'day' ? s.date : s.mode === 'month' ? s.year + '-' + s.month : 'all') + '.pdf', blob: doc.build() };
+}
+document.addEventListener('input', e => {
+  if (e.target.id === 'slq') { state.q.slh = e.target.value; drawSlHr(); }
+  else if (e.target.id === 'slaq') { state.q.sla = e.target.value; drawSlAcc(); }
+});
+document.addEventListener('change', e => {
+  const f = e.target.closest && e.target.closest('form[id^="slRep-"]'); if (!f || e.target.name !== 'mode') return;
+  const day = f.querySelector('.sl-day'); if (day) day.style.display = e.target.value === 'day' ? '' : 'none';
+  f.querySelectorAll('.sl-mon').forEach(x => { x.style.display = e.target.value === 'month' ? '' : 'none'; });
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-slact]'); if (!b || !user || !slOn()) return;
+  const a = b.dataset.slact;
+  if (a === 'ok' || a === 'no') {
+    if (!slHr()) return;
+    const r = slList().find(x => x.id === b.dataset.id); if (!r || slSt(r) !== 'Pending') return;
+    let note = '';
+    if (a === 'no') { const n = prompt('Write the reason for declining the leave of ' + (r.name || '') + ':'); if (n === null) return; note = n.trim(); if (!note) return toast('Write the reason for declining'); }
+    Object.assign(r, { status: a === 'ok' ? 'Approved' : 'Declined', hrBy: fullName(user), hrAt: today(), hrNote: note, apprMonth: today().slice(0, 7), accSeen: false });
+    if (save()) { toast(a === 'ok' ? 'Approved. Sent to Accounts and Finance.' : 'Declined. ' + (r.name || 'The applicant') + ' will see the reason.'); render(); }
+    return;
+  }
+  if (a === 'show' || a === 'pdf') {
+    if (!slAcc()) return;
+    const f = b.closest('form'); if (!f) return;
+    const kind = f.dataset.kind, fd = new FormData(f), g = k => String(fd.get(k) || '');
+    const s = state.slRep[kind] = { mode: g('mode') || 'day', date: g('sdate'), month: g('month'), year: g('year'), basis: g('basis') || 'leave', shown: true };
+    if (s.mode === 'day' && !s.date) return toast('Pick the date from the calendar');
+    if (a === 'show') return slDrawRep(kind);
+    slDrawRep(kind);
+    slRepPdf(kind, s).then(o => cofShowPdf(o, 'Leave report', 'The ' + (s.mode === 'day' ? 'daily' : s.mode === 'month' ? 'monthly' : 'full') + ' leave report is ready to print, save or share.')).catch(err => toast('PDF problem: ' + err.message));
+  }
 });
 
 /* ---------- Supervisor job description: view, save as PDF, print or share ---------- */
@@ -4834,7 +4988,7 @@ function osAttPage() {
 }
 function osLeavePage() {
   const rows = osMine('osLeave').slice().sort((a, b) => String(b.created).localeCompare(String(a.created)))
-    .map(r => `<tr>${osNameTd(r)}<td>${esc(r.type)}</td><td>${esc(fmtD(r.start))}</td><td>${esc(fmtD(r.end))}</td><td>${esc(r.days)}</td><td>${esc(r.reason || '')}</td><td>${osPill(r.status)}</td><td>${osCancel('osLeave', r)}</td></tr>`).join('') || `<tr><td colspan="${user.viewer ? 8 : 7}">No leave applications yet</td></tr>`;
+    .map(r => `<tr>${osNameTd(r)}<td>${esc(r.type)}</td><td>${esc(fmtD(r.start))}</td><td>${esc(fmtD(r.end))}</td><td>${esc(r.days)}</td><td>${esc(r.reason || '')}</td><td>${osPill(r.status)}${slOn() && r.status === 'Declined' && r.hrNote ? '<br><small>' + esc(r.hrNote) + '</small>' : ''}${slOn() && r.status === 'Approved' && r.hrBy ? '<br><small>Approved by ' + esc(r.hrBy) + '</small>' : ''}</td><td>${osCancel('osLeave', r)}</td></tr>`).join('') || `<tr><td colspan="${user.viewer ? 8 : 7}">No leave applications yet</td></tr>`;
   const form = user.viewer ? '' : `<section class="panel"><div class="panel-head"><h2>New leave application</h2></div><form id="osLeaveForm" autocomplete="off"><div class="op-form">` +
     `<label>Type of leave *<span class="selbox"><select name="type" required><option value="">Select…</option>${OS_LEAVE_TYPES.map(x => `<option>${esc(x)}</option>`).join('')}</select></span></label>` +
     `<div>${calField('Start date *', 'start', '')}</div><div>${calField('End date *', 'end', '', { minFrom: 'start' })}</div>` +
@@ -4879,7 +5033,7 @@ document.addEventListener('submit', e => {
   const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim();
   const base = { id: uid(), staffId: user.staffId, name: fullName(user), status: 'Pending', created: new Date().toISOString() };
   if (id === 'osLeaveForm') {
-    const o = { type: g('type'), start: g('start'), end: g('end'), contact: g('contact'), reason: g('reason') };
+    const o = { type: g('type'), start: g('start'), end: g('end'), contact: g('contact'), reason: g('reason'), desig: slOn() ? (user.designation || '') : '' };
     if (!o.type || !o.reason) return toast('Fill in the type of leave and the reason');
     if (!o.start || !o.end) return toast('Pick the start date and the end date from the calendar');
     if (o.end < o.start) return toast('The end date cannot be before the start date');
@@ -5017,7 +5171,7 @@ function render() {
   if (isAdm() && !user.viewer && (feat('remove-heading-names') || feat('clean-officers-list'))) { const n = techCleanup(); if (n) { save(); setTimeout(() => toast(n + ' entr' + (n === 1 ? 'y' : 'ies') + ' that were headings, not names of people, removed'), 300); } }
   /* Anyone saved in the short-lived separate Crew Commanders list joins the renamed Crew list */
   if (isAdm() && !user.viewer) { const old = (db.staff || []).filter(x => x.cat === 'crewcommanders' || (x.cat === 'crew' && x.designation === 'Crew' && feat('admin-crew-commanders'))); if (old.length) { old.forEach(x => { x.cat = 'crew'; x.designation = CAT_META.crew.desig; }); save(); } }
-  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'osTimeAppr' && otApprOn() ? osTimeApprPage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
+  $('#page').innerHTML = k === 'osAtt' && osOn() ? osAttPage() : k === 'osLeave' && osOn() ? osLeavePage() : k === 'osTime' && osOn() ? osTimePage() : k === 'osTimeAppr' && otApprOn() ? osTimeApprPage() : k === 'empShift' && empShiftOn() ? empShiftPage() : k === 'asgLog' && alsOn() ? asgLogPage() : k === 'asgAppr' && aapStage() ? asgApprPage() : k === 'asgChg' && acgPg() ? asgChgPage() : k === 'offDays' && odfOn() ? offDaysPage() : k === 'dcaFin' && dcaFin() ? dcaFinPage() : k === 'dsClear' && dscOn() ? dsClrPage() : k === 'finSet' && finOn() ? finPage() : k === 'crOps' && croOn() ? croPage() : k === 'crTech' && crtOn() ? crtPage() : k === 'rrep' && rrOn() ? rrPage() : k === 'occurrence' && obOn() ? obPage() : k === 'attendance' && state.supChk && supChkOn() ? supChkPage() : k === 'monthly' ? monthlyPage() : k === 'asgSop' ? sopPage() : k === 'dutyRoster' ? rosterPage() : k === 'minutes' ? minutesPage() : k === 'finList' && finListOn() ? finListPage() : k === 'lvAppr' && lvaHr() ? lvApprPage() : k === 'lvApproved' && lvaAcc() ? lvApprovedPage() : k === 'lvHub' && slAny() ? lvHubPage() : k === 'lvStaff' && slHr() ? lvStaffPage() : k === 'lvStaffAcc' && slAcc() ? lvStaffAccPage() : k === 'salary' ? salaryPage() : k === 'overview' ? (isTrain() ? trDash() : (hrJumpBtns = '', dash(isHR() || (user && user.role === 'admin') ? hrExtra() : isStore() ? storeExtra() : ''))) : k === 'trReports' ? trReports() : k === 'trRegister' ? trRegisterPage() : k === 'trCompleted' ? trCompleted() : k === 'storeTrainees' ? storeTrainees() : k === 'stationery' ? stationeryPage() : k === 'uniform' ? uniformPage() : k === 'disciplinary' ? disciplinaryPage() : k === 'employees' ? employeesPage() : k === 'hrContracts' ? hrContractsPage() : k === 'reports' ? (isUnion() ? unionReports() : isAttO() ? aoReports() : crOn() ? crReportsPage() : reports()) : k === 'settings' ? (isUnion() || isAttO() || isOS() ? unionSettings() : settings()) : k === 'management' ? management() : (k === 'supervisors' || STAFF_CATS.includes(k)) ? supervisorPortal() : k === 'areas' ? areasPage() : k === 'shifts' ? shiftPage() : k === 'assignments' ? assignmentsPage() : k === 'cases' ? casesPage() : k === 'panel' ? panelPage() : k === 'cof' ? cofPage() : k === 'ops' ? opsPage() : k === 'clearance' ? clearancePage() : k === 'guardsPortal' ? gpPage() : k === 'leave' ? leavePage() : k === 'clients' ? clientsPage() : list(k) + (k === 'deployment' ? depPanels() : '') + (k === 'guards' ? '<div id="ghist"></div>' : '');
   if (k !== 'overview') { addBackButtons(k); addImportBar(k); addTechImportBar(k); }
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
@@ -5051,6 +5205,10 @@ function render() {
   if (k === 'finList' && finListOn()) drawFinList();
   if (k === 'lvAppr' && lvaHr()) drawLvAppr();
   if (k === 'lvApproved' && lvaAcc()) drawLvApproved();
+  if (k === 'lvStaff' && slHr()) drawSlHr();
+  if (k === 'lvStaffAcc' && slAcc()) { drawSlAcc(); slDrawRep('staff'); }
+  if (k === 'lvApproved' && slAcc()) slDrawRep('so');
+  if (slAny() && (k === 'lvAppr' || k === 'lvApproved')) { const bb = document.querySelector('#page .dsh-backrow [data-page="overview"]'); if (bb) { bb.dataset.page = 'lvHub'; bb.textContent = '← BACK TO LEAVE'; } }
   if (k === 'supervisors' || STAFF_CATS.includes(k) || (k === 'management' && (state.mv || 'home') === 'home')) drawStaff();
   if (k === 'management' && state.mv === 'assign') drawAssign();
 }
@@ -8195,7 +8353,7 @@ function loginView(pw) { ['#loginForm'].forEach(q => $(q).hidden = pw); $('#pwFo
    It is redrawn when the list of live updates arrives, because that arrives a moment after sign-in. */
 function buildNav() {
   if (!user || !$('#nav')) return;
-  $('#nav').innerHTML = (isOS() ? OS_NAV : isUnion() ? UN_NAV : isAttO() ? AO_NAV : isTM() ? ['overview'].concat(tmMenu()) : isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)) && !(isDivSup() && DS_NAV_HIDE.includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
+  $('#nav').innerHTML = (isOS() ? OS_NAV : isUnion() ? UN_NAV : isAttO() ? AO_NAV : isTM() ? ['overview'].concat(tmMenu()) : isTrain() ? ['overview'].concat(TRK) : ORDER.filter(k => allowed(k) && k !== 'management' && !(isAdm() && ADM_HIDE.includes(k)) && !(isDivSup() && DS_NAV_HIDE.includes(k)) && !(slAny() && ['lvAppr', 'lvApproved', 'lvStaff', 'lvStaffAcc'].includes(k)))).map(k => `<button class="nav-item" data-page="${k}"><span class="nav-icon">${P[k].icon}</span><span>${k === 'deployment' ? 'Deploy Security Officer' : k === 'overview' && isTrain() ? 'Training Dashboard' : P[k].title}</span></button>`).join('')
     + (user.viewAs ? '<button class="nav-item" data-ma="__back"><span class="nav-icon">⌂</span><span>All departments</span></button>' : '');
   document.querySelectorAll('#nav .nav-item[data-page]').forEach(b => { const on = b.dataset.page === state.page; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
 }

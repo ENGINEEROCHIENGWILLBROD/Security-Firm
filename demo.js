@@ -73,7 +73,9 @@
     /* Office Staff Portal sample records (shown for the demo person 'Demo Office Staff Portal') */
     const osN = 'Demo Office Staff Portal';
     db.osAttendance = [-3, -2, -1].map((n, i) => mk({ staffId: 'demo', name: osN, date: addDays(d, n), timeIn: ['07:52', '08:05', '07:58'][i], timeOut: ['17:04', '17:10', '16:58'][i] }));
-    db.osLeave = [mk({ staffId: 'demo', name: osN, type: 'Annual leave', start: addDays(d, 14), end: addDays(d, 20), days: 7, contact: '0711 000 321', reason: 'Family visit upcountry.', status: 'Pending' })];
+    db.osLeave = [mk({ staffId: 'demo', name: osN, type: 'Annual leave', start: addDays(d, 14), end: addDays(d, 20), days: 7, contact: '0711 000 321', reason: 'Family visit upcountry.', status: 'Pending', desig: 'Office Staff' }),
+      mk({ staffId: 'demo2', name: 'Ms. Jane Wanjiku', desig: 'Receptionist', type: 'Sick leave', start: addDays(d, -1), end: addDays(d, 2), days: 4, contact: '0722 000 654', reason: 'Medical appointment and rest.', status: 'Approved', hrBy: 'Demo HR Manager', hrAt: addDays(d, -2), apprMonth: addDays(d, -2).slice(0, 7), accSeen: false }),
+      mk({ staffId: 'demo3', name: 'Mr. Peter Kamau', desig: 'Records Clerk', type: 'Annual leave', start: addDays(d, 5), end: addDays(d, 11), days: 7, contact: '0733 000 987', reason: 'Annual rest.', status: 'Approved', hrBy: 'Demo HR Manager', hrAt: addDays(d, -1), apprMonth: addDays(d, -1).slice(0, 7), accSeen: false })];
     db.osTime = [mk({ staffId: 'demo', name: osN, date: addDays(d, 2), from: '14:00', to: '16:00', hours: '2h 00m', reason: 'Bank appointment.', status: 'Pending' })];
   }
 
