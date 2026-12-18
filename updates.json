@@ -1061,11 +1061,10 @@
   },
   {
     "key": "os-fingerprint",
-    "title": "Office Staff Portal attendance: ready for the fingerprint clocking device (API key entered in Super Admin)",
-    "notes": "Super Admin gets a Fingerprint device tab: choose the firm, enter the device API address and API key, press Save and connect, and it shows Connected. HR Manager gets a FINGERPRINT DEVICE button showing the connection, SYNC NOW, auto-sync, import of the device file, each person's device user number and a log of every punch. The first punch of the day becomes the time in and the last punch the time out on the Daily Attendance page. Attendance can be set to fingerprint device only, which hides SIGN IN and SIGN OUT. Needs the new firestore.rules published in Firebase. Publish to Office Staff Portal and HR Manager.",
+    "title": "Office Staff Portal attendance by fingerprint device (everything set in Super Admin > Fingerprint device)",
+    "notes": "Super Admin gets a Fingerprint device tab where everything is set for the firm: the device API address and API key (shows Connected), each Office Staff person's device user number, the attendance mode, Sync now and auto-sync, import of the device file, and a log of every punch. Punches are written to the Office Staff Daily Attendance page: the first punch of the day is the time in and the last punch the time out. When the mode is Fingerprint device only, SIGN IN and SIGN OUT are hidden. The HR Manager has nothing to set. Needs the new firestore.rules published in Firebase. Publish to Office Staff Portal.",
     "depts": [
-      "Office Staff Portal",
-      "HR Manager"
+      "Office Staff Portal"
     ]
   }
 ]
