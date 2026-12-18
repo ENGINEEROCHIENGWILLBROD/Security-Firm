@@ -1092,5 +1092,15 @@
       "HR Manager",
       "Accounts and Finance"
     ]
+  },
+  {
+    "key": "staff-leave-form",
+    "title": "Staff leave: the full Leave Application Form moves to the Office Staff Portal; HR Manager LEAVE FORM button removed; HR sees every employee on leave",
+    "notes": "Office Staff Portal > Leave Application now opens the full leave application form (Part 1 applicant, handover details, Part I HOD / Line Manager). The staff member fills it, submits it to the HR Manager and can print or save the PDF; pending applications can be cancelled and the HR answer is shown in the list. HR Manager: the LEAVE FORM button is removed from the Leave dashboard. STAFF LEAVE (under LEAVE) lists the applications: Review opens the form details, the PDF and the final decision (Approved or Not approved with a reason, Part II leave balances, name and date). Approved leave goes to Accounts and Finance (STAFF LEAVE, approved only, with daily and monthly report and PDF) and also appears in the HR Manager's ON LEAVE, UPCOMING LEAVE, EXTEND LEAVE and BACK FROM LEAVE lists next to the Security Officers, so HR sees every employee on leave in one place. Administration and other departments see Security Officers only, never Office Staff. This update includes everything in 'staff-leave', so publishing this one is enough. Publish to Office Staff Portal, HR Manager and Accounts and Finance.",
+    "depts": [
+      "Office Staff Portal",
+      "HR Manager",
+      "Accounts and Finance"
+    ]
   }
 ]
