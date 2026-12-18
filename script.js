@@ -4979,14 +4979,26 @@ document.addEventListener('submit', e => {
    SYNC NOW / auto-sync, import of punches from a file or pasted text, and a log of every punch received.
    Single entry point for punches: osBioIngest([{ uid, t }], source). First punch of the day = time in, last punch = time out.
    Records go to db.osAttendance (the same list as the Daily Attendance page). Settings: db.osBio. Log: db.osBioLog.
-   The API key is kept only in the browser of the HR computer, not in the shared data. */
+   The API address and API key are entered by the Super Admin (Super Admin > Fingerprint device) and stored in 'bioDevice/<firm>', readable only by the Super Admin and this firm's HR Manager.
+   The HR Manager's open app does the syncing and writes the result (Connected / not) back to that document. */
 const bioOn = () => feat('os-fingerprint'), bioAdm = () => !!user && isHR() && !user.viewer && bioOn();
 const BIO_DEF = { id: 'cfg', name: '', url: '', keyHdr: 'Authorization', fUser: 'userId', fTime: 'time', since: '', auto: 0, deviceOnly: false, lastSync: '', lastOk: '', lastMsg: '' };
-const bioCfg = () => Object.assign({}, BIO_DEF, (db.osBio || []).find(x => x.id === 'cfg') || {});
+let bioRemote = {}, bioSub = null;
+function bioWatch() {
+  try {
+    if (!bioAdm() || window.CSMS_DEMO || !FB || !FB.onSnapshot || !firmId) return;
+    const k = firmId + '|' + user.staffId; if (bioSub && bioSub.k === k) return;
+    if (bioSub && bioSub.off) { try { bioSub.off(); } catch (e) { } }
+    bioSub = { k, off: null }; bioRemote = {};
+    bioSub.off = FB.onSnapshot(FB.doc(FB.fdb, 'bioDevice', firmId), snap => { bioRemote = snap.exists() ? snap.data() : {}; if (state.page === 'osBio') render(); }, () => { bioRemote = {}; bioSub = null; });
+  } catch (e) { }
+}
+const bioCfg = () => Object.assign({}, BIO_DEF, (db.osBio || []).find(x => x.id === 'cfg') || {}, bioRemote || {});
+const bioConnected = () => !!(bioRemote && bioRemote.url && bioRemote.key && bioRemote.ok === true);
 const bioCfgW = () => { let c = db.osBio.find(x => x.id === 'cfg'); if (!c) { c = Object.assign({}, BIO_DEF); db.osBio.push(c); } return c; };
 const bioOnly = () => !!user && bioOn() && bioCfg().deviceOnly === true;
-const bioKeyName = () => 'csms.bio.key.' + (firmId || '');
-const bioKey = () => { try { return localStorage.getItem(bioKeyName()) || ''; } catch (e) { return ''; } };
+const bioKey = () => (bioRemote && bioRemote.key) || '';
+const bioReport = o => { try { if (FB && FB.setDoc && firmId) FB.setDoc(FB.doc(FB.fdb, 'bioDevice', firmId), o, { merge: true }).catch(() => { }); } catch (e) { } };
 const bioStaff = () => (db.staff || []).filter(x => x.designation === 'Office Staff Portal').sort((a, b) => String(a.name).localeCompare(String(b.name)));
 P.osBio = { title: 'Fingerprint Device', sub: 'Connect the fingerprint clocking device to the Office Staff Portal attendance.', icon: '☝' };
 ORDER.splice(ORDER.indexOf('empShift') + 1, 0, 'osBio');
@@ -5030,8 +5042,8 @@ const bioSum = r => r.added + ' recorded, ' + r.same + ' already received' + (r.
 let bioBusy = false;
 async function osBioSync(silent) {
   const c = bioCfg(); if (bioBusy) return;
-  if (!c.url) { if (!silent) toast('Enter the device API address first'); return; }
-  bioBusy = true; const cw = bioCfgW();
+  if (!c.url || !c.key) { if (!silent) toast('The device is not connected yet. The Super Admin must enter the API address and API key.'); return; }
+  bioBusy = true; bioWatch();
   try {
     const h = { Accept: 'application/json' }, k = bioKey(); if (k) h[c.keyHdr || 'Authorization'] = k;
     let url = c.url; if (c.since && c.lastOk) url += (url.includes('?') ? '&' : '?') + encodeURIComponent(c.since) + '=' + encodeURIComponent(c.lastOk);
@@ -5040,11 +5052,11 @@ async function osBioSync(silent) {
     const j = await r.json(), list = Array.isArray(j) ? j : (j.data || j.records || j.punches || j.logs || j.result || j.items || []);
     if (!Array.isArray(list)) throw new Error('the answer has no list of punches');
     const res = osBioIngest(list.map(x => ({ uid: x[c.fUser || 'userId'], t: x[c.fTime || 'time'] })), 'api');
-    cw.lastSync = cw.lastOk = new Date().toISOString(); cw.lastMsg = 'Synced: ' + bioSum(res);
-    save(); if (!silent || res.added) toast(cw.lastMsg);
+    const now = new Date().toISOString(), m = 'Synced: ' + bioSum(res);
+    save(); bioReport({ ok: true, lastSync: now, lastOk: now, lastMsg: m }); if (!silent || res.added) toast(m);
   } catch (e) {
-    cw.lastSync = new Date().toISOString(); cw.lastMsg = 'Sync failed: ' + (e && e.message ? e.message : e) + (e instanceof TypeError ? ' (check the address and the internet, and that the device server allows this app)' : '');
-    save(); if (!silent) toast(cw.lastMsg);
+    const m = 'Sync failed: ' + (e && e.message ? e.message : e) + (e instanceof TypeError ? ' (check the address and the internet, and that the device server allows this app)' : '');
+    bioReport({ ok: false, lastSync: new Date().toISOString(), lastMsg: m }); if (!silent) toast(m);
   }
   bioBusy = false; if (state.page === 'osBio') render();
 }
@@ -5059,21 +5071,16 @@ function bioParseText(txt) {
 }
 function bioImport(txt, src) {
   const l = bioParseText(txt); if (!l.length) return toast('No punches found. Each line needs the device user number and the date and time.');
-  const res = osBioIngest(l, src); const cw = bioCfgW(); cw.lastMsg = 'Imported: ' + bioSum(res); save(); toast(cw.lastMsg); render();
+  const res = osBioIngest(l, src); save(); toast('Imported: ' + bioSum(res)); render();
 }
 function osBioPage() {
-  const c = bioCfg(), inp = (l, n, v, ph, t) => `<label>${l}<input name="${n}" type="${t || 'text'}" value="${esc(v || '')}" placeholder="${esc(ph || '')}" autocomplete="off"></label>`;
-  const last = c.lastSync ? new Date(c.lastSync).toLocaleString('en-GB') : 'never';
+  const c = bioCfg(), ok = bioConnected(), last = c.lastSync ? new Date(c.lastSync).toLocaleString('en-GB') : 'never';
+  const badge = ok ? '<span class="pill success">● CONNECTED</span>' : '<span class="pill danger">● NOT CONNECTED</span>';
   return `<div class="dsh">${dshTop('FINGERPRINT DEVICE')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
-    `<section class="panel"><div class="panel-head"><h2>Device connection</h2><span class="muted">Last sync: ${esc(last)}</span></div>` +
-    `<form id="bioCfgForm" autocomplete="off"><div class="op-form">` + inp('Device name / model', 'name', c.name, 'e.g. Main office fingerprint clock') + inp('Device API address (URL)', 'url', c.url, 'https://…', 'url') +
-    inp('API key header name', 'keyHdr', c.keyHdr, 'Authorization') + `<label>API key (kept on this computer only)<input name="key" type="password" value="" placeholder="${bioKey() ? 'Saved. Leave empty to keep it' : 'Paste the key given with the API'}" autocomplete="new-password"></label>` +
-    inp('Name of the user number in the device data', 'fUser', c.fUser, 'userId') + inp('Name of the date and time in the device data', 'fTime', c.fTime, 'time') +
-    inp('Send "since" to the device as (optional)', 'since', c.since, 'e.g. from') +
-    `<label>Auto-sync while this page\'s account is signed in<span class="selbox"><select name="auto">${[[0, 'Off'], [5, 'Every 5 minutes'], [15, 'Every 15 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour']].map(([v, l]) => `<option value="${v}"${Number(c.auto) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></span></label>` +
-    `<label>Attendance mode<span class="selbox"><select name="deviceOnly"><option value="0"${c.deviceOnly ? '' : ' selected'}>Fingerprint device and manual SIGN IN / SIGN OUT</option><option value="1"${c.deviceOnly ? ' selected' : ''}>Fingerprint device only (hide SIGN IN / SIGN OUT)</option></select></span></label></div>` +
-    `<div class="form-acts"><button class="btn primary" type="submit">Save settings</button> <button type="button" class="btn" data-bioact="sync">SYNC NOW</button></div></form>` +
-    `<p class="muted">${esc(c.lastMsg || 'Not connected yet. Enter the API address and key when the device supplier gives them, then press SYNC NOW.')}</p></section>` +
+    `<section class="panel"><div class="panel-head"><h2>Device connection ${badge}</h2><span class="muted">Last sync: ${esc(last)}</span></div>` +
+    `<p class="muted">${c.url && c.key ? 'Device: <b>' + esc(c.name || 'Fingerprint device') + '</b>. ' : ''}${esc(c.lastMsg || (c.url && c.key ? 'Press SYNC NOW to bring in the latest punches.' : 'Not connected yet. The Super Admin enters the device API address and API key when the device is bought, and this page then shows CONNECTED.'))}</p>` +
+    `<form id="bioCfgForm" autocomplete="off"><div class="op-form"><label>Attendance mode<span class="selbox"><select name="deviceOnly"><option value="0"${c.deviceOnly ? '' : ' selected'}>Fingerprint device and manual SIGN IN / SIGN OUT</option><option value="1"${c.deviceOnly ? ' selected' : ''}>Fingerprint device only (hide SIGN IN / SIGN OUT)</option></select></span></label></div>` +
+    `<div class="form-acts"><button class="btn primary" type="submit">Save mode</button> <button type="button" class="btn" data-bioact="sync"${c.url && c.key ? '' : ' disabled'}>SYNC NOW</button></div></form></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>Import punches</h2><span class="muted">From a file exported from the device, or pasted text</span></div>` +
     `<p class="muted">One punch per line: device user number, then date and time (for example 12, 2026-12-18 08:01:00). A JSON list also works. The first punch of the day is the time in and the last punch is the time out.</p>` +
     `<textarea id="bioPaste" rows="4" style="width:100%" placeholder="12, 2026-12-18 08:01:00"></textarea><div class="form-acts"><button type="button" class="btn primary" data-bioact="paste">Import pasted punches</button> <label class="btn">Choose file<input type="file" id="bioFile" accept=".csv,.txt,.json" style="display:none"></label></div></section>` +
@@ -5087,11 +5094,8 @@ function drawBio() {
 }
 document.addEventListener('submit', e => {
   if (e.target.id !== 'bioCfgForm') return; e.preventDefault(); if (!bioAdm()) return;
-  const fd = new FormData(e.target), g = k => String(fd.get(k) || '').trim(), c = bioCfgW();
-  const url = g('url'); if (url && !/^https?:\/\//i.test(url)) return toast('The API address must start with https:// or http://');
-  Object.assign(c, { name: g('name'), url, keyHdr: g('keyHdr') || 'Authorization', fUser: g('fUser') || 'userId', fTime: g('fTime') || 'time', since: g('since'), auto: Number(g('auto')) || 0, deviceOnly: g('deviceOnly') === '1' });
-  const k = g('key'); if (k) { try { localStorage.setItem(bioKeyName(), k); } catch (err) { toast('This browser could not keep the API key'); } }
-  if (save()) { toast('Fingerprint device settings saved'); render(); }
+  const c = bioCfgW(); c.deviceOnly = new FormData(e.target).get('deviceOnly') === '1';
+  if (save()) { toast(c.deviceOnly ? 'Attendance is now by fingerprint device only' : 'Attendance is by fingerprint device and manual sign in'); render(); }
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-bioact]'); if (!b || !bioAdm()) return;
@@ -5107,7 +5111,7 @@ document.addEventListener('change', e => {
     st.bioId = v; if (save()) toast(v ? fullName(st) + ' is device user ' + v : 'Device user number cleared');
   }
 });
-setInterval(() => { try { if (!bioAdm() || !navigator.onLine) return; const c = bioCfg(); if (!(c.auto > 0) || !c.url) return; if (!c.lastSync || Date.now() - new Date(c.lastSync).getTime() >= c.auto * 60000) osBioSync(true); } catch (e) { } }, 60000);
+setInterval(() => { try { if (!bioAdm() || !navigator.onLine) return; bioWatch(); const c = bioCfg(); if (!(c.auto > 0) || !c.url || !c.key) return; if (!c.lastSync || Date.now() - new Date(c.lastSync).getTime() >= c.auto * 60000) osBioSync(true); } catch (e) { } }, 60000);
 
 /* ---------- Render and routing ---------- */
 function render() {
@@ -5145,6 +5149,7 @@ function render() {
   if (k === 'cases') drawCases();
   if (k === 'shifts') drawShifts();
   if (k === 'empShift' && empShiftOn()) drawEmpShift();
+  if (bioAdm()) bioWatch();
   if (k === 'osBio' && bioAdm()) drawBio();
   if ((k === 'osTime' && osOn() && otOn()) || (k === 'osTimeAppr' && otApprOn())) drawOt();
   if (k === 'salary') drawSalary();

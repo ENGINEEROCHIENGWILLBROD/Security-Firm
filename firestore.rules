@@ -106,6 +106,15 @@ service cloud.firestore {
         request.resource.data.kind in ['save', 'script', 'background'] && request.resource.data.time == request.time;
     }
 
+    // Fingerprint clocking device: the Super Admin enters the API address and key; only the Super Admin and that firm's HR Manager can read it.
+    // The HR Manager can only write back the result of a sync (connected or not, last sync time and message).
+    match /bioDevice/{firmId} {
+      allow read: if canWatch() || (isMember(firmId) && userDoc().dept == 'HR Manager');
+      allow write: if isSuper();
+      allow update: if isMember(firmId) && userDoc().dept == 'HR Manager' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok', 'lastSync', 'lastOk', 'lastMsg']);
+    }
+
     match /portals/{id} { allow read, write: if isSuper(); }
     match /audit/{id}   { allow read: if canWatch(); allow create: if isSuper(); }
 
