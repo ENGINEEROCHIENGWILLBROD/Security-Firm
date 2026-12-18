@@ -1129,5 +1129,13 @@
     "depts": [
       "Office Staff Portal"
     ]
+  },
+  {
+    "key": "field-handover",
+    "title": "Field officer: HANDING OVER REPORTS (day shift and night shift)",
+    "notes": "A new button HANDING OVER REPORTS on the Field officer dashboard opens DAY SHIFT HANDING OVER REPORT and NIGHT SHIFT HANDING OVER REPORT. Each has a search box and a table with NAME OF ASSIGNMENTS VISITED, ANY CONCERN STATUS, IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN, SITE OB SIGN IN TIME and ATTACHED FILE. The ADD button opens the form to fill those columns (date, assignment, any concern YES or NO, action taken, OB sign in time and an optional PDF, Word file or photo). Each Field officer sees his or her own reports. Publish to Field officer.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
