@@ -2200,84 +2200,6 @@ document.querySelector('.tab[data-tab="runs"]').addEventListener('click', () => 
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); if (b.dataset.tab === 'bio') renderBio(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
 /* Read-only guard: every changing action is switched off for a read-only account (set up where the actions are all defined) */
 ['forceOutStaff', 'lockStaff', 'publishUpdate', 'removeDept', 'removeFirm', 'removeStaff', 'resetStaffPass', 'resignStaff', 'setDeptActive', 'setFirmStatus', 'setHead', 'setStaffDept', 'setStaffDesig', 'setStaffDiv', 'setStaffShift', 'withdrawUpdate', 'removeViewer'].forEach(n => { const f = window[n]; if (typeof f === 'function') window[n] = (...a) => viewerOnly ? msg(RO_MSG, true) : f(...a); });
-</script><script>
-/* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
-const APP_VERSION = 'dev';
-(function appUpdater() {
-  if (APP_VERSION === 'dev' || !/^https?:$/.test(location.protocol)) return;
-  let shown = false, busy = false;
-  const bar = document.createElement('div'); bar.id = 'updBar'; bar.hidden = true; bar.setAttribute('role', 'status');
-  bar.innerHTML = '<span>A new version is available. The update takes about 30 seconds. Your data is kept.</span><button class="primary" id="updNow" type="button">Update</button><button id="updLater" type="button">Later</button>';
-  const ov = document.createElement('div'); ov.id = 'updScreen'; ov.hidden = true;
-  ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><div class="upd-count"></div><p>Please wait. Do not close the app.</p><button id="updRetry" type="button" hidden>Try again</button></div>';
-  document.body.append(bar, ov);
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  const get = async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error(f); return r.text(); };
-  async function check() {
-    if (shown || busy) return;
-    try { const j = JSON.parse(await get('version.json?t=' + Date.now())); if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; } } catch (e) { /* offline: try again later */ }
-  }
-  /* Download the new build. Returns its number only when the whole page has arrived. */
-  async function download() {
-    try {
-      const v = JSON.parse(await get('version.json?t=' + Date.now())).v;
-      const h = await get('index.html?t=' + Date.now());
-      return h.includes("APP_VERSION = '" + v + "'") ? v : '';
-    } catch (e) { return ''; }
-  }
-  async function applyUpdate() {
-    if (busy) return; busy = true; bar.hidden = true; ov.hidden = false;
-    const num = ov.querySelector('.upd-count'), msg = ov.querySelector('p'), retry = ov.querySelector('#updRetry');
-    retry.hidden = true; msg.textContent = 'Please wait. Do not close the app.';
-    let left = 30, v = ''; num.textContent = left + ' seconds';
-    const tick = setInterval(() => { left = Math.max(0, left - 1); num.textContent = left ? left + ' seconds' : 'Finishing…'; }, 1000);
-    const end = Date.now() + 180000;
-    (async () => { while (!v && Date.now() < end) { v = await download(); if (!v) await wait(3000); } })();
-    await wait(30000);
-    while (!v && Date.now() < end) await wait(1000);
-    clearInterval(tick);
-    if (!v) { busy = false; num.textContent = ''; msg.textContent = 'The update could not finish. Check your internet and try again.'; retry.hidden = false; return; }
-    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
-    location.replace(location.pathname + '?v=' + v);
-  }
-  document.addEventListener('click', e => {
-    if (e.target.id === 'updNow' || e.target.id === 'updRetry') applyUpdate();
-    else if (e.target.id === 'updLater') { bar.hidden = true; setTimeout(() => { shown = false; }, 10 * 60 * 1000); }
-  });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  setTimeout(check, 3000); setInterval(check, 30000);
-  /* A button that is always there: shows the version and lets you update by hand if the banner did not appear */
-  const vb = document.getElementById('verBtn');
-  if (vb) vb.addEventListener('click', async () => {
-    vb.disabled = true; vb.textContent = 'Checking…';
-    try {
-      const j = JSON.parse(await get('version.json?t=' + Date.now()));
-      if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; vb.textContent = 'New version found. Press Update below'; }
-      else vb.textContent = 'Super Admin app is up to date';
-    } catch (e) { vb.textContent = 'Could not check. Try again'; }
-    setTimeout(() => { vb.disabled = false; vb.textContent = 'Check for app update'; }, 4000);
-  });
-})();
-</script>
-<script>
-/* Android app: the app window ignores downloads, so reports and backups are written to the phone's cache and handed to the share sheet (save to Files, Drive, WhatsApp). PC and browsers are unchanged. */
-(() => {
-  const C = window.Capacitor;
-  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
-  const click = HTMLAnchorElement.prototype.click;
-  async function send(url, name) {
-    try {
-      const blob = await (await fetch(url)).blob();
-      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
-      const out = await C.Plugins.Filesystem.writeFile({ path: String(name).replace(/[\\/:*?"<>|]/g, '-'), data, directory: 'CACHE' });
-      await C.Plugins.Share.share({ title: name, files: [out.uri] });
-    } catch (e) { if (!/cancel/i.test(String(e && e.message))) alert('Could not save the file on this phone.'); }
-  }
-  HTMLAnchorElement.prototype.click = function () {
-    if (this.download && /^(blob|data):/.test(this.href) && C.Plugins && C.Plugins.Filesystem && C.Plugins.Share) send(this.href, this.download);
-    else click.call(this);
-  };
-})();
 
 /* ---------- Fingerprint device: everything for one firm (document bioDevice/<firm>; mode on the firm document) ---------- */
 let bioDocs = {}, bioErr = false, bioSel = '', bioBusy = false;
@@ -2444,5 +2366,83 @@ document.addEventListener('submit', async e => {
   } catch (x) { fail(x); }
 });
 setInterval(() => { try { if (!me || bioRo() || bioBusy || !navigator.onLine) return; Object.keys(bioDocs).forEach(fid => { const d = bioDocs[fid]; if (d && d.url && d.key && Number(d.auto) > 0 && (!d.lastSync || Date.now() - new Date(d.lastSync).getTime() >= Number(d.auto) * 60000)) bioSync(fid, true); }); } catch (e) { } }, 60000);
+</script><script>
+/* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
+const APP_VERSION = 'dev';
+(function appUpdater() {
+  if (APP_VERSION === 'dev' || !/^https?:$/.test(location.protocol)) return;
+  let shown = false, busy = false;
+  const bar = document.createElement('div'); bar.id = 'updBar'; bar.hidden = true; bar.setAttribute('role', 'status');
+  bar.innerHTML = '<span>A new version is available. The update takes about 30 seconds. Your data is kept.</span><button class="primary" id="updNow" type="button">Update</button><button id="updLater" type="button">Later</button>';
+  const ov = document.createElement('div'); ov.id = 'updScreen'; ov.hidden = true;
+  ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><div class="upd-count"></div><p>Please wait. Do not close the app.</p><button id="updRetry" type="button" hidden>Try again</button></div>';
+  document.body.append(bar, ov);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const get = async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error(f); return r.text(); };
+  async function check() {
+    if (shown || busy) return;
+    try { const j = JSON.parse(await get('version.json?t=' + Date.now())); if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; } } catch (e) { /* offline: try again later */ }
+  }
+  /* Download the new build. Returns its number only when the whole page has arrived. */
+  async function download() {
+    try {
+      const v = JSON.parse(await get('version.json?t=' + Date.now())).v;
+      const h = await get('index.html?t=' + Date.now());
+      return h.includes("APP_VERSION = '" + v + "'") ? v : '';
+    } catch (e) { return ''; }
+  }
+  async function applyUpdate() {
+    if (busy) return; busy = true; bar.hidden = true; ov.hidden = false;
+    const num = ov.querySelector('.upd-count'), msg = ov.querySelector('p'), retry = ov.querySelector('#updRetry');
+    retry.hidden = true; msg.textContent = 'Please wait. Do not close the app.';
+    let left = 30, v = ''; num.textContent = left + ' seconds';
+    const tick = setInterval(() => { left = Math.max(0, left - 1); num.textContent = left ? left + ' seconds' : 'Finishing…'; }, 1000);
+    const end = Date.now() + 180000;
+    (async () => { while (!v && Date.now() < end) { v = await download(); if (!v) await wait(3000); } })();
+    await wait(30000);
+    while (!v && Date.now() < end) await wait(1000);
+    clearInterval(tick);
+    if (!v) { busy = false; num.textContent = ''; msg.textContent = 'The update could not finish. Check your internet and try again.'; retry.hidden = false; return; }
+    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
+    location.replace(location.pathname + '?v=' + v);
+  }
+  document.addEventListener('click', e => {
+    if (e.target.id === 'updNow' || e.target.id === 'updRetry') applyUpdate();
+    else if (e.target.id === 'updLater') { bar.hidden = true; setTimeout(() => { shown = false; }, 10 * 60 * 1000); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  setTimeout(check, 3000); setInterval(check, 30000);
+  /* A button that is always there: shows the version and lets you update by hand if the banner did not appear */
+  const vb = document.getElementById('verBtn');
+  if (vb) vb.addEventListener('click', async () => {
+    vb.disabled = true; vb.textContent = 'Checking…';
+    try {
+      const j = JSON.parse(await get('version.json?t=' + Date.now()));
+      if (j && j.v && j.v !== APP_VERSION) { shown = true; bar.hidden = false; vb.textContent = 'New version found. Press Update below'; }
+      else vb.textContent = 'Super Admin app is up to date';
+    } catch (e) { vb.textContent = 'Could not check. Try again'; }
+    setTimeout(() => { vb.disabled = false; vb.textContent = 'Check for app update'; }, 4000);
+  });
+})();
+</script>
+<script>
+/* Android app: the app window ignores downloads, so reports and backups are written to the phone's cache and handed to the share sheet (save to Files, Drive, WhatsApp). PC and browsers are unchanged. */
+(() => {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+  const click = HTMLAnchorElement.prototype.click;
+  async function send(url, name) {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+      const out = await C.Plugins.Filesystem.writeFile({ path: String(name).replace(/[\\/:*?"<>|]/g, '-'), data, directory: 'CACHE' });
+      await C.Plugins.Share.share({ title: name, files: [out.uri] });
+    } catch (e) { if (!/cancel/i.test(String(e && e.message))) alert('Could not save the file on this phone.'); }
+  }
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.download && /^(blob|data):/.test(this.href) && C.Plugins && C.Plugins.Filesystem && C.Plugins.Share) send(this.href, this.download);
+    else click.call(this);
+  };
+})();
 </script>
 </body></html>
