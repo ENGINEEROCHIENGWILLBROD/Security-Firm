@@ -1074,5 +1074,13 @@
     "depts": [
       "Office Staff Portal"
     ]
+  },
+  {
+    "key": "main-admin-pdf",
+    "title": "Main Admin: PDF button on every page and dashboard of every department (download, print or share)",
+    "notes": "When the Main Admin opens any department and any dashboard or page, a PDF button appears next to LOG OUT FROM DEPARTMENT. It turns the page on screen (count boxes, lists and tables) into a PDF with Open / Print, Save and Share. It works for every department and changes nothing (view only). Publish to Main Admin.",
+    "depts": [
+      "Main Admin"
+    ]
   }
 ]

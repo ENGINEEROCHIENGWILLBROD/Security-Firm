@@ -8023,7 +8023,7 @@ const MA_OPEN = /^(add|cadd|edit|cedit|newcase|upload|indicate|issue|return|adds
 const MA_PRINT = /^(gen|file|cfile)$/;
 const maBlocked = el => Array.prototype.some.call(el.attributes, a => /^data-.*act$/.test(a.name) && MA_BLOCK.test(a.value) && !(MA_OPEN.test(a.value) && !el.closest('#modal, #sModal')) && !MA_PRINT.test(a.value));
 function maPick() {
-  { const o = document.getElementById('maOut'); if (o) o.remove(); }
+  { const o = document.getElementById('maOut'); if (o) o.remove(); const pb = document.getElementById('maPdf'); if (pb) pb.remove(); }
   user.dept = MAIN_ADMIN; user.role = 'viewer'; user.viewer = true;
   $('#login').hidden = true; $('#app').hidden = true; closeMenu();
   let el = document.getElementById('maPick');
@@ -8064,6 +8064,125 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => { if (!isViewer()) return; e.preventDefault(); e.stopImmediatePropagation(); toast('View only: Main Admin cannot make changes'); }, true);
 document.addEventListener('change', e => { if (!isViewer() || !e.target.closest) return; if (e.target.closest('#page, #modal, #sModal') && e.target.matches('input[type=file], .dp-in, [data-asg], [data-tid]')) { e.stopImmediatePropagation(); e.target.value = e.target.defaultValue || ''; toast('View only: Main Admin cannot make changes'); } }, true);
 new MutationObserver(() => { if (isViewer()) maLock(); }).observe(document.body, { childList: true, subtree: true });
+
+/* ---------- Update 'main-admin-pdf': PDF button for Main Admin on every page and dashboard of every department ----------
+   A PDF button sits next to LOG OUT FROM DEPARTMENT. It turns whatever page is on screen (dashboards, count boxes, lists, tables)
+   into a PDF, with Open / Print, Save and Share. View only: nothing is changed. It is read from the screen, so it works for every department. */
+const maPdfOn = () => {
+  if (!user || !isViewer() || !user.viewAs) return false;
+  const d = user.dept; user.dept = MAIN_ADMIN;   /* the update is published to Main Admin, not to the department being viewed */
+  try { return feat('main-admin-pdf'); } finally { user.dept = d; }
+};
+function maPdfSync() {
+  const app = $('#app'), b = document.getElementById('maPdf'), want = !!app && !app.hidden && maPdfOn();
+  if (!want) { if (b) b.remove(); return; }
+  if (b) return;
+  const a = document.getElementById('maOut') || document.getElementById('menuToggle'); if (!a) return;
+  a.insertAdjacentHTML('afterend', '<button type="button" class="btn ma-pdf" id="maPdf" title="Download or print this page as a PDF">PDF</button>');
+}
+new MutationObserver(() => { try { maPdfSync(); } catch (e) { } }).observe(document.body, { childList: true, subtree: true });
+const MA_SKIP_SEL = '.head-actions,.toolbar,.dsh-btns,.dsh-search,.dsh-out,.dsh-backrow,.dsh-strip,.dsh-logo,.no-print,.dp-bar,.form-acts,.ofp-btn,.ofp-pop,.pd-screen,.print-letterhead';
+const MA_SKIP_TAG = /^(SCRIPT|STYLE|BUTTON|SVG|CANVAS|IMG|NAV|NOSCRIPT|IFRAME|VIDEO|AUDIO|DATALIST|LINK|META)$/;
+const MA_BLK_TAG = /^(DIV|SECTION|ARTICLE|P|H[1-6]|UL|OL|LI|TABLE|FORM|FIELDSET|LEGEND|HEADER|FOOTER|MAIN|ASIDE|DL|DT|DD|FIGURE|PRE|BLOCKQUOTE|HR)$/;
+const maHid = n => n.hidden || (n.style && n.style.display === 'none');
+const maClean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+function maTxt(n) {
+  if (n.nodeType === 3) return n.nodeValue;
+  if (n.nodeType !== 1 || maHid(n)) return '';
+  const t = n.tagName.toUpperCase();
+  if (MA_SKIP_TAG.test(t) || (n.matches && n.matches(MA_SKIP_SEL))) return '';
+  if (t === 'INPUT') { const ty = (n.type || 'text').toLowerCase(); if (ty === 'checkbox' || ty === 'radio') return n.checked ? '[x]' : ''; return /^(button|submit|reset|file|hidden|image|search|password)$/.test(ty) ? '' : n.value; }
+  if (t === 'SELECT') { const o = n.options && n.options[n.selectedIndex]; return o ? o.text : ''; }
+  if (t === 'TEXTAREA') return n.value;
+  if (t === 'BR') return ' ';
+  let s = ''; n.childNodes.forEach(c => { s += maTxt(c); });
+  return MA_BLK_TAG.test(t) ? ' ' + s + ' ' : s;
+}
+function maTable(t) {
+  const rows = Array.from(t.rows || []).filter(r => !maHid(r)); if (!rows.length) return null;
+  const cellsOf = r => { const a = []; Array.from(r.cells).forEach(c => { if (maHid(c)) return; a.push(maClean(maTxt(c))); for (let i = 1; i < (c.colSpan || 1) && i < 40; i++) a.push(''); }); return a; };
+  const hr = t.tHead && t.tHead.rows.length ? t.tHead.rows[t.tHead.rows.length - 1] : (Array.from(rows[0].cells).length && Array.from(rows[0].cells).every(c => c.tagName === 'TH') ? rows[0] : null);
+  let head = hr ? cellsOf(hr) : [], body = rows.filter(r => r !== hr && !(t.tHead && r.parentNode === t.tHead)).map(cellsOf).filter(r => r.length);
+  if (!head.length && body.length) head = body.shift();
+  const n = Math.max(head.length, ...body.map(r => r.length), 0); if (!n) return null;
+  while (head.length < n) head.push(''); body = body.map(r => { while (r.length < n) r.push(''); return r; });
+  const keep = []; for (let i = 0; i < n; i++) if (head[i] || body.some(r => r[i])) keep.push(i);
+  head = keep.map(i => head[i]); body = body.map(r => keep.map(i => r[i]));
+  if (!head.length) return null;
+  const cut = body.length > 3000; if (cut) body = body.slice(0, 3000);
+  return { k: 'table', head, body, cut };
+}
+function maCollect(root) {
+  const out = [];
+  const card = el => {
+    const t = Array.from(el.querySelectorAll('*')).filter(x => !x.children.length && !maHid(x) && maClean(maTxt(x))).map(x => maClean(maTxt(x)));
+    const lbl = el.querySelector('.dsh-lbl, strong, small'), num = el.querySelector('.dsh-num, b, .sh-num');
+    if (lbl && num && lbl !== num) return { l: maClean(maTxt(lbl)), v: maClean(Array.from(num.childNodes).filter(c => c.nodeType === 3 || !/^(SMALL|STRONG)$/i.test(c.tagName)).map(maTxt).join(' ')) };
+    const v = t.find(x => /^[\d.,:%\/ -]+$/.test(x)); return { l: t.filter(x => x !== v).join(' ') || maClean(maTxt(el)), v: v || '' };
+  };
+  const walk = el => {
+    if (el.nodeType !== 1 || maHid(el)) return;
+    const t = el.tagName.toUpperCase(), cl = el.classList;
+    if (MA_SKIP_TAG.test(t) || el.matches(MA_SKIP_SEL)) return;
+    if (t === 'TABLE') { const tb = maTable(el); if (tb) out.push(tb); return; }
+    if (/^H[1-6]$/.test(t) || cl.contains('dsh-title') || cl.contains('dsh-sec') || cl.contains('sub-h') || cl.contains('sh-title')) { const s = maClean(maTxt(el)); if (s) out.push({ k: t === 'H1' || cl.contains('dsh-title') ? 'title' : 'h', s }); return; }
+    let buf = '', kp = [];
+    const flush = () => { const s = maClean(buf); if (s) out.push({ k: 'p', s }); buf = ''; };
+    const flushK = () => { if (kp.length) out.push({ k: 'kpi', items: kp }); kp = []; };
+    el.childNodes.forEach(c => {
+      if (c.nodeType === 3) { buf += c.nodeValue; return; }
+      if (c.nodeType !== 1 || maHid(c)) return;
+      const ct = c.tagName.toUpperCase();
+      if (MA_SKIP_TAG.test(ct) || c.matches(MA_SKIP_SEL)) return;
+      if (c.matches('.dsh-card,.stat')) { flush(); const o = card(c); if (o.l || o.v) kp.push(o); return; }
+      if (MA_BLK_TAG.test(ct) || ct === 'TABLE') { flush(); flushK(); walk(c); return; }
+      buf += maTxt(c);
+    });
+    flush(); flushK();
+  };
+  walk(root); return out;
+}
+function maWidths(head, body, total) {
+  const n = head.length, min = [], wt = [];
+  for (let i = 0; i < n; i++) {
+    const col = body.slice(0, 300).map(r => String(r[i] || '')), longest = Math.max(0, ...col.concat(head[i]).map(x => Math.max(0, ...String(x).split(' ').map(w => w.length))));
+    const lens = col.map(x => x.length).sort((a, b) => a - b), p = lens.length ? lens[Math.floor(lens.length * 0.8)] : 0;
+    min.push(Math.min(110, Math.max(30, longest * 4.7 + 9))); wt.push(Math.min(40, Math.max(5, p, String(head[i]).length * 0.7)));
+  }
+  const sm = min.reduce((a, b) => a + b, 0); if (sm >= total) return min.map(x => x * total / sm);
+  const sw = wt.reduce((a, b) => a + b, 0), rest = total - sm; return min.map((x, i) => x + rest * wt[i] / sw);
+}
+function maPdfBuild() {
+  const page = $('#page'); if (!page) throw new Error('there is no page open');
+  const items = maCollect(page).filter(x => !(x.k === 'p' && /^Logged in:/i.test(x.s)));
+  const maxCols = Math.max(0, ...items.filter(x => x.k === 'table').map(x => x.head.length)), land = maxCols >= 7;
+  const doc = PdfDoc(land), total = (land ? 841.89 : 595.28) - 84, per = land ? 8 : 6;
+  doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h, false);
+  const dept = user.viewAs || '', first = items.find(x => x.k === 'title'), crumb = maClean((document.getElementById('crumb') || {}).textContent), title = first ? first.s : (crumb || 'Page');
+  doc.text(String(dept).toUpperCase(), { size: 9.5, bold: true, gap: 1 }); doc.text(title, { size: 15, bold: true, gap: 2 });
+  doc.text('Main Admin copy (view only). Printed by ' + fullName(user) + ' on ' + new Date().toLocaleString('en-GB') + '.', { size: 8.5, gap: 2 }); doc.rule();
+  items.forEach((x, i) => {
+    if (x === first) return;
+    const nx = items[i + 1], big = nx && (nx.k === 'table' || nx.k === 'kpi') ? 100 : 44;   /* keep a heading together with what follows it */
+    if (x.k === 'title') { doc.ensure(big - 4); doc.text(x.s, { size: 12.5, bold: true, gap: 3 }); }
+    else if (x.k === 'h') { doc.ensure(big); doc.heading(x.s); }
+    else if (x.k === 'p') doc.text(x.s, { size: 9.5, gap: 2 });
+    else if (x.k === 'kpi') for (let i = 0; i < x.items.length; i += per) { const ch = x.items.slice(i, i + per); doc.ensure(50); doc.table(ch.map(c => c.l), [ch.map(c => c.v)], ch.map(() => total / ch.length)); doc.text('', { gap: 5 }); }
+    else if (x.k === 'table') {
+      if (!x.body.length) { doc.text(x.head.filter(Boolean).join(' | ') + ': no records.', { size: 9, gap: 4 }); return; }
+      doc.ensure(50); doc.table(x.head, x.body, maWidths(x.head, x.body, total));
+      if (x.cut) doc.text('Only the first 3000 rows are shown.', { size: 8.5, gap: 2 }); doc.text('', { gap: 5 });
+    }
+  });
+  if (items.length < 2) doc.text('There is nothing to show on this page.', { size: 10 });
+  const slug = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return { name: 'main-admin-' + slug(dept) + '-' + (slug(title) || 'page') + '-' + today() + '.pdf', blob: doc.build(), title, dept };
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#maPdf'); if (!b || !user || !isViewer()) return;
+  e.preventDefault(); toast('Preparing the PDF…');
+  setTimeout(() => { try { const o = maPdfBuild(); cofShowPdf(o, 'PDF ready', 'The ' + o.title + ' page of ' + o.dept + ' is ready. Open or print it, save it, or share it.'); } catch (err) { toast('Could not make the PDF: ' + (err && err.message)); } }, 40);
+});
 
 /* ---------- Sign in / out (Firebase Authentication) ---------- */
 let pending = null;
@@ -8268,7 +8387,7 @@ $('#logout').addEventListener('click', async () => {
   await presenceStop();
   user = null; stopFirm(); pend = new Set(); netGate(); db = {}; COLS().forEach(c => db[c] = []);
   try { await FB.signOut(FB.auth); } catch (e) { }
-  location.hash = ''; closeMenu(); $('#app').hidden = true; { const mp = $('#maPick'), mo = $('#maOut'); if (mp) mp.hidden = true; if (mo) mo.remove(); } $('#login').hidden = false; loginView(false);
+  location.hash = ''; closeMenu(); $('#app').hidden = true; { const mp = $('#maPick'), mo = $('#maOut'); if (mp) mp.hidden = true; if (mo) mo.remove(); const pb = document.getElementById('maPdf'); if (pb) pb.remove(); } $('#login').hidden = false; loginView(false);
 });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) flush(); });

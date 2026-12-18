@@ -751,3 +751,5 @@ html.cbx-on select.cbx-sel{-webkit-appearance:none;appearance:none;padding-right
 .aud-card mark{background:#ffe27a;padding:0 1px}
 @media(max-width:760px){.ob-grid4{grid-template-columns:repeat(2,1fr)}}
 @media print{.ob-row .btn{display:none}}
+.ma-pdf{display:inline-block;vertical-align:top;margin-left:8px;height:30px;padding:0 14px!important;font-size:12px;font-weight:700;white-space:nowrap;background:#172943;color:#fff;border-color:#172943}
+@media print{.ma-pdf{display:none!important}}
