@@ -1153,5 +1153,13 @@
     "depts": [
       "Operation manager"
     ]
+  },
+  {
+    "key": "business-dev-manager",
+    "title": "Whole system: BUSINESS DEVELOPMENT MANAGER added as a new department",
+    "notes": "Adds BUSINESS DEVELOPMENT MANAGER to the department chooser (Main Admin), the designation list for new management accounts and the Super Admin Register management form (update the Super Admin app too). His screen has only a search box and a table with DIVISIONS, PURPOSE, STATUS/OUTCOME and FURTHER FOLLOW UP, and an ADD button that opens the form with those fields (Division from the list of divisions, Purpose, Status / outcome, Further follow up). Entries can be edited and deleted. It is also in the project demo. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

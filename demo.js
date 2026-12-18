@@ -78,10 +78,14 @@
       mk({ staffId: 'demo3', name: 'Mr. Peter Kamau', desig: 'Records Clerk', type: 'Annual leave', start: addDays(d, 5), end: addDays(d, 11), days: 7, contact: '0733 000 987', reason: 'Annual rest.', status: 'Approved', hrBy: 'Demo HR Manager', hrAt: addDays(d, -1), apprMonth: addDays(d, -1).slice(0, 7), accSeen: false })];
     db.lvForms = (db.lvForms || []).concat([mk({ ver: 'b', src: 'os', staffId: 'demo', name: osN, desig: 'Office Staff', mobile: '0711 000 321', idno: '12345678', type: 'Annual leave', days: '7', year: addDays(d, 0).slice(0, 4), from: addDays(d, 14), to: addDays(d, 20), start: addDays(d, 14), end: addDays(d, 20), contact: '0711 000 321', reason: 'Family visit upcountry.', rName: 'Ms. Jane Wanjiku', rDesig: 'Receptionist', hName: 'Mr. Peter Kamau', status: 'Pending', by: osN })]);
     db.leaves = (db.leaves || []).concat([mk({ type: 'Sick leave', kind: 'Staff', refId: 'demo2', name: 'Ms. Jane Wanjiku', number: '', idno: '', phone: '0722 000 654', site: '', designation: 'Receptionist', start: addDays(d, -1), end: addDays(d, 2), by: 'Demo HR Manager' })]);
+    /* Business Development Manager sample records */
+    db.bdmRecs = [mk({ division: 'NAIROBI', purpose: 'Presented the company security services to a new shopping mall management.', outcome: 'Proposal requested. Quotation sent.', followUp: 'Call the mall manager on Friday and book a site survey.', created: addDays(d, -4) + 'T09:00:00.000Z' }),
+      mk({ division: 'DIANI', purpose: 'Meeting with a hotel group on guarding and alarm response.', outcome: 'Interested. Waiting for their board decision.', followUp: 'Send the company profile and two references.', created: addDays(d, -2) + 'T11:30:00.000Z' }),
+      mk({ division: 'CENTRAL', purpose: 'Follow up on the expired school contract renewal.', outcome: 'Renewal signed for 12 months.', followUp: '', created: addDays(d, -1) + 'T14:15:00.000Z' })];
     db.osTime = [mk({ staffId: 'demo', name: osN, date: addDays(d, 2), from: '14:00', to: '16:00', hours: '2h 00m', reason: 'Bank appointment.', status: 'Pending' })];
   }
 
-  const DEPT_LIST = ['Administration', 'Division Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Union', 'Planning Officer', 'Office Staff Portal', 'Main Admin'];
+  const DEPT_LIST = ['Administration', 'Division Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Union', 'Planning Officer', 'Office Staff Portal', 'Business Development Manager', 'Main Admin'];
   function startDemo(dept) {
     firmId = ''; db = {}; COLS().forEach(c => { db[c] = []; });
     Object.assign(db, demoSeed()); demoExtras(); normalize();
