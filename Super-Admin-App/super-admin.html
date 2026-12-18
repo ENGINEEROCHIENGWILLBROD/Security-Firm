@@ -218,7 +218,7 @@ let firms = [], depts = [], staff = [], releases = {}, planned = [], audit = [],
 /* Declared here, before any code runs, so the first screen draw cannot reach them too early */
 let gT = null;
 let gAct = { rows: null, loading: false, at: 0, err: '', cut: false };
-const ROLE_OF = { 'Administration': 'admin', 'Division Supervisor': 'supervisor', 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Union': 'supervisor', 'Planning Officer': 'supervisor', 'Office Staff Portal': 'staff', 'Main Admin': 'viewer' };
+const ROLE_OF = { 'Administration': 'admin', 'Division Supervisor': 'supervisor', 'Area Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Union': 'supervisor', 'Planning Officer': 'supervisor', 'Office Staff Portal': 'staff', 'Business Development Manager': 'supervisor', 'Main Admin': 'viewer' };
 const genPass = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, n => c[n % c.length]).join(''); };
 const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const fullName = u => (u.salutation ? u.salutation + ' ' : '') + u.name;
