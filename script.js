@@ -1861,16 +1861,29 @@ function reportedBox(p, isStaff) {
 }
 /* ---------- Update 'person-email': Accounts and Finance gets the Security Officers list (name, ID no, job no, age, shift, mobile, email, status) ---------- */
 const finListOn = () => !!user && user.dept === 'Accounts and Finance' && feat('person-email');
-P.finList = { title: 'Security Officers List', sub: 'Name, ID no, job no, age, shift, mobile, email and status.', icon: '☷' };
+P.finList = { get title() { return feat('fin-all-employees') ? 'All Employees' : 'Security Officers List'; }, get sub() { return feat('fin-all-employees') ? 'All Security Officers and all staff, for the payroll: name, ID no, job no, designation, age, shift, mobile, email and status.' : 'Name, ID no, job no, age, shift, mobile, email and status.'; }, icon: '☷' };
 ORDER.splice(ORDER.indexOf('salary') + 1, 0, 'finList');
-const finListBtn = () => finListOn() ? '<button class="dsh-btn" data-page="finList">SECURITY OFFICERS LIST</button>' : '';
+const finListBtn = () => finListOn() ? `<button class="dsh-btn" data-page="finList">${feat('fin-all-employees') ? 'ALL EMPLOYEES' : 'SECURITY OFFICERS LIST'}</button>` : '';
+/* Update 'fin-all-employees': the Accounts and Finance list holds ALL Security Officers (deployed or not) AND all staff, because he has the payroll sheet */
+const finAllCols = ['NAME', 'ID NO', 'JOB/NO', 'DESIGNATION', 'AGE', 'SHIFT', 'MOBILE', 'EMAIL', 'STATUS'];
+const finAllRows = () => {
+  const so = (db.guards || []).map(g => [g.name || '—', natId(g) || g.idno || '—', g.jobNo || '—', g.designation || 'Security Officer', g.age || '—', shiftOf(g.id), g.phone || '—', emailOf(g) || '—', g.status || '—']);
+  const st = (db.staff || []).map(x => [fullName(x) || '—', x.idno || '—', x.jobNo || '—', x.designation || (x.cat && CAT_META[x.cat] ? CAT_META[x.cat].desig : 'Staff'), x.age || '—', x.shift || '—', x.phone || '—', emailOf(x) || '—', staffStatus(x)]);
+  return so.concat(st).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+};
 const finListCols = () => ['_name', '_idno', '_job', '_age', '_shift', '_mob', '_email'].map(k => ADM_DEP_COLS.find(c => c.k === k)).concat({ k: '_status', l: 'STATUS', get: r => depG(r).status || '—' });
 function finListPage() {
-  return `<div class="dsh">${dshTop('SECURITY OFFICERS LIST')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
-    `<div class="dsh-search"><label for="finlq">SEARCH:</label><input id="finlq" type="search" autocomplete="off" placeholder="Name, ID no, job no, mobile, email, shift or status" value="${esc(state.q.finl || '')}"><span class="muted" id="finlCount"></span></div><div id="finlBody"></div></div>`;
+  return `<div class="dsh">${dshTop(feat('fin-all-employees') ? 'ALL EMPLOYEES' : 'SECURITY OFFICERS LIST')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-search"><label for="finlq">SEARCH:</label><input id="finlq" type="search" autocomplete="off" placeholder="Name, ID no, job no, designation, mobile, email, shift or status" value="${esc(state.q.finl || '')}"><span class="muted" id="finlCount"></span></div><div id="finlBody"></div></div>`;
 }
 function drawFinList() {
   const el = $('#finlBody'); if (!el) return;
+  if (feat('fin-all-employees')) {
+    const q = String(state.q.finl || '').toLowerCase(), all = finAllRows(), rows = all.filter(r => !q || r.some(v => String(v).toLowerCase().includes(q)));
+    $('#finlCount').textContent = rows.length + ' of ' + all.length;
+    el.innerHTML = `<div class="dsh-tbl tall wide"><table><thead><tr>${finAllCols.map(l => `<th>${l}</th>`).join('')}</tr></thead><tbody>` + (rows.map(r => `<tr>${r.map((v, i) => `<td${i ? '' : ' class="l"'}>${i === r.length - 1 && v !== '—' ? pill(v) : esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${finAllCols.length}">${all.length ? 'No matches for your search.' : 'No employees on record yet'}</td></tr>`) + `</tbody></table></div>`;
+    return;
+  }
   const cols = finListCols(), q = String(state.q.finl || '').toLowerCase(), all = db.deployment || [];
   const rows = all.map(r => ({ r, c: cols.map(f => String(f.get(r))) })).filter(x => !q || x.c.some(v => v.toLowerCase().includes(q))).sort((a, b) => a.c[0].localeCompare(b.c[0]));
   $('#finlCount').textContent = rows.length + ' of ' + all.length;

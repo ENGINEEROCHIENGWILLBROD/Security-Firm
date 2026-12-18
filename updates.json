@@ -1169,5 +1169,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "fin-all-employees",
+    "title": "Accounts and Finance: SECURITY OFFICERS LIST becomes ALL EMPLOYEES (all Security Officers and all staff)",
+    "notes": "Accounts and Finance: the SECURITY OFFICERS LIST button and page are renamed ALL EMPLOYEES. The list now shows every Security Officer on record (deployed or not) and all staff, because he holds the payroll sheet. Columns: NAME, ID NO, JOB/NO, DESIGNATION, AGE, SHIFT, MOBILE, EMAIL and STATUS, with a search box over all of them. The Accounts and Finance SECURITY OFFICERS LIST update (person-email) must be live. Publish to Accounts and Finance.",
+    "depts": [
+      "Accounts and Finance"
+    ]
   }
 ]
