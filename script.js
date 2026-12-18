@@ -55,7 +55,7 @@ const canAddStaff = () => !!(user && (user.role === 'admin' || (isTM() && !user.
 const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites', 'occurrence', 'incidents'];
 /* Update 'hearing-panel-staff-ops': HEARING PANEL (view only) in the Office Staff Portal and the Operation Manager portal; only the Office Staff writes the minutes */
 const hpvOn = () => !!user && feat('hearing-panel-staff-ops'), hpvRO = () => hpvOn() && (isOS() || isOps()), mnW = () => hpvOn() ? isOS() : isAdm();
-const allowed = k => isOS() ? (OS_NAV.includes(k) || (hpvOn() && (k === 'panel' || k === 'minutes'))) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'lvHub' ? slAny() : k === 'lvStaff' ? slHr() : k === 'lvStaffAcc' ? slAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'handover' ? !!(isField() && feat('field-handover')) : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR() || (hpvOn() && isOps()))) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isOS() ? (OS_NAV.includes(k) || (hpvOn() && (k === 'panel' || k === 'minutes'))) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'lvHub' ? slAny() : k === 'lvStaff' ? slHr() : k === 'lvStaffAcc' ? slAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'handover' ? !!((isField() && feat('field-handover')) || (isOps() && feat('ops-field-handover'))) : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR() || (hpvOn() && isOps()))) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -584,6 +584,7 @@ function dash(extra) {
   btns += lvaBtn() + finListBtn() + dcaFinBtn() + odfBtn() + aapBtn();
   if (isOps()) btns = btn(opnOn() ? 'CLIENT MANAGEMENT &amp; RISK ASSESSMENT FORM' : 'MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') + (allowed('panel') ? btn('HEARING PANEL' + (hrpWait() ? ' (' + hrpWait() + ')' : ''), 'data-page="panel"') : '');
   if (isOps()) btns += aapBtn();
+  if (isOps() && allowed('handover')) btns += btn('FIELD OFFICER HANDING OVER REPORTS' + (hoPend() ? ' (' + hoPend() + ')' : ''), 'data-page="handover"');
   const ico = p => `<svg viewBox="0 0 48 48" width="62" height="62" fill="#e4e8e4" stroke="#5a5f5a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${p}</svg>`;
   const strip = [
     '<path d="M24 4 L40 10 V25 C40 34 33 40 24 44 C15 40 8 34 8 25 V10 Z"/><circle cx="24" cy="21" r="4"/><path d="M24 25 V32"/>',
@@ -5299,22 +5300,26 @@ function drawOsReg() {
 /* ---------- Update 'field-handover': Field officer HANDING OVER REPORTS (DAY SHIFT / NIGHT SHIFT) ----------
    Each shift has a table: NAME OF ASSIGNMENTS VISITED, ANY CONCERN STATUS, IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN, SITE OB SIGN IN TIME, ATTACHED FILE,
    with a search box and an ADD button. Records: db.handOverReps. Each Field officer sees his or her own reports. */
-const hoOn = () => !!user && isField() && feat('field-handover');
+/* Update 'ops-field-handover': the Field officer saves and submits the report to the Operation Manager, who sees the reports of every Field officer (Nairobi, Diani ...) and approves or rejects them */
+const hoF = () => !!user && isField() && feat('field-handover'), hoO = () => !!user && isOps() && feat('ops-field-handover'), hoOn = () => hoF() || hoO();
+const hoSt = r => r.status || 'submitted', hoPend = sh => (db.handOverReps || []).filter(r => hoSt(r) === 'submitted' && (!sh || r.shift === sh)).length;
 P.handover = { title: 'Handing Over Reports', sub: 'Day shift and night shift handing over reports.', icon: '⇄' };
 const HO_SH = { day: 'DAY SHIFT HANDING OVER REPORT', night: 'NIGHT SHIFT HANDING OVER REPORT' };
-const hoMine = r => (!!user.staffId && r.staffId === user.staffId) || r.by === user.name;
+const hoMine = r => hoO() || (!!user.staffId && r.staffId === user.staffId) || r.by === user.name;
+const hoStat = r => { const st = hoSt(r); return st === 'approved' ? `<span class="pill success">APPROVED</span>${r.decBy ? '<br><small>' + esc(r.decBy) + '</small>' : ''}` : st === 'rejected' ? `<span class="pill danger">REJECTED</span>${r.decNote ? '<br><small>' + esc(r.decNote) + '</small>' : ''}` : '<span class="pill warning">AWAITING APPROVAL</span>'; };
 const hoRows = () => {
-  const q = (state.q.ho || '').trim().toLowerCase();
+  const q = (state.q.ho || '').trim().toLowerCase(), op = hoO();
   const rows = (db.handOverReps || []).filter(r => r.shift === state.hoShift && hoMine(r)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.created || '').localeCompare(String(a.created || '')))
-    .filter(r => !q || [r.assignment, r.concern, r.action, r.obTime, r.date, r.file && r.file.name].join(' ').toLowerCase().includes(q));
-  return rows.length ? rows.map(r => `<tr><td class="l"><b>${esc(r.assignment)}</b><br><small class="muted">${esc(fmtD(r.date))}</small></td><td>${esc(r.concern)}</td><td class="l">${esc(r.action || '—')}</td><td>${esc(r.obTime || '—')}</td>` +
-    `<td>${r.file ? `<button type="button" class="btn sm" data-ho="file" data-id="${esc(r.id)}">${esc(r.file.name)}</button>` : '—'}</td><td class="acts"><button type="button" class="btn sm" data-ho="del" data-id="${esc(r.id)}" aria-label="Delete">✕</button></td></tr>`).join('')
-    : `<tr><td class="empty" colspan="6">${q ? 'Nothing matches your search.' : 'No report added yet. Press ADD.'}</td></tr>`;
+    .filter(r => !q || [r.assignment, r.concern, r.action, r.obTime, r.date, r.by, r.file && r.file.name].join(' ').toLowerCase().includes(q));
+  return rows.length ? rows.map(r => `<tr>${op ? `<td class="l">${esc(r.by || '—')}</td>` : ''}<td class="l"><b>${esc(r.assignment)}</b><br><small class="muted">${esc(fmtD(r.date))}</small></td><td>${esc(r.concern)}</td><td class="l">${esc(r.action || '—')}</td><td>${esc(r.obTime || '—')}</td>` +
+    `<td>${r.file ? `<button type="button" class="btn sm" data-ho="file" data-id="${esc(r.id)}">${esc(r.file.name)}</button>` : '—'}</td><td>${hoStat(r)}</td>` +
+    `<td class="acts">${op ? (hoSt(r) === 'submitted' ? `<button type="button" class="btn sm primary" data-ho="ok" data-id="${esc(r.id)}">Approve</button> <button type="button" class="btn sm" data-ho="no" data-id="${esc(r.id)}">Reject</button>` : '') : (hoSt(r) !== 'approved' ? `<button type="button" class="btn sm" data-ho="del" data-id="${esc(r.id)}" aria-label="Delete">✕</button>` : '')}</td></tr>`).join('')
+    : `<tr><td class="empty" colspan="${op ? 8 : 7}">${q ? 'Nothing matches your search.' : op ? 'No report has been submitted yet.' : 'No report added yet. Press ADD.'}</td></tr>`;
 };
 function handoverPage() {
-  const sh = state.hoShift, back = `<button type="button" class="btn" data-ho="back">← Back</button>`;
-  if (!sh) return head('handover', `<button type="button" class="btn" data-page="overview">← Back</button>`) +
-    `<div class="panel"><div class="toolbar" style="flex-wrap:wrap;gap:12px"><button type="button" class="btn primary" data-ho="shift" data-s="day">${HO_SH.day}</button><button type="button" class="btn primary" data-ho="shift" data-s="night">${HO_SH.night}</button></div></div>`;
+  const sh = state.hoShift, op = hoO(), back = `<button type="button" class="btn" data-ho="back">← Back</button>`;
+  if (!sh) return head('handover', `<button type="button" class="btn" data-page="overview">← Back</button>`).replace('Handing Over Reports', op ? 'Field Officer Handing Over Reports' : 'Handing Over Reports') +
+    `<div class="panel"><div class="toolbar" style="flex-wrap:wrap;gap:12px"><button type="button" class="btn primary" data-ho="shift" data-s="day">${HO_SH.day}${op && hoPend('day') ? ' (' + hoPend('day') + ')' : ''}</button><button type="button" class="btn primary" data-ho="shift" data-s="night">${HO_SH.night}${op && hoPend('night') ? ' (' + hoPend('night') + ')' : ''}</button></div></div>`;
   if (state.hoAdd) {
     const names = Array.from(new Set((db.asgList || []).map(a => a.name).filter(Boolean)));
     return head('handover', back) + `<div class="panel"><h3 class="sub-h">${HO_SH[sh]}: ADD</h3><form id="hoForm" autocomplete="off"><div class="op-form">` +
@@ -5324,11 +5329,11 @@ function handoverPage() {
       `<label>Site OB sign in time *<input name="obTime" type="time" required></label>` +
       `<label class="op-wide">If concern available, what action was taken<textarea name="action" id="hoAction" rows="3" maxlength="800"></textarea></label>` +
       `<label class="op-wide">Attached file (PDF, Word file or photo)<input id="hoFile" type="file" accept=".pdf,.doc,.docx,image/*"><small class="muted" id="hoFileName">No file chosen</small></label></div>` +
-      `<div class="form-acts"><button class="btn primary" type="submit">Save report</button><button type="button" class="btn" data-ho="back">Cancel</button></div></form></div>`;
+      `<div class="form-acts"><button class="btn primary" type="submit">Save &amp; submit to Operation Manager</button><button type="button" class="btn" data-ho="back">Cancel</button></div></form></div>`;
   }
-  return head('handover', back + `<button type="button" class="btn primary" data-ho="add">+ ADD</button>`) + `<div class="panel"><h3 class="sub-h">${HO_SH[sh]}</h3>` +
-    `<div class="toolbar"><input class="search" id="hoQ" type="search" placeholder="Search assignment, concern, action, time…" aria-label="Search" autocomplete="off" value="${esc(state.q.ho || '')}"></div>` +
-    `<div class="table-wrap"><table><thead><tr><th>NAME OF ASSIGNMENTS VISITED</th><th>ANY CONCERN STATUS</th><th>IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN</th><th>SITE OB SIGN IN TIME</th><th>ATTACHED FILE</th><th></th></tr></thead><tbody id="hoRows">${hoRows()}</tbody></table></div></div>`;
+  return head('handover', back + (op ? '' : `<button type="button" class="btn primary" data-ho="add">+ ADD</button>`)) + `<div class="panel"><h3 class="sub-h">${HO_SH[sh]}</h3>` +
+    `<div class="toolbar"><input class="search" id="hoQ" type="search" placeholder="${op ? 'Search field officer, assignment, concern, action, time…' : 'Search assignment, concern, action, time…'}" aria-label="Search" autocomplete="off" value="${esc(state.q.ho || '')}"></div>` +
+    `<div class="table-wrap"><table><thead><tr>${op ? '<th>FIELD OFFICER</th>' : ''}<th>NAME OF ASSIGNMENTS VISITED</th><th>ANY CONCERN STATUS</th><th>IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN</th><th>SITE OB SIGN IN TIME</th><th>ATTACHED FILE</th><th>STATUS</th><th></th></tr></thead><tbody id="hoRows">${hoRows()}</tbody></table></div></div>`;
 }
 const hoOpen = f => {
   try {
@@ -5344,10 +5349,16 @@ document.addEventListener('click', e => {
   const a = b.dataset.ho;
   if (a === 'shift') { state.hoShift = b.dataset.s === 'night' ? 'night' : 'day'; state.hoAdd = false; state.q.ho = ''; render(); }
   else if (a === 'back') { if (state.hoAdd) state.hoAdd = false; else state.hoShift = ''; state.hoFile = null; render(); }
-  else if (a === 'add') { state.hoAdd = true; state.hoFile = null; render(); }
+  else if ((a === 'ok' || a === 'no') && hoO()) {
+    const r = (db.handOverReps || []).find(x => x.id === b.dataset.id); if (!r || hoSt(r) !== 'submitted') return;
+    if (a === 'ok') { if (!confirm('Approve this handing over report?')) return; r.status = 'approved'; r.decNote = ''; }
+    else { const n = (prompt('Reason for rejecting this report') || '').trim(); if (!n) return toast('Write the reason for rejecting'); r.status = 'rejected'; r.decNote = n; }
+    r.decBy = user.name; r.decAt = new Date().toISOString(); if (save()) { toast(a === 'ok' ? 'Report approved' : 'Report rejected, the Field officer will see the reason'); render(); }
+  }
+  else if (a === 'add' && hoF()) { state.hoAdd = true; state.hoFile = null; render(); }
   else if (a === 'file') { const r = (db.handOverReps || []).find(x => x.id === b.dataset.id && hoMine(x)); if (r && r.file) hoOpen(r.file); }
-  else if (a === 'del') {
-    const r = (db.handOverReps || []).find(x => x.id === b.dataset.id && hoMine(x)); if (!r || !confirm('Delete this report?')) return;
+  else if (a === 'del' && hoF()) {
+    const r = (db.handOverReps || []).find(x => x.id === b.dataset.id && hoMine(x)); if (!r || hoSt(r) === 'approved' || !confirm('Delete this report?')) return;
     db.handOverReps = db.handOverReps.filter(x => x !== r); if (save()) { toast('Report deleted'); render(); }
   }
 });
@@ -5360,13 +5371,13 @@ document.addEventListener('change', e => {
   } else if (e.target.id === 'hoConcern') { const ta = $('#hoAction'); if (ta && e.target.value === 'NO') ta.value = ''; }
 });
 document.addEventListener('submit', e => {
-  if (e.target.id !== 'hoForm') return; e.preventDefault(); if (!hoOn() || !state.hoShift) return;
+  if (e.target.id !== 'hoForm') return; e.preventDefault(); if (!hoF() || !state.hoShift) return;
   const f = new FormData(e.target), g = k => String(f.get(k) || '').trim();
   if (!g('assignment') || !g('concern') || !g('obTime') || !g('date')) return toast('Fill in all the fields marked *');
   if (g('concern') === 'YES' && !g('action')) return toast('Write the action that was taken on the concern');
   db.handOverReps = db.handOverReps || [];
-  db.handOverReps.push({ id: uid(), shift: state.hoShift, date: g('date'), assignment: g('assignment'), concern: g('concern'), action: g('concern') === 'YES' ? g('action') : '', obTime: g('obTime'), file: state.hoFile || null, by: user.name, staffId: user.staffId || '', created: new Date().toISOString() });
-  if (save()) { state.hoAdd = false; state.hoFile = null; toast('Report saved'); render(); }
+  db.handOverReps.push({ id: uid(), shift: state.hoShift, date: g('date'), assignment: g('assignment'), concern: g('concern'), action: g('concern') === 'YES' ? g('action') : '', obTime: g('obTime'), file: state.hoFile || null, by: user.name, staffId: user.staffId || '', status: 'submitted', created: new Date().toISOString() });
+  if (save()) { state.hoAdd = false; state.hoFile = null; toast('Report submitted to the Operation Manager'); render(); }
 });
 
 /* ---------- Render and routing ---------- */

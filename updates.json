@@ -1137,5 +1137,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "ops-field-handover",
+    "title": "Operation Manager: FIELD OFFICER HANDING OVER REPORTS (approve or reject)",
+    "notes": "The Operation Manager dashboard gets FIELD OFFICER HANDING OVER REPORTS with DAY SHIFT HANDING OVER REPORT and NIGHT SHIFT HANDING OVER REPORT. He sees the reports of every Field officer (Nairobi, Diani and the others) for that shift, with a search box and the FIELD OFFICER name, and a number in brackets shows how many are waiting. The Field officer now saves the report with Save & submit to Operation Manager; the Operation Manager opens the attached file and presses Approve, or Reject with a reason that the Field officer sees on his report. The Field officer HANDING OVER REPORTS update must be live. Publish to Operation manager.",
+    "depts": [
+      "Operation manager"
+    ]
   }
 ]
