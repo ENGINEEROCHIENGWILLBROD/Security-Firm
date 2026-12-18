@@ -4826,6 +4826,8 @@ function osAttPage() {
   const line = user.viewer ? 'View only.' : bioOnly() ? (!rec ? 'Attendance is recorded by the fingerprint device. Place your finger on the device when you arrive and when you leave.' : 'Fingerprint: in at ' + esc(rec.timeIn) + (rec.timeOut ? ', out at ' + esc(rec.timeOut) + '.' : '. Your last fingerprint of the day sets your time out.')) : !rec ? 'You have not signed in today.' : 'Signed in at ' + esc(rec.timeIn) + (rec.timeOut ? ', signed out at ' + esc(rec.timeOut) + '.' : '. Press SIGN OUT when you finish.');
   const rows = all.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.timeIn || '').localeCompare(String(a.timeIn || ''))).slice(0, 90)
     .map(r => `<tr>${osNameTd(r)}<td>${esc(fmtD(r.date))}</td><td>${esc(r.timeIn || '—')}</td><td>${esc(r.timeOut || '—')}</td><td>${esc(osHrs(r.timeIn, r.timeOut) || '—')}</td></tr>`).join('') || `<tr><td colspan="${user.viewer ? 5 : 4}">No attendance recorded yet</td></tr>`;
+  if (osRegOn()) return osHead('Daily Attendance', bioOn() ? 'Staff clock in and out on the fingerprint device. Search the list by name, device number or designation.' : 'Sign in when you start work and sign out when you finish.') +
+    `<section class="panel"><div class="panel-head"><h2>Today: ${esc(longD(t))}</h2>${act}</div><p class="muted">${line}</p></section>` + osRegPanel();
   return osHead('Daily Attendance', 'Sign in when you start work and sign out when you finish.') +
     `<section class="panel"><div class="panel-head"><h2>Today: ${esc(longD(t))}</h2>${act}</div><p class="muted">${line}</p></section>` +
     `<section class="panel" style="margin-top:14px"><div class="panel-head"><h2>My attendance</h2><span class="muted">Latest 90 days</span></div><div class="table-wrap"><table><thead><tr>${osNameTh()}<th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
@@ -4981,6 +4983,32 @@ document.addEventListener('submit', e => {
 let bioDeviceOnly = false;
 const bioOn = () => feat('os-fingerprint'), bioOnly = () => !!user && bioOn() && bioDeviceOnly === true;
 
+/* ---------- Update 'os-att-register': Daily Attendance list = NAME, DEVICE NO, DESIGNATION, SIGN IN, SIGN OUT ----------
+   Staff are registered in Super Admin > Fingerprint device with Name, Device No (001, 002 ...) and Designation. When a person clocks on the device,
+   the Super Admin app finds the person by the device number and writes the name, device number, designation, SIGN IN (first fingerprint) and
+   SIGN OUT (last fingerprint) into db.osAttendance. This list shows them for the chosen day (today by default) with a search box. */
+const osRegOn = () => feat('os-att-register');
+function osRegPanel() {
+  const d = state.osRegDate || today();
+  return `<section class="panel" style="margin-top:14px"><div class="toolbar"><label class="muted" for="osrd">Date</label><input type="date" id="osrd" value="${esc(d)}">` +
+    `<input class="search" id="osrq" type="search" placeholder="Search name, device no, designation…" aria-label="Search" autocomplete="off" value="${esc(state.q.osReg || '')}"><span class="muted" id="osrcount"></span></div>` +
+    `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>DEVICE NO</th><th>DESIGNATION</th><th>SIGN IN</th><th>SIGN OUT</th></tr></thead><tbody id="osrb"></tbody></table></div></section>`;
+}
+function drawOsReg() {
+  const tb = $('#osrb'); if (!tb) return;
+  const d = state.osRegDate || today(), q = (state.q.osReg || '').trim().toLowerCase(), no = r => String(r.devNo || '');
+  const day = (db.osAttendance || []).filter(r => r.date === d).sort((a, b) => (no(a) ? 0 : 1) - (no(b) ? 0 : 1) || no(a).localeCompare(no(b), undefined, { numeric: true }) || String(a.name || '').localeCompare(String(b.name || '')));
+  const rows = day.filter(r => !q || [r.name, r.devNo, r.desig, r.timeIn, r.timeOut].join(' ').toLowerCase().includes(q));
+  tb.innerHTML = rows.length ? rows.map(r => `<tr><td class="l">${esc(r.name || '—')}</td><td>${esc(r.devNo || '—')}</td><td class="l">${esc(r.desig || '—')}</td><td>${esc(r.timeIn || '—')}</td><td>${esc(r.timeOut || '—')}</td></tr>`).join('')
+    : `<tr><td class="empty" colspan="5">${q ? 'Nobody matches your search.' : d === today() ? 'Nobody has clocked in today yet.' : 'No attendance was recorded on ' + esc(fmtD(d)) + '.'}</td></tr>`;
+  const c = $('#osrcount'); if (c) c.textContent = q ? rows.length + ' of ' + day.length : day.length + ' ' + (day.length === 1 ? 'person' : 'people');
+}
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
+  const i = e.target && e.target.id; if ((i !== 'osrq' && i !== 'osrd') || !user || !osOn() || !osRegOn()) return;
+  if (i === 'osrq') state.q.osReg = e.target.value; else state.osRegDate = e.target.value || '';
+  drawOsReg();
+}));
+
 /* ---------- Render and routing ---------- */
 function render() {
   const k = state.page; if (syncSessions()) save();
@@ -5018,6 +5046,7 @@ function render() {
   if (k === 'shifts') drawShifts();
   if (k === 'empShift' && empShiftOn()) drawEmpShift();
   if ((k === 'osTime' && osOn() && otOn()) || (k === 'osTimeAppr' && otApprOn())) drawOt();
+  if (k === 'osAtt' && osOn() && osRegOn()) drawOsReg();
   if (k === 'salary') drawSalary();
   if (k === 'finList' && finListOn()) drawFinList();
   if (k === 'lvAppr' && lvaHr()) drawLvAppr();

@@ -1066,5 +1066,13 @@
     "depts": [
       "Office Staff Portal"
     ]
+  },
+  {
+    "key": "os-att-register",
+    "title": "Office Staff Portal Daily Attendance: list with NAME, DEVICE NO, DESIGNATION, SIGN IN, SIGN OUT (filled by the fingerprint device)",
+    "notes": "Daily Attendance gets a searchable list with the columns NAME, DEVICE NO, DESIGNATION, SIGN IN and SIGN OUT, for today or any date chosen. The staff are registered in Super Admin > Fingerprint device with Name, Device No (001, 002 ...) and Designation. When a person puts a finger on the device, the system finds the person by the device number, fills the name, device number and designation, and the first fingerprint of the day becomes SIGN IN. The last fingerprint of the day becomes SIGN OUT. Publish to Office Staff Portal. The Super Admin register itself needs no publishing.",
+    "depts": [
+      "Office Staff Portal"
+    ]
   }
 ]
