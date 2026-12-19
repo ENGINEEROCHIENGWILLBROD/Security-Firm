@@ -1177,5 +1177,14 @@
     "depts": [
       "Accounts and Finance"
     ]
+  },
+  {
+    "key": "end-reports",
+    "title": "HR Manager and Main Admin: END REPORTS button with a final PDF report and comparison graphs",
+    "notes": "Adds an END REPORTS button on the HR Manager dashboard and on the Main Admin screen. It generates one PDF with the totals and graphs (last 6 months and last 4 years) for resignations, security officers who deserted, disciplinary cases, employees on leave, sickness cases cleared through the sick sheet and salary withhold cases.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]

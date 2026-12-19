@@ -204,3 +204,8 @@ PROJECT DEMO AND DEPARTMENT UPDATES
   Publish live (planned department, another department, or whole system) and Withdraw.
 - Published updates are stored online in the releases collection (publish rule: Super Admin only; republish firestore.rules).
 - demo.js is published only with the demo copy, never with the live app.
+
+END REPORTS (HR Manager and Main Admin)
+- Update 'end-reports': an END REPORTS button on the HR Manager dashboard and on the Main Admin screen creates one PDF with the totals for resignations, security officers who deserted, disciplinary cases, employees on leave, sickness cases cleared through the sick sheet and salary withhold cases.
+- Each item has a summary table (total, this month, last month, this year, last year) and two bar graphs: the last 6 months and the last 4 years. The red bar is the current month or year.
+- Employees on leave: TOTAL is everyone on leave today; the graphs count each employee once per month or year in which their leave falls.

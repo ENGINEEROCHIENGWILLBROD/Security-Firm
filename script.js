@@ -6218,10 +6218,84 @@ function hrJump(h) {
   h = h.replace(/<div class="dsh-sec">([^<]+)<\/div>/g, (m, t) => { const id = 'hrs' + (n++); names.push([id, t]); return `<div class="dsh-sec" id="${id}">${t}</div>`; });
   if (alsOn()) h = h.replace(/<div class="dsh-sec" id="hrs\d+">ASSIGNMENT CHANGES AND REASONS<\/div><span class="asglog-ph"><\/span>/, '');
   const short = t => t.replace(/ \(.*$/, '').replace(/^CONTRACTS: .*/, 'CONTRACTS').replace(/^DATE OF ENLISTMENT.*/, 'ENLISTMENT AND SERVICE').replace(/ AND REASONS$/, ' + REASONS').replace(/^DISCIPLINARY$/, 'DISCIPLINARY CASES').replace(/^SHIFTS$/, 'SHIFT LIST');
-  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + (otApprOn() ? '<button class="dsh-btn" data-page="osTimeAppr">TIME OFF APPROVALS' + ((db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length ? ' (' + (db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length + ')' : '') + '</button>' : '') + bdaBtn() + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
+  hrJumpBtns = (isAdm() ? '<button class="dsh-btn" data-page="hrContracts">CONTRACTS</button>' : '<button class="dsh-btn" data-page="employees">EMPLOYEE SEARCH</button>') + (empShiftOn() ? '<button class="dsh-btn" data-page="empShift">EMPLOYEE SHIFT</button>' : '') + (otApprOn() ? '<button class="dsh-btn" data-page="osTimeAppr">TIME OFF APPROVALS' + ((db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length ? ' (' + (db.osTime || []).filter(r => (r.status || 'Pending') === 'Pending').length + ')' : '') + '</button>' : '') + bdaBtn() + names.filter(([id, t]) => !(isAdm() && /SCAN REPORT/i.test(t))).map(([id, t]) => t === 'CASES' ? '<button class="dsh-btn" data-page="cases">CASES</button>' : t === 'ASSIGNMENT CHANGES AND REASONS' && alsOn() ? '<button class="dsh-btn" data-page="asgLog">' + esc(short(t)) + '</button>' : `<button class="dsh-btn" data-hrgo="${id}">${esc(short(t))}</button>`).join('') + (isAdm() ? '' : '<button class="dsh-btn" data-dact="upload">REPORT UPLOAD</button>') + (erOn() ? '<button class="dsh-btn" data-endrep="1">END REPORTS</button>' : '') + '<button class="dsh-btn" data-dact="pdfall">GENERATE PDF</button>';
   return h;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+/* ---------- Update 'end-reports': END REPORTS button (HR Manager and Main Admin). One PDF with the totals and comparison graphs (last 6 months and last 4 years) for resignations, deserters, disciplinary cases, employees on leave, sickness cleared through the sick sheet and salary withhold cases ---------- */
+const erOn = () => !!user && (isHR() || user.dept === MAIN_ADMIN) && feat('end-reports');
+function erPeriods() {
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth(), pad = v => String(v).padStart(2, '0'), months = [], years = [];
+  for (let i = 5; i >= 0; i--) { const x = new Date(y, m - i, 1), yy = x.getFullYear(), mm = x.getMonth(), last = new Date(yy, mm + 1, 0).getDate(); months.push({ l: x.toLocaleDateString('en-GB', { month: 'short' }) + ' ' + String(yy).slice(2), a: yy + '-' + pad(mm + 1) + '-01', b: yy + '-' + pad(mm + 1) + '-' + pad(last) }); }
+  for (let i = 3; i >= 0; i--) years.push({ l: String(y - i), a: (y - i) + '-01-01', b: (y - i) + '-12-31' });
+  return { months, years };
+}
+function erMetrics() {
+  const dt = v => String(v || '').slice(0, 10), ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v), rows = clrRows(), lst = t => rows.filter(r => r.type === t).map(r => dt(r.date));
+  const evt = (title, arr, note) => ({ title, total: arr.length, totLbl: 'ALL TIME', note, count: (a, b) => arr.filter(d => ok(d) && d >= a && d <= b).length });
+  const sick = (db.clrRecs || []).filter(r => r.type === 'Sickness/illness').map(r => dt(r.from)).concat((db.dsClr || []).filter(r => r.type === 'Sick off' && r.cst !== 'rejected').map(r => dt(r.date)));
+  const hold = (db.salaryHolds || []).filter(r => (r.status || 'draft') !== 'draft').map(r => dt(r.date));
+  const nk = v => String(v || '').trim().toLowerCase(), lv = [];
+  (db.leaves || []).forEach(l => lv.push({ k: nk(l.name) || String(l.id), s: dt(l.start), e: dt(l.end || l.start) }));
+  (db.leavePay || []).forEach(r => { if (nk(r.name) && !adJunk(r.name)) lv.push({ k: nk(r.name), s: dt(r.sdate), e: dt(r.edate || r.sdate) }); });
+  const lvOk = lv.filter(x => ok(x.s) && ok(x.e));
+  let onNow = 0; try { onNow = lvOnRows().length; } catch (err) { onNow = lvOk.filter(x => x.s <= today() && x.e >= today()).length; }
+  return [
+    evt('TOTAL RESIGNATIONS', lst('Resigned'), 'Counted by resignation date from Clearance (security officers and staff).'),
+    evt('TOTAL SECURITY OFFICERS WHO DESERTED', lst('Deserter / Absentee'), 'Counted by the date of desertion / absence recorded in Clearance.'),
+    evt('TOTAL DISCIPLINARY CASES', (db.discCases || []).map(c => dt(c.date)), 'Counted by the date of the incident on each disciplinary case.'),
+    { title: 'TOTAL EMPLOYEES ON LEAVE', total: onNow, totLbl: 'ON LEAVE NOW', note: 'TOTAL is everyone on leave today. The graphs count each employee once for every month or year in which their leave falls.', count: (a, b) => new Set(lvOk.filter(x => x.s <= b && x.e >= a).map(x => x.k)).size },
+    evt('TOTAL CASES OF EMPLOYEE SICKNESS CLEARED THROUGH SICK SHEET', sick, 'Counted from Sick off / medication clearances (rejected ones left out).'),
+    evt('TOTAL CASES OF SECURITY WITHHOLD (SALARY WITHHOLD)', hold, 'Counted by request date; requests not yet sent (drafts) are left out.')
+  ];
+}
+function erTrend(unit, a, b, lbl) { return 'This ' + unit + ': ' + (a === b ? 'same as ' + lbl : (a > b ? 'up by ' : 'down by ') + Math.abs(a - b) + (b ? ' (' + Math.round(Math.abs(a - b) * 100 / b) + '%)' : '') + ' compared with ' + lbl) + '.'; }
+function erBars(g, x0, top, w, h, title, labels, vals) {
+  const padL = 26, padR = 6, padT = 30, padB = 20, cw = w - padL - padR, ch = h - padT - padB, base = top - h + padB, n = vals.length, slot = cw / n, bw = Math.min(28, slot * 0.6);
+  const mx = Math.max(4, Math.ceil(Math.max.apply(null, vals) / 4) * 4);
+  g.ops('q 0.6 G 0.5 w ' + x0.toFixed(2) + ' ' + (top - h).toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re S Q');
+  g.font(title, x0 + 8, top - 14, 9, true);
+  for (let t = 0; t <= 4; t++) {
+    const yy = base + ch * t / 4, v = String(Math.round(mx * t / 4));
+    g.ops('q ' + (t ? '0.85 G [2 2] 0 d' : '0.3 G') + ' 0.4 w ' + (x0 + padL).toFixed(2) + ' ' + yy.toFixed(2) + ' m ' + (x0 + w - padR).toFixed(2) + ' ' + yy.toFixed(2) + ' l S Q');
+    g.font(v, x0 + padL - 4 - g.wid(v, 7, false), yy - 2.5, 7, false);
+  }
+  vals.forEach((v, i) => {
+    const bh = ch * v / mx, bx = x0 + padL + slot * i + (slot - bw) / 2, cur = i === n - 1, vs = String(v);
+    if (bh > 0) g.ops('q ' + (cur ? '0.78 0.09 0.13' : '0.09 0.15 0.33') + ' rg ' + bx.toFixed(2) + ' ' + base.toFixed(2) + ' ' + bw.toFixed(2) + ' ' + bh.toFixed(2) + ' re f Q');
+    g.font(vs, bx + bw / 2 - g.wid(vs, 8, true) / 2, base + bh + 3, 8, true);
+    g.font(labels[i], x0 + padL + slot * i + slot / 2 - g.wid(labels[i], 7, false) / 2, base - 11, 7, false);
+  });
+}
+async function endReportPdf() {
+  const P = erPeriods(), ms = erMetrics(), doc = PdfDoc(), cm = P.months[5], pm = P.months[4], cy = P.years[3], py = P.years[2];
+  await pdfHead(doc);
+  doc.rule(); doc.text('END REPORT', { size: 16, bold: true, gap: 2 });
+  doc.text('Prepared by: ' + fullName(user) + ' (' + (user.dept === MAIN_ADMIN ? 'Main Admin' : (user.dept || 'HR Manager')) + ')     Date: ' + fmtD(today()), { gap: 2 });
+  doc.text('Totals and comparison graphs for the last 6 months and the last 4 years. All figures are taken from the records in the system. The red bar is the current month or year.', { size: 9, gap: 8 });
+  doc.heading('SUMMARY');
+  doc.table(['ITEM', 'TOTAL', 'THIS MONTH', 'LAST MONTH', 'THIS YEAR', 'LAST YEAR'], ms.map(m => [m.title, String(m.total), String(m.count(cm.a, cm.b)), String(m.count(pm.a, pm.b)), String(m.count(cy.a, cy.b)), String(m.count(py.a, py.b))]), [211, 60, 60, 60, 60, 60]);
+  doc.text('TOTAL is the all-time count, except Employees on leave, which is everyone on leave today.', { size: 8, gap: 6 });
+  ms.forEach((m, i) => {
+    const mv = P.months.map(x => m.count(x.a, x.b)), yv = P.years.map(x => m.count(x.a, x.b));
+    doc.ensure(300); doc.heading((i + 1) + '. ' + m.title);
+    doc.table([m.totLbl, 'THIS MONTH (' + cm.l + ')', 'LAST MONTH (' + pm.l + ')', 'THIS YEAR (' + cy.l + ')', 'LAST YEAR (' + py.l + ')'], [[String(m.total), String(mv[5]), String(mv[4]), String(yv[3]), String(yv[2])]], [111, 100, 100, 100, 100]);
+    doc.text(erTrend('month', mv[5], mv[4], 'last month') + ' ' + erTrend('year', yv[3], yv[2], 'last year'), { size: 9, gap: 9 });
+    doc.gfx(165, g => { const w = (g.w - 16) / 2; erBars(g, g.left, g.top, w, 165, 'LAST 6 MONTHS', P.months.map(x => x.l), mv); erBars(g, g.left + w + 16, g.top, w, 165, 'LAST 4 YEARS', P.years.map(x => x.l), yv); });
+    doc.text(m.note, { size: 8, gap: 8 });
+  });
+  doc.ensure(70); doc.rule();
+  doc.text('Prepared by: ' + fullName(user) + '     Signature: ______________________     Date: ______________', { size: 10, gap: 4 });
+  return { name: 'end-report-' + today() + '.pdf', blob: doc.build() };
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-endrep]'); if (!b || !erOn()) return;
+  try {
+    toast('Preparing the End Report…'); const out = await endReportPdf();
+    if (navigator.pdfViewerEnabled !== false && !/Android|iPhone|iPod/i.test(navigator.userAgent || '') && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) pdfViewer(out.name, out.blob);
+    else { download(out.name, out.blob, 'application/pdf'); toast('End Report downloaded'); }
+  } catch (err) { console.error(err); toast('Could not create the End Report'); }
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="hrsearch"],[data-act="hrclear"]'); if (!b) return;
   const i = $('#hq'); if (!i) return;
@@ -6570,6 +6644,8 @@ function PdfDoc(land) {
     },
     watermark(t) { mark = clean(t).trim(); },
     ensure(h) { need(h); },
+    /* Update 'end-reports': reserve h points and hand a small drawing kit (top/left/width, raw ops, positioned text) to fn, used for bar graphs */
+    gfx(h, fn) { need(h + 6); fn({ top: y, left: M, w: W - 2 * M, wid, ops: s => cur.ops.push(s), font: (t, x, yy, size, bold) => cur.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td <${hex(t)}> Tj ET`) }); y -= h + 6; },
     imgHeight(iw, ih) { const maxW = W - 2 * M; let w = Math.min(maxW, iw), h = w * ih / iw; const mh = maxImgH(); return h > mh ? mh : h; },
     pageBreak() { np(); },
     build() {
@@ -8670,7 +8746,7 @@ function maPick() {
   let el = document.getElementById('maPick');
   if (!el) { el = document.createElement('div'); el.className = 'login'; el.id = 'maPick'; document.body.appendChild(el); }
   if (!feat('main-admin')) { el.innerHTML = `<div class="login-card"><h1>MAIN ADMIN</h1><p class="muted">The Main Admin view is not switched on for your account yet. If an update banner appears, press Update, then sign in again.</p><button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`; el.hidden = false; return; }
-  el.innerHTML = `<div class="login-card ma-card"><h1>${esc((db.company && db.company.name) || 'SECURITY MANAGEMENT SYSTEM')}</h1><p class="muted">Main Admin: ${esc(fullName(user))}. Choose a department to view how it is running. View only.</p><div class="ma-grid">${['Administration'].concat(deptsNow()).map(d => `<button class="btn primary" type="button" data-ma="${esc(d)}">${esc(d.toUpperCase())}</button>`).join('')}</div><button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`;
+  el.innerHTML = `<div class="login-card ma-card"><h1>${esc((db.company && db.company.name) || 'SECURITY MANAGEMENT SYSTEM')}</h1><p class="muted">Main Admin: ${esc(fullName(user))}. Choose a department to view how it is running. View only.</p><div class="ma-grid">${['Administration'].concat(deptsNow()).map(d => `<button class="btn primary" type="button" data-ma="${esc(d)}">${esc(d.toUpperCase())}</button>`).join('')}</div>${erOn() ? '<button class="btn primary" type="button" data-endrep="1" style="margin-top:14px">END REPORTS</button> ' : ''}<button class="btn" type="button" data-ma="__out" style="margin-top:14px">Sign out</button></div>`;
   el.hidden = false;
 }
 function maOpen(d) {
