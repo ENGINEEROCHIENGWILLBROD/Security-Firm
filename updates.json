@@ -1186,5 +1186,13 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "attendance-details",
+    "title": "Record Attendance: the Security Officer fills his details on the first signing, the shift follows the time and the division follows the supervisor",
+    "notes": "Publish after the Record Attendance updates (attendance-all, attendance-send, attendance-shift-cat). On the first signing each Security Officer types his full name, ID NO, JOB NO and, if he has them, mobile and email, then SEND. The system finds him by JOB NO, ID NO or name, fills the details missing in his record, corrects spelling differences (the way he typed them) and leaves what is already right; a detail that is completely different from the record is left unchanged and shown to Administration under DETAILS CHECK. The second visit stays JOB NO or ID NO only. The SHIFT follows the clock: 6 AM to 6 PM is Day and 6 PM to 6 AM is Night (a signing after midnight belongs to the night shift that started the evening before). A Day Division Supervisor cannot sign after 6 PM and a Night Division Supervisor cannot sign after 6 AM: he gets a notice to contact the software engineering team to change his shift. The DIVISION column is the Division Supervisor's own division (for example Central). The Attendance list also gets DIVISION and EMAIL columns. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

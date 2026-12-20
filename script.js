@@ -614,15 +614,18 @@ const SUP_ATT_COLS = [
   { k: '_nm', l: 'NAME', get: r => nameOf('guards', r.guardId) },
   { k: '_job', l: 'JOB/NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g ? (g.jobNo || g.idno || '—') : (r.jobNo || '—'); } },
   { k: '_mob', l: 'MOBILE', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g && g.phone ? g.phone : '—'; } },
+  { k: '_em', l: 'EMAIL', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g && emailOf(g) ? emailOf(g) : '—'; } },
   { k: '_idn', l: 'ID NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g ? (natId(g) || '—') : '—'; } },
   { k: '_asg', l: 'ASSIGNMENT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return (g && supChkAsg(g) !== '—' ? supChkAsg(g) : r.asg) || '—'; } },
   { k: '_shf', l: 'SHIFT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return r.shift || (g ? shiftOf(g.id) : '—'); } },
+  { k: '_div', l: 'DIVISION', get: r => { if (r.supDiv) return r.supDiv; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? dsDiv(g) : '—'; } },
   { k: '_cat', l: 'JOB CATEGORY', get: r => r.jobCat || '—' },
   { k: '_v1', l: 'SUPERVISOR FIRST VISIT', get: r => r.timeIn || '—' },
   { k: '_v2', l: 'SUPERVISOR SECOND VISIT', get: r => r.timeOut || '—' },
   { k: '_s1', l: 'FIRST SIGNATURE', get: r => r.sign1 ? 'Signed' : '—' },
   { k: '_s2', l: 'SECOND SIGNATURE', get: r => r.sign2 ? 'Signed' : '—' },
   { k: '_rm', l: 'REMARKS', get: r => r.remarks || '—' },
+  { k: '_chk', l: 'DETAILS CHECK', get: r => r.dtlNote || '—' },
   { k: '_snd', l: 'SENDING', get: r => pend.has(recKey('attendance', r.id)) ? 'Waiting to send' : 'Sent' }];
 const dsMe = () => user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null;
 const dsDiv = r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; };
@@ -631,7 +634,7 @@ const DS_G_COLS = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { 
   { k: '_dv', l: 'DIVISION', get: dsDiv }, { k: '_sh', l: 'SHIFT', get: r => shiftOf(r.id) }, { k: 'status', l: 'Status', type: 'sel', pill: 1 }];
 const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => String(dsDiv(g)).toUpperCase() === a) : []; };
 const dsOn = k => k === 'guards' && isDivSup();
-const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn())) : M[k].fields.filter(f => !f.nl);
+const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn() || (c.k === '_shf' && feat('attendance-details'))) && (!['_div', '_em'].includes(c.k) || feat('attendance-details')) && (c.k !== '_chk' || (feat('attendance-details') && isAdm()))) : M[k].fields.filter(f => !f.nl);
 function list(k) {
   const m = M[k];
   return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '') + (k === 'attendance' && attListPdfOn() ? '<button type="button" class="btn" data-attpdf="1">⇩ Download PDF</button>' : '')) +
@@ -652,7 +655,7 @@ function attGroups(rows) {
     const sup = sups.find(x => x.id === r.supId) || sups.find(x => r.by && low(fullName(x)) === low(r.by)), g = db.guards.find(x => x.id === r.guardId);
     let div = r.supDiv || (sup && sup.areaId ? areaName(sup.areaId) : '') || (g ? dsDiv(g) : '');
     div = div && div !== '—' ? String(div).toUpperCase().replace(/\s*DIVISION\s*$/, '') : 'UNASSIGNED DIVISION';
-    const shift = String(r.supShift || (sup && sup.shift) || r.shift || (g ? shiftOf(g.id) : '') || 'Day').toUpperCase().replace(/\s*SHIFT\s*$/, '');
+    const shift = String((r.adt && r.shift) || r.supShift || (sup && sup.shift) || r.shift || (g ? shiftOf(g.id) : '') || 'Day').toUpperCase().replace(/\s*SHIFT\s*$/, '');
     let name = sup ? fullName(sup) : '';
     if (!name) name = sups.filter(x => x.status !== 'Resigned' && x.areaId && String(areaName(x.areaId)).toUpperCase() === div && String(x.shift || '').toUpperCase() === shift).map(fullName).join(', ');
     name = (name || r.by || 'SUPERVISOR NOT ASSIGNED').toUpperCase();
@@ -687,7 +690,7 @@ function drawRows(k) {
 /* Update 'attendance-pdf': a Download PDF button on the Attendance list. It puts the whole attendance list (with the search applied) in a PDF that can be saved, printed or shared */
 const attListPdfOn = () => feat('attendance-pdf') && !!user && user.role !== 'guard';
 function attListRows() {
-  const k = 'attendance', m = M[k], q = (state.q[k] || '').toLowerCase(), cols = colsOf(k).filter(c => c.k !== '_snd'), key = r => String(r.date || r.created || '');
+  const k = 'attendance', m = M[k], q = (state.q[k] || '').toLowerCase(), cols = colsOf(k).filter(c => c.k !== '_snd' && c.k !== '_chk'), key = r => String(r.date || r.created || '');
   const rows = (db[k] || []).filter(arIn).filter(r => !q || (supAttOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q))).sort((a, b) => key(b).localeCompare(key(a)));
   return { cols, rows, total: (db[k] || []).length, q: state.q[k] || '' };
 }
@@ -5910,7 +5913,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
   if (b.dataset.page) { state.supChk = false; closeMenu(); const to = b.dataset.page; if (to !== state.page) { if (state.page !== 'overview' && to !== 'overview' && b.closest('#page') && !b.closest('.menu-wrap')) cameFrom[to] = state.page; else delete cameFrom[to]; } if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
   const { act, k, id } = b.dataset;
-  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = today(); render(); window.scrollTo(0, 0); } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
+  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = adtOn() ? '' : today(); render(); window.scrollTo(0, 0); } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
   else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
   else if (act === 'dclear') { state.q[isTrain() ? 'trainees' : 'guards'] = ''; const i = $('#dq'); if (i) { i.value = ''; i.focus(); } }
   else if (act === 'trPeriod') { const f = $('#trPeriod'), a = f.elements.trFrom.value, e2 = f.elements.trTo.value; if (!a && !e2) return toast('Pick a From date and a To date'); if (a && e2 && e2 < a) return toast('The To date must be on or after the From date'); state.trFrom = a; state.trTo = e2; drawRows('trainees'); }
@@ -7228,14 +7231,14 @@ function supChkGuards() {
 }
 const supChkAsg = g => rsAsg(g.id, curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '')) || '—';
 function supChkRows() {
-  if (srOn()) return (state.chkJobs || []).map(j => { const g = srFind(j); return g ? { g, asg: supChkAsg(g), r: db.attendance.find(a => a.date === (state.chkDate || today()) && a.guardId === g.id) || null } : null; }).filter(Boolean);
-  const d = state.chkDate || today(), q = String(state.q.chk || '').trim().toLowerCase();
+  if (srOn()) return (state.chkJobs || []).map(j => { const g = srFind(j); return g ? { g, asg: supChkAsg(g), r: db.attendance.find(a => a.date === srDay() && a.guardId === g.id) || null } : null; }).filter(Boolean);
+  const d = srDay(), q = String(state.q.chk || '').trim().toLowerCase();
   return supChkGuards().map(g => ({ g, asg: supChkAsg(g), r: db.attendance.find(a => a.date === d && a.guardId === g.id) || null }))
     .filter(x => !q || [x.g.name, x.asg, x.g.idno, x.g.jobNo].join(' ').toLowerCase().includes(q));
 }
 function supChkPage() {
   if (srOn()) return srPage();
-  const d = state.chkDate || today(), rows = supChkRows(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
+  const d = srDay(), rows = supChkRows(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
   const tr = (x, i) => `<tr data-chkg="${esc(x.g.id)}"><td>${i + 1}</td><td class="l">${esc(x.g.name)}</td><td class="l">${esc(x.asg)}</td>` +
     `<td><input type="checkbox" data-chkf="s1" aria-label="Sign round 1"${x.r && x.r.sign1 ? ' checked' : ''}></td><td><input type="time" data-chkf="t1" value="${esc((x.r && x.r.timeIn) || '')}"></td>` +
     `<td><input type="checkbox" data-chkf="s2" aria-label="Sign round 2"${x.r && x.r.sign2 ? ' checked' : ''}></td><td><input type="time" data-chkf="t2" value="${esc((x.r && x.r.timeOut) || '')}"></td>` +
@@ -7279,55 +7282,179 @@ const srFind = job => {
   const k = j.replace(/\s+/g, '');
   return gs.find(g => { const n = srLow((g.pd && g.pd.idNumber) || '').replace(/\s+/g, ''); return n && n !== '-' && n === k; }) || null;
 };
+/* Update 'attendance-details': on the first signing the Security Officer types his Name, ID NO, JOB NO (and Mobile and Email if he has them).
+   On SEND the system finds him, fills the gaps in his record, corrects spelling differences and leaves what is already right.
+   The SHIFT follows the clock (6 AM to 6 PM is Day, 6 PM to 6 AM is Night) and the DIVISION is the Division Supervisor's own division.
+   A Day supervisor cannot sign after 6 PM and a Night supervisor cannot sign after 6 AM: he is told to contact the software engineering team. */
+const adtOn = () => feat('attendance-details') && srOn();
+const adtShiftNow = () => { const h = new Date().getHours(); return h >= 6 && h < 18 ? 'Day' : 'Night'; };
+/* a night shift runs from 6 PM to 6 AM, so a signing between midnight and 6 AM belongs to the night shift that started the evening before */
+const adtShiftDate = () => { const n = new Date(); if (n.getHours() < 6) n.setDate(n.getDate() - 1); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
+const srDay = () => state.chkDate || (adtOn() ? adtShiftDate() : today());
+const adtMyDiv = () => { const me = dsMe(); return me && me.areaId ? String(areaName(me.areaId)) : '—'; };
+function adtLock() {
+  if (!adtOn() || !user || user.dept !== 'Division Supervisor') return '';
+  const me = dsMe(), sh = String((me && me.shift) || '').toLowerCase(), mine = /night/.test(sh) ? 'Night' : /day/.test(sh) ? 'Day' : '';
+  if (!mine) return '';
+  const now = adtShiftNow(); if (now === mine) return '';
+  return 'You are a ' + mine.toUpperCase() + ' SHIFT Division Supervisor, so you cannot sign Security Officers during the ' + now.toUpperCase() + ' shift (' + (now === 'Night' ? '6:00 PM to 6:00 AM' : '6:00 AM to 6:00 PM') + '). To sign ' + now.toLowerCase() + ' shift Security Officers, kindly contact your software engineering team (call ' + FIRM_LOCK_PHONE + ' or WhatsApp ' + FIRM_LOCK_WA + ') to change your shift.';
+}
+const adtBanner = () => { const m = adtLock(); return m ? '<div class="dsh-note" role="alert" style="border-left:4px solid #c0392b;background:rgba(192,57,43,.12);padding:10px 12px;margin:8px 0;border-radius:6px"><strong>SHIFT CLOSED FOR YOU.</strong> ' + esc(m) + '</div>' : ''; };
+function adtNotice(m) { const b = $('#adtBanner'); if (b) b.innerHTML = adtBanner(); toast(m); }
+setInterval(() => { try { if (user && state.supChk && adtOn()) { const b = $('#adtBanner'); if (b) { const h = adtBanner(); if (b.innerHTML !== h) b.innerHTML = h; } } } catch (e) { } }, 30000);
+const adtNm = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
+const adtNameKey = x => String(x || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+function adtDist(a, b) {
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let p = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+  return p[n];
+}
+function adtSameName(a, b) {
+  const x = adtNameKey(a), y = adtNameKey(b); if (!x || !y) return false; if (x === y) return true;
+  const tx = x.split(' '), ty = y.split(' '), sm = tx.length <= ty.length ? tx : ty, lg = tx.length <= ty.length ? ty : tx;
+  if (sm.length >= 2 && sm.every(w => lg.some(v => v === w || (w.length > 3 && adtDist(w, v) <= 1)))) return true;
+  return adtDist(x, y) <= Math.max(1, Math.round(Math.min(x.length, y.length) * 0.12));
+}
+/* finds the Security Officer from what he typed: JOB NO first, then ID NO, then his name */
+function adtFind(d) {
+  const gs = (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status)), job = adtNm(d.job), idn = adtNm(d.idn);
+  const uniq = arr => Array.from(new Map(arr.map(g => [g.id, g])).values());
+  const byJob = uniq(job ? gs.filter(g => adtNm(g.jobNo) === job || adtNm(g.idno) === job) : []);
+  const byId = uniq(idn ? gs.filter(g => adtNm((g.pd && g.pd.idNumber) || '') === idn) : []);
+  const byName = uniq(gs.filter(g => adtSameName(g.name, d.name)));
+  if (byJob.length > 1 || byId.length > 1) return { err: 'More than one Security Officer has these numbers. Ask Administration to check the records.' };
+  const j = byJob[0], n = byId[0];
+  if (j && n && j.id !== n.id) return { err: 'The JOB NO and the ID NO belong to different Security Officers. Check the numbers and try again.' };
+  let g = j || n;
+  if (g) { if (byName.length && !byName.some(x => x.id === g.id)) return { err: 'The name and the numbers typed do not belong to the same Security Officer. Check them and try again.' }; return { g }; }
+  if (byName.length === 1) return { g: byName[0] };
+  if (byName.length > 1) return { err: 'More than one Security Officer has this name and the numbers typed were not found. Check the JOB NO and ID NO.' };
+  return { err: 'No Security Officer on record matches these details. Check them, or ask Administration to add him.' };
+}
+/* fills the gaps in the record, corrects spelling differences, and leaves what is already right */
+function adtApply(g, d) {
+  const filled = [], fixed = [], kept = [], blank = v => { const t = String(v == null ? '' : v).trim(); return !t || t === '-' || t === '—'; };
+  const setPd = (k, v) => { if (!g.pd || typeof g.pd !== 'object') g.pd = {}; g.pd[k] = v; };
+  const run = (lbl, typed, cur, kind, set) => {
+    if (!typed) return;
+    if (blank(cur)) { set(typed); filled.push(lbl); return; }
+    const c = String(cur).trim();
+    if (kind === 'name') {
+      if (c.toLowerCase().replace(/\s+/g, ' ') === typed.toLowerCase()) return;
+      if (adtSameName(c, typed)) { set(c === c.toUpperCase() ? typed.toUpperCase() : typed); fixed.push(lbl); } else kept.push(lbl);
+      return;
+    }
+    if (kind === 'code') {
+      const x = adtNm(c), y = adtNm(typed); if (x === y) return;
+      if (x.length >= 5 && y.length >= 5 && adtDist(x, y) <= 2) { set(typed); fixed.push(lbl); } else kept.push(lbl);
+      return;
+    }
+    if (kind === 'phone') { if (c.replace(/\D/g, '').slice(-9) === typed.replace(/\D/g, '').slice(-9)) return; set(typed); fixed.push(lbl); return; }
+    if (kind === 'email') { if (c.toLowerCase() === typed.toLowerCase()) return; set(typed); fixed.push(lbl); }
+  };
+  run('NAME', d.name, g.name, 'name', v => { g.name = v; });
+  run('ID NO', d.idn, g.pd && g.pd.idNumber, 'code', v => setPd('idNumber', v));
+  run('JOB NO', d.job, g.jobNo, 'code', v => { g.jobNo = v; });
+  run('MOBILE', d.mob, g.phone, 'phone', v => { g.phone = v; });
+  run('EMAIL', d.em, emailOf(g), 'email', v => setPd('email', v));
+  if (d.mob && (filled.includes('MOBILE') || fixed.includes('MOBILE')) && blank(g.pd && g.pd.mobile)) setPd('mobile', d.mob);
+  return { filled, fixed, kept };
+}
+const adtSummary = x => [x.filled.length ? 'filled ' + x.filled.join(', ') : '', x.fixed.length ? 'corrected ' + x.fixed.join(', ') : '', x.kept.length ? 'left as in the record (different) ' + x.kept.join(', ') : ''].filter(Boolean).join('; ');
+const adtForm = i => {
+  const st = 'font-size:16px;padding:6px;width:100%;box-sizing:border-box';
+  return '<div class="sr-det" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;min-width:290px;max-width:520px">' +
+    '<input type="text" data-adt="n" autocomplete="off" placeholder="Full name *" style="' + st + '">' +
+    '<input type="password" data-adt="i" autocomplete="new-password" placeholder="ID NO *" style="' + st + '">' +
+    '<input type="password" data-adt="j" autocomplete="new-password" placeholder="JOB NO *" style="' + st + '">' +
+    '<input type="tel" data-adt="m" autocomplete="off" placeholder="Mobile (optional)" style="' + st + '">' +
+    '<input type="email" data-adt="e" autocomplete="off" placeholder="Email (optional)" style="' + st + '">' +
+    '<button type="button" class="btn sm primary" data-srsend="' + i + '">SEND</button></div>';
+};
 function srRow(i) {
-  const job = (state.chkJobs || [])[i] || '', g = srFind(job), d = state.chkDate || today(), r = g ? db.attendance.find(a => a.date === d && a.guardId === g.id) : null, sent = !!(r && (r.sign1 || r.sign2)), both = !!(r && r.sign1 && r.sign2);
+  const job = (state.chkJobs || [])[i] || '', g = srFind(job), d = srDay(), r = g ? db.attendance.find(a => a.date === d && a.guardId === g.id) : null, sent = !!(r && (r.sign1 || r.sign2)), both = !!(r && r.sign1 && r.sign2), ad = adtOn();
   /* the JOB/NO is secret while recording: it is typed masked, never shown back, and the line shows only the name */
-  return `<tr data-chkg="${g && sent ? esc(g.id) : ''}" data-i="${i}"><td>${i + 1}</td><td class="sr-job">${both ? 'Done' : `<input type="password" data-chkf="job" autocomplete="new-password" placeholder="${srLbl()}" style="width:120px;min-width:100px;font-size:16px;padding:6px" value=""> <button type="button" class="btn sm primary" data-srsend="${i}">SEND</button>`}</td><td class="l" data-nm>${g && sent ? esc(g.name) : '—'}</td>` +
-    (catOn() ? `<td>${g && sent ? esc(r.shift || shiftOf(g.id)) : '—'}</td><td><span class="selbox"><select data-chkf="cat" aria-label="Job category" style="font-size:16px;padding:6px"><option value="">Select…</option>${JOB_CATS.map(c => `<option${r && r.jobCat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></span></td>` : '') +
+  const entry = both ? 'Done' : ad && !(r && r.sign1) ? adtForm(i) : `<input type="password" data-chkf="job" autocomplete="new-password" placeholder="${srLbl()}" style="width:120px;min-width:100px;font-size:16px;padding:6px" value=""> <button type="button" class="btn sm primary" data-srsend="${i}">SEND</button>`;
+  const shCell = ad ? `<td>${esc((sent && r.shift) || adtShiftNow())}</td>` : catOn() ? `<td>${g && sent ? esc(r.shift || shiftOf(g.id)) : '—'}</td>` : '';
+  const dvCell = ad ? `<td>${esc((sent && r.supDiv) || adtMyDiv())}</td>` : '';
+  const ctCell = catOn() ? `<td><span class="selbox"><select data-chkf="cat" aria-label="Job category" style="font-size:16px;padding:6px"><option value="">Select…</option>${JOB_CATS.map(c => `<option${r && r.jobCat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></span></td>` : '';
+  return `<tr data-chkg="${g && sent ? esc(g.id) : ''}" data-i="${i}"><td>${i + 1}</td><td class="sr-job">${entry}</td><td class="l" data-nm>${g && sent ? esc(g.name) : '—'}</td>` + shCell + dvCell + ctCell +
     `<td>${esc((r && r.timeIn) || '—')}</td><td>${esc((r && r.timeOut) || '—')}</td><td>${r && r.sign1 ? 'Signed' : '—'}</td><td>${r && r.sign2 ? 'Signed' : '—'}</td>` +
     `<td>${sent ? `<input type="text" data-chkf="rem" autocomplete="off" value="${esc((r && r.remarks) || '')}" placeholder="Supervisor remarks" style="font-size:16px;padding:6px">` : '—'}</td></tr>`;
 }
+function adtFirst(i, row) {
+  const val = k => { const el = row.querySelector('[data-adt="' + k + '"]'); return el ? el.value.replace(/\s+/g, ' ').trim() : ''; };
+  const d = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e') };
+  if (!d.name) return toast('Type the Security Officer\'s full name');
+  if (!d.idn) return toast('Type the ID NO');
+  if (!d.job) return toast('Type the JOB NO');
+  if (d.mob && d.mob.replace(/\D/g, '').length < 9) return toast('The mobile number looks too short. Check it, or leave it empty');
+  if (d.em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.em)) return toast('The email address is not valid. Check it, or leave it empty');
+  const m = adtFind(d); if (m.err) return toast(m.err);
+  srSign(i, row, m.g, '', d);
+}
 function srSend(i) {
   const row = document.querySelector('#chkBody tr[data-i="' + i + '"]'); if (!row) return;
-  const v = row.querySelector('[data-chkf="job"]').value.trim(), g = srFind(v), d = state.chkDate || today(), me = fullName(user);
+  const lk = adtLock(); if (lk) return adtNotice(lk);
+  if (adtOn() && row.querySelector('[data-adt="n"]')) return adtFirst(i, row);
+  const v = row.querySelector('[data-chkf="job"]').value.trim(), g = srFind(v);
   if (!v) return toast('Enter the ' + srLbl());
+  if (!g) return toast('No Security Officer has the ' + srLbl() + ' ' + v);
+  srSign(i, row, g, v, null);
+}
+function srSign(i, row, g, v, det) {
+  const d = srDay(), me = fullName(user);
   const catEl = catOn() ? row.querySelector('[data-chkf="cat"]') : null;
   if (catEl && !catEl.value) return toast('Select the job category: RELIEVER, STAND BY or REGULAR');
-  if (!g) return toast('No Security Officer has the ' + srLbl() + ' ' + v);
   state.chkJobs = state.chkJobs || [];
   const known = srFind(state.chkJobs[i]); if (known && known.id !== g.id) return toast('This ' + srLbl() + ' is not the Security Officer on this line');
   if (state.chkJobs.some((x, j) => j !== i && srFind(x) && srFind(x).id === g.id)) return toast(g.name + ' is already on this list');
   let r = db.attendance.find(a => a.date === d && a.guardId === g.id); const fresh = !r;
   if (!r) { r = { id: uid(), created: new Date().toISOString(), date: d, guardId: g.id, siteId: g.siteId || '', timeIn: '', timeOut: '', offDays: '', status: 'Present', by: me }; db.attendance.push(r); }
-  const snap = JSON.stringify(r), t = nowT();
+  const snap = JSON.stringify(r), gsnap = det ? JSON.stringify(g) : '', t = nowT();
   /* Update 'attendance-gap': the second visit can be signed only one hour or more after the first */
   if (r.sign1 && !r.sign2 && r.timeIn && feat('attendance-gap')) {
     const mm = x => { const p = String(x).split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); };
     let diff = mm(t) - mm(r.timeIn); if (diff < 0) diff += 1440;
     if (diff < 60) { const nx = (mm(r.timeIn) + 60) % 1440, hh = String(Math.floor(nx / 60)).padStart(2, '0') + ':' + String(nx % 60).padStart(2, '0'); if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); return toast('Rejected. ' + g.name + ' signed the first visit at ' + r.timeIn + '. The second visit can be signed from ' + hh + '.'); }
   }
-  if (!r.sign1) { r.sign1 = 'Signed'; r.timeIn = t; } else if (!r.sign2) { r.sign2 = 'Signed'; r.timeOut = t; } else return toast(g.name + ' has already signed both visits');
+  let first = false;
+  if (!r.sign1) { r.sign1 = 'Signed'; r.timeIn = t; first = true; } else if (!r.sign2) { r.sign2 = 'Signed'; r.timeOut = t; } else return toast(g.name + ' has already signed both visits');
+  /* the details the Security Officer typed: fill gaps, correct spelling, keep what is right */
+  const sum = det ? adtApply(g, det) : null;
   r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.by = me; attStamp(r);
-  if (catEl) { r.jobCat = catEl.value; r.shift = shiftOf(g.id); }
-  if (!save()) { if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); else Object.assign(r, JSON.parse(snap)); return render(); }
-  state.chkJobs[i] = v;
+  if (adtOn()) { if (first || !r.adt) { r.adt = 1; r.shift = adtShiftNow(); } r.dtlNote = sum && sum.kept.length ? 'Different from the record, left unchanged: ' + sum.kept.join(', ') : (r.dtlNote || ''); if (catEl) r.jobCat = catEl.value; }
+  else if (catEl) { r.jobCat = catEl.value; r.shift = shiftOf(g.id); }
+  if (!save()) {
+    if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); else Object.assign(r, JSON.parse(snap));
+    if (gsnap) { Object.keys(g).forEach(k => { delete g[k]; }); Object.assign(g, JSON.parse(gsnap)); }
+    return render();
+  }
+  const txt = sum ? adtSummary(sum) : '';
+  if (txt && (sum.filled.length || sum.fixed.length)) { try { logAct('save', 'Details updated at attendance for ' + g.name + ': ' + txt); } catch (e) { } }
+  state.chkJobs[i] = v || g.jobNo || g.idno;
   const tmp = document.createElement('tbody'); tmp.innerHTML = srRow(i); const nr = tmp.firstElementChild; row.replaceWith(nr);
   const rm = nr.querySelector('[data-chkf="rem"]'); if (rm) rm.focus();
-  toast(g.name + ' signed at ' + t);
+  toast(g.name + ' signed at ' + t + (txt ? '. Details: ' + txt + '.' : ''));
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-srsend]'); if (b && user && srOn()) srSend(parseInt(b.dataset.srsend, 10)); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.chkf === 'job' && user && srOn()) { e.preventDefault(); const r = e.target.closest('tr'); if (r) srSend(parseInt(r.dataset.i, 10)); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.chkf === 'job' || e.target.dataset.adt) && user && srOn()) { e.preventDefault(); const r = e.target.closest('tr'); if (r) srSend(parseInt(r.dataset.i, 10)); } });
 function srPage() {
-  const d = state.chkDate || today(), asg = state.chkAsg || '', n = state.chkN || 0, cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase(), jobs = state.chkJobs || [];
+  const d = srDay(), asg = state.chkAsg || '', n = state.chkN || 0, cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase(), jobs = state.chkJobs || [], ad = adtOn();
   const asgs = srAssignments(), cnt = srCnt(), total = asg ? cnt(asg) : 0, nOpts = Array.from(new Set(Array.from({ length: 40 }, (_, i) => i + 1).concat(total || [], n || []))).sort((a, b) => a - b), plural = x => x + ' Security Officer' + (x === 1 ? '' : 's');
-  const body = asg && n ? Array.from({ length: n }, (_, i) => srRow(i)).join('') : `<tr><td colspan="${catOn() ? 10 : 8}" class="empty">${asg ? 'Select the number of Security Officers.' : 'Select the assignment first.'}</td></tr>`;
+  const ncol = 8 + (ad || catOn() ? 1 : 0) + (ad ? 1 : 0) + (catOn() ? 1 : 0);
+  const body = asg && n ? Array.from({ length: n }, (_, i) => srRow(i)).join('') : `<tr><td colspan="${ncol}" class="empty">${asg ? 'Select the number of Security Officers.' : 'Select the assignment first.'}</td></tr>`;
+  const help = ad ? 'Choose the assignment, then the number of Security Officers. On the first visit each Security Officer types his full name, ID NO and JOB NO (mobile and email if he has them) and presses SEND. The system finds him, fills any details missing in his record, corrects spelling differences, marks him Signed and records the time. The SHIFT follows the time (6 AM to 6 PM is Day, 6 PM to 6 AM is Night) and the DIVISION is yours. For the second visit he types his JOB NO or ID NO and presses SEND.'
+    : 'Choose the assignment, then the number of Security Officers. Each Security Officer types his JOB/NO and presses SEND. The system picks his name and the time, marks the signature as Signed, and the supervisor then writes his remarks. The second SEND is the second visit.';
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(cn)} RECORD ATTENDANCE</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button><button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
+    (ad ? `<div id="adtBanner">${adtBanner()}</div>` : '') +
     `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}"><label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option value="${esc(a)}"${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}${aaOn() ? ' (' + plural(cnt(a)) + ')' : ''}</option>`).join('')}</select></span>` +
     `<label for="chkN">NO. OF SECURITY OFFICERS:</label><span class="selbox"><select id="chkN"${asg ? '' : ' disabled'}><option value="">Select…</option>${nOpts.map(x => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select></span></div>` +
     (aaOn() && asg ? `<p class="dsh-note"><strong>${esc(asg)}</strong>: ${plural(total)} on this assignment.</p>` : '') +
-    `<p class="muted" style="margin:8px 0">Choose the assignment, then the number of Security Officers. Each Security Officer types his JOB/NO and presses SEND. The system picks his name and the time, marks the signature as Signed, and the supervisor then writes his remarks. The second SEND is the second visit.</p>` +
-    `<div class="dsh-tbl tall wide"><table><thead><tr><th>NO.</th><th>${srIdOn() ? 'JOB/NO OR ID NO' : 'JOB/NO'}</th><th>NAME</th>${catOn() ? '<th>SHIFT</th><th>JOB CATEGORY</th>' : ''}<th>FIRST VISIT</th><th>SECOND VISIT</th><th>FIRST SIGNATURE</th><th>SECOND SIGNATURE</th><th>SUPERVISOR REMARKS</th></tr></thead><tbody id="chkBody">${body}</tbody></table></div></div>`;
+    `<p class="muted" style="margin:8px 0">${help}</p>` +
+    `<div class="dsh-tbl tall wide"><table><thead><tr><th>NO.</th><th>${ad ? 'OFFICER DETAILS' : srIdOn() ? 'JOB/NO OR ID NO' : 'JOB/NO'}</th><th>NAME</th>${ad || catOn() ? '<th>SHIFT</th>' : ''}${ad ? '<th>DIVISION</th>' : ''}${catOn() ? '<th>JOB CATEGORY</th>' : ''}<th>FIRST VISIT</th><th>SECOND VISIT</th><th>FIRST SIGNATURE</th><th>SECOND SIGNATURE</th><th>SUPERVISOR REMARKS</th></tr></thead><tbody id="chkBody">${body}</tbody></table></div></div>`;
 }
 document.addEventListener('change', e => {
   if (!user || !srOn()) return;
@@ -7335,7 +7462,7 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'chkN') { state.chkN = parseInt(e.target.value, 10) || 0; state.chkJobs = (state.chkJobs || []).slice(0, state.chkN); render(); }
 });
 function supChkPdf(blank) {
-  const d = state.chkDate || today(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
+  const d = srDay(), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
   const doc = PdfDoc(true); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h); doc.rule();
   const me = user.staffId ? db.staff.find(x => x.id === user.staffId) : null;
   const title = attDivOn('attendance') && user.dept === 'Division Supervisor' && me && me.areaId ? String(areaName(me.areaId)).toUpperCase() + ' ' + String(me.shift || 'Day').toUpperCase() + ' SHIFT ATTENDANCE (' + fullName(me).toUpperCase() + ')' : cn + ' CHECKLIST';
@@ -7356,11 +7483,11 @@ function supChkSave(el) {
   if (srOn() && row && f === 'job') return;
   const gid = row && row.dataset.chkg, g = db.guards.find(x => x.id === gid);
   if (f === 'cat') { /* job category: kept on the line until SEND; once sent, it is saved on the day's record */
-    const rc = g && catOn() ? db.attendance.find(a => a.date === (state.chkDate || today()) && a.guardId === gid) : null;
+    const rc = g && catOn() ? db.attendance.find(a => a.date === srDay() && a.guardId === gid) : null;
     if (rc && el.value) { rc.jobCat = el.value; save(); } return;
   }
   if (!g) { if (srOn() && row) { toast('Enter the ' + srLbl() + ' first'); if (el.type === 'checkbox') el.checked = false; } return; }
-  const d = state.chkDate || today(), q = k => row.querySelector('[data-chkf="' + k + '"]'), me = fullName(user);
+  const d = srDay(), q = k => row.querySelector('[data-chkf="' + k + '"]'), me = fullName(user);
   let r = db.attendance.find(a => a.date === d && a.guardId === gid); const fresh = !r;
   if (!r) { r = { id: uid(), created: new Date().toISOString(), date: d, guardId: gid, siteId: g.siteId || '', timeIn: '', timeOut: '', offDays: '', status: 'Present', by: me }; db.attendance.push(r); }
   if (srOn() && state.chkAsg) r.asg = state.chkAsg;
