@@ -57,7 +57,7 @@ const isAdm = () => user && user.role === 'admin', ADM_HIDE = ['clients', 'sites
 const hpvOn = () => !!user && feat('hearing-panel-staff-ops'), hpvRO = () => hpvOn() && (isOS() || isOps()), mnW = () => hpvOn() ? isOS() : isAdm();
 /* Update 'business-dev-manager': BUSINESS DEVELOPMENT MANAGER department. His screen is a search box and a table (DIVISIONS, PURPOSE, STATUS/OUTCOME, FURTHER FOLLOW UP) with an ADD button. Records: db.bdmRecs */
 const isBD = () => !!(user && user.dept === 'Business Development Manager' && feat('business-dev-manager')), BD_NAV = ['overview', 'settings'];
-const allowed = k => isBD() ? BD_NAV.includes(k) : isOS() ? (OS_NAV.includes(k) || (hpvOn() && (k === 'panel' || k === 'minutes'))) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'bdmAppr' ? bdaOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'lvHub' ? slAny() : k === 'lvStaff' ? slHr() : k === 'lvStaffAcc' ? slAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'handover' ? !!((isField() && feat('field-handover')) || (isOps() && feat('ops-field-handover'))) : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'assignments' && isField() && feat('field-assignments') ? true : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!(isField() && feat('field-roster')) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR() || (hpvOn() && isOps()))) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
+const allowed = k => isBD() ? BD_NAV.includes(k) : isOS() ? (OS_NAV.includes(k) || (hpvOn() && (k === 'panel' || k === 'minutes'))) : OS_KEYS.includes(k) ? false : isUnion() ? unPages().includes(k) : isAttO() ? AO_PAGES.includes(k) && (k !== 'dsClear' || dscOn()) && (k !== 'offDays' || odfOn()) : k === 'offDays' ? odfOn() : k === 'empShift' ? empShiftOn() : k === 'osTimeAppr' ? otApprOn() : k === 'asgLog' ? alsOn() : k === 'asgAppr' ? !!aapStage() : k === 'asgChg' ? acgPg() : k === 'dcaFin' ? dcaFin() : k === 'attendance' && attOnly() ? false : k === 'dsClear' ? dscOn() : k === 'finList' ? finListOn() : k === 'bdmAppr' ? bdaOn() : k === 'lvAppr' ? lvaHr() : k === 'lvApproved' ? lvaAcc() : k === 'lvHub' ? slAny() : k === 'lvStaff' ? slHr() : k === 'lvStaffAcc' ? slAcc() : k === 'finSet' ? finOn() : k === 'rrep' ? rrOn() : k === 'crOps' || k === 'crTech' ? crOn() : k === 'handover' ? !!((isField() && feat('field-handover')) || (isOps() && feat('ops-field-handover'))) : k === 'monthly' ? !!(isField() && feat('field-monthly')) : k === 'assignments' && isField() && feat('field-assignments') ? true : k === 'asgSop' ? !!(isField() && feat('field-sop')) : k === 'dutyRows' ? false : k === 'dutyRoster' ? !!((isField() && feat('field-roster')) || dsrOn()) : isTM() ? k === 'overview' || tmMenu().includes(k) || (tmMods() && TM_MODS.includes(k)) : k === 'crews' || TM_MODS.includes(k) ? false : (isHR() && feat('hr-remove-buttons') && ['attendance', 'occurrence', 'cof'].includes(k)) ? false : STAFF_CATS.includes(k) ? !!(user && user.role === 'admin' && (k === 'technician' ? feat('staff-categories-2') : (feat('staff-categories') || feat('staff-categories-2')))) : k === 'stationery' ? !!(isStore() && feat('store-buttons')) : k === 'guardsPortal' ? !!(user && (user.role === 'admin' || isHR()) && feat('guards-portal')) : k === 'management' ? false : k === 'minutes' ? !!(user && (user.role === 'admin' || isHR() || (hpvOn() && isOps()))) : k === 'patrols' && user && user.role === 'admin' ? false : k === 'areas' ? isField() : k === 'hrContracts' ? !!(user && user.role === 'admin') : k === 'salary' ? (isField() || isOps() || isHR() || user.dept === 'Accounts and Finance') : k === 'assignments' || k === 'cases' ? (isHR() || user.role === 'admin') : k === 'deployment' && isHR() ? false : k === 'clearance' ? (user.role === 'admin' || isHR()) : k === 'panel' ? (user.role === 'admin' || isHR() || ((isField() || isOps()) && feat('hearing-report'))) : k === 'cof' ? (isOps() || isField() || isHR()) : k === 'ops' ? (isOps() || user.role === 'admin') : k === 'storeTrainees' || k === 'uniform' ? (isStore() || isField()) : k === 'employees' ? user.dept === 'HR Manager' : k === 'disciplinary' ? (user.role === 'admin' || ['HR Manager', 'Division Supervisor', 'Field officer'].includes(user.dept)) : TRK.includes(k) ? (isTrain() || user.role === 'admin') : isTrain() ? k === 'overview' : user.role === 'guard' ? ['overview', 'attendance', 'occurrence', 'incidents'].includes(k) : user.role === 'staff' ? ['overview', 'reports'].includes(k) : (k !== 'settings' && k !== 'management' && k !== 'areas') || user.role === 'admin';
 
 /* ---------- Modules ---------- */
 const M = {
@@ -184,6 +184,9 @@ Object.assign(M, { dutyRows: { title: 'Duty Roster', sub: '', icon: '▦', noun:
   { k: 'area', l: 'Division', type: 'sel', get opts() { return divList(); }, get def() { return state.rosterArea; } },
   { k: 'name', l: 'Name', req: 1 }, { k: 'assignment', l: 'Assignment' }, { k: 'off', l: 'Off duty' },
   { k: 'reliever', l: 'Reliever' }, { k: 'relOff', l: "Reliever's off duty" }] } });
+/* Update 'roster-shifts': each division has a Day and a Night duty roster, so an entry also carries its Shift */
+{ const base = M.dutyRows.fields, shiftF = { k: 'shift', l: 'Shift', type: 'sel', opts: ['Day', 'Night'], get def() { return state.rosterShift || 'Day'; } };
+  Object.defineProperty(M.dutyRows, 'fields', { configurable: true, get() { return feat('roster-shifts') ? base.concat([shiftF]) : base; } }); }
 /* Transport Manager records */
 const tf = (k, l, x) => Object.assign({ k, l }, x), tDate = tf('date', 'Date', { type: 'date', def: '@today', req: 1 }), tVeh = tf('vehicleId', 'Vehicle', { type: 'ref', ref: 'tVehicles', req: 1 }), tNotes = tf('notes', 'Notes', { type: 'area', nl: 1 });
 const tSel = (k, l, opts) => tf(k, l, { type: 'sel', opts, pill: 1 }), tNum = (k, l) => tf(k, l, { type: 'number' });
@@ -4044,14 +4047,28 @@ document.addEventListener('click', e => {
 
 /* Update 'field-roster': Field Officer DUTY ROSTER portal. Each region's roster is added when supplied. */
 const ROSTER_AREAS = { map: f => divList().map(f) };
-function rosterTbody() {
-  const q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'];
-  const rows = (db.dutyRows || []).filter(r => r.area === state.rosterArea && (!q || keys.some(k => String(r[k] || '').toLowerCase().includes(q)))).sort((x, y) => (x.n || 1e9) - (y.n || 1e9));
-  return rows.map(r => `<tr>${keys.map(k => `<td>${esc(r[k] || '—')}</td>`).join('')}<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="dutyRows" data-id="${r.id}">Edit</button>` : ''}</td></tr>`).join('') ||
-    `<tr><td class="empty" colspan="6">${q ? 'No matches for your search.' : 'No duty roster added yet.'}</td></tr>`;
+/* Update 'roster-shifts': every division has a DAY and a NIGHT duty roster. The Field Officer picks the division, then the shift.
+   A Division Supervisor only sees the roster of his own division and shift (set by the Super Admin), and cannot add or change anything. Rows with no shift (imported before this update) count as DAY. */
+const dsrOn = () => !!user && user.dept === 'Division Supervisor' && user.role === 'supervisor' && feat('roster-shifts');
+const rsShiftOn = () => feat('roster-shifts');
+const rowShift = r => /night/i.test(String(r && r.shift || '')) ? 'Night' : 'Day';
+const normDiv = x => String(x || '').replace(/\s*DIVISION$/i, '').trim().toUpperCase();
+const rosterEd = () => !!user && isField() && can('add');
+function rosterScope() {
+  if (dsrOn()) { const me = dsMe(); return { area: me && me.areaId ? String(areaName(me.areaId)) : '', shift: me && me.shift ? (/night/i.test(me.shift) ? 'Night' : 'Day') : '' }; }
+  return { area: state.rosterArea, shift: rsShiftOn() ? state.rosterShift : '' };
 }
-const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment or reliever" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${can('add') ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}${can('add') && feat('field-roster-central') ? `<label class="btn">${xlOn() ? '⇪ Import from Excel' : 'Import roster (CSV)'}<input type="file" id="rosterFile" accept="${xlOn() ? '.xlsx,.csv' : '.csv'}" hidden></label>` : ''}</div>` +
-  `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>ASSIGNMENT</th><th>OFF DUTY</th><th>RELIEVER</th><th>OFF DUTY</th><th></th></tr></thead><tbody id="rosterRows">${rosterTbody()}</tbody></table></div>`;
+function rosterRows(all) {
+  const sc = rosterScope(), q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'];
+  return (db.dutyRows || []).filter(r => normDiv(r.area) === normDiv(sc.area) && (!rsShiftOn() || rowShift(r) === sc.shift) && (all || !q || keys.some(k => String(r[k] || '').toLowerCase().includes(q)))).sort((x, y) => (x.n || 1e9) - (y.n || 1e9));
+}
+function rosterTbody() {
+  const q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'], ed = rosterEd(), sc = rosterScope();
+  return rosterRows().map(r => `<tr>${keys.map(k => `<td>${esc(r[k] || '—')}</td>`).join('')}${ed ? `<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="dutyRows" data-id="${r.id}">Edit</button>` : ''}</td>` : ''}</tr>`).join('') ||
+    `<tr><td class="empty" colspan="${ed ? 6 : 5}">${q ? 'No matches for your search.' : 'No ' + (rsShiftOn() && sc.shift ? sc.shift + ' shift ' : '') + 'duty roster added yet.'}</td></tr>`;
+}
+const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment or reliever" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${rosterEd() ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}${rosterEd() && feat('field-roster-central') ? `<label class="btn">${xlOn() ? '⇪ Import from Excel' : 'Import roster (CSV)'}<input type="file" id="rosterFile" accept="${xlOn() ? '.xlsx,.csv' : '.csv'}" hidden></label>` : ''}</div>` +
+  `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>ASSIGNMENT</th><th>OFF DUTY</th><th>RELIEVER</th><th>OFF DUTY</th>${rosterEd() ? '<th></th>' : ''}</tr></thead><tbody id="rosterRows">${rosterTbody()}</tbody></table></div>`;
 document.addEventListener('input', e => { if (e.target.id === 'rosterQ') { state.q.roster = e.target.value; $('#rosterRows').innerHTML = rosterTbody(); } });
 /* Update 'field-roster-central': a division's roster is imported from a CSV file, so names are kept in the signed-in database and never in this public code.
    Importing again replaces the earlier imported entries of that division; entries added by hand stay. */
@@ -4063,8 +4080,9 @@ function rosterParse(text, grid) {
   return lines.slice(h + 1).filter(c => c[0] && !adJunk(c[0])).map(c => ({ name: c[0], assignment: c[1] || '', off: c[2] || '', reliever: c[3] || '', relOff: c[4] || '' }));
 }
 document.addEventListener('change', async e => {
-  if (e.target.id !== 'rosterFile' || !user || !can('add') || !allowed('dutyRoster')) return;
-  const file = e.target.files[0], area = state.rosterArea; e.target.value = ''; if (!file) return;
+  if (e.target.id !== 'rosterFile' || !user || !rosterEd() || !allowed('dutyRoster')) return;
+  const file = e.target.files[0], area = state.rosterArea, shift = rsShiftOn() ? state.rosterShift : ''; e.target.value = ''; if (!file) return;
+  if (rsShiftOn() && !shift) return toast('Choose Day or Night first');
   if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
   let rows = [];
   try {
@@ -4072,9 +4090,9 @@ document.addEventListener('change', async e => {
     else rows = /\.xlsx$/i.test(file.name) ? rosterParse('', await impXlsx(await file.arrayBuffer())) : rosterParse(await file.text());
   } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
   if (!rows.length) return toast(xlOn() ? 'This file is not a duty roster. It needs a NAME column.' : 'This file is not a duty roster. The first column must be NAME.');
-  if (!confirm('Load ' + rows.length + ' entries into the ' + area + ' duty roster?')) return;
-  const pre = 'ros-' + area + '-';
-  db.dutyRows = (db.dutyRows || []).filter(r => !String(r.id).startsWith(pre)).concat(rows.map((r, i) => Object.assign(r, { id: pre + (i + 1), n: i + 1, area })));
+  if (!confirm('Load ' + rows.length + ' entries into the ' + area + (shift ? ' ' + shift + ' shift' : '') + ' duty roster?')) return;
+  const base = 'ros-' + area + '-', pre = shift ? base + shift + '-' : base;
+  db.dutyRows = (db.dutyRows || []).filter(r => !(String(r.id).startsWith(base) && (!shift || rowShift(r) === shift))).concat(rows.map((r, i) => Object.assign(r, { id: pre + (i + 1), n: i + 1, area }, shift ? { shift } : {})));
   save(); render(); toast(rows.length + ' entries loaded');
 });
 /* Update 'field-sop': one set of SOPs, generated for any assignment. UPDATE SOP'S changes it for every assignment. */
@@ -4219,13 +4237,25 @@ document.addEventListener('click', e => {
   render(); window.scrollTo(0, 0);
 });
 function rosterPage() {
-  const a = state.rosterArea;
+  if (dsrOn()) return dsrPage();
+  const a = state.rosterArea, sh = rsShiftOn() ? state.rosterShift : '', cnt = (x, y) => (db.dutyRows || []).filter(r => r.area === x && rowShift(r) === y).length;
   return head('dutyRoster') + `<div class="panel"><div class="toolbar">${ROSTER_AREAS.map(x => `<button type="button" class="btn${x === a ? ' primary' : ''}" data-roster="${x}" aria-pressed="${x === a}">${x}</button>`).join('')}</div>` +
-    (a ? `<h3 class="sub-h">${a} DUTY ROSTER</h3>` + (feat('field-roster-list') || feat('field-roster-central') ? rosterList() : '<p class="empty">No duty roster added yet.</p>') : '<p class="empty">Choose ' + divWords() + '.</p>') + '</div>';
+    (a && rsShiftOn() ? `<div class="toolbar">${['Day', 'Night'].map(y => `<button type="button" class="btn${y === sh ? ' primary' : ''}" data-rshift="${y}" aria-pressed="${y === sh}">${y.toUpperCase()} (${cnt(a, y)})</button>`).join('')}</div>` : '') +
+    (a ? (rsShiftOn() && !sh ? `<h3 class="sub-h">${a} DUTY ROSTER</h3><p class="empty">Choose Day or Night.</p>` : `<h3 class="sub-h">${a}${sh ? ' ' + sh.toUpperCase() + ' SHIFT' : ''} DUTY ROSTER</h3>` + (feat('field-roster-list') || feat('field-roster-central') ? rosterList() : '<p class="empty">No duty roster added yet.</p>')) : '<p class="empty">Choose ' + divWords() + '.</p>') + '</div>';
+}
+/* the Division Supervisor's DUTY ROSTER: only his own division and shift, view only */
+function dsrPage() {
+  const sc = rosterScope(), ok = sc.area && sc.shift;
+  return `<div class="dsh">${dshTop('DUTY ROSTER' + (ok ? ' - ' + sc.area.toUpperCase() + ' - ' + sc.shift.toUpperCase() + ' SHIFT' : ''))}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    (ok ? `<p class="dsh-note">The duty roster of your division and shift, as imported by the Field Officer. View only.</p>` + rosterList() : `<p class="empty">Your Division and Shift have not been set yet. Ask the Super Admin to set them, then your duty roster will show here.</p>`) + '</div>';
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-roster]'); if (!b || !user || !allowed('dutyRoster')) return;
-  state.rosterArea = b.dataset.roster; state.q.roster = ''; render();
+  const b = e.target.closest('[data-roster]'); if (!b || !user || !isField() || !allowed('dutyRoster')) return;
+  state.rosterArea = b.dataset.roster; state.rosterShift = ''; state.q.roster = ''; render();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rshift]'); if (!b || !user || !isField() || !allowed('dutyRoster') || !rsShiftOn()) return;
+  state.rosterShift = b.dataset.rshift; state.q.roster = ''; render();
 });
 
 /* Update 'field-monthly': MONTHLY RETURNS (replaces OCCURRENCE ENTRY for the Field Officer). One return per division and month, imported from Excel, searchable, downloadable and shareable. */

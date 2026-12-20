@@ -1251,5 +1251,14 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "roster-shifts",
+    "title": "Duty Roster: DAY and NIGHT for every division, and a DUTY ROSTER button for the Division Supervisor",
+    "notes": "Field Officer: pressing a division (NORTHERN, CENTRAL, WESTERN, NAIROBI, DIANI) now shows DAY and NIGHT buttons, each with its number of entries. Each division has its own Day roster and Night roster, with search, + Add entry (which has a Shift choice) and Import from Excel into the chosen shift. Importing Day never touches Night. Entries imported before this update count as DAY. Division Supervisor: gets a DUTY ROSTER button that shows only the roster of his own division and shift (set by the Super Admin), view only with a search box. Publish to Field officer and Division Supervisor.",
+    "depts": [
+      "Field officer",
+      "Division Supervisor"
+    ]
   }
 ]
