@@ -1227,5 +1227,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "asg-divisions",
+    "title": "Assignments dashboard: division buttons CENTRAL, NORTHERN, WESTERN, NAIROBI and DIANI",
+    "notes": "The Assignments dashboard now opens with one button per division, each showing how many assignments it has. Pressing CENTRAL (for example) lists only the assignments of Central with their total Security Officers, the officers, assignment type and shift, and ALL DIVISIONS goes back. An assignment with no division is under a NO DIVISION button. Needs the Assignments update (asg-attendance) to be live. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

@@ -8386,13 +8386,19 @@ function asgAttGroups() {
   return [...m.values()].map(o => ({ asg: o.asg, area: o.area, total: Math.max(o.total || 0, o.gs.size), people: [...o.gs.values()].sort((a, b) => a.name.localeCompare(b.name)) })).sort((a, b) => a.area.localeCompare(b.area) || a.asg.localeCompare(b.asg));
 }
 function asgAttPage() {
-  const gr = asgAttGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+  const all = asgAttGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+  const byDv = !!feat('asg-divisions'), dvOf = r => String(r.area || '').replace(/\s*DIVISION$/i, '').trim().toUpperCase();
+  const DV = ['CENTRAL', 'NORTHERN', 'WESTERN', 'NAIROBI', 'DIANI'], other = all.filter(r => !DV.includes(dvOf(r))), pick = byDv ? (state.asgDiv || '') : '';
+  const gr = pick ? all.filter(r => pick === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === pick) : all;
   const row = r => { const n = Math.max(1, r.people.length), first = r.people[0]; return `<tr><td class="l" rowspan="${n}">${esc(r.asg)}</td><td class="l" rowspan="${n}">${esc(r.area || '—')}</td><td rowspan="${n}">${r.total}</td>` + (first ? `<td class="l">${esc(first.name)}</td><td>${esc(first.typ)}</td><td>${esc(first.shift)}</td></tr>` : '<td class="l">—</td><td>—</td><td>—</td></tr>') + r.people.slice(1).map(p => `<tr><td class="l">${esc(p.name)}</td><td>${esc(p.typ)}</td><td>${esc(p.shift)}</td></tr>`).join(''); };
-  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
-    `<div class="dsh-cards two">${card('ASSIGNMENTS', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.people.length, 0))}</div>` +
-    `<p class="dsh-note">An assignment is listed here when the Division Supervisor records attendance on it. The division, the number of Security Officers and the officers come from his RECORD ATTENDANCE.</p>` +
-    `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS</th><th>ASSIGNMENT TYPE</th><th>SHIFT</th></tr></thead><tbody>${gr.map(row).join('') || '<tr><td class="empty" colspan="6">No assignments yet. They appear when a Division Supervisor records attendance.</td></tr>'}</tbody></table></div></div>`;
+  const dvBtns = byDv ? `<div class="dsh-btns">${DV.concat(other.length ? ['NO DIVISION'] : []).map(d => { const n = all.filter(r => d === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === d).length; return `<button type="button" class="dsh-btn${pick === d ? ' on' : ''}" data-asgdiv="${esc(d)}">${esc(d)} (${n})</button>`; }).join('')}</div>` : '';
+  const back = pick ? `<div class="dsh-backrow"><button class="dsh-btn" data-asgdiv="">← ALL DIVISIONS</button></div>` : `<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>`;
+  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD' + (pick ? ' - ' + pick : ''))}${back}` +
+    `<div class="dsh-cards two">${card('ASSIGNMENTS', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.people.length, 0))}</div>` + dvBtns +
+    `<p class="dsh-note">An assignment is listed here when the Division Supervisor records attendance on it. The division, the number of Security Officers and the officers come from his RECORD ATTENDANCE.${byDv && !pick ? ' Press a division to see its assignments.' : ''}</p>` +
+    (byDv && !pick ? '' : `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS</th><th>ASSIGNMENT TYPE</th><th>SHIFT</th></tr></thead><tbody>${gr.map(row).join('') || '<tr><td class="empty" colspan="6">No assignments yet. They appear when a Division Supervisor records attendance.</td></tr>'}</tbody></table></div>`) + `</div>`;
 }
+document.addEventListener('click', e => { const b = e.target.closest('[data-asgdiv]'); if (!b || !user || !feat('asg-divisions')) return; state.asgDiv = b.dataset.asgdiv || ''; render(); });
 function assignmentsPage() {
   const h = assignmentsPageBase();
   return aaOn() ? h.replace(/<div class="dsh-backrow">.*?<\/div>/, m => m + aaBar()) : h;
