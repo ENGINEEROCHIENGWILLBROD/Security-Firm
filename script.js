@@ -629,18 +629,20 @@ const SUP_ATT_COLS = [
   { k: '_snd', l: 'SENDING', get: r => pend.has(recKey('attendance', r.id)) ? 'Waiting to send' : 'Sent' }];
 const dsMe = () => user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null;
 const dsDiv = r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; };
-const DS_G_COLS = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
+const DS_G_BASE = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
   { k: '_desig', l: 'Designation', tl: 'DESIGNATION', get: r => adInfo(r.id).des }, { k: '_atype', l: 'Assignment type', tl: 'ASSIGNMENT TYPE', get: r => adInfo(r.id).typ },
   { k: '_dv', l: 'DIVISION', get: dsDiv }, { k: '_sh', l: 'SHIFT', get: r => shiftOf(r.id) }, { k: 'status', l: 'Status', type: 'sel', pill: 1 }];
+/* Update 'attendance-details': after his first signing the Division Supervisor sees the officer's name, mobile and email; JOB NO and ID NO stay secret */
+const dsGCols = () => feat('attendance-details') ? DS_G_BASE.flatMap(c => c.k === 'phone' ? [c, { k: '_em', l: 'Email', tl: 'EMAIL', get: r => emailOf(r) || '—' }] : [c]) : DS_G_BASE;
 const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => String(dsDiv(g)).toUpperCase() === a) : []; };
 const dsOn = k => k === 'guards' && isDivSup();
-const colsOf = k => dsOn(k) ? DS_G_COLS : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn() || (c.k === '_shf' && feat('attendance-details'))) && (!['_div', '_em'].includes(c.k) || feat('attendance-details')) && (c.k !== '_chk' || (feat('attendance-details') && isAdm()))) : M[k].fields.filter(f => !f.nl);
+const colsOf = k => dsOn(k) ? dsGCols() : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (c.k !== '_idn' || !(feat('attendance-details') && user && user.dept === 'Division Supervisor')) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn() || (c.k === '_shf' && feat('attendance-details'))) && (!['_div', '_em'].includes(c.k) || feat('attendance-details')) && (c.k !== '_chk' || (feat('attendance-details') && isAdm()))) : M[k].fields.filter(f => !f.nl);
 function list(k) {
   const m = M[k];
   return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '') + (k === 'attendance' && attListPdfOn() ? '<button type="button" class="btn" data-attpdf="1">⇩ Download PDF</button>' : '')) +
     (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : k === 'attendance' && arOn() ? arBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
     `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? admCols() : colsOf(k)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
-    (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${(dsOn(k) ? DS_G_COLS : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
+    (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${(dsOn(k) ? dsGCols() : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
 }
 /* Update 'attendance-divisions': the Attendance list and its PDF are split by division, shift and supervisor. Each division has its own table and its own PDF page. */
 const attDivOn = k => k === 'attendance' && feat('attendance-divisions');
@@ -5913,7 +5915,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
   if (b.dataset.page) { state.supChk = false; closeMenu(); const to = b.dataset.page; if (to !== state.page) { if (state.page !== 'overview' && to !== 'overview' && b.closest('#page') && !b.closest('.menu-wrap')) cameFrom[to] = state.page; else delete cameFrom[to]; } if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
   const { act, k, id } = b.dataset;
-  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = adtOn() ? '' : today(); render(); window.scrollTo(0, 0); { const lk = adtLock(); if (lk) adtNotice(lk); } } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
+  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = adtOn() ? '' : today(); render(); window.scrollTo(0, 0); } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
   else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
   else if (act === 'dclear') { state.q[isTrain() ? 'trainees' : 'guards'] = ''; const i = $('#dq'); if (i) { i.value = ''; i.focus(); } }
   else if (act === 'trPeriod') { const f = $('#trPeriod'), a = f.elements.trFrom.value, e2 = f.elements.trTo.value; if (!a && !e2) return toast('Pick a From date and a To date'); if (a && e2 && e2 < a) return toast('The To date must be on or after the From date'); state.trFrom = a; state.trTo = e2; drawRows('trainees'); }
@@ -7299,7 +7301,7 @@ function adtLock() {
   const now = adtShiftNow(); if (now === mine) return '';
   return 'You are a ' + mine.toUpperCase() + ' SHIFT Division Supervisor, so you cannot sign Security Officers during the ' + now.toUpperCase() + ' shift (' + (now === 'Night' ? '6:00 PM to 6:00 AM' : '6:00 AM to 6:00 PM') + '). To sign ' + now.toLowerCase() + ' shift Security Officers, kindly contact your software engineering team to change your shift.';
 }
-/* the notice covers the whole screen like the suspended / pending message, stays 4 seconds, then disappears */
+/* the notice covers the whole screen like the suspended / pending message, stays 1 minute (or until Close), then disappears. It shows only when he tries to sign; what he already recorded can be submitted any time */
 let adtNoticeT = null;
 function adtNotice(m) {
   let o = document.getElementById('adtLock');
@@ -7314,8 +7316,11 @@ function adtNotice(m) {
     + '<h2 style="margin:12px 0 8px;font-size:22px">Shift closed for you</h2>'
     + '<p style="margin:0 0 6px;font-size:15px;line-height:1.5">' + esc(m) + '</p>'
     + '<p style="margin:14px 0 4px;font-size:15px"><b>Call:</b> <a href="tel:' + FIRM_LOCK_PHONE + '" style="color:#0b5ed7;font-weight:700">' + FIRM_LOCK_PHONE + '</a></p>'
-    + '<p style="margin:0;font-size:15px"><b>WhatsApp:</b> <a href="https://wa.me/' + waNum + '" target="_blank" rel="noopener" style="color:#0b5ed7;font-weight:700">' + FIRM_LOCK_WA + '</a></p></div>';
-  clearTimeout(adtNoticeT); adtNoticeT = setTimeout(() => { const x = document.getElementById('adtLock'); if (x) x.remove(); }, 4000);
+    + '<p style="margin:0 0 18px;font-size:15px"><b>WhatsApp:</b> <a href="https://wa.me/' + waNum + '" target="_blank" rel="noopener" style="color:#0b5ed7;font-weight:700">' + FIRM_LOCK_WA + '</a></p>'
+    + '<button type="button" id="adtLockClose" style="background:#0b1b33;color:#fff;border:0;border-radius:8px;padding:11px 22px;font-size:15px;font-weight:600;cursor:pointer">Close</button></div>';
+  const shut = () => { clearTimeout(adtNoticeT); const x = document.getElementById('adtLock'); if (x) x.remove(); };
+  document.getElementById('adtLockClose').addEventListener('click', shut);
+  clearTimeout(adtNoticeT); adtNoticeT = setTimeout(shut, 60000);
 }
 const adtNm = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
 const adtNameKey = x => String(x || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
