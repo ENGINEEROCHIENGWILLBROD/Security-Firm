@@ -1260,5 +1260,14 @@
       "Field officer",
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "roster-standby",
+    "title": "Duty Roster: OFFICIAL STAND BY column in every division and shift",
+    "notes": "Adds an OFFICIAL STAND BY column to the Duty Roster of every division, Day and Night, for the Field Officer and for the Division Supervisor's view of his own division and shift. It is searchable, can be typed in + Add entry and Edit, and is read from the Excel or CSV import (a column headed OFFICIAL STAND BY, or STAND BY; in CSV it is the 6th column). Existing entries show a dash until it is filled or the roster is imported again. Publish to Field officer and Division Supervisor. Needs the 'roster-shifts' update to be live.",
+    "depts": [
+      "Field officer",
+      "Division Supervisor"
+    ]
   }
 ]

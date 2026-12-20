@@ -186,7 +186,9 @@ Object.assign(M, { dutyRows: { title: 'Duty Roster', sub: '', icon: '▦', noun:
   { k: 'reliever', l: 'Reliever' }, { k: 'relOff', l: "Reliever's off duty" }] } });
 /* Update 'roster-shifts': each division has a Day and a Night duty roster, so an entry also carries its Shift */
 { const base = M.dutyRows.fields, shiftF = { k: 'shift', l: 'Shift', type: 'sel', opts: ['Day', 'Night'], get def() { return state.rosterShift || 'Day'; } };
-  Object.defineProperty(M.dutyRows, 'fields', { configurable: true, get() { return feat('roster-shifts') ? base.concat([shiftF]) : base; } }); }
+  /* Update 'roster-standby': OFFICIAL STAND BY column */
+  const sbF = { k: 'standby', l: 'Official stand by' };
+  Object.defineProperty(M.dutyRows, 'fields', { configurable: true, get() { return base.concat(feat('roster-standby') ? [sbF] : [], feat('roster-shifts') ? [shiftF] : []); } }); }
 /* Transport Manager records */
 const tf = (k, l, x) => Object.assign({ k, l }, x), tDate = tf('date', 'Date', { type: 'date', def: '@today', req: 1 }), tVeh = tf('vehicleId', 'Vehicle', { type: 'ref', ref: 'tVehicles', req: 1 }), tNotes = tf('notes', 'Notes', { type: 'area', nl: 1 });
 const tSel = (k, l, opts) => tf(k, l, { type: 'sel', opts, pill: 1 }), tNum = (k, l) => tf(k, l, { type: 'number' });
@@ -4053,22 +4055,23 @@ const dsrOn = () => !!user && user.dept === 'Division Supervisor' && user.role =
 const rsShiftOn = () => feat('roster-shifts');
 const rowShift = r => /night/i.test(String(r && r.shift || '')) ? 'Night' : 'Day';
 const normDiv = x => String(x || '').replace(/\s*DIVISION$/i, '').trim().toUpperCase();
+const rosterKeys = () => feat('roster-standby') ? ['name', 'assignment', 'off', 'reliever', 'relOff', 'standby'] : ['name', 'assignment', 'off', 'reliever', 'relOff'];
 const rosterEd = () => !!user && isField() && can('add');
 function rosterScope() {
   if (dsrOn()) { const me = dsMe(); return { area: me && me.areaId ? String(areaName(me.areaId)) : '', shift: me && me.shift ? (/night/i.test(me.shift) ? 'Night' : 'Day') : '' }; }
   return { area: state.rosterArea, shift: rsShiftOn() ? state.rosterShift : '' };
 }
 function rosterRows(all) {
-  const sc = rosterScope(), q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'];
+  const sc = rosterScope(), q = (state.q.roster || '').toLowerCase(), keys = rosterKeys();
   return (db.dutyRows || []).filter(r => normDiv(r.area) === normDiv(sc.area) && (!rsShiftOn() || rowShift(r) === sc.shift) && (all || !q || keys.some(k => String(r[k] || '').toLowerCase().includes(q)))).sort((x, y) => (x.n || 1e9) - (y.n || 1e9));
 }
 function rosterTbody() {
-  const q = (state.q.roster || '').toLowerCase(), keys = ['name', 'assignment', 'off', 'reliever', 'relOff'], ed = rosterEd(), sc = rosterScope();
+  const q = (state.q.roster || '').toLowerCase(), keys = rosterKeys(), ed = rosterEd(), sc = rosterScope();
   return rosterRows().map(r => `<tr>${keys.map(k => `<td>${esc(r[k] || '—')}</td>`).join('')}${ed ? `<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="dutyRows" data-id="${r.id}">Edit</button>` : ''}</td>` : ''}</tr>`).join('') ||
-    `<tr><td class="empty" colspan="${ed ? 6 : 5}">${q ? 'No matches for your search.' : 'No ' + (rsShiftOn() && sc.shift ? sc.shift + ' shift ' : '') + 'duty roster added yet.'}</td></tr>`;
+    `<tr><td class="empty" colspan="${keys.length + (ed ? 1 : 0)}">${q ? 'No matches for your search.' : 'No ' + (rsShiftOn() && sc.shift ? sc.shift + ' shift ' : '') + 'duty roster added yet.'}</td></tr>`;
 }
-const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment or reliever" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${rosterEd() ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}${rosterEd() && feat('field-roster-central') ? `<label class="btn">${xlOn() ? '⇪ Import from Excel' : 'Import roster (CSV)'}<input type="file" id="rosterFile" accept="${xlOn() ? '.xlsx,.csv' : '.csv'}" hidden></label>` : ''}</div>` +
-  `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>ASSIGNMENT</th><th>OFF DUTY</th><th>RELIEVER</th><th>OFF DUTY</th>${rosterEd() ? '<th></th>' : ''}</tr></thead><tbody id="rosterRows">${rosterTbody()}</tbody></table></div>`;
+const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment, reliever or stand by" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${rosterEd() ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}${rosterEd() && feat('field-roster-central') ? `<label class="btn">${xlOn() ? '⇪ Import from Excel' : 'Import roster (CSV)'}<input type="file" id="rosterFile" accept="${xlOn() ? '.xlsx,.csv' : '.csv'}" hidden></label>` : ''}</div>` +
+  `<div class="table-wrap"><table><thead><tr><th>NAME</th><th>ASSIGNMENT</th><th>OFF DUTY</th><th>RELIEVER</th><th>OFF DUTY</th>${feat('roster-standby') ? '<th>OFFICIAL STAND BY</th>' : ''}${rosterEd() ? '<th></th>' : ''}</tr></thead><tbody id="rosterRows">${rosterTbody()}</tbody></table></div>`;
 document.addEventListener('input', e => { if (e.target.id === 'rosterQ') { state.q.roster = e.target.value; $('#rosterRows').innerHTML = rosterTbody(); } });
 /* Update 'field-roster-central': a division's roster is imported from a CSV file, so names are kept in the signed-in database and never in this public code.
    Importing again replaces the earlier imported entries of that division; entries added by hand stay. */
@@ -4077,7 +4080,7 @@ function rosterParse(text, grid) {
   const lines = (grid || String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.replace(/,/g, '').trim()).map(cells)).map(r => r.map(c => String(c == null ? '' : c).trim())).filter(r => r.some(c => c));
   const h = lines.findIndex(r => String(r[0]).toUpperCase() === 'NAME');
   if (h < 0) return [];
-  return lines.slice(h + 1).filter(c => c[0] && !adJunk(c[0])).map(c => ({ name: c[0], assignment: c[1] || '', off: c[2] || '', reliever: c[3] || '', relOff: c[4] || '' }));
+  return lines.slice(h + 1).filter(c => c[0] && !adJunk(c[0])).map(c => ({ name: c[0], assignment: c[1] || '', off: c[2] || '', reliever: c[3] || '', relOff: c[4] || '', standby: c[5] || '' }));
 }
 document.addEventListener('change', async e => {
   if (e.target.id !== 'rosterFile' || !user || !rosterEd() || !allowed('dutyRoster')) return;
@@ -4288,10 +4291,10 @@ function rosterParseFlex(rows) {
   const h = Array.from(rows[hi], xlNorm), name = h.findIndex(isName);
   const after = (re, from) => h.findIndex((x, i) => i > from && re.test(x || ''));
   const asg = h.findIndex(x => /^(assignments?|site|station)$/.test(x || '')), rel = after(/^reliev/, name);
-  const off = after(/off/, name), relOff = rel >= 0 ? after(/off/, rel) : -1;
+  const off = after(/off(?!icial)/, name), relOff = rel >= 0 ? after(/off(?!icial)/, rel) : -1, sb = h.findIndex(x => /^(official)?stand(by)?$/.test(x || ''));
   const val = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
   return rows.slice(hi + 1).map(r => r || []).filter(r => val(r, name) && !isName(xlNorm(r[name])) && !adJunk(val(r, name)))
-    .map(r => ({ name: val(r, name), assignment: val(r, asg), off: val(r, off === relOff ? -1 : off), reliever: val(r, rel), relOff: val(r, relOff) }));
+    .map(r => ({ name: val(r, name), assignment: val(r, asg), off: val(r, off === relOff ? -1 : off), reliever: val(r, rel), relOff: val(r, relOff), standby: val(r, sb) }));
 }
 function mrParse(rows) {
   const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
