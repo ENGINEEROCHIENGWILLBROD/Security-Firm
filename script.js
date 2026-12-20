@@ -3423,7 +3423,7 @@ async function impXlsx(buf, all) {
     tags(rel, 'Relationship').forEach(r => { target[r.getAttribute('Id')] = r.getAttribute('Target') || ''; });
     for (const sh of tags(wb, 'sheet')) {
       let path = (target[sh.getAttribute('r:id')] || '').replace(/^\//, ''); if (path && !/^xl\//.test(path)) path = 'xl/' + path;
-      const doc = path ? await xml(path) : null; if (doc) list.push({ name: sh.getAttribute('name') || '', rows: readRows(doc) });
+      const doc = path ? await xml(path) : null; if (doc) list.push({ name: sh.getAttribute('name') || '', rows: readRows(doc), merges: tags(doc, 'mergeCell').map(m => m.getAttribute('ref') || ''), rowNo: tags(doc, 'row').map((r, i) => +r.getAttribute('r') || i + 1) });
     }
     if (list.length) return list;
     const names = Object.keys(files).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort(), out = [];
@@ -4067,7 +4067,7 @@ function rosterRows(all) {
 }
 function rosterTbody() {
   const q = (state.q.roster || '').toLowerCase(), keys = rosterKeys(), ed = rosterEd(), sc = rosterScope();
-  return rosterRows().map(r => `<tr>${keys.map(k => `<td>${esc(r[k] || '—')}</td>`).join('')}${ed ? `<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="dutyRows" data-id="${r.id}">Edit</button>` : ''}</td>` : ''}</tr>`).join('') ||
+  return rosterRows().map(r => `<tr>${keys.map(k => `<td>${esc((r.sb && k === 'name' && feat('roster-standby') ? '' : r[k]) || '—')}</td>`).join('')}${ed ? `<td class="acts">${can('edit') ? `<button class="btn sm" data-act="edit" data-k="dutyRows" data-id="${r.id}">Edit</button>` : ''}</td>` : ''}</tr>`).join('') ||
     `<tr><td class="empty" colspan="${keys.length + (ed ? 1 : 0)}">${q ? 'No matches for your search.' : 'No ' + (rsShiftOn() && sc.shift ? sc.shift + ' shift ' : '') + 'duty roster added yet.'}</td></tr>`;
 }
 const rosterList = () => `<div class="toolbar"><input class="search" id="rosterQ" type="search" placeholder="Search name, assignment, reliever or stand by" aria-label="Search duty roster" value="${esc(state.q.roster || '')}">${rosterEd() ? '<button type="button" class="btn primary" data-act="add" data-k="dutyRows">+ Add entry</button>' : ''}${rosterEd() && feat('field-roster-central') ? `<label class="btn">${xlOn() ? '⇪ Import from Excel' : 'Import roster (CSV)'}<input type="file" id="rosterFile" accept="${xlOn() ? '.xlsx,.csv' : '.csv'}" hidden></label>` : ''}</div>` +
@@ -4089,11 +4089,12 @@ document.addEventListener('change', async e => {
   if (/\.xls$/i.test(file.name)) return alert('This is an old Excel file. In Excel choose Save As, then .xlsx or CSV.');
   let rows = [];
   try {
-    if (xlOn()) rows = (await xlSheets(file)).flatMap(s => rosterParseFlex(s.rows));
+    if (xlOn()) rows = (await xlSheets(file)).flatMap(s => rosterParseFlex(s.rows, s.merges, s.rowNo));
     else rows = /\.xlsx$/i.test(file.name) ? rosterParse('', await impXlsx(await file.arrayBuffer())) : rosterParse(await file.text());
   } catch (err) { return alert('The file could not be read. Save it as .xlsx or CSV and try again.'); }
   if (!rows.length) return toast(xlOn() ? 'This file is not a duty roster. It needs a NAME column.' : 'This file is not a duty roster. The first column must be NAME.');
-  if (!confirm('Load ' + rows.length + ' entries into the ' + area + (shift ? ' ' + shift + ' shift' : '') + ' duty roster?')) return;
+  const sbN = rows.filter(r => r.sb).length;
+  if (!confirm('Load ' + rows.length + ' entries' + (sbN ? ' (' + sbN + ' official stand by)' : '') + ' into the ' + area + (shift ? ' ' + shift + ' shift' : '') + ' duty roster?')) return;
   const base = 'ros-' + area + '-', pre = shift ? base + shift + '-' : base;
   db.dutyRows = (db.dutyRows || []).filter(r => !(String(r.id).startsWith(base) && (!shift || rowShift(r) === shift))).concat(rows.map((r, i) => Object.assign(r, { id: pre + (i + 1), n: i + 1, area }, shift ? { shift } : {})));
   save(); render(); toast(rows.length + ' entries loaded');
@@ -4285,16 +4286,52 @@ function mrParseFlex(rows) {
   });
   return out.length ? { title, rows: out } : null;
 }
-function rosterParseFlex(rows) {
+function rosterParseFlex(rows, merges, rowNo) {
   const isName = x => /^(name|names|guardname|nameofguard|officername|fullname)$/.test(x);
   const hi = rows.findIndex(r => (r || []).some(c => isName(xlNorm(c)))); if (hi < 0) return [];
-  const h = Array.from(rows[hi], xlNorm), name = h.findIndex(isName);
+  const h = Array.from(rows[hi], xlNorm), name = h.findIndex(isName), smart = feat('roster-import-smart');
   const after = (re, from) => h.findIndex((x, i) => i > from && re.test(x || ''));
   const asg = h.findIndex(x => /^(assignments?|site|station)$/.test(x || '')), rel = after(/^reliev/, name);
-  const off = after(/off(?!icial)/, name), relOff = rel >= 0 ? after(/off(?!icial)/, rel) : -1, sb = h.findIndex(x => /^(official)?stand(by)?$/.test(x || ''));
-  const val = (r, i) => i >= 0 ? String(r[i] || '').trim() : '';
-  return rows.slice(hi + 1).map(r => r || []).filter(r => val(r, name) && !isName(xlNorm(r[name])) && !adJunk(val(r, name)))
-    .map(r => ({ name: val(r, name), assignment: val(r, asg), off: val(r, off === relOff ? -1 : off), reliever: val(r, rel), relOff: val(r, relOff), standby: val(r, sb) }));
+  const off = after(smart ? /off(?!icial)/ : /off/, name), relOff = rel >= 0 ? after(smart ? /off(?!icial)/ : /off/, rel) : -1;
+  const sbc = h.findIndex(x => /^(official)?stand(by)?$/.test(x || ''));
+  const val = (r, i) => i >= 0 ? String(r[i] == null ? '' : r[i]).trim() : '';
+  if (!smart) return rows.slice(hi + 1).map(r => r || []).filter(r => val(r, name) && !isName(xlNorm(r[name])) && !adJunk(val(r, name)))
+    .map(r => ({ name: val(r, name), assignment: val(r, asg), off: val(r, off === relOff ? -1 : off), reliever: val(r, rel), relOff: val(r, relOff), standby: val(r, sbc) }));
+  /* Update 'roster-import-smart': the roster as the Field Officer prints it.
+     - Guards are numbered 1, 2, 3 ... in groups. The RELIEVER and his OFF DUTY are one merged cell for the whole group, so every guard of the group gets them
+       (merged cells are read, and a value typed only on the first line of a group is carried down until the numbering starts again at 1).
+     - A line whose assignment is OFFICIAL STAND BY is a stand by officer: his name goes to the OFFICIAL STAND BY column and he never gets a reliever, so he is not mixed with the group above.
+     - NO RELIEVER means no reliever. Lines after REGARDS (the signature) and names like N/A are ignored. */
+  let grid = rows;
+  if (merges && merges.length) {
+    const ix = {}; (rowNo || rows.map((_, i) => i + 1)).forEach((n, i) => { ix[n] = i; });
+    const colN = L => [...L].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+    grid = rows.map(r => Array.from(r || []));
+    merges.forEach(ref => {
+      const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(ref); if (!m) return;
+      const c1 = colN(m[1]), r1 = +m[2], c2 = colN(m[3]), r2 = +m[4], t = ix[r1], v = t == null ? '' : val(grid[t], c1); if (!v) return;
+      for (let rr = r1; rr <= r2; rr++) { const i = ix[rr]; if (i == null) continue; for (let cc = c1; cc <= c2; cc++) if (!val(grid[i], cc)) grid[i][cc] = v; }
+    });
+  }
+  const data = grid.slice(hi + 1).map(r => r || []), numCol = name > 0 ? name - 1 : -1, numOf = r => { const c = numCol >= 0 ? val(r, numCol) : ''; return /^\d{1,3}$/.test(c) ? +c : null; };
+  const grouped = data.filter(r => numOf(r) === 1 || /^1\s*[.)\-]?\s+\S/.test(val(r, name))).length >= 2;
+  const noRel = x => /^(no\s*reliever|none|nil|n\/?a|-+)$/i.test(x), none = x => /^(n\/?a|nil|none|-+)$/i.test(x), role = /\b(field|division|operations?|general|hr)\s+(officer|manager|supervisor)\b/i;
+  const out = []; let prev = 0, cr = '', cro = '';
+  for (const r of data) {
+    const first = r.map(c => String(c == null ? '' : c).trim()).find(Boolean) || '';
+    if (/^\W*(kind\s+|best\s+)?regards?\b|^\W*yours\b/i.test(first)) break;
+    let nm = val(r, name), num = numOf(r);
+    if (num == null) { const m = /^(\d{1,3})\s*[.)\-]?\s+(\S.*)$/.exec(nm); if (m) { num = +m[1]; nm = m[2]; } }
+    if (num != null) { if (num === 1 || num <= prev) { cr = ''; cro = ''; } prev = num; }
+    if (!nm || isName(xlNorm(nm)) || adJunk(nm) || none(nm) || role.test(nm)) continue;
+    const asgV = val(r, asg), isSb = /official\s*stand\s*-?\s*by/i.test(asgV), offV = val(r, off === relOff ? -1 : off);
+    if (isSb) { out.push({ name: nm, assignment: asgV, off: offV, reliever: '', relOff: '', standby: nm, sb: 1 }); continue; }
+    let rv = val(r, rel), ro = val(r, relOff);
+    if (grouped) { if (rv) cr = noRel(rv) ? '' : rv; else rv = cr; if (ro) cro = ro; else ro = cro; }
+    if (xlNorm(rv) && xlNorm(rv) === xlNorm(nm)) { rv = ''; ro = ''; } else if (noRel(rv)) rv = '';
+    out.push({ name: nm, assignment: asgV, off: offV, reliever: rv, relOff: ro, standby: val(r, sbc) });
+  }
+  return out;
 }
 function mrParse(rows) {
   const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');

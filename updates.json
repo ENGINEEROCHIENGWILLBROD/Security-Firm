@@ -1269,5 +1269,13 @@
       "Field officer",
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "roster-import-smart",
+    "title": "Duty Roster import: reliever and stand by read the way the roster is printed",
+    "notes": "The Field Officer's Excel import now reads the roster as it is printed. Guards are numbered 1 to 6 in groups: the RELIEVER and his OFF DUTY, which are one merged cell for the group, are given to every guard of that group, and the next group starts where the numbering returns to 1. A group with no reliever stays without one, and NO RELIEVER is read as no reliever. A line whose assignment is OFFICIAL STAND BY is a stand by officer: his name goes to the OFFICIAL STAND BY column with his own off day and he is never given the reliever of the group above. Names like N/A are skipped, and everything from REGARDS down (the signature and Field Officer) is ignored, so only Security Officer names are kept. Needs the 'roster-shifts' and 'roster-standby' updates to be live. Publish to Field officer.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
