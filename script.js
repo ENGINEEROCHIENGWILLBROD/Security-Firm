@@ -73,7 +73,7 @@ const M = {
     { k: '_atype', l: 'Assignment type', tl: 'ASSIGNMENT TYPE', nf: 1, get nl() { return !adOn(); }, get: r => adInfo(r.id).typ },
     { k: '_area', l: 'Area', nf: 1, get nl() { return !(feat('admin-update-shift') || feat('roster-sync')); }, get: r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; } },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 },
-    { k: 'gtype', l: 'Security Officer type', type: 'sel', opts: ['Regular', 'Reliever'], nl: 1, hr: 1 },
+    { k: 'gtype', l: 'Security Officer type', type: 'sel', get opts() { return feat('standby-type') ? ['Regular', 'Reliever', 'Stand by'] : ['Regular', 'Reliever']; }, nl: 1, hr: 1 },
     { k: 'designation', l: 'Designation', nl: 1, hr: 1 },
     { k: 'nssf', l: 'NSSF no', nl: 1, hr: 1 }, { k: 'shif', l: 'SHIF no', nl: 1, hr: 1 }, { k: 'kra', l: 'KRA PIN', nl: 1, hr: 1 },
     { k: 'enlisted', l: 'Date of enlistment', type: 'date', nl: 1, hr: 1 },
@@ -620,6 +620,8 @@ const SUP_ATT_COLS = [
   { k: '_shf', l: 'SHIFT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return r.shift || (g ? shiftOf(g.id) : '—'); } },
   { k: '_div', l: 'DIVISION', get: r => { if (r.supDiv) return r.supDiv; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? dsDiv(g) : '—'; } },
   { k: '_cat', l: 'JOB CATEGORY', get: r => r.jobCat || '—' },
+  /* Update 'standby-type': the Planning Officer sees the ASSIGNMENT TYPE (Regular, Reliever or Stand by) of every attendance line */
+  { k: '_atp', l: 'ASSIGNMENT TYPE', get: r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : '—'; } },
   { k: '_v1', l: 'SUPERVISOR FIRST VISIT', get: r => r.timeIn || '—' },
   { k: '_v2', l: 'SUPERVISOR SECOND VISIT', get: r => r.timeOut || '—' },
   { k: '_s1', l: 'FIRST SIGNATURE', get: r => r.sign1 ? 'Signed' : '—' },
@@ -636,13 +638,14 @@ const DS_G_BASE = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { 
 const dsGCols = () => feat('attendance-details') ? DS_G_BASE.flatMap(c => c.k === 'phone' ? [c, { k: '_em', l: 'Email', tl: 'EMAIL', get: r => emailOf(r) || '—' }] : [c]) : DS_G_BASE;
 const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => String(dsDiv(g)).toUpperCase() === a) : []; };
 const dsOn = k => k === 'guards' && isDivSup();
-const colsOf = k => dsOn(k) ? dsGCols() : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (c.k !== '_idn' || !(feat('attendance-details') && user && user.dept === 'Division Supervisor')) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn() || (c.k === '_shf' && feat('attendance-details'))) && (!['_div', '_em'].includes(c.k) || feat('attendance-details')) && (c.k !== '_chk' || (feat('attendance-details') && isAdm()))) : M[k].fields.filter(f => !f.nl);
+const colsOf = k => dsOn(k) ? dsGCols() : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (c.k !== '_idn' || !(feat('attendance-details') && user && user.dept === 'Division Supervisor')) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn() || (c.k === '_shf' && feat('attendance-details'))) && (!['_div', '_em'].includes(c.k) || feat('attendance-details')) && (c.k !== '_chk' || (feat('attendance-details') && isAdm())) && (c.k !== '_atp' || (feat('standby-type') && isAttO()))) : M[k].fields.filter(f => !f.nl);
 function list(k) {
   const m = M[k];
   return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '') + (k === 'attendance' && attListPdfOn() ? '<button type="button" class="btn" data-attpdf="1">⇩ Download PDF</button>' : '')) +
     (k === 'deployment' && state.soJd ? soJdPanel() : '') + `<div class="panel">${k === 'trainees' ? periodBar() : k === 'attendance' && arOn() ? arBar() : ''}<div class="toolbar"><input class="search" id="q" type="search" placeholder="Search ${m.title.toLowerCase()}" aria-label="Search" value="${esc(state.q[k] || '')}"><span class="muted" id="count"></span></div>${k === 'guards' ? '<h3 class="sub-h">Regular Security Officers (permanent) <span class="muted" id="countR"></span></h3>' : ''}` +
     `<div class="table-wrap"><table><thead><tr>${(k === 'deployment' && isAdm() ? admCols() : colsOf(k)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rows"></tbody></table></div>` +
-    (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${(dsOn(k) ? dsGCols() : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') + `</div>`;
+    (k === 'guards' ? `<h3 class="sub-h">Relievers <span class="muted" id="countV"></span></h3><div class="table-wrap"><table><thead><tr>${(dsOn(k) ? dsGCols() : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsV"></tbody></table></div>` : '') +
+    (k === 'guards' && feat('standby-type') ? `<h3 class="sub-h">Stand by <span class="muted" id="countS"></span></h3><div class="table-wrap"><table><thead><tr>${(dsOn(k) ? dsGCols() : m.fields.filter(f => !f.nl)).map(f => `<th>${f.jobCol && feat('admin-job-no') ? 'JOB/NO' : f.tl || f.l}</th>`).join('')}<th></th></tr></thead><tbody id="rowsS"></tbody></table></div>` : '') + `</div>`;
 }
 /* Update 'attendance-divisions': the Attendance list and its PDF are split by division, shift and supervisor. Each division has its own table and its own PDF page. */
 const attDivOn = k => k === 'attendance' && feat('attendance-divisions');
@@ -681,8 +684,11 @@ function drawRows(k) {
   const emptyRow = `<tr><td class="empty" colspan="${cols.length + 1}">${base.length ? 'No matches for your search.' : 'No ' + m.title.toLowerCase() + ' yet.' + (can('add') ? ' Use “Add ' + m.noun.toLowerCase() + '” to create the first one.' : '')}</td></tr>`;
   const fill = (sel, arr) => { $(sel).innerHTML = arr.length ? arr.map(rowHtml).join('') : emptyRow; };
   if (k === 'guards' && $('#rowsV')) {
-    const reg = rows.filter(r => guardKind(r) !== 'Reliever'), rel = rows.filter(r => guardKind(r) === 'Reliever');
+    const sbOn = feat('standby-type') && $('#rowsS'), isSb = r => guardKind(r) === 'Stand by' || adInfo(r.id).typ === 'Stand by';
+    const sb = sbOn ? rows.filter(isSb) : [], rest = sbOn ? rows.filter(r => !isSb(r)) : rows;
+    const reg = rest.filter(r => guardKind(r) !== 'Reliever'), rel = rest.filter(r => guardKind(r) === 'Reliever');
     fill('#rows', reg); fill('#rowsV', rel); $('#countR').textContent = '(' + reg.length + ')'; $('#countV').textContent = '(' + rel.length + ')';
+    if (sbOn) { fill('#rowsS', sb); $('#countS').textContent = '(' + sb.length + ')'; }
   } else if (k === 'attendance' && alOn() && rows.length) {
     $('#rows').innerHTML = alGroups(rows).map(dv => `<tr><td colspan="${cols.length + 1}" style="font-size:1.1em"><strong>${esc(dv.title)}</strong></td></tr>` + dv.groups.map(g => `<tr><td colspan="${cols.length + 1}" style="padding-left:22px"><strong>${esc(g.title)}</strong></td></tr>` + g.rows.map(rowHtml).join('')).join('')).join('');
   } else if (attDivOn(k) && rows.length) {
@@ -911,6 +917,7 @@ const adNotAsg = n => { n = String(n == null ? '' : n).trim(); return /^\W*(?:(?
 function adSplit(t) {
   t = String(t == null ? '' : t).trim(); let des = '', typ = '';
   if (/\breliev(?:er|ers)\b/i.test(t)) { typ = 'Reliever'; t = t.replace(/\(?\s*\breliev(?:er|ers)\b\s*\)?/ig, ' '); }
+  if (feat('standby-type') && /\bstand\s*-?\s*by\b/i.test(t)) { typ = 'Stand by'; t = t.replace(/\(?\s*\bstand\s*-?\s*by\b\s*\)?/ig, ' '); }
   if (/\bdrivers?\b/i.test(t)) { des = 'Driver'; t = t.replace(/\(?\s*\bdrivers?\b\s*\)?/ig, ' '); }
   t = t.replace(/\s{2,}/g, ' ').replace(/^[\s\/,;&-]+|[\s\/,;&-]+$/g, '').trim();
   if (adClean() && adNotAsg(t)) t = '';
@@ -927,6 +934,8 @@ function adInfo(id, hint) {
   if (g) {
     const o = rosterOf(id), lp = adLp(g), a = o ? adSplit(o.assignment) : {}, b = lp ? adSplit(lp.ass) : {};
     const des = a.des || b.des || h.des || (g.designation && g.designation !== '-' ? g.designation : '') || 'Security Officer';
+    const sbT = [a.typ, b.typ, h.typ].find(x => x === 'Stand by') || (typeof guardKind === 'function' && guardKind(g) === 'Stand by' ? 'Stand by' : '');
+    if (sbT) return { des, typ: 'Stand by' };
     const rel = (o && o.rel) || a.typ || b.typ || h.typ || (typeof guardKind === 'function' && guardKind(g) === 'Reliever');
     return { des, typ: rel ? 'Reliever' : 'Regular' };
   }
@@ -6005,7 +6014,7 @@ window.addEventListener('hashchange', () => { if (user) route(); });
 /* ---------- HR Manager dashboard ---------- */
 const monthAhead = () => { const n = new Date(), day = n.getDate(); n.setDate(1); n.setMonth(n.getMonth() + 1); n.setDate(Math.min(day, new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate())); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
 const hrEmps = () => db.guards.filter(g => !['Terminated', 'Resigned'].includes(g.status)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-const guardKind = g => g.gtype || (db.deployment.some(d => d.guardId === g.id && d.assignType === 'Reliever') && !permDep(g.id) ? 'Reliever' : 'Regular');
+const guardKind = g => (feat('standby-type') && /^\s*stand\s*-?\s*by\s*$/i.test(g.gtype || '') ? 'Stand by' : g.gtype) || (db.deployment.some(d => d.guardId === g.id && d.assignType === 'Reliever') && !permDep(g.id) ? 'Reliever' : 'Regular');
 const svcMonths = d => { if (!d) return null; const a = new Date(d + 'T00:00:00'), n = new Date(); if (isNaN(a) || a > n) return null; return Math.max(0, (n.getFullYear() - a.getFullYear()) * 12 + n.getMonth() - a.getMonth() - (n.getDate() < a.getDate() ? 1 : 0)); };
 const svcText = d => { const m = svcMonths(d); if (m == null) return d ? 'Not started' : '—'; const y = Math.floor(m / 12), r = m % 12; return !m ? 'Under 1 month' : [y && y + (y === 1 ? ' year' : ' years'), r && r + (r === 1 ? ' month' : ' months')].filter(Boolean).join(' '); };
 const gcState = g => {

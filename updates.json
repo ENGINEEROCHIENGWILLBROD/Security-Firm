@@ -1194,5 +1194,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "standby-type",
+    "title": "STAND BY list in All Security Officers, and ASSIGNMENT TYPE in the Planning Officer's Attendance",
+    "notes": "All Security Officers (including the Division Supervisor's list) now shows three lists: Regular, Relievers and Stand by. An officer is Stand by when his Security Officer type is set to Stand by (new option in Details > HR details) or his Duty Roster assignment says Stand by. The Planning Officer's Attendance list and PDF get an ASSIGNMENT TYPE column showing Regular, Reliever or Stand by for every recorded line (the job category the Division Supervisor chose when recording). Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
