@@ -5913,7 +5913,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
   if (b.dataset.page) { state.supChk = false; closeMenu(); const to = b.dataset.page; if (to !== state.page) { if (state.page !== 'overview' && to !== 'overview' && b.closest('#page') && !b.closest('.menu-wrap')) cameFrom[to] = state.page; else delete cameFrom[to]; } if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
   const { act, k, id } = b.dataset;
-  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = adtOn() ? '' : today(); render(); window.scrollTo(0, 0); } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
+  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = adtOn() ? '' : today(); render(); window.scrollTo(0, 0); { const lk = adtLock(); if (lk) adtNotice(lk); } } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
   else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
   else if (act === 'dclear') { state.q[isTrain() ? 'trainees' : 'guards'] = ''; const i = $('#dq'); if (i) { i.value = ''; i.focus(); } }
   else if (act === 'trPeriod') { const f = $('#trPeriod'), a = f.elements.trFrom.value, e2 = f.elements.trTo.value; if (!a && !e2) return toast('Pick a From date and a To date'); if (a && e2 && e2 < a) return toast('The To date must be on or after the From date'); state.trFrom = a; state.trTo = e2; drawRows('trainees'); }
@@ -7297,11 +7297,26 @@ function adtLock() {
   const me = dsMe(), sh = String((me && me.shift) || '').toLowerCase(), mine = /night/.test(sh) ? 'Night' : /day/.test(sh) ? 'Day' : '';
   if (!mine) return '';
   const now = adtShiftNow(); if (now === mine) return '';
-  return 'You are a ' + mine.toUpperCase() + ' SHIFT Division Supervisor, so you cannot sign Security Officers during the ' + now.toUpperCase() + ' shift (' + (now === 'Night' ? '6:00 PM to 6:00 AM' : '6:00 AM to 6:00 PM') + '). To sign ' + now.toLowerCase() + ' shift Security Officers, kindly contact your software engineering team (call ' + FIRM_LOCK_PHONE + ' or WhatsApp ' + FIRM_LOCK_WA + ') to change your shift.';
+  return 'You are a ' + mine.toUpperCase() + ' SHIFT Division Supervisor, so you cannot sign Security Officers during the ' + now.toUpperCase() + ' shift (' + (now === 'Night' ? '6:00 PM to 6:00 AM' : '6:00 AM to 6:00 PM') + '). To sign ' + now.toLowerCase() + ' shift Security Officers, kindly contact your software engineering team to change your shift.';
 }
-const adtBanner = () => { const m = adtLock(); return m ? '<div class="dsh-note" role="alert" style="border-left:4px solid #c0392b;background:rgba(192,57,43,.12);padding:10px 12px;margin:8px 0;border-radius:6px"><strong>SHIFT CLOSED FOR YOU.</strong> ' + esc(m) + '</div>' : ''; };
-function adtNotice(m) { const b = $('#adtBanner'); if (b) b.innerHTML = adtBanner(); toast(m); }
-setInterval(() => { try { if (user && state.supChk && adtOn()) { const b = $('#adtBanner'); if (b) { const h = adtBanner(); if (b.innerHTML !== h) b.innerHTML = h; } } } catch (e) { } }, 30000);
+/* the notice covers the whole screen like the suspended / pending message, stays 4 seconds, then disappears */
+let adtNoticeT = null;
+function adtNotice(m) {
+  let o = document.getElementById('adtLock');
+  if (!o) {
+    o = document.createElement('div'); o.id = 'adtLock'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true');
+    o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b1b33;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;font-family:inherit';
+    document.body.appendChild(o);
+  }
+  const waNum = FIRM_LOCK_WA.replace(/\D/g, '');
+  o.innerHTML = '<div style="max-width:520px;width:100%;background:#fff;color:#15233b;border-radius:14px;padding:28px 26px;text-align:center;box-shadow:0 20px 60px #0008">'
+    + '<div style="font-size:44px;line-height:1">⏰</div>'
+    + '<h2 style="margin:12px 0 8px;font-size:22px">Shift closed for you</h2>'
+    + '<p style="margin:0 0 6px;font-size:15px;line-height:1.5">' + esc(m) + '</p>'
+    + '<p style="margin:14px 0 4px;font-size:15px"><b>Call:</b> <a href="tel:' + FIRM_LOCK_PHONE + '" style="color:#0b5ed7;font-weight:700">' + FIRM_LOCK_PHONE + '</a></p>'
+    + '<p style="margin:0;font-size:15px"><b>WhatsApp:</b> <a href="https://wa.me/' + waNum + '" target="_blank" rel="noopener" style="color:#0b5ed7;font-weight:700">' + FIRM_LOCK_WA + '</a></p></div>';
+  clearTimeout(adtNoticeT); adtNoticeT = setTimeout(() => { const x = document.getElementById('adtLock'); if (x) x.remove(); }, 4000);
+}
 const adtNm = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]/g, '');
 const adtNameKey = x => String(x || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 function adtDist(a, b) {
@@ -7449,7 +7464,6 @@ function srPage() {
     : 'Choose the assignment, then the number of Security Officers. Each Security Officer types his JOB/NO and presses SEND. The system picks his name and the time, marks the signature as Signed, and the supervisor then writes his remarks. The second SEND is the second visit.';
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(cn)} RECORD ATTENDANCE</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button><button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
-    (ad ? `<div id="adtBanner">${adtBanner()}</div>` : '') +
     `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}"><label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option value="${esc(a)}"${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}${aaOn() ? ' (' + plural(cnt(a)) + ')' : ''}</option>`).join('')}</select></span>` +
     `<label for="chkN">NO. OF SECURITY OFFICERS:</label><span class="selbox"><select id="chkN"${asg ? '' : ' disabled'}><option value="">Select…</option>${nOpts.map(x => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select></span></div>` +
     (aaOn() && asg ? `<p class="dsh-note"><strong>${esc(asg)}</strong>: ${plural(total)} on this assignment.</p>` : '') +
