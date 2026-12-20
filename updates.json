@@ -1235,5 +1235,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "field-assignments",
+    "title": "Field Officer: ASSIGNMENTS button on the dashboard and in the menu",
+    "notes": "The Field Officer gets the Assignments page with the same features as Administration: the division buttons (CENTRAL, NORTHERN, WESTERN, NAIROBI, DIANI), the assignments fed by the Division Supervisors' Record Attendance with total Security Officers, officers, assignment type and shift, and + ADD ASSIGNMENT. It is a button on his main dashboard and an item in his side menu. The Assignments updates (asg-add, asg-attendance, asg-divisions) should be live. Publish to Field officer.",
+    "depts": [
+      "Field officer"
+    ]
   }
 ]
