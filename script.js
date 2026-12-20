@@ -7495,6 +7495,7 @@ function srSign(i, row, g, v, det) {
   /* the details the Security Officer typed: fill gaps, correct spelling, keep what is right */
   const sum = det ? adtApply(g, det) : null;
   r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.by = me; attStamp(r);
+  if (feat('asg-attendance')) { r.asgN = state.chkN || r.asgN || 0; if (!r.supDiv && typeof adtMyDiv === 'function' && adtMyDiv() !== '—') r.supDiv = adtMyDiv(); if (!r.shift) r.shift = shiftOf(g.id); }
   if (adtOn()) { if (first || !r.adt) { r.adt = 1; r.shift = adtShiftNow(); } r.dtlNote = sum && sum.kept.length ? 'Different from the record, left unchanged: ' + sum.kept.join(', ') : (r.dtlNote || ''); if (catEl) r.jobCat = catEl.value; }
   else if (catEl) { r.jobCat = catEl.value; r.shift = shiftOf(g.id); }
   if (heldOn() && !navigator.onLine) { heldLoad(); r.held = 1; heldViewed = false; }
@@ -7522,7 +7523,7 @@ function srPage() {
     : 'Choose the assignment, then the number of Security Officers. Each Security Officer types his JOB/NO and presses SEND. The system picks his name and the time, marks the signature as Signed, and the supervisor then writes his remarks. The second SEND is the second visit.';
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(cn)} RECORD ATTENDANCE</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button><button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
-    `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}"><label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option value="${esc(a)}"${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}${aaOn() ? ' (' + plural(cnt(a)) + ')' : ''}</option>`).join('')}</select></span>` +
+    `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}">${feat('asg-attendance') && aaOn() ? `<label for="chkAsg">ASSIGNMENT:</label><input id="chkAsg" list="chkAsgList" autocomplete="off" placeholder="Type or choose the assignment" value="${esc(asg)}" style="min-width:220px"><datalist id="chkAsgList">${asgs.map(a => `<option value="${esc(a)}">${esc(plural(cnt(a)))}</option>`).join('')}</datalist>` : `<label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option value="${esc(a)}"${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}${aaOn() ? ' (' + plural(cnt(a)) + ')' : ''}</option>`).join('')}</select></span>`}` +
     `<label for="chkN">NO. OF SECURITY OFFICERS:</label><span class="selbox"><select id="chkN"${asg ? '' : ' disabled'}><option value="">Select…</option>${nOpts.map(x => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select></span></div>` +
     (aaOn() && asg ? `<p class="dsh-note"><strong>${esc(asg)}</strong>: ${plural(total)} on this assignment.</p>` : '') +
     `<p class="muted" style="margin:8px 0">${help}</p>` +
@@ -7530,7 +7531,11 @@ function srPage() {
 }
 document.addEventListener('change', e => {
   if (!user || !srOn()) return;
-  if (e.target.id === 'chkAsg') { state.chkAsg = e.target.value; state.chkN = e.target.value ? srCnt()(e.target.value) || 0 : 0; state.chkJobs = []; render(); }
+  if (e.target.id === 'chkAsg') {
+    let v = e.target.value;
+    if (feat('asg-attendance') && aaOn() && e.target.tagName === 'INPUT') { v = asgSupSave(v); if (v && e.target.value !== v) e.target.value = v; if (v === state.chkAsg) return; }
+    state.chkAsg = v; state.chkN = v ? srCnt()(v) || 0 : 0; state.chkJobs = []; render();
+  }
   else if (e.target.id === 'chkN') { state.chkN = parseInt(e.target.value, 10) || 0; state.chkJobs = (state.chkJobs || []).slice(0, state.chkN); render(); }
 });
 function supChkPdf(blank) {
@@ -8355,6 +8360,39 @@ function aaBar() {
   const added = list.length ? `<p class="dsh-note">Added assignments: ${list.map(a => esc(a.name) + ' <button type="button" class="btn sm" data-aa="rm" data-id="' + esc(a.id) + '">Remove</button>').join(' · ')}</p>` : '';
   return `<div class="dsh-btns" style="margin-top:12px"><button type="button" class="dsh-btn" data-aa="add">+ ADD ASSIGNMENT</button></div>` + form + added;
 }
+/* Update 'asg-attendance': the Division Supervisor TYPES the assignment in RECORD ATTENDANCE. A new name is saved by itself (and made a Site, as ADD ASSIGNMENT does), so next time it is offered as soon as he starts typing and
+   is listed in every assignment list. The Assignments dashboard lists an assignment when attendance has been recorded on it: DIVISION is the supervisor's, TOTAL is the number he gave,
+   then each Security Officer with his ASSIGNMENT TYPE (Regular, Reliever or Stand by) and SHIFT. */
+function asgSupSave(raw) {
+  const name = String(raw == null ? '' : raw).trim().replace(/\s+/g, ' '); if (!name || !user || user.viewer) return name;
+  const hit = srAssignments().find(a => finKey(a) === finKey(name)); if (hit) return hit;
+  const dv = String(adtMyDiv()).replace('—', '').toUpperCase();
+  db.asgList = db.asgList || [];
+  let st = db.sites.find(x => finKey(x.name) === finKey(name)), made = false;
+  if (!st) { st = { id: uid(), name, clientId: '', location: '', need: '', status: 'Active', created: new Date().toISOString(), by: user.name }; db.sites.push(st); made = true; }
+  db.asgList.push({ id: uid(), name, area: dv, siteId: st.id, siteNew: made, fromSup: 1, created: new Date().toISOString(), by: user.name });
+  save(); try { logAct('save', 'Assignment added at Record Attendance: ' + name); } catch (x) { } toast(name + ' saved. It will be offered next time you type it.');
+  return name;
+}
+const attTypeOf = r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : 'Regular'; };
+function asgAttGroups() {
+  const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
+  (db.attendance || []).filter(r => r.asg && r.guardId).forEach(r => {
+    const g = (db.guards || []).find(x => x.id === r.guardId), area = String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(adSplit(r.asg).asg || r.asg, area), at = String(r.date || '') + String(r.created || '');
+    if (at >= o.last) { o.last = at; if (r.asgN) o.total = r.asgN; }
+    const prev = o.gs.get(r.guardId); if (!prev || at >= prev.at) o.gs.set(r.guardId, { at, name: g ? g.name : '—', typ: attTypeOf(r), shift: r.shift || (g ? shiftOf(g.id) : '—') });
+  });
+  aaList().filter(a => !a.fromSup).forEach(a => { const ar = String(a.area || '').toUpperCase(); if (![...m.values()].some(x => finKey(x.asg) === finKey(a.name))) get(a.name, ar); });
+  return [...m.values()].map(o => ({ asg: o.asg, area: o.area, total: Math.max(o.total || 0, o.gs.size), people: [...o.gs.values()].sort((a, b) => a.name.localeCompare(b.name)) })).sort((a, b) => a.area.localeCompare(b.area) || a.asg.localeCompare(b.asg));
+}
+function asgAttPage() {
+  const gr = asgAttGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
+  const row = r => { const n = Math.max(1, r.people.length), first = r.people[0]; return `<tr><td class="l" rowspan="${n}">${esc(r.asg)}</td><td class="l" rowspan="${n}">${esc(r.area || '—')}</td><td rowspan="${n}">${r.total}</td>` + (first ? `<td class="l">${esc(first.name)}</td><td>${esc(first.typ)}</td><td>${esc(first.shift)}</td></tr>` : '<td class="l">—</td><td>—</td><td>—</td></tr>') + r.people.slice(1).map(p => `<tr><td class="l">${esc(p.name)}</td><td>${esc(p.typ)}</td><td>${esc(p.shift)}</td></tr>`).join(''); };
+  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-cards two">${card('ASSIGNMENTS', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.people.length, 0))}</div>` +
+    `<p class="dsh-note">An assignment is listed here when the Division Supervisor records attendance on it. The division, the number of Security Officers and the officers come from his RECORD ATTENDANCE.</p>` +
+    `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS</th><th>ASSIGNMENT TYPE</th><th>SHIFT</th></tr></thead><tbody>${gr.map(row).join('') || '<tr><td class="empty" colspan="6">No assignments yet. They appear when a Division Supervisor records attendance.</td></tr>'}</tbody></table></div></div>`;
+}
 function assignmentsPage() {
   const h = assignmentsPageBase();
   return aaOn() ? h.replace(/<div class="dsh-backrow">.*?<\/div>/, m => m + aaBar()) : h;
@@ -8389,6 +8427,7 @@ document.addEventListener('click', e => {
   }
 });
 function assignmentsPageBase() {
+  if (feat('asg-attendance') && aaOn()) return asgAttPage();
   if (feat('asg-feed')) return afPage();
   if (reOn()) {
     const gr = reGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;

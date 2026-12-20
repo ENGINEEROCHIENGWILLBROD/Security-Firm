@@ -1211,5 +1211,13 @@
       "Division Supervisor",
       "Planning Officer"
     ]
+  },
+  {
+    "key": "asg-attendance",
+    "title": "Assignments: the Division Supervisor types the assignment in Record Attendance, and the Assignments dashboard is fed by it",
+    "notes": "In RECORD ATTENDANCE the ASSIGNMENT box can be typed in. A new assignment is saved automatically (and can be chosen as a site in Administration), and next time it is offered as soon as the Division Supervisor starts typing. The Assignments dashboard lists an assignment once attendance is recorded on it, with DIVISION (the supervisor's division), TOTAL SECURITY OFFICERS (the number he chose in NO. OF SECURITY OFFICERS), then each SECURITY OFFICER with ASSIGNMENT TYPE (Regular, Reliever or Stand by) and SHIFT. Needs the ADD ASSIGNMENT update (asg-add) to be live. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
