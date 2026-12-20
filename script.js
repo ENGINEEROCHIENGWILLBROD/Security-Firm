@@ -328,7 +328,7 @@ const heldKey = () => 'csms_held_' + firmId + '_' + (user ? user.staffId : '');
 const heldList = () => heldOn() ? (db.attendance || []).filter(r => r.held) : [];
 function heldLoad() {
   if (heldReady || !heldOn() || !firmId || !db.attendance) return;
-  try { (JSON.parse(localStorage.getItem(heldKey()) || '[]') || []).forEach(r => { if (r && r.id && !db.attendance.some(x => x.id === r.id)) { r.held = 1; db.attendance.push(r); } else if (r && r.id) { const x = db.attendance.find(y => y.id === r.id); if (x && !x.held && (r.sign2 && !x.sign2 || r.sign1 && !x.sign1)) Object.assign(x, r, { held: 1 }); } }); } catch (e) { }
+  try { (JSON.parse(localStorage.getItem(heldKey()) || '[]') || []).filter(r => !(db.resetAt && String((r && r.created) || '') < db.resetAt)).forEach(r => { if (r && r.id && !db.attendance.some(x => x.id === r.id)) { r.held = 1; db.attendance.push(r); } else if (r && r.id) { const x = db.attendance.find(y => y.id === r.id); if (x && !x.held && (r.sign2 && !x.sign2 || r.sign1 && !x.sign1)) Object.assign(x, r, { held: 1 }); } }); } catch (e) { }
   heldReady = true;
 }
 function heldPersist() { if (!heldReady || !heldOn() || !firmId) return; try { localStorage.setItem(heldKey(), JSON.stringify(heldList())); } catch (e) { } }
@@ -9407,10 +9407,30 @@ function dcaReset() {
     if (save()) { try { logAct('save', 'Unauthorized absentism test data cleared (' + (a + b) + ' records)'); } catch (e) { } toast('Unauthorized absentism test data cleared'); }
   } catch (e) { console.error(e); }
 }
+/* Update 'test-data-reset': clears the test data entered while testing (Attendance, the clearances sent as messages, the assignments added at the dashboard or typed in Record Attendance, and the incident reports
+   and assignment changes issued by MR WILLBROD OMONDI). Runs ONCE for the whole firm, then writes a marker so real data entered later is never touched. */
+function testReset() {
+  try {
+    if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || !firmId || !db || !feat('test-data-reset')) return;
+    if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+    if (db.resetDone['test-data-reset']) return;
+    const me = x => /willbrod\s+omondi/i.test(String(x || '')), ids = (db.staff || []).filter(x => { try { return me(fullName(x)) || me(x.name); } catch (e) { return false; } }).map(x => x.id);
+    const mine = r => me(r.by) || (r.byId && ids.includes(r.byId));
+    const nAtt = (db.attendance || []).length, nClr = (db.dsClr || []).length, nAsg = (db.asgList || []).length, nInc = (db.incidents || []).filter(mine).length, nChg = (db.asgChg || []).filter(mine).length;
+    db.attendance = []; db.dsClr = [];
+    const made = (db.asgList || []).filter(a => a.siteNew && a.siteId).map(a => a.siteId);
+    db.asgList = [];
+    db.sites = (db.sites || []).filter(x => !made.includes(x.id) || ['guards', 'contracts', 'deployment'].some(k => (db[k] || []).some(r => r.siteId === x.id)));
+    db.incidents = (db.incidents || []).filter(r => !mine(r)); db.asgChg = (db.asgChg || []).filter(r => !mine(r));
+    db.resetDone['test-data-reset'] = today(); db.resetAt = new Date().toISOString();
+    try { Object.keys(localStorage).filter(k => k.indexOf('csms_held_' + firmId + '_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { }
+    if (save()) { try { logAct('save', 'Test data cleared (attendance ' + nAtt + ', clearances ' + nClr + ', assignments ' + nAsg + ', incidents ' + nInc + ', assignment changes ' + nChg + ')'); } catch (e) { } toast('Test data cleared'); try { render(); } catch (e) { } }
+  } catch (e) { console.error(e); }
+}
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); testReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }

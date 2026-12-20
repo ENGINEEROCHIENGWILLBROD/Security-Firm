@@ -1219,5 +1219,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "test-data-reset",
+    "title": "Clear all test data (one time, cannot be undone): attendance, clearance messages, assignments, and what MR WILLBROD OMONDI issued",
+    "notes": "Permanently erases every Attendance record (including attendance waiting on phones), every clearance the Division Supervisor sent as a message, all assignments added at the Assignments dashboard or typed in Record Attendance (and the sites made from them), and the incident reports and assignment changes issued by MR WILLBROD OMONDI. Security Officers, clients, the Duty Roster, Excel assignment uploads, staff and all other records are not touched. Runs once, the first time someone signs in after you publish it, then never again, so real data entered afterwards is safe. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
