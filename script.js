@@ -626,6 +626,7 @@ function dash(extra) {
     + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') && !isDivSup() ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE' + dcaAdmLbl(), 'data-page="clearance"') : '') + (allowed('dsClear') ? btn('CLEARANCE', 'data-page="dsClear"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (rrOn() ? btn('SUPERVISORS REPORTED INCIDENTS', 'data-page="rrep"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
   if (isField() && allowed('handover')) btns += btn('HANDING OVER REPORTS', 'data-page="handover"');
+  if (dsoOn() && allowed('offDays')) btns += btn('OFF DAYS', 'data-page="offDays"');
   if (isField() && feat('field-assignments') && allowed('assignments')) btns += btn('ASSIGNMENTS', 'data-page="assignments"');
   btns += lvaBtn() + finListBtn() + dcaFinBtn() + odfBtn() + aapBtn();
   if (isOps()) btns = btn(opnOn() ? 'CLIENT MANAGEMENT &amp; RISK ASSESSMENT FORM' : 'MANAGEMENT CLIENT &amp; RISK ASSESSMENT FORM', 'data-opsv="home"') + btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') + (allowed('panel') ? btn('HEARING PANEL' + (hrpWait() ? ' (' + hrpWait() + ')' : ''), 'data-page="panel"') : '');
@@ -7945,7 +7946,9 @@ document.addEventListener('submit', e => {
 /* ---------- Update 'off-days': OFF DAYS button for Administration (the roster's off days) and the Planning Officer (OFF DAYS and PENDINGS) ----------
    A Security Officer who is recorded Present or Late on his own off day (from the Duty Roster) earns one pending day. A later "Off duty" record on a day that is
    not his off day uses the oldest pending day. Everything is worked out from the attendance records, so editing or deleting a record corrects the pending days. */
-const odfOn = () => !!user && (isAdm() || isAttO()) && feat('off-days');
+/* Update 'divsup-offdays': the Division Supervisor gets OFF DAYS: from the Duty Roster the Field Officer imported he sees, for his own division, which guard is off on a day and which reliever relieves him */
+const dsoOn = () => !!user && user.dept === 'Division Supervisor' && user.role === 'supervisor' && feat('divsup-offdays');
+const odfOn = () => !!user && (((isAdm() || isAttO()) && feat('off-days')) || dsoOn());
 const odfPend = () => !!user && (isAdm() || isAttO()) && feat('off-days');
 const DOF_D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const dofDays = t => { const s = String(t == null ? '' : t).toLowerCase(); return DOF_D.map((d, i) => new RegExp('\\b' + d).test(s) ? i : -1).filter(i => i >= 0); };
@@ -7984,7 +7987,34 @@ function dofCalc(only) {
 P.offDays = { title: 'Off Days', sub: 'Off days from the Duty Roster and the pending off days.', icon: '◐' };
 ORDER.splice(ORDER.indexOf('dcaFin') + 1, 0, 'offDays');
 function odfBtn() { return user && isAdm() && odfOn() ? '<button class="dsh-btn" data-page="offDays">OFF DAYS</button>' : ''; }
+function dsoRows() {
+  const me = dsMe(), dv = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : '';
+  return (db.dutyRows || []).filter(r => !dv || String(r.area || '').replace(/\s*DIVISION$/i, '').trim().toUpperCase() === dv.replace(/\s*DIVISION$/i, '').trim());
+}
+function dsoTbl(tab) {
+  const q = String(state.q.odf || '').trim().toLowerCase(), has = (...v) => !q || v.some(x => String(x || '').toLowerCase().includes(q)), d = state.dsoDate || today(), dow = new Date(d + 'T00:00:00').getDay();
+  let rows = dsoRows().filter(r => has(r.name, r.assignment, r.off, r.reliever, r.relOff));
+  if (tab === 'today') {
+    rows = rows.filter(r => dofDays(r.off).includes(dow));
+    return '<thead><tr><th>ASSIGNMENT</th><th>GUARD OFF</th><th>OFF DAY</th><th>RELIEVER TO RELIEVE HIM</th><th>RELIEVER\'S OWN OFF DAY</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(r => `<tr><td>${esc(r.assignment || '—')}</td><td>${esc(r.name)}</td><td>${esc(r.off || '—')}</td><td>${r.reliever ? esc(r.reliever) : '<span class="muted">No reliever on the roster</span>'}</td><td>${esc(r.relOff || '—')}${r.reliever && dofDays(r.relOff).includes(dow) ? ' <span class="pill danger">also off this day</span>' : ''}</td></tr>`).join('')
+        : `<tr><td colspan="5" class="empty">${(db.dutyRows || []).length ? (q ? 'No matches.' : 'Nobody is off on this day in your division.') : 'No duty roster has been imported yet.'}</td></tr>`) + '</tbody>';
+  }
+  const cap = 300;
+  return '<thead><tr><th>ASSIGNMENT</th><th>GUARD</th><th>OFF DAY</th><th>RELIEVER</th><th>RELIEVER\'S OFF DAY</th></tr></thead><tbody>' +
+    (rows.length ? rows.slice(0, cap).map(r => `<tr><td>${esc(r.assignment || '—')}</td><td>${esc(r.name)}</td><td>${esc(r.off || '—')}</td><td>${esc(r.reliever || '—')}</td><td>${esc(r.relOff || '—')}</td></tr>`).join('') + (rows.length > cap ? `<tr><td colspan="5" class="muted">Showing ${cap} of ${rows.length}. Search to narrow the list.</td></tr>` : '')
+      : `<tr><td colspan="5" class="empty">${q ? 'No matches.' : 'No duty roster has been imported yet.'}</td></tr>`) + '</tbody>';
+}
+function dsoPage() {
+  const tab = state.odfTab === 'all' ? 'all' : 'today', me = dsMe(), dv = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : '', d = state.dsoDate || today();
+  return `<div class="dsh">${dshTop('OFF DAYS' + (dv ? ' - ' + dv : ''))}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
+    `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'today' ? ' on' : ''}" data-odf="today">WHO IS OFF</button><button type="button" class="dsh-btn${tab === 'all' ? ' on' : ''}" data-odf="all">ALL OFF DAYS</button></div>` +
+    (tab === 'today' ? `<div class="dsh-search"><label for="dsoDate">DATE:</label><input id="dsoDate" type="date" value="${esc(d)}"></div><p class="dsh-note">${esc(alDate(d))}: the guards who are off on this day and the reliever who should relieve each of them, from the Duty Roster imported by the Field Officer.</p>` : '') +
+    `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="Search guard, assignment or reliever" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${dsoTbl(tab)}</table></div></div>`;
+}
+document.addEventListener('change', e => { if (e.target.id !== 'dsoDate' || !dsoOn()) return; state.dsoDate = e.target.value || today(); render(); });
 function odfTbl(tab) {
+  if (dsoOn()) return dsoTbl(state.odfTab === 'all' ? 'all' : 'today');
   const q = String(state.q.odf || '').trim().toLowerCase(), has = (...v) => !q || v.some(x => String(x || '').toLowerCase().includes(q));
   if (tab === 'pend') {
     const all = dofCalc().filter(r => has(r.g.name, r.g.jobNo, r.g.idno, r.row.assignment, r.offTxt));
@@ -7998,6 +8028,7 @@ function odfTbl(tab) {
       : `<tr><td colspan="6" class="empty">${q ? 'No matches.' : 'No duty roster added yet.'}</td></tr>`) + '</tbody>';
 }
 function offDaysPage() {
+  if (dsoOn()) return dsoPage();
   const tab = odfPend() && state.odfTab === 'pend' ? 'pend' : 'off', pc = odfPend() ? dofCalc().reduce((n, r) => n + r.pending.length, 0) : 0;
   return `<div class="dsh">${dshTop('OFF DAYS')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
     (odfPend() ? `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'off' ? ' on' : ''}" data-odf="off">OFF DAYS</button><button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS${dcaBadge(pc)}</button></div>` : '') +

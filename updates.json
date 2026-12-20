@@ -1243,5 +1243,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "divsup-offdays",
+    "title": "Division Supervisor: OFF DAYS button (which guard is off and which reliever relieves him)",
+    "notes": "Adds an OFF DAYS button to the Division Supervisor dashboard and menu. From the Duty Roster the Field Officer imports from Excel, WHO IS OFF lists, for any date he picks (today by default) and for his own division only, the guards whose off day it is, their assignment and the reliever who should relieve each of them, with a warning if the reliever is also off that day. ALL OFF DAYS lists the whole division roster with off days and relievers. Both have a search box. The Division Supervisor needs his Division set by the Super Admin. Publish to Division Supervisor.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
