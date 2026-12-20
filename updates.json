@@ -1202,5 +1202,14 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "divsup-submit",
+    "title": "Division Supervisor: attendance recorded offline waits in a box (N pending attendance) with VIEW and SUBMIT",
+    "notes": "Attendance the Division Supervisor records while offline is no longer sent by itself. The top right of his dashboard shows how many are pending (for example 18 pending attendance to be sent) with two small buttons: VIEW lists the names, times, assignment and job category, and SUBMIT (or SEND ALL in the list) sends them once the network is back. After that the Planning Officer's Attendance list receives the names and the times the Security Officers signed. Attendance recorded while online is sent at once as before. Unsent records stay on the device after signing out. Needs the Division Supervisor offline update (divsup-offline) to be live. Publish to Division Supervisor and Planning Officer.",
+    "depts": [
+      "Division Supervisor",
+      "Planning Officer"
+    ]
   }
 ]

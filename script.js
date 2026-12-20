@@ -320,6 +320,47 @@ const recKey = (c, i) => encodeURIComponent(c) + '__' + encodeURIComponent(i);
    returns. Every other portal shows a "No internet" screen until it is back online. */
 let pend = new Set(), forcedOut = false;
 const offOn = () => !!user && user.dept === 'Division Supervisor' && feat('divsup-offline');
+/* Update 'divsup-submit': attendance the Division Supervisor records while offline is held on the device. A box at the top right of his dashboard shows how many are waiting,
+   with VIEW (check the names and times) and SUBMIT (send them, so the Planning Officer's Attendance list receives them). */
+let heldReady = false, heldViewed = false;
+const heldOn = () => offOn() && feat('divsup-submit');
+const heldKey = () => 'csms_held_' + firmId + '_' + (user ? user.staffId : '');
+const heldList = () => heldOn() ? (db.attendance || []).filter(r => r.held) : [];
+function heldLoad() {
+  if (heldReady || !heldOn() || !firmId || !db.attendance) return;
+  try { (JSON.parse(localStorage.getItem(heldKey()) || '[]') || []).forEach(r => { if (r && r.id && !db.attendance.some(x => x.id === r.id)) { r.held = 1; db.attendance.push(r); } else if (r && r.id) { const x = db.attendance.find(y => y.id === r.id); if (x && !x.held && (r.sign2 && !x.sign2 || r.sign1 && !x.sign1)) Object.assign(x, r, { held: 1 }); } }); } catch (e) { }
+  heldReady = true;
+}
+function heldPersist() { if (!heldReady || !heldOn() || !firmId) return; try { localStorage.setItem(heldKey(), JSON.stringify(heldList())); } catch (e) { } }
+function heldBox() {
+  if (!heldOn()) return '';
+  heldLoad(); const n = heldList().length;
+  return `<div class="dsh-pend" id="heldBox"><div class="dsh-pend-n">${n} pending attendance${n === 1 ? '' : 's'} to be sent</div><div class="dsh-pend-b"><button type="button" class="dsh-pend-btn" data-held="submit"${n ? '' : ' disabled'}>SUBMIT</button><button type="button" class="dsh-pend-btn" data-held="view"${n ? '' : ' disabled'}>VIEW</button></div></div>`;
+}
+function heldRefresh() { const b = document.getElementById('heldBox'); if (b && heldOn()) b.outerHTML = heldBox(); }
+function heldView() {
+  const L = heldList().sort((a, b) => String(a.created).localeCompare(String(b.created)));
+  heldViewed = true;
+  $('#sCard').innerHTML = `<h2>Pending attendance (${L.length})</h2><p class="muted">Check the names and the times. When they are correct press SEND ALL. They are then sent to the Planning Officer's Attendance list.</p>` +
+    `<div class="table-wrap"><table><thead><tr><th>DATE</th><th>NAME</th><th>ASSIGNMENT</th><th>FIRST VISIT</th><th>SECOND VISIT</th><th>JOB CATEGORY</th><th>REMARKS</th></tr></thead><tbody>` +
+    (L.length ? L.map(r => `<tr><td>${esc(fmtD(r.date))}</td><td>${esc(nameOf('guards', r.guardId))}</td><td>${esc(r.asg || '—')}</td><td>${esc(r.timeIn || '—')}</td><td>${esc(r.timeOut || '—')}</td><td>${esc(r.jobCat || '—')}</td><td>${esc(r.remarks || '—')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Nothing is waiting to be sent.</td></tr>') +
+    `</tbody></table></div><div class="form-acts"><button type="button" class="btn" data-held="close">Close</button>${L.length ? '<button type="button" class="btn primary" data-held="send">SEND ALL</button>' : ''}</div>`;
+  $('#sModal').hidden = false;
+}
+function heldSend() {
+  const L = heldList(); if (!L.length) return;
+  if (!navigator.onLine) return toast('No internet. The attendance stays on this device. Try again when the network is back.');
+  if (!confirm('Send ' + L.length + ' attendance record' + (L.length === 1 ? '' : 's') + ' to the Planning Officer now?')) return;
+  L.forEach(r => { delete r.held; });
+  heldPersist(); save(); heldViewed = false; $('#sModal').hidden = true; heldRefresh(); try { if (state.page === 'attendance' && $('#rows')) drawRows('attendance'); } catch (e) { }
+  toast(L.length + ' attendance record' + (L.length === 1 ? '' : 's') + ' sent');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-held]'); if (!b || !heldOn()) return; const a = b.dataset.held;
+  if (a === 'view') heldView(); else if (a === 'close') $('#sModal').hidden = true;
+  else if (a === 'submit') { if (!heldViewed) { toast('Check the list first, then press SEND ALL'); heldView(); } else heldSend(); }
+  else if (a === 'send') heldSend();
+});
 function netGate() {
   try {
     const on = !window.CSMS_DEMO && !!user && feat('divsup-offline'), ds = on && offOn();
@@ -328,6 +369,7 @@ function netGate() {
     wall.textContent = 'No internet connection. This portal works online only. It will continue by itself when the internet is back.';
     wall.style.display = on && !ds && !navigator.onLine ? 'flex' : 'none';
     const bar = el('netBar', 'position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#9B2F33;color:#fff;text-align:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom, 0px));font-weight:700;font-size:13px;pointer-events:none');
+    try { heldLoad(); heldRefresh(); } catch (e) { }
     const n = pend.size;
     bar.textContent = (navigator.onLine ? '' : 'OFFLINE. ') + (n ? n + (n === 1 ? ' entry' : ' entries') + ' waiting to send' : 'Entries are saved on this device and sent when online');
     bar.style.display = ds && (n || !navigator.onLine) ? 'block' : 'none';
@@ -347,7 +389,7 @@ function reportErr(kind, e) {
 }
 window.addEventListener('error', ev => reportErr('script', ev.error || ev.message));
 window.addEventListener('unhandledrejection', ev => reportErr('background', ev.reason));
-function save() { if (user && user.viewer) return false; try { rsC.sig = ''; } catch (e) { } dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
+function save() { if (user && user.viewer) return false; try { rsC.sig = ''; } catch (e) { } try { heldPersist(); } catch (e) { } dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
 async function flush() {
   if (user && user.viewer) { dirty = false; return; }
   if (!FB || !firmId || !dirty) return;
@@ -357,7 +399,7 @@ async function flush() {
     const cur = new Map();
     Object.keys(db).forEach(c => {
       if (SA_OWNED.includes(c)) return; const v = db[c];
-      if (Array.isArray(v)) v.forEach(r => { if (!r || typeof r !== 'object') return; if (!r.id) r.id = uid(); cur.set(recKey(c, r.id), { c, i: String(r.id), j: JSON.stringify(r) }); });
+      if (Array.isArray(v)) v.forEach(r => { if (!r || typeof r !== 'object') return; if (!r.id) r.id = uid(); if (c === 'attendance' && r.held && heldOn()) { const hk = recKey(c, r.id); if (synced.has(hk)) cur.set(hk, { c, i: String(r.id), j: synced.get(hk) }); return; } cur.set(recKey(c, r.id), { c, i: String(r.id), j: JSON.stringify(r) }); });
       else if (v && typeof v === 'object') cur.set(recKey('_meta', c), { c: '_meta', i: c, j: JSON.stringify(v) });
     });
     const ops = [], tooBig = [];
@@ -405,7 +447,7 @@ function remoteChanged() {
     try { render(); } catch (e) { console.error(e); }
   }, 600);
 }
-function stopFirm() { relDocs = []; try { firmLastSnap = null; const fl = document.getElementById('firmLock'); if (fl) fl.remove(); } catch (e) { } try { document.documentElement.classList.remove('win-h'); } catch (e) { } saReady = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
+function stopFirm() { relDocs = []; try { firmLastSnap = null; const fl = document.getElementById('firmLock'); if (fl) fl.remove(); } catch (e) { } try { document.documentElement.classList.remove('win-h'); } catch (e) { } saReady = false; heldReady = false; heldViewed = false; unsubs.forEach(u => { try { u(); } catch (e) { } }); unsubs = []; synced = new Map(); saDepts = []; saStaff = []; firmId = ''; dirty = false; clearTimeout(flushT); }
 async function loadFirm(fid) {
   stopFirm(); firmId = fid; db = {}; COLS().forEach(c => db[c] = []);
   const first = { rec: false, dep: false, stf: false }, ready = [];
@@ -595,7 +637,7 @@ function dash(extra) {
     '<rect x="10" y="22" width="28" height="20" rx="3"/><path d="M15 22 V15 a9 9 0 0 1 18 0 V22"/><circle cx="24" cy="31" r="3"/>',
     '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>',
     '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(ico).join('');
-  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
+  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div>${heldBox()}<button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', aaOn() && feat('asg-feed') ? afGroups().length : reOn() ? reGroups().length : db.clients.length + aaList().length)}${box('ACTIVE SITES', sites.length)}</div>` +
     `<div class="dsh-btns">${btns}</div>` +
     (allowed('guards') ? `<div class="dsh-sec">SEARCH SECURITY OFFICER</div><div class="dsh-search"><label for="dq">SECURITY OFFICER NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
@@ -628,7 +670,7 @@ const SUP_ATT_COLS = [
   { k: '_s2', l: 'SECOND SIGNATURE', get: r => r.sign2 ? 'Signed' : '—' },
   { k: '_rm', l: 'REMARKS', get: r => r.remarks || '—' },
   { k: '_chk', l: 'DETAILS CHECK', get: r => r.dtlNote || '—' },
-  { k: '_snd', l: 'SENDING', get: r => pend.has(recKey('attendance', r.id)) ? 'Waiting to send' : 'Sent' }];
+  { k: '_snd', l: 'SENDING', get: r => r.held ? 'Waiting to submit' : pend.has(recKey('attendance', r.id)) ? 'Waiting to send' : 'Sent' }];
 const dsMe = () => user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null;
 const dsDiv = r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; };
 const DS_G_BASE = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
@@ -7455,11 +7497,13 @@ function srSign(i, row, g, v, det) {
   r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.by = me; attStamp(r);
   if (adtOn()) { if (first || !r.adt) { r.adt = 1; r.shift = adtShiftNow(); } r.dtlNote = sum && sum.kept.length ? 'Different from the record, left unchanged: ' + sum.kept.join(', ') : (r.dtlNote || ''); if (catEl) r.jobCat = catEl.value; }
   else if (catEl) { r.jobCat = catEl.value; r.shift = shiftOf(g.id); }
+  if (heldOn() && !navigator.onLine) { heldLoad(); r.held = 1; heldViewed = false; }
   if (!save()) {
     if (fresh) db.attendance = db.attendance.filter(a => a.id !== r.id); else Object.assign(r, JSON.parse(snap));
     if (gsnap) { Object.keys(g).forEach(k => { delete g[k]; }); Object.assign(g, JSON.parse(gsnap)); }
     return render();
   }
+  try { heldRefresh(); } catch (e) { }
   const txt = sum ? adtSummary(sum) : '';
   if (txt && (sum.filled.length || sum.fixed.length)) { try { logAct('save', 'Details updated at attendance for ' + g.name + ': ' + txt); } catch (e) { } }
   state.chkJobs[i] = v || g.jobNo || g.idno;
@@ -9253,7 +9297,7 @@ window.addEventListener('pagehide', () => {
 
 $('#pwCancel').addEventListener('click', async () => { pending = null; $('#pwForm').reset(); $('#pwErr').textContent = ''; loginView(false); try { await FB.signOut(FB.auth); } catch (e) { } });
 $('#logout').addEventListener('click', async () => {
-  if (offOn() && !forcedOut && (pend.size || dirty || !navigator.onLine) && !confirm((pend.size ? pend.size + ' entries are not sent yet. ' : '') + 'If you sign out now you need internet to sign in again, and unsent entries wait until you do. Sign out?')) return;
+  if (offOn() && !forcedOut && (pend.size || heldList().length || dirty || !navigator.onLine) && !confirm((pend.size + heldList().length ? (pend.size + heldList().length) + ' entries are not sent yet. ' : '') + 'If you sign out now you need internet to sign in again, and unsent entries wait until you do. Sign out?')) return;
   forcedOut = false;
   try { if (dirty) await flush(); } catch (e) { }
   await presenceStop();
