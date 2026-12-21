@@ -6376,15 +6376,18 @@ function hrJump(h) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-hrgo]'); const el = b && document.getElementById(b.dataset.hrgo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 /* ---------- Update 'end-reports': END REPORTS button (HR Manager and Main Admin). One PDF with the totals and comparison graphs (last 6 months and last 4 years) for resignations, deserters, disciplinary cases, employees on leave, sickness cleared through the sick sheet and salary withhold cases ---------- */
 const erOn = () => !!user && (isHR() || user.dept === MAIN_ADMIN) && feat('end-reports');
-function erPeriods() {
-  const n = new Date(), y = n.getFullYear(), m = n.getMonth(), pad = v => String(v).padStart(2, '0'), months = [], years = [];
+/* Update 'end-reports-select': END REPORTS first asks for a MONTH and a YEAR, then makes the same report for that month and year (the 6 months and 4 years in the graphs end there) */
+const erSelOn = () => erOn() && feat('end-reports-select'), ER_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function erPeriods(sel) {
+  const n = new Date(), y = sel ? sel.y : n.getFullYear(), m = sel ? sel.m : n.getMonth(), pad = v => String(v).padStart(2, '0'), months = [], years = [];
   for (let i = 5; i >= 0; i--) { const x = new Date(y, m - i, 1), yy = x.getFullYear(), mm = x.getMonth(), last = new Date(yy, mm + 1, 0).getDate(); months.push({ l: x.toLocaleDateString('en-GB', { month: 'short' }) + ' ' + String(yy).slice(2), a: yy + '-' + pad(mm + 1) + '-01', b: yy + '-' + pad(mm + 1) + '-' + pad(last) }); }
   for (let i = 3; i >= 0; i--) years.push({ l: String(y - i), a: (y - i) + '-01-01', b: (y - i) + '-12-31' });
   return { months, years };
 }
-function erMetrics() {
+function erMetrics(sel) {
+  const hist = !!(sel && !sel.cur), endB = hist ? sel.b : '';
   const dt = v => String(v || '').slice(0, 10), ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v), rows = clrRows(), lst = t => rows.filter(r => r.type === t).map(r => dt(r.date));
-  const evt = (title, arr, note) => ({ title, total: arr.length, totLbl: 'ALL TIME', note, count: (a, b) => arr.filter(d => ok(d) && d >= a && d <= b).length });
+  const evt = (title, arr, note) => ({ title, total: hist ? arr.filter(d => ok(d) && d <= endB).length : arr.length, totLbl: hist ? 'ALL TIME TO ' + sel.L : 'ALL TIME', note, count: (a, b) => arr.filter(d => ok(d) && d >= a && d <= b).length });
   const sick = (db.clrRecs || []).filter(r => r.type === 'Sickness/illness').map(r => dt(r.from)).concat((db.dsClr || []).filter(r => r.type === 'Sick off' && r.cst !== 'rejected').map(r => dt(r.date)));
   const hold = (db.salaryHolds || []).filter(r => (r.status || 'draft') !== 'draft').map(r => dt(r.date));
   const nk = v => String(v || '').trim().toLowerCase(), lv = [];
@@ -6396,12 +6399,12 @@ function erMetrics() {
     evt('TOTAL RESIGNATIONS', lst('Resigned'), 'Counted by resignation date from Clearance (security officers and staff).'),
     evt('TOTAL SECURITY OFFICERS WHO DESERTED', lst('Deserter / Absentee'), 'Counted by the date of desertion / absence recorded in Clearance.'),
     evt('TOTAL DISCIPLINARY CASES', (db.discCases || []).map(c => dt(c.date)), 'Counted by the date of the incident on each disciplinary case.'),
-    { title: 'TOTAL EMPLOYEES ON LEAVE', total: onNow, totLbl: 'ON LEAVE NOW', note: 'TOTAL is everyone on leave today. The graphs count each employee once for every month or year in which their leave falls.', count: (a, b) => new Set(lvOk.filter(x => x.s <= b && x.e >= a).map(x => x.k)).size },
+    { title: 'TOTAL EMPLOYEES ON LEAVE', total: hist ? new Set(lvOk.filter(x => x.s <= sel.b && x.e >= sel.a).map(x => x.k)).size : onNow, totLbl: hist ? 'ON LEAVE IN ' + sel.L : 'ON LEAVE NOW', note: (hist ? 'TOTAL is everyone whose leave falls in ' + sel.L + '. ' : 'TOTAL is everyone on leave today. ') + 'The graphs count each employee once for every month or year in which their leave falls.', count: (a, b) => new Set(lvOk.filter(x => x.s <= b && x.e >= a).map(x => x.k)).size },
     evt('TOTAL CASES OF EMPLOYEE SICKNESS CLEARED THROUGH SICK SHEET', sick, 'Counted from Sick off / medication clearances (rejected ones left out).'),
     evt('TOTAL CASES OF SECURITY WITHHOLD (SALARY WITHHOLD)', hold, 'Counted by request date; requests not yet sent (drafts) are left out.')
   ];
 }
-function erTrend(unit, a, b, lbl) { return 'This ' + unit + ': ' + (a === b ? 'same as ' + lbl : (a > b ? 'up by ' : 'down by ') + Math.abs(a - b) + (b ? ' (' + Math.round(Math.abs(a - b) * 100 / b) + '%)' : '') + ' compared with ' + lbl) + '.'; }
+function erTrend(unit, a, b, lbl, subj) { return (subj || 'This ' + unit) + ': ' + (a === b ? 'same as ' + lbl : (a > b ? 'up by ' : 'down by ') + Math.abs(a - b) + (b ? ' (' + Math.round(Math.abs(a - b) * 100 / b) + '%)' : '') + ' compared with ' + lbl) + '.'; }
 function erBars(g, x0, top, w, h, title, labels, vals) {
   const padL = 26, padR = 6, padT = 30, padB = 20, cw = w - padL - padR, ch = h - padT - padB, base = top - h + padB, n = vals.length, slot = cw / n, bw = Math.min(28, slot * 0.6);
   const mx = Math.max(4, Math.ceil(Math.max.apply(null, vals) / 4) * 4);
@@ -6419,31 +6422,43 @@ function erBars(g, x0, top, w, h, title, labels, vals) {
     g.font(labels[i], x0 + padL + slot * i + slot / 2 - g.wid(labels[i], 7, false) / 2, base - 11, 7, false);
   });
 }
-async function endReportPdf() {
-  const P = erPeriods(), ms = erMetrics(), doc = PdfDoc(), cm = P.months[5], pm = P.months[4], cy = P.years[3], py = P.years[2];
+async function endReportPdf(pick) {
+  const now = new Date(), sel = pick ? (() => { const pad = v => String(v).padStart(2, '0'), last = new Date(pick.y, pick.m + 1, 0).getDate(), L = ER_MONTHS[pick.m].toUpperCase() + ' ' + pick.y; return { y: pick.y, m: pick.m, a: pick.y + '-' + pad(pick.m + 1) + '-01', b: pick.y + '-' + pad(pick.m + 1) + '-' + pad(last), L, cur: pick.y === now.getFullYear() && pick.m === now.getMonth() }; })() : null;
+  const P = erPeriods(sel), ms = erMetrics(sel), doc = PdfDoc(), cm = P.months[5], pm = P.months[4], cy = P.years[3], py = P.years[2];
   await pdfHead(doc);
-  doc.rule(); doc.text('END REPORT', { size: 16, bold: true, gap: 2 });
+  doc.rule(); doc.text('END REPORT' + (sel ? ' - ' + sel.L : ''), { size: 16, bold: true, gap: 2 });
   doc.text('Prepared by: ' + fullName(user) + ' (' + (user.dept === MAIN_ADMIN ? 'Main Admin' : (user.dept || 'HR Manager')) + ')     Date: ' + fmtD(today()), { gap: 2 });
-  doc.text('Totals and comparison graphs for the last 6 months and the last 4 years. All figures are taken from the records in the system. The red bar is the current month or year.', { size: 9, gap: 8 });
+  doc.text(sel ? 'Report for ' + sel.L + ', compared with ' + pm.l + ' and with the year ' + py.l + '. The graphs show the 6 months up to ' + cm.l + ' and the 4 years up to ' + cy.l + '. All figures are taken from the records in the system. The red bar is the month or year of this report.' : 'Totals and comparison graphs for the last 6 months and the last 4 years. All figures are taken from the records in the system. The red bar is the current month or year.', { size: 9, gap: 8 });
   doc.heading('SUMMARY');
-  doc.table(['ITEM', 'TOTAL', 'THIS MONTH', 'LAST MONTH', 'THIS YEAR', 'LAST YEAR'], ms.map(m => [m.title, String(m.total), String(m.count(cm.a, cm.b)), String(m.count(pm.a, pm.b)), String(m.count(cy.a, cy.b)), String(m.count(py.a, py.b))]), [211, 60, 60, 60, 60, 60]);
-  doc.text('TOTAL is the all-time count, except Employees on leave, which is everyone on leave today.', { size: 8, gap: 6 });
+  doc.table(sel ? ['ITEM', 'TOTAL', cm.l.toUpperCase(), pm.l.toUpperCase(), 'YEAR ' + cy.l, 'YEAR ' + py.l] : ['ITEM', 'TOTAL', 'THIS MONTH', 'LAST MONTH', 'THIS YEAR', 'LAST YEAR'], ms.map(m => [m.title, String(m.total), String(m.count(cm.a, cm.b)), String(m.count(pm.a, pm.b)), String(m.count(cy.a, cy.b)), String(m.count(py.a, py.b))]), [211, 60, 60, 60, 60, 60]);
+  doc.text(sel && !sel.cur ? 'TOTAL is the count of all records up to the end of ' + sel.L + ', except Employees on leave, which is everyone whose leave falls in ' + sel.L + '.' : 'TOTAL is the all-time count, except Employees on leave, which is everyone on leave today.', { size: 8, gap: 6 });
   ms.forEach((m, i) => {
     const mv = P.months.map(x => m.count(x.a, x.b)), yv = P.years.map(x => m.count(x.a, x.b));
     doc.ensure(300); doc.heading((i + 1) + '. ' + m.title);
-    doc.table([m.totLbl, 'THIS MONTH (' + cm.l + ')', 'LAST MONTH (' + pm.l + ')', 'THIS YEAR (' + cy.l + ')', 'LAST YEAR (' + py.l + ')'], [[String(m.total), String(mv[5]), String(mv[4]), String(yv[3]), String(yv[2])]], [111, 100, 100, 100, 100]);
-    doc.text(erTrend('month', mv[5], mv[4], 'last month') + ' ' + erTrend('year', yv[3], yv[2], 'last year'), { size: 9, gap: 9 });
+    doc.table([m.totLbl, (sel ? 'MONTH' : 'THIS MONTH') + ' (' + cm.l + ')', (sel ? 'PREVIOUS MONTH' : 'LAST MONTH') + ' (' + pm.l + ')', (sel ? 'YEAR' : 'THIS YEAR') + ' (' + cy.l + ')', (sel ? 'PREVIOUS YEAR' : 'LAST YEAR') + ' (' + py.l + ')'], [[String(m.total), String(mv[5]), String(mv[4]), String(yv[3]), String(yv[2])]], [111, 100, 100, 100, 100]);
+    doc.text(sel ? erTrend('month', mv[5], mv[4], pm.l, cm.l) + ' ' + erTrend('year', yv[3], yv[2], py.l, 'Year ' + cy.l) : erTrend('month', mv[5], mv[4], 'last month') + ' ' + erTrend('year', yv[3], yv[2], 'last year'), { size: 9, gap: 9 });
     doc.gfx(165, g => { const w = (g.w - 16) / 2; erBars(g, g.left, g.top, w, 165, 'LAST 6 MONTHS', P.months.map(x => x.l), mv); erBars(g, g.left + w + 16, g.top, w, 165, 'LAST 4 YEARS', P.years.map(x => x.l), yv); });
     doc.text(m.note, { size: 8, gap: 8 });
   });
   doc.ensure(70); doc.rule();
   doc.text('Prepared by: ' + fullName(user) + '     Signature: ______________________     Date: ______________', { size: 10, gap: 4 });
-  return { name: 'end-report-' + today() + '.pdf', blob: doc.build() };
+  return { name: 'end-report-' + (sel ? sel.y + '-' + String(sel.m + 1).padStart(2, '0') : today()) + '.pdf', blob: doc.build() };
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-endrep]'); if (!b || !erOn()) return;
+  let pick = null;
+  if (erSelOn()) {
+    if (b.dataset.endrep !== 'go') {
+      const n = new Date(), y = n.getFullYear(), yrs = []; for (let i = y; i >= y - 6; i--) yrs.push(i);
+      $('#sCard').innerHTML = `<h2>END REPORT</h2><p class="muted">Choose the month and the year, then press Generate report. The report is made for that month and year.</p><div class="op-form"><label>Month<span class="selbox"><select id="erMonth">${ER_MONTHS.map((x, i) => `<option value="${i}"${i === n.getMonth() ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label><label>Year<span class="selbox"><select id="erYear">${yrs.map(v => `<option${v === y ? ' selected' : ''}>${v}</option>`).join('')}</select></span></label></div><div class="form-acts"><button type="button" class="btn primary" data-endrep="go">Generate report</button><button type="button" class="btn" data-sact="close">Cancel</button></div>`;
+      $('#sModal').hidden = false; return;
+    }
+    pick = { y: +$('#erYear').value, m: +$('#erMonth').value }; const n = new Date();
+    if (pick.y > n.getFullYear() || (pick.y === n.getFullYear() && pick.m > n.getMonth())) return toast('Choose a month that is not in the future');
+    $('#sModal').hidden = true;
+  }
   try {
-    toast('Preparing the End Report…'); const out = await endReportPdf();
+    toast('Preparing the End Report…'); const out = await endReportPdf(pick);
     if (navigator.pdfViewerEnabled !== false && !/Android|iPhone|iPod/i.test(navigator.userAgent || '') && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) pdfViewer(out.name, out.blob);
     else { download(out.name, out.blob, 'application/pdf'); toast('End Report downloaded'); }
   } catch (err) { console.error(err); toast('Could not create the End Report'); }

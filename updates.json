@@ -1304,5 +1304,14 @@
       "Operation manager",
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "end-reports-select",
+    "title": "END REPORTS: choose the month and year, then generate the report",
+    "notes": "When END REPORTS is pressed, a small window asks for the Month and the Year (it starts on the current month and year). Pressing Generate report makes the same End Report as before, for the chosen month and year: the summary table, and for each item (resignations, deserters, disciplinary cases, employees on leave, sickness cleared through the sick sheet, salary withhold cases) the figures for that month, the month before, that year and the year before, with the trend and the graphs of the 6 months up to that month and the 4 years up to that year. The report title and file name carry the month and year. For a past month, TOTAL counts the records up to the end of that month. A future month cannot be chosen. Needs the 'end-reports' update to be live. Publish to HR Manager (and Main Admin where END REPORTS is shown).",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]
