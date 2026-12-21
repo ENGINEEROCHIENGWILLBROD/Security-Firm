@@ -1382,5 +1382,14 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "end-reports-cases-detail",
+    "title": "Monthly report: list of cases and line graphs",
+    "notes": "Lists the month's cases under the CASES summary and adds line graphs comparing with last year. Publish after the part 2 CASES update.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]

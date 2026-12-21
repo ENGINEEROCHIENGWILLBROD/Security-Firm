@@ -6510,10 +6510,39 @@ async function erMonthlyPdf(pick) {
     doc.heading('SUMMARY');
     doc.table(['ITEM', ...nums.map(String), 'TOTAL'], rows, [iw, ...nums.map(() => dw), tw]);
     doc.text('Cases are counted on the date they were opened in the system, plaintiff and defendant together. WIBA cases are counted on the date of the incident. A dash means none.', { size: 8, gap: 10 });
+    if (feat('end-reports-cases-detail')) {
+      const inMonth = d => d >= iso(y, m, 1) && d <= iso(y, m, days);
+      const found = (db.caseFiles || []).map(c => [(c.party || {}).name, c.forum, day(c.created), c.status || 'Open']).concat((db.wibaCases || []).map(r => [r.empName, 'WIBA', day(r.doi || r.created), '-'])).filter(x => inMonth(x[2])).sort((a, b) => a[2].localeCompare(b[2]));
+      doc.ensure(60); doc.heading('CASES LISTED FOR ' + L);
+      if (found.length) doc.table(['NO.', 'NAME', 'FORUM', 'DATE', 'STATUS'], found.map((x, i) => [String(i + 1), x[0] || '-', x[1] || '-', fmtD(x[2]), x[3]]), [35, 262, 260, 100, 100]);
+      else doc.text('No cases for this month.', { size: 9, gap: 10 });
+      const graphs = list.map(([t, arr], i) => [letter(i) + '. ' + t, arr]).concat([['ALL CASES', all]]);
+      doc.ensure(190); doc.heading('GRAPHS: ' + y + ' COMPARED WITH ' + (y - 1));
+      for (let i = 0; i < graphs.length; i += 2) doc.gfx(150, g => graphs.slice(i, i + 2).forEach(([t, arr], k) => {
+        const per = yy => short.map((x, mm) => count(arr, iso(yy, mm, 1), iso(yy, mm, end(yy, mm))));
+        erLines(g, g.left + k * (g.w + 14) / 2, g.top, (g.w - 14) / 2, 150, t, short, per(y - 1), per(y).slice(0, m + 1), y);
+      }));
+    }
   }
   doc.ensure(70); doc.rule();
   doc.text('Prepared by: ' + fullName(user) + '     Signature: ______________________     Date: ______________', { size: 10, gap: 4 });
   return { name: 'hr-admin-monthly-report-' + y + '-' + pad(m + 1) + '.pdf', blob: doc.build() };
+}
+/* line graph: blue line = the year before, red line = the report year */
+function erLines(g, x0, top, w, h, title, labels, old, cur, y) {
+  const padL = 26, padR = 10, padT = 36, padB = 18, ch = h - padT - padB, base = top - h + padB, step = (w - padL - padR) / 12;
+  const mx = Math.max(4, Math.ceil(Math.max(...old, ...cur) / 4) * 4), px = i => x0 + padL + step * (i + 0.5), py = v => base + ch * v / mx, f = v => v.toFixed(2);
+  g.ops('q 0.6 G 0.5 w ' + f(x0) + ' ' + f(top - h) + ' ' + f(w) + ' ' + f(h) + ' re S Q');
+  let size = 8; while (size > 5 && g.wid(title, size, true) > w - 12) size -= 0.5;
+  g.font(title, x0 + 6, top - 12, size, true);
+  [[String(y - 1), '0.09 0.15 0.33', w - 90], [String(y), '0.78 0.09 0.13', w - 45]].forEach(([t, c, dx]) => { g.ops('q ' + c + ' RG 2 w ' + f(x0 + dx) + ' ' + f(top - 21) + ' m ' + f(x0 + dx + 12) + ' ' + f(top - 21) + ' l S Q'); g.font(t, x0 + dx + 15, top - 24, 7, false); });
+  for (let t = 0; t <= 4; t++) { const v = mx * t / 4; g.ops('q 0.85 G 0.4 w ' + f(x0 + padL) + ' ' + f(py(v)) + ' m ' + f(x0 + w - padR) + ' ' + f(py(v)) + ' l S Q'); g.font(String(v), x0 + padL - 4 - g.wid(String(v), 7, false), py(v) - 2.5, 7, false); }
+  [[old, '0.09 0.15 0.33'], [cur, '0.78 0.09 0.13']].forEach(([vals, c]) => {
+    g.ops('q ' + c + ' RG 1.4 w ' + vals.map((v, i) => f(px(i)) + ' ' + f(py(v)) + (i ? ' l' : ' m')).join(' ') + (vals.length > 1 ? ' S' : ' n') + ' Q');
+    vals.forEach((v, i) => g.ops('q ' + c + ' rg ' + f(px(i) - 2) + ' ' + f(py(v) - 2) + ' 4 4 re f Q'));
+  });
+  cur.forEach((v, i) => { if (v) g.font(String(v), px(i) - g.wid(String(v), 7, true) / 2, py(v) + 4, 7, true); });
+  labels.forEach((l, i) => g.font(l, px(i) - g.wid(l, 6.5, false) / 2, base - 11, 6.5, false));
 }
 /* two bars for each month: blue = the year before, red = the report year */
 function erCompare(g, x0, top, w, h, labels, old, cur, y) {
