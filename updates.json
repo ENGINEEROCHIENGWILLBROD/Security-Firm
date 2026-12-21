@@ -1355,5 +1355,14 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "end-reports-all-total",
+    "title": "Monthly report: ALL TOTAL row in the summary",
+    "notes": "Adds all items together at the bottom of the summary, for each day and for the month. Removes the abscondment average.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]

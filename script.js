@@ -6472,10 +6472,15 @@ async function erMonthlyPdf(pick) {
   doc.text('Prepared by: ' + fullName(user) + ' (' + (user.dept === MAIN_ADMIN ? 'Main Admin' : (user.dept || 'HR Manager')) + ')     Date: ' + fmtD(today()), { gap: 8 });
   doc.heading('SUMMARY');
   const nums = Array.from({ length: days }, (x, i) => i + 1), dw = 18, tw = 40, iw = 757 - tw - dw * days;
-  doc.table(['ITEM', ...nums.map(String), 'TOTAL'], ms.map((it, i) => [letter(i) + '. ' + it.title, ...nums.map(d => d > lastDay ? '' : String(it.count(iso(y, m, d), iso(y, m, d)) || '-')), String(span(it, y, m, m))]), [iw, ...nums.map(() => dw), tw]);
+  const sumRows = ms.map((it, i) => [letter(i) + '. ' + it.title, ...nums.map(d => d > lastDay ? '' : String(it.count(iso(y, m, d), iso(y, m, d)) || '-')), String(span(it, y, m, m))]);
+  if (feat('end-reports-all-total')) { /* bottom row: every item added together, day by day and for the month */
+    const add = d => ms.reduce((t, it) => t + it.count(iso(y, m, d), iso(y, m, d)), 0), all = ms.reduce((t, it) => t + span(it, y, m, m), 0);
+    sumRows.push([{ h: 'ALL TOTAL FOR ' + L }, ...nums.map(d => d > lastDay ? '' : { h: String(add(d) || '-') }), { h: String(all) }]);
+  }
+  doc.table(['ITEM', ...nums.map(String), 'TOTAL'], sumRows, [iw, ...nums.map(() => dw), tw]);
   doc.text('Columns 1 to ' + days + ' are the days of ' + L + '. A dash means none. TOTAL is for the whole month; for leave and accidents each employee is counted once, so the days may add up to more than the TOTAL.', { size: 8, gap: 8 });
   if (feat('end-reports-attrition')) erAttrition(doc, span(ms[1], y, m, m), erOfficers(iso(y, m, 1)), L);
-  if (feat('end-reports-attrition') && feat('end-reports-average')) { /* January: December + January. Other months: January up to the report month */
+  if (feat('end-reports-attrition') && feat('end-reports-average') && !feat('end-reports-all-total')) { /* January: December + January. Other months: January up to the report month */
     const list = (m ? Array.from({ length: m + 1 }, (x, k) => [y, k]) : [[y - 1, 11], [y, 0]]).map(([yy, k]) => { const total = erOfficers(iso(yy, k, 1)); return { l: short[k] + ' ' + yy, n: span(ms[1], yy, k, k), rate: total ? span(ms[1], yy, k, k) * 100 / total : 0 }; });
     erAverage(doc, list);
   }
