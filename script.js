@@ -6424,14 +6424,15 @@ function erBars(g, x0, top, w, h, title, labels, vals) {
 }
 /* Update 'end-reports-average': average of the monthly attrition rates */
 function erAverage(doc, list) {
-  const n = list.length, sum = list.reduce((t, x) => t + x.rate, 0), pc = v => v.toFixed(2) + '%';
-  doc.ensure(150); doc.heading('AVERAGE ATTRITION RATE - ' + list[0].l.toUpperCase() + ' TO ' + list[n - 1].l.toUpperCase());
-  doc.table(['MONTH', ...list.map(x => x.l)], [['RATE', ...list.map(x => pc(x.rate))]], [61, ...list.map(() => 696 / Math.max(n, 6))]);
+  const byTot = feat('end-reports-average-totals'); /* monthly totals of abscondment instead of the monthly rates */
+  const n = list.length, sum = list.reduce((t, x) => t + (byTot ? x.n : x.rate), 0), pc = v => byTot ? String(Math.round(v * 100) / 100) : v.toFixed(2) + '%';
+  doc.ensure(150); doc.heading((byTot ? 'AVERAGE ABSCONDMENT - ' : 'AVERAGE ATTRITION RATE - ') + list[0].l.toUpperCase() + ' TO ' + list[n - 1].l.toUpperCase());
+  doc.table(['MONTH', ...list.map(x => x.l), ...(byTot ? ['TOTAL'] : [])], [[byTot ? 'ABSCONDED' : 'RATE', ...list.map(x => pc(byTot ? x.n : x.rate)), ...(byTot ? [String(sum)] : [])]], [61, ...list.map(() => (byTot ? 652 : 696) / Math.max(n, 6)), ...(byTot ? [44] : [])]);
   doc.gfx(48, g => {
     const cy = g.top - 24, word = (t, x) => { g.font(t, x, cy - 4, 11, true); return x + g.wid(t, 11, true); };
     const frac = (x, upper, lower) => { const w = Math.max(g.wid(upper, 10, true), g.wid(lower, 10, true)) + 16; g.font(upper, x + (w - g.wid(upper, 10, true)) / 2, cy + 6, 10, true); g.ops('q 0 G 0.9 w ' + x.toFixed(2) + ' ' + cy.toFixed(2) + ' m ' + (x + w).toFixed(2) + ' ' + cy.toFixed(2) + ' l S Q'); g.font(lower, x + (w - g.wid(lower, 10, true)) / 2, cy - 13, 10, true); return x + w; };
     let x = word('AVERAGE  =', g.left + 8);
-    x = frac(x + 10, 'TOTAL OF THE MONTHLY RATES', 'NUMBER OF MONTHS');
+    x = frac(x + 10, byTot ? 'TOTAL OF THE MONTHLY TOTALS' : 'TOTAL OF THE MONTHLY RATES', 'NUMBER OF MONTHS');
     x = word('=', x + 10);
     x = frac(x + 10, pc(sum), String(n));
     word('=  ' + pc(sum / n), x + 10);
@@ -6475,7 +6476,7 @@ async function erMonthlyPdf(pick) {
   doc.text('Columns 1 to ' + days + ' are the days of ' + L + '. A dash means none. TOTAL is for the whole month; for leave and accidents each employee is counted once, so the days may add up to more than the TOTAL.', { size: 8, gap: 8 });
   if (feat('end-reports-attrition')) erAttrition(doc, span(ms[1], y, m, m), erOfficers(iso(y, m, 1)), L);
   if (feat('end-reports-attrition') && feat('end-reports-average')) { /* January: December + January. Other months: January up to the report month */
-    const list = (m ? Array.from({ length: m + 1 }, (x, k) => [y, k]) : [[y - 1, 11], [y, 0]]).map(([yy, k]) => { const total = erOfficers(iso(yy, k, 1)); return { l: short[k] + ' ' + yy, rate: total ? span(ms[1], yy, k, k) * 100 / total : 0 }; });
+    const list = (m ? Array.from({ length: m + 1 }, (x, k) => [y, k]) : [[y - 1, 11], [y, 0]]).map(([yy, k]) => { const total = erOfficers(iso(yy, k, 1)); return { l: short[k] + ' ' + yy, n: span(ms[1], yy, k, k), rate: total ? span(ms[1], yy, k, k) * 100 / total : 0 }; });
     erAverage(doc, list);
   }
   const pm = new Date(y, m - 1, 1), py = pm.getFullYear(), p = pm.getMonth();

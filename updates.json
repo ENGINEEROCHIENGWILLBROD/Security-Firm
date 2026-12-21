@@ -1346,5 +1346,14 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "end-reports-average-totals",
+    "title": "Monthly report: average uses the monthly totals",
+    "notes": "Total abscondment of each month added together, divided by the number of months. Publish after the AVERAGE attrition rate update.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]
