@@ -5804,7 +5804,7 @@ function render() {
   if (k === 'asgAppr' && aapStage()) drawAap();
   if (k === 'asgLog' && alsOn()) drawAls();
   if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); drawHrp(); }
-  if (k === 'cases') { drawCases(); drawWiba(); }
+  if (k === 'cases') { drawCases(); drawWiba(); wibaSigInit(); }
   if (k === 'shifts') drawShifts();
   if (k === 'empShift' && empShiftOn()) drawEmpShift();
   if ((k === 'osTime' && osOn() && otOn()) || (k === 'osTimeAppr' && otApprOn())) drawOt();
@@ -6773,7 +6773,7 @@ function PdfDoc(land) {
     watermark(t) { mark = clean(t).trim(); },
     ensure(h) { need(h); },
     /* Update 'end-reports': reserve h points and hand a small drawing kit (top/left/width, raw ops, positioned text) to fn, used for bar graphs */
-    gfx(h, fn) { need(h + 6); fn({ top: y, left: M, w: W - 2 * M, wid, ops: s => cur.ops.push(s), font: (t, x, yy, size, bold) => cur.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td <${hex(t)}> Tj ET`) }); y -= h + 6; },
+    gfx(h, fn) { need(h + 6); fn({ top: y, left: M, w: W - 2 * M, wid, ops: s => cur.ops.push(s), font: (t, x, yy, size, bold) => cur.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td <${hex(t)}> Tj ET`), img: (url, iw, ih, x, yb, w, h) => { const id = imgs.length; imgs.push({ url, iw, ih }); cur.imgs.push(id); cur.ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${yb.toFixed(2)} cm /Im${id} Do Q`); } }); y -= h + 6; },
     imgHeight(iw, ih) { const maxW = W - 2 * M; let w = Math.min(maxW, iw), h = w * ih / iw; const mh = maxImgH(); return h > mh ? mh : h; },
     pageBreak() { np(); },
     build() {
@@ -8630,6 +8630,9 @@ function asgReset() {
    Two buttons: GENERATE FORM (a blank WIBA incident report form as a PDF, to print and fill by hand) and FILL FORM (the same form on screen; saved forms are
    listed below, can be edited, and each one makes a filled PDF). Records are kept in db.wibaCases. */
 const wibaOn = () => !!user && user.dept === 'HR Manager' && feat('wiba-cases');
+/* Update 'wiba-sign': the HR Manager signs in a white box on the screen (mouse, pen or finger); the signature is saved with the form and printed on the PDF */
+const wibaSigOn = () => wibaOn() && feat('wiba-sign');
+let wibaDirty = false, wibaPen = null;
 const WIBA_YN = [
   { k: 'abstract', rk: 'abstractWhy', q: 'ABSTRACT ISSUED?' },
   { k: 'b3', rk: 'b3Why', q: 'B3 ISSUED?' },
@@ -8647,7 +8650,8 @@ function wibaPdf(r) {
   const bar = (g, t, y) => { g.ops(`0.09 0.22 0.40 rg ${f2(g.left)} ${f2(y - 15)} ${f2(W)} 15 re f 1 g`); g.font(t, g.left + 6, y - 11, 8.5, true); g.ops('0 g'); };
   const row = (cells, minH) => {
     const ws = cells.map(c => c.f * W), ls = cells.map((c, i) => wrap(c.v || '', 10, ws[i] - 10)), h = Math.max(minH || 32, 22 + Math.max(...ls.map(a => a.length)) * 12 + 3);
-    return { h, draw(g, y) { let x = g.left; cells.forEach((c, i) => { box(g, x, y, ws[i], h); lab(g, c.l, x + 4, y - 9); if (c.v) ls[i].forEach((t, j) => g.font(t, x + 5, y - 23 - j * 12, 10, false)); x += ws[i]; }); } };
+    return { h, draw(g, y) { let x = g.left; cells.forEach((c, i) => { box(g, x, y, ws[i], h); lab(g, c.l, x + 4, y - 9); if (c.v) ls[i].forEach((t, j) => g.font(t, x + 5, y - 23 - j * 12, 10, false));
+      if (c.sig) { const aw = ws[i] - 14, ah = h - 18, k = Math.min(aw / c.sig.w, ah / c.sig.h), iw = c.sig.w * k, ih = c.sig.h * k; g.img(c.sig.url, c.sig.w, c.sig.h, x + 7, y - h + 5 + (ah - ih) / 2, iw, ih); } x += ws[i]; }); } };
   };
   const area = (l, val, minH) => {
     const ls = wrap(val || '', 10, W - 12), h = Math.max(minH, 26 + ls.length * 13 + 4);
@@ -8679,7 +8683,7 @@ function wibaPdf(r) {
   section('B.  INCIDENT DETAILS', [row([{ f: .4, l: 'DATE OF INCIDENT', v: d('doi') }, { f: .6, l: 'PLACE OF INCIDENT', v: v('place') }]), row([{ f: 1, l: 'NAME OF INCIDENT', v: v('incName') }]), area('INCIDENT SUMMARY', v('summary'), 92)]);
   section('C.  POLICE REPORT AND DOCUMENTS', [row([{ f: .4, l: 'OB NO.', v: v('obNo') }, { f: .6, l: 'POLICE STATION', v: v('station') }]), yn(WIBA_YN[0]), yn(WIBA_YN[1])]);
   section('D.  NOTIFICATION', [yn(WIBA_YN[2])]);
-  section('E.  DECLARATION', [row([{ f: .45, l: 'REPORTED BY', v: v('repBy') }, { f: .2, l: 'DATE', v: d('repDate') }, { f: .35, l: 'SIGN', v: '' }], 44)]);
+  section('E.  DECLARATION', [row([{ f: .45, l: 'REPORTED BY', v: v('repBy') }, { f: .2, l: 'DATE', v: d('repDate') }, { f: .35, l: 'SIGN', v: '', sig: wibaSigOn() && v('sig') ? { url: v('sig'), w: +r.sigW || 300, h: +r.sigH || 90 } : null }], wibaSigOn() && v('sig') ? 50 : 44)]);
   const slug = blank ? 'blank' : (String(r.empName || 'form').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + (v('doi') || today()));
   return { name: 'wiba-incident-form-' + slug + '.pdf', blob: doc.build() };
 }
@@ -8695,12 +8699,12 @@ function wibaForm() {
     sec('B. INCIDENT DETAILS', inp('doi', 'Date of incident', { type: 'date', req: 1 }) + inp('place', 'Place of incident') + inp('incName', 'Name of incident', { wide: 1, req: 1 }) + ta('summary', 'Incident summary', 6)) +
     sec('C. POLICE REPORT AND DOCUMENTS', inp('obNo', 'OB no.') + inp('station', 'Police station') + yn(WIBA_YN[0]) + yn(WIBA_YN[1])) +
     sec('D. NOTIFICATION', yn(WIBA_YN[2])) +
-    sec('E. DECLARATION', inp('repBy', 'Reported by', { val: ex ? ex.repBy : fullName(user) }) + inp('repDate', 'Date', { type: 'date', val: ex ? ex.repDate : today() })) +
-    `<p class="muted">The signature is written by hand on the printed copy.</p><div class="op-acts"><button type="button" class="btn" data-wiba="cancel">Cancel</button><button class="btn primary" type="submit">Save form</button></div></form></div>`;
+    sec('E. DECLARATION', inp('repBy', 'Reported by', { val: ex ? ex.repBy : fullName(user) }) + inp('repDate', 'Date', { type: 'date', val: ex ? ex.repDate : today() }) + (wibaSigOn() ? `<div class="op-wide"><b>SIGN</b> <small class="muted">Sign inside the white box with the mouse, a pen or your finger</small><canvas id="wbSig" style="display:block;width:100%;max-width:600px;aspect-ratio:10/3;background:#fff;border:2px dashed #7a7a7a;border-radius:6px;margin:6px 0;touch-action:none;cursor:crosshair"></canvas><button type="button" class="btn" data-wiba="sigclear">Clear signature</button></div>` : '')) +
+    `<p class="muted">${wibaSigOn() ? 'The signature is printed on the PDF. If you leave the box empty, the PDF has an empty SIGN box to sign by hand.' : 'The signature is written by hand on the printed copy.'}</p><div class="op-acts"><button type="button" class="btn" data-wiba="cancel">Cancel</button><button class="btn primary" type="submit">Save form</button></div></form></div>`;
 }
 const wibaText = r => WIBA_KEYS.map(k => r[k]).concat([r.by]).join(' ').toLowerCase();
 function wibaCard(r) {
-  const kv = [['Name of employee', r.empName], ['ID no.', r.idno], ['Mobile no.', r.mobile], ['Date of incident', r.doi ? fmtD(r.doi) : ''], ['Place of incident', r.place], ['Name of incident', r.incName], ['OB no.', r.obNo], ['Police station', r.station], ['Abstract issued', r.abstract], ['B3 issued', r.b3], ['Reported to insurance and county OSH', r.insured]].filter(x => String(x[1] || '').trim());
+  const kv = [['Name of employee', r.empName], ['ID no.', r.idno], ['Mobile no.', r.mobile], ['Date of incident', r.doi ? fmtD(r.doi) : ''], ['Place of incident', r.place], ['Name of incident', r.incName], ['OB no.', r.obNo], ['Police station', r.station], ['Abstract issued', r.abstract], ['B3 issued', r.b3], ['Reported to insurance and county OSH', r.insured], ['Signed', r.sig ? 'Yes, signature saved' : '']].filter(x => String(x[1] || '').trim());
   return `<div class="aud-card"><div class="aud-head"><span><b>Employee:</b> ${esc(r.empName)} &nbsp; <b>Incident:</b> ${esc(r.incName || '—')} &nbsp; <b>Date:</b> ${r.doi ? esc(fmtD(r.doi)) : '—'} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}</span><span class="aud-acts"><button type="button" class="btn primary" data-wiba="pdf" data-id="${r.id}">PDF</button><button type="button" class="btn" data-wiba="edit" data-id="${r.id}">Edit</button><button type="button" class="btn danger" data-wiba="del" data-id="${r.id}">Delete</button></span></div><div class="ops-kv">${kv.map(x => `<p><b>${esc(x[0])}</b><br>${esc(x[1])}</p>`).join('')}</div></div>`;
 }
 function wibaPage() {
@@ -8716,15 +8720,36 @@ function drawWiba() {
   $('#wibacount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' form' + (all.length === 1 ? '' : 's');
   el.innerHTML = ar.length ? ar.map(wibaCard).join('') : `<p class="empty">${q ? 'No forms match your search.' : 'Nothing filled yet. Press FILL FORM to start.'}</p>`;
 }
+function wibaSigInit() {
+  const c = $('#wbSig'); if (!c) return; c.width = 600; c.height = 180; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 180);
+  if (state.wibaSigData) { const im = new Image(); im.onload = () => { const k = Math.min(570 / im.width, 150 / im.height, 1), w = im.width * k, h = im.height * k; x.drawImage(im, (600 - w) / 2, (180 - h) / 2, w, h); }; im.src = state.wibaSigData; }
+}
+function wibaSigOut() {
+  const c = $('#wbSig'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let i = 0; i < d.length; i += 4) if (d[i] < 200) { const p = i / 4, px = p % c.width, py = (p / c.width) | 0; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+  if (x1 < 0) return { sig: '', sigW: 0, sigH: 0 };
+  x0 = Math.max(0, x0 - 8); y0 = Math.max(0, y0 - 8); x1 = Math.min(c.width - 1, x1 + 8); y1 = Math.min(c.height - 1, y1 + 8);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, o = document.createElement('canvas'); o.width = w; o.height = h; const ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, w, h); ox.drawImage(c, x0, y0, w, h, 0, 0, w, h);
+  return { sig: o.toDataURL('image/jpeg', 0.8), sigW: w, sigH: h };
+}
+const wibaPt = (c, e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * c.width / r.width, y: (e.clientY - r.top) * c.height / r.height }; };
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest && e.target.closest('#wbSig'); if (!c || !wibaSigOn()) return; e.preventDefault(); wibaPen = c; wibaDirty = true;
+  try { c.setPointerCapture(e.pointerId); } catch (err) { }
+  const x = c.getContext('2d'), p = wibaPt(c, e); x.strokeStyle = '#000'; x.lineWidth = 3.2; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x + 0.1, p.y + 0.1); x.stroke();
+});
+document.addEventListener('pointermove', e => { if (!wibaPen) return; e.preventDefault(); const x = wibaPen.getContext('2d'), p = wibaPt(wibaPen, e); x.lineTo(p.x, p.y); x.stroke(); x.beginPath(); x.moveTo(p.x, p.y); });
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { wibaPen = null; }));
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-wiba]'); if (!b || !user || !wibaOn()) return; const a = b.dataset.wiba, id = b.dataset.id;
   try {
     if (a === 'back') { state.cv = 'home'; state.wibaAdd = false; state.wibaEdit = ''; render(); window.scrollTo(0, 0); }
-    else if (a === 'fill') { state.wibaAdd = !state.wibaAdd; state.wibaEdit = ''; render(); }
-    else if (a === 'cancel') { state.wibaAdd = false; state.wibaEdit = ''; render(); }
+    else if (a === 'fill') { state.wibaAdd = !state.wibaAdd; state.wibaEdit = ''; state.wibaSigData = ''; wibaDirty = false; render(); }
+    else if (a === 'cancel') { state.wibaAdd = false; state.wibaEdit = ''; state.wibaSigData = ''; wibaDirty = false; render(); }
+    else if (a === 'sigclear') { state.wibaSigData = ''; wibaDirty = true; wibaSigInit(); }
     else if (a === 'gen') cofShowPdf(wibaPdf(null), 'Blank WIBA form ready', 'Print it and fill it in by hand. You can also save or share the PDF.');
     else if (a === 'pdf') { const r = (db.wibaCases || []).find(x => x.id === id); if (r) cofShowPdf(wibaPdf(r), 'PDF ready', 'The filled WIBA form for ' + r.empName + ' is ready. Print it, then sign it by hand.'); }
-    else if (a === 'edit') { state.wibaAdd = true; state.wibaEdit = id; render(); window.scrollTo(0, 0); }
+    else if (a === 'edit') { const r = (db.wibaCases || []).find(x => x.id === id); state.wibaAdd = true; state.wibaEdit = id; state.wibaSigData = r && r.sig || ''; wibaDirty = false; render(); window.scrollTo(0, 0); }
     else if (a === 'del') { const r = (db.wibaCases || []).find(x => x.id === id); if (r && confirm('Delete the WIBA form for ' + r.empName + '?')) { db.wibaCases = db.wibaCases.filter(x => x.id !== id); save(); drawWiba(); toast('WIBA form deleted'); } }
   } catch (err) { toast('Could not generate the PDF: ' + err.message); }
 });
@@ -8737,10 +8762,11 @@ document.addEventListener('submit', e => {
   const f = new FormData(e.target), rec = {}; WIBA_KEYS.forEach(k => { rec[k] = String(f.get(k) || '').trim(); });
   WIBA_YN.forEach(q => { if (rec[q.k] === 'Yes') rec[q.rk] = ''; });
   if (WIBA_YN.some(q => rec[q.k] === 'No' && !rec[q.rk])) return toast('Give the reasons where the answer is No');
+  if (wibaSigOn() && wibaDirty) Object.assign(rec, wibaSigOut() || {});
   if (!Array.isArray(db.wibaCases)) db.wibaCases = [];
   if (state.wibaEdit) { const o = db.wibaCases.find(x => x.id === state.wibaEdit); if (o) Object.assign(o, rec, { updated: new Date().toISOString() }); }
   else db.wibaCases.push(Object.assign({ id: uid(), created: new Date().toISOString(), by: user.name }, rec));
-  if (save()) { state.wibaAdd = false; state.wibaEdit = ''; toast('WIBA form saved'); render(); }
+  if (save()) { state.wibaAdd = false; state.wibaEdit = ''; state.wibaSigData = ''; wibaDirty = false; toast('WIBA form saved'); render(); }
 });
 
 /* ---------- Cases (HR) ---------- */

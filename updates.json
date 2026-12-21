@@ -1285,5 +1285,13 @@
     "depts": [
       "HR Manager"
     ]
+  },
+  {
+    "key": "wiba-sign",
+    "title": "WIBA form: HR Manager signs on the screen and the signature prints on the PDF",
+    "notes": "In FILL FORM under WIBA CASES, the Declaration part gets a white signing box. The HR Manager signs inside it with the mouse, a pen or a finger, and can press Clear signature to start again. The signature is saved with the form and is printed inside the SIGN box of the PDF, so the printed copy is already signed. If the box is left empty, the PDF keeps an empty SIGN box to sign by hand. A saved form can be opened with Edit to change or redo the signature. Needs the 'wiba-cases' update to be live. Publish to HR Manager.",
+    "depts": [
+      "HR Manager"
+    ]
   }
 ]
