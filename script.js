@@ -499,7 +499,7 @@ function cell(f, v, plain, r) {
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
 function download(name, text, type) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([abWords(text)], { type })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 function csv(k) {
@@ -3643,7 +3643,7 @@ function impClrRow(g, type, found, own, idno, jobNo, name, f, placed, T, skipped
   if (!found) { kind = 'guard'; rec = impStamp({ name, idno: idno || '-', status: 'Active', gtype: 'Regular' }); db.guards.push(rec); impFill(rec, f); impDash(rec, IMPALL_DASH); }
   else if (kind === 'staff' && rec.cat === 'controlroom' && rec.imported && !rec.email && !rec.pass && !own && placed[rec.id] !== 'controlroom') { rec = impBackToGuard(rec); kind = 'guard'; moved = true; }
   const had = (db.clrRecs = db.clrRecs || []).some(r => r.pid === rec.id && r.type === type);
-  if (!had) db.clrRecs.push({ id: uid(), pid: rec.id, kind, name: rec.name, idno: rec.idno, job: rec.jobNo || rec.mno || '-', phone: rec.phone || '-', cat: kind === 'guard' ? 'Security Officer' : rec.designation, site: '', type, resKind: '', from: impDate(g({ 'Suspended': 'Date suspended', 'Resigned': 'Resignation date', 'Sickness/illness': 'Date sick' }[type] || 'Date deserted')) || impDate(g('Date')) || '', to: '', notes: g('Remarks') || '', file: null, at: new Date().toISOString(), by: user.name });
+  if (!had) db.clrRecs.push({ id: uid(), pid: rec.id, kind, name: rec.name, idno: rec.idno, job: rec.jobNo || rec.mno || '-', phone: rec.phone || '-', cat: kind === 'guard' ? 'Security Officer' : rec.designation, site: '', type, resKind: '', from: impDate(g('Date absconded') || g({ 'Suspended': 'Date suspended', 'Resigned': 'Resignation date', 'Sickness/illness': 'Date sick' }[type] || 'Date deserted')) || impDate(g('Date')) || '', to: '', notes: g('Remarks') || '', file: null, at: new Date().toISOString(), by: user.name });
   if (type === 'Suspended' && kind === 'guard' && rec.status === 'Active') rec.status = 'Suspended';
   if (type === 'Resigned' && rec.status !== 'Terminated') { rec.status = 'Resigned'; if (kind === 'staff') { rec.empStatus = 'Resigned'; rec.resignDate = rec.resignDate || impDate(g('Resignation date')) || impDate(g('Date')) || ''; } }
   placed[rec.id] = 'clearance';
@@ -3828,7 +3828,7 @@ function techGuess(cells) {
 /* Update 'clean-officers-list': signature lines and layer names that are not people (PREPARED BY, ADMIN OFFICER, INCHARGE, CREWS, PERMANENT ...) */
 const TECH_BOGUS2 = /^\W*(prepared\s*by|checked\s*by|approved\s*by|verified\s*by|reviewed\s*by|authori[sz]ed\s*by|signed\s*by|admin(istration)?\s*officer|halima\W*n\W*adam|crews|permanents?|in\s*-?\s*charges?|regular\s*security\s*officers?|relievers?)\W*$/i;
 const headWord = n => TECH_BOGUS.test(n) || (feat('clean-officers-list') && TECH_BOGUS2.test(n));
-const TECH_BOGUS = /^\W*(technicians?|technians?|controllers?|control\s*room|suspensions?|suspended|deserters?|desertions?|absconders?|resign(ed|ations?)|crew|in\s*-?\s*charge|permanent|drivers?|supervisors?|security\s*officers?|guards?|medications?|clearance|on\s*leave|upcoming\s*leave|extended\s*leave|back\s*from\s*leave|leave|total|names?)\W*$/i;
+const TECH_BOGUS = /^\W*(technicians?|technians?|controllers?|control\s*room|suspensions?|suspended|deserters?|desertions?|absconders?|abscondments?|resign(ed|ations?)|crew|in\s*-?\s*charge|permanent|drivers?|supervisors?|security\s*officers?|guards?|medications?|clearance|on\s*leave|upcoming\s*leave|extended\s*leave|back\s*from\s*leave|leave|total|names?)\W*$/i;
 function techCleanup() {
   const bad = r => { const n = String(r.name || '').trim(); return headWord(n) && !r.email && !r.pass && (TECH_BOGUS.test(n) || r.imported); }, ids = new Set();
   let n = 0; ['staff', 'guards'].forEach(k => { const keep = (db[k] || []).filter(r => !bad(r)); (db[k] || []).forEach(r => { if (bad(r)) { ids.add(r.id); n++; } }); db[k] = keep; });
@@ -6768,7 +6768,7 @@ function PdfDoc(land) {
   const W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, M = 42, pages = [], imgs = []; let cur, y, head = null, repeat = false, mark = '';
   const cx = document.createElement('canvas').getContext('2d');
   const wid = (t, size, bold) => { cx.font = (bold ? 'bold ' : '') + size + 'px Helvetica, Arial, sans-serif'; return cx.measureText(t).width; };
-  const clean = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[•·]/g, '*').replace(/×/g, 'x').replace(/→/g, '->').replace(/✓/g, 'v');
+  const clean = s => abWords(String(s == null ? '' : s)).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[•·]/g, '*').replace(/×/g, 'x').replace(/→/g, '->').replace(/✓/g, 'v');
   const hex = s => { let h = ''; for (const ch of clean(s)) { const c = ch.charCodeAt(0); h += (c > 255 ? 63 : c).toString(16).padStart(2, '0'); } return h; };
   const putHead = p => { p.imgs.push(head.id); p.ops.push(`q ${head.w.toFixed(2)} 0 0 ${head.h.toFixed(2)} ${head.x.toFixed(2)} ${(H - 26 - head.h).toFixed(2)} cm /Im${head.id} Do Q`); return H - 26 - head.h - 14; };
   const maxImgH = () => Math.min(500, H - 2 * M - 40 - (head && CREST_LH_ALL ? head.h : 0));
@@ -8601,7 +8601,7 @@ const AF_H = { name: ['name', 'names', 'fullname', 'officername', 'guardname', '
 function afRead(sheets) {
   const out = [];
   sheets.forEach(sh => {
-    if (/resign|desert|terminat|clear/i.test(sh.name || '')) return;
+    if (/resign|desert|abscond|terminat|clear/i.test(sh.name || '')) return;
     const heads = r => r.map(h => { const n = String(h || '').toLowerCase().replace(/[^a-z]/g, ''); return Object.keys(AF_H).find(k => AF_H[k].includes(n)) || ''; });
     const at = sh.rows.slice(0, 20).findIndex(r => { const c = heads(r); return c.includes('name') && c.includes('asg'); }); if (at < 0) return;
     const cols = heads(sh.rows[at]), tabShift = /night/i.test(sh.name || '') ? 'Night' : /day/i.test(sh.name || '') ? 'Day' : '';
@@ -10326,3 +10326,25 @@ document.addEventListener('click', e => {
   } else state.oi = null;
   render();
 });
+
+/* ---------- Update 'absconded-rename': Deserted shows as ABSCONDED, Deserter / Desertion as Abscondment (display only; stored records are not changed) ---------- */
+function abWords(text) {
+  if (!feat('absconded-rename')) return text;
+  return String(text).replace(/\b(deserted|deserters?|desertions?)\b/gi, w => {
+    const l = w.toLowerCase(), t = l === 'deserted' ? 'absconded' : l === 'desertions' ? 'abscondments' : 'abscondment';
+    return l === 'deserted' || w === w.toUpperCase() ? t.toUpperCase() : w[0] === w[0].toUpperCase() ? t[0].toUpperCase() + t.slice(1) : t;
+  });
+}
+(function () {
+  const ATTR = ['placeholder', 'title', 'aria-label', 'alt'], skip = /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/;
+  let timer = 0;
+  function pass() {
+    if (!feat('absconded-rename')) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const n = w.currentNode, p = n.parentNode; if (p && !skip.test(p.nodeName) && !p.isContentEditable) { const v = abWords(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } }
+    document.body.querySelectorAll('[placeholder],[title],[aria-label],[alt]').forEach(el => ATTR.forEach(a => { const o = el.getAttribute(a); if (o) { const v = abWords(o); if (v !== o) el.setAttribute(a, v); } }));
+  }
+  const later = () => { clearTimeout(timer); timer = setTimeout(pass, 60); };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true });
+  later();
+})();

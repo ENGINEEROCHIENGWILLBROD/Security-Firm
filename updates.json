@@ -1313,5 +1313,11 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "absconded-rename",
+    "title": "Deserted is now ABSCONDED, Deserter is now Abscondment",
+    "notes": "Screens, PDFs and downloads show the new wording. Existing records are kept as they are.",
+    "depts": []
   }
 ]
