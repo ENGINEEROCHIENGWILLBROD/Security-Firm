@@ -269,7 +269,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog', 'handOverReps', 'handOverOps', 'bdmRecs');
+const COLS = () => Object.keys(M).concat('osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'wibaCases', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog', 'handOverReps', 'handOverOps', 'bdmRecs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -5804,7 +5804,7 @@ function render() {
   if (k === 'asgAppr' && aapStage()) drawAap();
   if (k === 'asgLog' && alsOn()) drawAls();
   if (k === 'panel') { drawStmt(); drawInv(); drawAtt(); drawHrp(); }
-  if (k === 'cases') drawCases();
+  if (k === 'cases') { drawCases(); drawWiba(); }
   if (k === 'shifts') drawShifts();
   if (k === 'empShift' && empShiftOn()) drawEmpShift();
   if ((k === 'osTime' && osOn() && otOn()) || (k === 'osTimeAppr' && otApprOn())) drawOt();
@@ -8626,6 +8626,123 @@ function asgReset() {
   } catch (e) { console.error(e); }
 }
 
+/* ---------- Update 'wiba-cases': HR Manager > CASES > WIBA CASES ----------
+   Two buttons: GENERATE FORM (a blank WIBA incident report form as a PDF, to print and fill by hand) and FILL FORM (the same form on screen; saved forms are
+   listed below, can be edited, and each one makes a filled PDF). Records are kept in db.wibaCases. */
+const wibaOn = () => !!user && user.dept === 'HR Manager' && feat('wiba-cases');
+const WIBA_YN = [
+  { k: 'abstract', rk: 'abstractWhy', q: 'ABSTRACT ISSUED?' },
+  { k: 'b3', rk: 'b3Why', q: 'B3 ISSUED?' },
+  { k: 'insured', rk: 'insuredWhy', q: 'INCIDENT REPORTED TO INSURANCE AND COUNTY OCCUPATIONAL HEALTH AND SAFETY?' }
+];
+const WIBA_KEYS = ['empName', 'idno', 'mobile', 'doi', 'place', 'incName', 'summary', 'obNo', 'station', 'abstract', 'abstractWhy', 'b3', 'b3Why', 'insured', 'insuredWhy', 'repBy', 'repDate'];
+function wibaPdf(r) {
+  const blank = !r; r = r || {}; const doc = PdfDoc(); doc.letterhead(CREST_LH.url, CREST_LH.w, CREST_LH.h);
+  const mc = document.createElement('canvas').getContext('2d'), wid = (t, sz, b) => { mc.font = (b ? 'bold ' : '') + sz + 'px Helvetica, Arial, sans-serif'; return mc.measureText(t).width; };
+  const wrap = (t, sz, maxW, b) => { const out = []; String(t == null ? '' : t).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').split('\n').forEach(par => { let l = ''; par.split(' ').forEach(w => { const x = l ? l + ' ' + w : w; if (!l || wid(x, sz, b) <= maxW * 0.96) l = x; else { out.push(l); l = w; } }); out.push(l); }); return out; };
+  const v = k => String(r[k] == null ? '' : r[k]).trim(), W = 595.28 - 84, f2 = n => n.toFixed(2);
+  const box = (g, x, y, w, h) => g.ops(`0.55 G 0.6 w ${f2(x)} ${f2(y - h)} ${f2(w)} ${f2(h)} re S 0 G`);
+  const lab = (g, t, x, y) => { g.ops('0.35 g'); g.font(t, x, y, 6.5, true); g.ops('0 g'); };
+  const wline = (g, x1, x2, y) => g.ops(`0.8 G 0.3 w ${f2(x1)} ${f2(y)} m ${f2(x2)} ${f2(y)} l S 0 G`);
+  const bar = (g, t, y) => { g.ops(`0.09 0.22 0.40 rg ${f2(g.left)} ${f2(y - 15)} ${f2(W)} 15 re f 1 g`); g.font(t, g.left + 6, y - 11, 8.5, true); g.ops('0 g'); };
+  const row = (cells, minH) => {
+    const ws = cells.map(c => c.f * W), ls = cells.map((c, i) => wrap(c.v || '', 10, ws[i] - 10)), h = Math.max(minH || 32, 22 + Math.max(...ls.map(a => a.length)) * 12 + 3);
+    return { h, draw(g, y) { let x = g.left; cells.forEach((c, i) => { box(g, x, y, ws[i], h); lab(g, c.l, x + 4, y - 9); if (c.v) ls[i].forEach((t, j) => g.font(t, x + 5, y - 23 - j * 12, 10, false)); x += ws[i]; }); } };
+  };
+  const area = (l, val, minH) => {
+    const ls = wrap(val || '', 10, W - 12), h = Math.max(minH, 26 + ls.length * 13 + 4);
+    return { h, draw(g, y) { box(g, g.left, y, W, h); lab(g, l, g.left + 4, y - 9); if (!val) for (let yy = y - 32; yy > y - h + 8; yy -= 17) wline(g, g.left + 6, g.left + W - 6, yy); else ls.forEach((t, j) => g.font(t, g.left + 6, y - 24 - j * 13, 10, false)); } };
+  };
+  const yn = q => {
+    const ans = v(q.k), why = v(q.rk), qw = W - 175, ql = wrap(q.q, 8.5, qw - 12, true), h1 = Math.max(24, ql.length * 11 + 10), wl = wrap(why, 10, W - 12), h2 = Math.max(34, 24 + wl.length * 12 + 6);
+    return { h: h1 + h2, draw(g, y) {
+      box(g, g.left, y, W, h1); ql.forEach((t, j) => g.font(t, g.left + 5, y - 14 - j * 11, 8.5, true));
+      [['YES', 'Yes'], ['NO', 'No']].forEach(([t, o], i) => {
+        const x = g.left + qw + 22 + i * 66, cy = y - h1 / 2 - 5.5; g.ops(`0.7 w ${f2(x)} ${f2(cy)} 11 11 re S`);
+        if (ans === o) g.ops(`1.4 w ${f2(x + 2)} ${f2(cy + 2)} m ${f2(x + 9)} ${f2(cy + 9)} l S ${f2(x + 2)} ${f2(cy + 9)} m ${f2(x + 9)} ${f2(cy + 2)} l S 0.7 w`);
+        g.font(t, x + 16, cy + 2, 9, true);
+      });
+      box(g, g.left, y - h1, W, h2); lab(g, 'IF NO, GIVE REASONS', g.left + 4, y - h1 - 9);
+      if (!why) { if (blank || !ans) { for (let yy = y - h1 - 28; yy > y - h1 - h2 + 6; yy -= 15) wline(g, g.left + 6, g.left + W - 6, yy); } else g.font('Not applicable', g.left + 6, y - h1 - 23, 9, false); }
+      else wl.forEach((t, j) => g.font(t, g.left + 6, y - h1 - 23 - j * 12, 10, false));
+    } };
+  };
+  const section = (title, rows) => { const h = 15 + rows.reduce((a, x) => a + x.h, 0); doc.gfx(h, g => { bar(g, title, g.top); let y = g.top - 15; rows.forEach(x => { x.draw(g, y); y -= x.h; }); }); };
+  /* title */
+  doc.rule();
+  doc.gfx(34, g => {
+    const t1 = 'WIBA INCIDENT REPORT FORM', t2 = 'Work Injury Benefits Act (WIBA) - Report of a work related incident, injury or illness';
+    g.font(t1, g.left + (W - wid(t1, 14, true)) / 2, g.top - 14, 14, true); g.ops('0.35 g'); g.font(t2, g.left + (W - wid(t2, 8.5, false)) / 2, g.top - 27, 8.5, false); g.ops('0 g');
+  });
+  const d = k => v(k) ? fmtD(v(k)) : '';
+  section('A.  EMPLOYEE DETAILS', [row([{ f: .5, l: 'NAME OF EMPLOYEE', v: v('empName') }, { f: .25, l: 'ID NO.', v: v('idno') }, { f: .25, l: 'MOBILE NO.', v: v('mobile') }])]);
+  section('B.  INCIDENT DETAILS', [row([{ f: .4, l: 'DATE OF INCIDENT', v: d('doi') }, { f: .6, l: 'PLACE OF INCIDENT', v: v('place') }]), row([{ f: 1, l: 'NAME OF INCIDENT', v: v('incName') }]), area('INCIDENT SUMMARY', v('summary'), 92)]);
+  section('C.  POLICE REPORT AND DOCUMENTS', [row([{ f: .4, l: 'OB NO.', v: v('obNo') }, { f: .6, l: 'POLICE STATION', v: v('station') }]), yn(WIBA_YN[0]), yn(WIBA_YN[1])]);
+  section('D.  NOTIFICATION', [yn(WIBA_YN[2])]);
+  section('E.  DECLARATION', [row([{ f: .45, l: 'REPORTED BY', v: v('repBy') }, { f: .2, l: 'DATE', v: d('repDate') }, { f: .35, l: 'SIGN', v: '' }], 44)]);
+  const slug = blank ? 'blank' : (String(r.empName || 'form').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + (v('doi') || today()));
+  return { name: 'wiba-incident-form-' + slug + '.pdf', blob: doc.build() };
+}
+function wibaForm() {
+  const ex = state.wibaEdit ? (db.wibaCases || []).find(x => x.id === state.wibaEdit) : null, g = k => esc(ex && ex[k] != null ? ex[k] : '');
+  const inp = (k, l, o) => { o = o || {}; return `<label${o.wide ? ' class="op-wide"' : ''}>${l}<input type="${o.type || 'text'}" name="${k}"${o.id ? ` id="${o.id}"` : ''}${o.list ? ` list="${o.list}" autocomplete="off"` : ''}${o.req ? ' required' : ''} value="${o.val != null ? esc(o.val) : g(k)}"></label>`; };
+  const ta = (k, l, n) => `<label class="op-wide">${l}<textarea name="${k}" rows="${n || 3}">${g(k)}</textarea></label>`;
+  const yn = q => `<div class="op-wide"><b>${esc(q.q)}</b><div style="display:flex;gap:26px;margin:8px 0">${['Yes', 'No'].map(o => `<label style="display:flex;gap:6px;align-items:center"><input type="radio" name="${q.k}" value="${o}" required${ex && ex[q.k] === o ? ' checked' : ''}> ${o.toUpperCase()}</label>`).join('')}</div>${ta(q.rk, 'If No, give reasons', 2)}</div>`;
+  const sec = (t, body) => `<div class="aud-title">${t}</div><div class="op-form">${body}</div>`;
+  return `<div class="panel"><form id="wibaForm" autocomplete="off"><datalist id="wibaEmps">${caseEmps().map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>` +
+    `<h3 class="sub-h">${ex ? 'EDIT WIBA FORM' : 'WIBA INCIDENT REPORT FORM'}</h3>` +
+    sec('A. EMPLOYEE DETAILS', inp('empName', 'Name of employee', { id: 'wbName', list: 'wibaEmps', req: 1 }) + inp('idno', 'ID no.', { id: 'wbId' }) + inp('mobile', 'Mobile no.', { id: 'wbMob' })) +
+    sec('B. INCIDENT DETAILS', inp('doi', 'Date of incident', { type: 'date', req: 1 }) + inp('place', 'Place of incident') + inp('incName', 'Name of incident', { wide: 1, req: 1 }) + ta('summary', 'Incident summary', 6)) +
+    sec('C. POLICE REPORT AND DOCUMENTS', inp('obNo', 'OB no.') + inp('station', 'Police station') + yn(WIBA_YN[0]) + yn(WIBA_YN[1])) +
+    sec('D. NOTIFICATION', yn(WIBA_YN[2])) +
+    sec('E. DECLARATION', inp('repBy', 'Reported by', { val: ex ? ex.repBy : fullName(user) }) + inp('repDate', 'Date', { type: 'date', val: ex ? ex.repDate : today() })) +
+    `<p class="muted">The signature is written by hand on the printed copy.</p><div class="op-acts"><button type="button" class="btn" data-wiba="cancel">Cancel</button><button class="btn primary" type="submit">Save form</button></div></form></div>`;
+}
+const wibaText = r => WIBA_KEYS.map(k => r[k]).concat([r.by]).join(' ').toLowerCase();
+function wibaCard(r) {
+  const kv = [['Name of employee', r.empName], ['ID no.', r.idno], ['Mobile no.', r.mobile], ['Date of incident', r.doi ? fmtD(r.doi) : ''], ['Place of incident', r.place], ['Name of incident', r.incName], ['OB no.', r.obNo], ['Police station', r.station], ['Abstract issued', r.abstract], ['B3 issued', r.b3], ['Reported to insurance and county OSH', r.insured]].filter(x => String(x[1] || '').trim());
+  return `<div class="aud-card"><div class="aud-head"><span><b>Employee:</b> ${esc(r.empName)} &nbsp; <b>Incident:</b> ${esc(r.incName || '—')} &nbsp; <b>Date:</b> ${r.doi ? esc(fmtD(r.doi)) : '—'} &nbsp; <b>Recorded by:</b> ${esc(r.by || '—')}</span><span class="aud-acts"><button type="button" class="btn primary" data-wiba="pdf" data-id="${r.id}">PDF</button><button type="button" class="btn" data-wiba="edit" data-id="${r.id}">Edit</button><button type="button" class="btn danger" data-wiba="del" data-id="${r.id}">Delete</button></span></div><div class="ops-kv">${kv.map(x => `<p><b>${esc(x[0])}</b><br>${esc(x[1])}</p>`).join('')}</div></div>`;
+}
+function wibaPage() {
+  const bt = (t, a, on) => `<button class="dsh-btn${on ? ' on' : ''}" ${a}>${t}</button>`;
+  return `<div class="dsh">${dshTop('WIBA CASES')}<div class="dsh-backrow"><button class="dsh-btn" data-wiba="back">‹ BACK TO CASES</button></div><div class="dsh-sec">CASES › WIBA CASES</div>` +
+    `<div class="dsh-btns op-tabs">${bt('GENERATE FORM', 'data-wiba="gen"')}${bt('FILL FORM', 'data-wiba="fill"', state.wibaAdd)}</div>` +
+    `<p class="dsh-note">GENERATE FORM makes a blank WIBA incident report form (PDF) to print and fill by hand. FILL FORM fills it here, saves it and makes the filled PDF.</p>${state.wibaAdd ? wibaForm() : ''}` +
+    `<div class="dsh-sec">SAVED WIBA FORMS</div><div class="dsh-search"><label for="wibaq">SEARCH:</label><input id="wibaq" type="search" autocomplete="off" placeholder="Search by employee, ID no, incident, OB no or police station" value="${esc(state.q.wiba || '')}"><span class="muted" id="wibacount"></span></div><div id="wibab" class="aud-list"></div></div>`;
+}
+function drawWiba() {
+  const el = $('#wibab'); if (!el) return;
+  const q = (state.q.wiba || '').trim().toLowerCase(), all = (db.wibaCases || []).slice().sort((a, b) => String(b.created).localeCompare(String(a.created))), ar = all.filter(r => !q || wibaText(r).includes(q));
+  $('#wibacount').textContent = q ? ar.length + ' of ' + all.length : all.length + ' form' + (all.length === 1 ? '' : 's');
+  el.innerHTML = ar.length ? ar.map(wibaCard).join('') : `<p class="empty">${q ? 'No forms match your search.' : 'Nothing filled yet. Press FILL FORM to start.'}</p>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-wiba]'); if (!b || !user || !wibaOn()) return; const a = b.dataset.wiba, id = b.dataset.id;
+  try {
+    if (a === 'back') { state.cv = 'home'; state.wibaAdd = false; state.wibaEdit = ''; render(); window.scrollTo(0, 0); }
+    else if (a === 'fill') { state.wibaAdd = !state.wibaAdd; state.wibaEdit = ''; render(); }
+    else if (a === 'cancel') { state.wibaAdd = false; state.wibaEdit = ''; render(); }
+    else if (a === 'gen') cofShowPdf(wibaPdf(null), 'Blank WIBA form ready', 'Print it and fill it in by hand. You can also save or share the PDF.');
+    else if (a === 'pdf') { const r = (db.wibaCases || []).find(x => x.id === id); if (r) cofShowPdf(wibaPdf(r), 'PDF ready', 'The filled WIBA form for ' + r.empName + ' is ready. Print it, then sign it by hand.'); }
+    else if (a === 'edit') { state.wibaAdd = true; state.wibaEdit = id; render(); window.scrollTo(0, 0); }
+    else if (a === 'del') { const r = (db.wibaCases || []).find(x => x.id === id); if (r && confirm('Delete the WIBA form for ' + r.empName + '?')) { db.wibaCases = db.wibaCases.filter(x => x.id !== id); save(); drawWiba(); toast('WIBA form deleted'); } }
+  } catch (err) { toast('Could not generate the PDF: ' + err.message); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'wibaq') { state.q.wiba = e.target.value; drawWiba(); }
+  if (e.target.id === 'wbName') { const n = e.target.value.trim().toLowerCase(), x = caseEmps().find(y => String(y.name).trim().toLowerCase() === n), i = $('#wbId'), m = $('#wbMob'); if (x) { if (i && !i.value) i.value = x.no || ''; if (m && !m.value) m.value = x.phone || ''; } }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'wibaForm') return; e.preventDefault(); if (!wibaOn()) return;
+  const f = new FormData(e.target), rec = {}; WIBA_KEYS.forEach(k => { rec[k] = String(f.get(k) || '').trim(); });
+  WIBA_YN.forEach(q => { if (rec[q.k] === 'Yes') rec[q.rk] = ''; });
+  if (WIBA_YN.some(q => rec[q.k] === 'No' && !rec[q.rk])) return toast('Give the reasons where the answer is No');
+  if (!Array.isArray(db.wibaCases)) db.wibaCases = [];
+  if (state.wibaEdit) { const o = db.wibaCases.find(x => x.id === state.wibaEdit); if (o) Object.assign(o, rec, { updated: new Date().toISOString() }); }
+  else db.wibaCases.push(Object.assign({ id: uid(), created: new Date().toISOString(), by: user.name }, rec));
+  if (save()) { state.wibaAdd = false; state.wibaEdit = ''; toast('WIBA form saved'); render(); }
+});
+
 /* ---------- Cases (HR) ---------- */
 const CASE_FORUMS = ['KPSWU', 'County Labour Office', 'High Court', 'Employment & Labour Relations Court'], CASE_SIDES = ['Plaintiff', 'Defendant'], CASE_ST = ['Open', 'In progress', 'Closed'];
 const SIDE_LBL = { Plaintiff: 'Plaintiff (complainant)', Defendant: 'Defendant (accused)' };
@@ -8639,6 +8756,7 @@ const caseEmps = () => {
 const idName = v => v === 'Resigned ' + 'employee' ? 'Former employee' : v;
 const idPill = x => `<span class="pill ${({ 'Current employee': 'success', 'Former employee': 'warning' })[idName(x.idt)] || 'info'}">${esc(idName(x.idt))}</span>`;
 function casesPage() {
+  if (state.cv === 'wiba' && !wibaOn()) state.cv = 'home'; if (state.cv === 'wiba') return wibaPage();
   const uk = unKp(); if (uk) state.cf = 'KPSWU'; let v = state.cv || 'home'; if (uk && (v === 'home' || v === 'active')) v = 'forum';
   const f = state.cf, sd = state.cs, fi = CASE_FORUMS.indexOf(f), bt = (t, a, cls) => `<button type="button" class="dsh-btn ${cls || ''}" ${a}>${t}</button>`;
   const crumb = (uk ? [] : ['CASES']).concat(v !== 'home' && !uk ? ['ACTIVE CASES'] : [], v === 'forum' || v === 'list' ? [f.toUpperCase()] : [], v === 'list' ? [SIDE_LBL[sd].toUpperCase()] : []).map(esc).join(' › ');
@@ -8648,7 +8766,7 @@ function casesPage() {
   else if (v === 'forum') nav = bt('‹ BACK TO ACTIVE CASES', 'data-csv="active"');
   else if (state.cfo) nav = bt('‹ BACK TO ' + SIDE_LBL[sd].toUpperCase(), 'data-cfcancel="1"');
   else nav = bt('‹ BACK TO ' + f.toUpperCase(), `data-csv="forum" data-csf="${fi}"`);
-  if (v === 'home') body = `<div class="dsh-btns">${bt('ACTIVE CASES (' + caseN() + ')', 'data-csv="active"')}</div>`;
+  if (v === 'home') body = `<div class="dsh-btns">${bt('ACTIVE CASES (' + caseN() + ')', 'data-csv="active"')}${wibaOn() ? bt('WIBA CASES (' + (db.wibaCases || []).length + ')', 'data-csv="wiba"') : ''}</div>`;
   else if (v === 'active') body = `<div class="dsh-btns cs-forums">${CASE_FORUMS.map((x, i) => bt(esc(x.toUpperCase()) + ' (' + caseN(x) + ')', `data-csv="forum" data-csf="${i}"`, 'cs-small')).join('')}</div>`;
   else if (v === 'forum') body = `<div class="dsh-btns">${CASE_SIDES.map(x => bt(SIDE_LBL[x].toUpperCase() + ' (' + caseN(f, x) + ')', `data-csv="list" data-csf="${fi}" data-css="${x}"`)).join('')}</div>`;
   else if (state.cfo) body = caseForm();

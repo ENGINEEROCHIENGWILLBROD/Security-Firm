@@ -1277,5 +1277,13 @@
     "depts": [
       "Field officer"
     ]
+  },
+  {
+    "key": "wiba-cases",
+    "title": "HR Manager: WIBA CASES under Cases, with GENERATE FORM and FILL FORM",
+    "notes": "Under Cases, the HR Manager gets a WIBA CASES button. It opens two buttons. GENERATE FORM makes a blank WIBA incident report form as a PDF, with boxes, writing lines and YES / NO tick boxes, to print and fill by hand (it fits one page). FILL FORM opens the same form on screen: Name of employee (pick from the Security Officers and staff to fill the ID no. and mobile no.), Date and Place of incident, Name of incident, Incident summary, OB no. and Police station, Abstract issued, B3 issued, Incident reported to Insurance and County Occupational Health and Safety (each Yes or No, with the reasons required when it is No), and Reported by with the Date. The signature is written by hand on the printed copy. Saved forms are listed under the buttons with a search box, and each can be opened as a filled PDF, edited or deleted. Publish to HR Manager.",
+    "depts": [
+      "HR Manager"
+    ]
   }
 ]
