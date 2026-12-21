@@ -1328,5 +1328,14 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "end-reports-attrition",
+    "title": "Monthly report: ATTRITION RATE calculation below the summary",
+    "notes": "No. of abscondment divided by total Security Officers, times 100, for the selected month. Publish after the HR AND ADMINISTRATION MONTHLY REPORT update.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]

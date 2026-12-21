@@ -6422,6 +6422,25 @@ function erBars(g, x0, top, w, h, title, labels, vals) {
     g.font(labels[i], x0 + padL + slot * i + slot / 2 - g.wid(labels[i], 7, false) / 2, base - 11, 7, false);
   });
 }
+/* Update 'end-reports-attrition': ATTRITION RATE = No. of abscondment / total Security Officers x 100, under the summary */
+function erOfficers(from) { /* Security Officers who had not left before the month started */
+  const gone = new Set(clrRows().filter(r => ['Resigned', 'Deserter / Absentee', 'Terminated', 'Contract ended', 'Summary dismissal'].includes(r.type) && r.date && String(r.date).slice(0, 10) < from).map(r => r.gid || r.pid));
+  return db.guards.filter(g => !gone.has(g.id) && !adJunk(g.name)).length;
+}
+function erAttrition(doc, n, total, L) {
+  doc.ensure(125); doc.heading('ATTRITION RATE - ' + L);
+  doc.gfx(96, g => {
+    const frac = (x, cy, upper, lower, size) => { const w = Math.max(g.wid(upper, size, true), g.wid(lower, size, true)) + 16; g.font(upper, x + (w - g.wid(upper, size, true)) / 2, cy + 6, size, true); g.ops('q 0 G 0.9 w ' + x.toFixed(2) + ' ' + cy.toFixed(2) + ' m ' + (x + w).toFixed(2) + ' ' + cy.toFixed(2) + ' l S Q'); g.font(lower, x + (w - g.wid(lower, size, true)) / 2, cy - size - 3, size, true); return x + w; };
+    const word = (t, x, cy, size) => { g.font(t, x, cy - size / 3, size, true); return x + g.wid(t, size, true); };
+    let x = word('ATTRITION RATE  =', g.left + 8, g.top - 24, 11);
+    x = frac(x + 10, g.top - 24, 'NO. OF ABSCONDMENT', 'TOTAL SECURITY OFFICERS', 10);
+    word('x  100', x + 10, g.top - 24, 11);
+    x = word('ATTRITION RATE  =', g.left + 8, g.top - 70, 11);
+    x = frac(x + 10, g.top - 70, String(n), String(total), 11);
+    word('x  100  =  ' + (total ? (n * 100 / total).toFixed(2) + '%' : 'no Security Officers on record'), x + 10, g.top - 70, 11);
+  });
+  doc.text('Total Security Officers: those on record who had not left before the first day of the month.', { size: 8, gap: 10 });
+}
 /* ---------- Update 'end-reports-monthly': HR AND ADMINISTRATION MONTHLY REPORT. Summary by day of the month, items lettered a, b, c, and graphs comparing each month with the year before ---------- */
 async function erMonthlyPdf(pick) {
   const now = new Date(), y = pick ? pick.y : now.getFullYear(), m = pick ? pick.m : now.getMonth(), pad = v => String(v).padStart(2, '0');
@@ -6439,6 +6458,7 @@ async function erMonthlyPdf(pick) {
   const nums = Array.from({ length: days }, (x, i) => i + 1), dw = 18, tw = 40, iw = 757 - tw - dw * days;
   doc.table(['ITEM', ...nums.map(String), 'TOTAL'], ms.map((it, i) => [letter(i) + '. ' + it.title, ...nums.map(d => d > lastDay ? '' : String(it.count(iso(y, m, d), iso(y, m, d)) || '-')), String(span(it, y, m, m))]), [iw, ...nums.map(() => dw), tw]);
   doc.text('Columns 1 to ' + days + ' are the days of ' + L + '. A dash means none. TOTAL is for the whole month; for leave and accidents each employee is counted once, so the days may add up to more than the TOTAL.', { size: 8, gap: 8 });
+  if (feat('end-reports-attrition')) erAttrition(doc, span(ms[1], y, m, m), erOfficers(iso(y, m, 1)), L);
   const pm = new Date(y, m - 1, 1), py = pm.getFullYear(), p = pm.getMonth();
   ms.forEach((it, i) => {
     const thisM = span(it, y, m, m), prevM = span(it, py, p, p), lastM = span(it, y - 1, m, m), ytd = span(it, y, 0, m), lytd = span(it, y - 1, 0, m);
