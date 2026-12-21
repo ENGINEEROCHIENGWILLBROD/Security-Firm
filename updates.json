@@ -1293,5 +1293,14 @@
     "depts": [
       "HR Manager"
     ]
+  },
+  {
+    "key": "incident-types",
+    "title": "REPORT INCIDENT: incident type list and Death / Injury severity (Field Officer and HR Manager)",
+    "notes": "On REPORT INCIDENT for the Field Officer and the HR Manager, the INCIDENT box gets a small button pointing downwards. Pressing it lists Theft, Road Traffic Accident, Occupational Disease and Work place Accident/Incident; picking one fills the box (the box can still be typed in). SEVERITY now has two choices, Death and Injury. Choosing Injury shows the injury level, which can only be Low, Medium or High, and it must be chosen. The report is saved as Death or Injury (Low), Injury (Medium), Injury (High), and the severity counts on the dashboard follow these. Older reports keep their old severity until edited. Other departments keep the form they have now. Publish to Field officer and HR Manager.",
+    "depts": [
+      "Field officer",
+      "HR Manager"
+    ]
   }
 ]

@@ -120,9 +120,9 @@ const M = {
     { k: 'status', l: 'Status', type: 'sel', opts: ['Open', 'Forwarded', 'Closed'], pill: 1 },
     { k: 'details', l: 'Report', type: 'area', nl: 1, req: 1 }, { k: 'action', l: 'Action taken', type: 'area', nl: 1 }] },
   incidents: { title: 'Incident Reports', sub: 'Record, review and close out incidents.', icon: '⚠', noun: 'Incident', fields: [
-    { k: 'title', l: 'Incident', req: 1 }, { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'time', l: 'Time', type: 'time', def: '@now' },
+    { k: 'title', l: 'Incident', req: 1, get itype() { return incTypeOn(); } }, { k: 'date', l: 'Date', type: 'date', def: '@today', req: 1 }, { k: 'time', l: 'Time', type: 'time', def: '@now' },
     { k: 'siteId', l: 'Site', type: 'ref', ref: 'sites', req: 1 }, { k: 'guardId', l: 'Reported by', type: 'ref', ref: 'guards' },
-    { k: 'severity', l: 'Severity', type: 'sel', opts: ['Low', 'Medium', 'High', 'Critical'], pill: 1 },
+    { k: 'severity', l: 'Severity', type: 'sel', opts: ['Low', 'Medium', 'High', 'Critical'], pill: 1, get sevx() { return incTypeOn(); } },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Open', 'Under review', 'Closed'], pill: 1 },
     { k: 'involved', l: 'Person reported (type the name, Security Officer or staff, so it shows in that profile)', get nf() { return !feat('reported-cases'); }, get nl() { return true; } },
     { k: 'description', l: 'What happened', type: 'area', nl: 1, req: 1 }, { k: 'action', l: 'Action taken', type: 'area', nl: 1 }] },
@@ -484,7 +484,7 @@ async function loadFirm(fid) {
 
 /* ---------- Helpers ---------- */
 const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); return r ? r.name : '—'; };
-const tone = v => ({ Successful: 'success', Pending: 'warning', Failed: 'danger', Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Regular: 'info', Resigned: 'danger', 'Deserter / Absentee': 'danger', 'Contract ended': 'warning', 'Sickness/illness': 'warning', 'Requested unpaid days off': 'warning', 'Summary dismissal': 'danger', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
+const tone = v => ({ Successful: 'success', Pending: 'warning', Failed: 'danger', Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Death: 'danger', 'Injury (Low)': 'info', 'Injury (Medium)': 'warning', 'Injury (High)': 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Regular: 'info', Resigned: 'danger', 'Deserter / Absentee': 'danger', 'Contract ended': 'warning', 'Sickness/illness': 'warning', 'Requested unpaid days off': 'warning', 'Summary dismissal': 'danger', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
 const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
 function cell(f, v, plain, r) {
   if (f.jobCol && r && !plain && feat('admin-job-no')) return esc(r.jobNo || r.idno || '—'); /* All Security Officers: the first number column shows the JOB/NO from the profile */
@@ -5833,8 +5833,31 @@ function route() {
 function closeMenu() { $('#menuDrop').hidden = true; $('#menuToggle').setAttribute('aria-expanded', 'false'); }
 
 /* ---------- Forms ---------- */
+/* Update 'incident-types': REPORT INCIDENT (Field Officer and HR Manager). The INCIDENT box has a small button pointing down that lists Theft, Road Traffic Accident, Occupational Disease and Work place Accident/Incident.
+   SEVERITY is Death or Injury; under Injury the level is Low, Medium or High. A record keeps severity as 'Death' or 'Injury (Low)', 'Injury (Medium)', 'Injury (High)'. */
+const incTypeOn = () => !!user && (isField() || isHR()) && feat('incident-types');
+const INC_TYPES = ['Theft', 'Road Traffic Accident', 'Occupational Disease', 'Work place Accident/Incident'], INC_LEVELS = ['Low', 'Medium', 'High'];
+function incSevHtml(val) {
+  const m = /^Injury \((Low|Medium|High)\)$/.exec(val || ''), legacy = !m && INC_LEVELS.includes(val), lv = m ? m[1] : legacy ? val : '', sv = val === 'Death' ? 'Death' : (m || legacy) ? 'Injury' : '', odd = val && !sv ? val : '';
+  return `<select name="severity" id="incSev"><option value="">Select…</option>${odd ? `<option value="${esc(odd)}" selected>${esc(odd)}</option>` : ''}<option${sv === 'Death' ? ' selected' : ''}>Death</option><option${sv === 'Injury' ? ' selected' : ''}>Injury</option></select>` +
+    `<span id="incLvWrap" style="display:${sv === 'Injury' ? 'block' : 'none'};margin-top:8px"><span class="muted" style="display:block;margin-bottom:4px">Injury level</span><select name="sevLevel" id="incLv"><option value="">Select level…</option>${INC_LEVELS.map(o => `<option${o === lv ? ' selected' : ''}>${o}</option>`).join('')}</select></span>`;
+}
+function incTitleHtml(a, val) {
+  return `<span class="inc-pick" style="position:relative;display:flex;gap:4px;align-items:stretch"><input ${a} type="text" autocomplete="off" style="flex:1;min-width:0" value="${esc(val)}"><button type="button" class="btn" data-ityp="toggle" aria-label="Choose the type of incident" aria-haspopup="true" aria-expanded="false" title="Choose the type of incident" style="padding:0 10px;font-size:12px">&#9660;</button>` +
+    `<span class="inc-list" hidden style="position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;color:#111;border:1px solid #777;border-radius:6px;box-shadow:0 4px 14px #0004;overflow:hidden">${INC_TYPES.map(t => `<button type="button" data-ityp="${esc(t)}" style="display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#111;font:inherit;cursor:pointer">${esc(t)}</button>`).join('')}</span></span>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ityp]'), open = document.querySelector('.inc-list:not([hidden])');
+  if (!b) { if (open && !e.target.closest('.inc-pick')) { open.hidden = true; const t = document.querySelector('[data-ityp="toggle"]'); if (t) t.setAttribute('aria-expanded', 'false'); } return; }
+  const wrap = b.closest('.inc-pick'), list = wrap.querySelector('.inc-list'), tg = wrap.querySelector('[data-ityp="toggle"]');
+  if (b.dataset.ityp === 'toggle') { list.hidden = !list.hidden; tg.setAttribute('aria-expanded', String(!list.hidden)); return; }
+  const i = wrap.querySelector('input'); i.value = b.dataset.ityp; list.hidden = true; tg.setAttribute('aria-expanded', 'false'); i.focus();
+});
+document.addEventListener('change', e => { if (e.target.id !== 'incSev') return; const w = $('#incLvWrap'); if (w) { w.style.display = e.target.value === 'Injury' ? 'block' : 'none'; if (e.target.value !== 'Injury') { const l = $('#incLv'); if (l) l.value = ''; } } });
 function input(f, v) {
   const val = v !== undefined ? v : (f.def === '@today' ? today() : f.def === '@now' ? nowT() : f.def || ''), a = `name="${f.k}"${f.req ? ' required' : ''}`;
+  if (f.itype) return incTitleHtml(a, val);
+  if (f.sevx) return incSevHtml(val);
   if (f.type === 'sel') return `<select ${a}>${f.blank ? '<option value="">Select…</option>' : ''}${f.opts.map(o => `<option${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   if (f.type === 'ref') {
     const rows = f.perm ? db[f.ref].filter(r => permDep(r.id) || r.id === val) : db[f.ref];
@@ -6086,6 +6109,7 @@ $('#modalForm').addEventListener('submit', e => {
   if (state.edit.k === 'discCase') return saveDiscCase(e.target);
   if (state.edit.k === 'discUpload') return saveDiscUpload(e.target);
   const { k, id } = state.edit, o = {}; new FormData(e.target).forEach((v, n) => { o[n] = String(v).trim(); });
+  if (k === 'incidents' && incTypeOn()) { if (o.severity === 'Injury') { if (!o.sevLevel) { toast('Choose the injury level: Low, Medium or High'); return; } o.severity = 'Injury (' + o.sevLevel + ')'; } delete o.sevLevel; }
   const dm = M[k].fields.find(f => f.type === 'date' && f.req && !o[f.k] && !(f.rel)); if (dm) { toast(dm.l + ' is required. Pick it from the calendar.'); return; }
   if (k === 'trSchedule') { if (o.endDate < o.startDate) { toast('The end date must be on or after the start date'); return; } o.status = sessStatus(o); }
   if (k === 'trainees') {
