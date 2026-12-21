@@ -5833,9 +5833,9 @@ function route() {
 function closeMenu() { $('#menuDrop').hidden = true; $('#menuToggle').setAttribute('aria-expanded', 'false'); }
 
 /* ---------- Forms ---------- */
-/* Update 'incident-types': REPORT INCIDENT (Field Officer and HR Manager). The INCIDENT box has a small button pointing down that lists Theft, Road Traffic Accident, Occupational Disease and Work place Accident/Incident.
+/* Update 'incident-types': REPORT INCIDENT (every department it is published to: Field Officer, HR Manager, Operation Manager, Division Supervisor ...). The INCIDENT box has a small button pointing down that lists Theft, Road Traffic Accident, Occupational Disease and Work place Accident/Incident.
    SEVERITY is Death or Injury; under Injury the level is Low, Medium or High. A record keeps severity as 'Death' or 'Injury (Low)', 'Injury (Medium)', 'Injury (High)'. */
-const incTypeOn = () => !!user && (isField() || isHR()) && feat('incident-types');
+const incTypeOn = () => !!user && feat('incident-types'); /* shows for every department the update is published to */
 const INC_TYPES = ['Theft', 'Road Traffic Accident', 'Occupational Disease', 'Work place Accident/Incident'], INC_LEVELS = ['Low', 'Medium', 'High'];
 function incSevHtml(val) {
   const m = /^Injury \((Low|Medium|High)\)$/.exec(val || ''), legacy = !m && INC_LEVELS.includes(val), lv = m ? m[1] : legacy ? val : '', sv = val === 'Death' ? 'Death' : (m || legacy) ? 'Injury' : '', odd = val && !sv ? val : '';
