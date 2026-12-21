@@ -1337,5 +1337,14 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "end-reports-average",
+    "title": "Monthly report: AVERAGE attrition rate",
+    "notes": "January averages December and January. Every other month averages January up to that month. Publish after the ATTRITION RATE update.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]
