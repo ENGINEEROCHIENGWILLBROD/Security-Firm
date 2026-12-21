@@ -1319,5 +1319,14 @@
     "title": "Deserted is now ABSCONDED, Deserter is now Abscondment",
     "notes": "Screens, PDFs and downloads show the new wording. Existing records are kept as they are.",
     "depts": []
+  },
+  {
+    "key": "end-reports-monthly",
+    "title": "HR AND ADMINISTRATION MONTHLY REPORT: daily summary and last year comparison",
+    "notes": "Summary shows each day of the chosen month and a TOTAL, adds employees absent due to accidents/incidents on duty, letters the items a, b, c and compares each month with last year. Needs the 'end-reports' update to be live.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]

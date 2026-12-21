@@ -6422,7 +6422,59 @@ function erBars(g, x0, top, w, h, title, labels, vals) {
     g.font(labels[i], x0 + padL + slot * i + slot / 2 - g.wid(labels[i], 7, false) / 2, base - 11, 7, false);
   });
 }
+/* ---------- Update 'end-reports-monthly': HR AND ADMINISTRATION MONTHLY REPORT. Summary by day of the month, items lettered a, b, c, and graphs comparing each month with the year before ---------- */
+async function erMonthlyPdf(pick) {
+  const now = new Date(), y = pick ? pick.y : now.getFullYear(), m = pick ? pick.m : now.getMonth(), pad = v => String(v).padStart(2, '0');
+  const end = (yy, mm) => new Date(yy, mm + 1, 0).getDate(), iso = (yy, mm, d) => yy + '-' + pad(mm + 1) + '-' + pad(d);
+  const span = (it, yy, from, to) => it.count(iso(yy, from, 1), iso(yy, to, end(yy, to)));
+  const days = end(y, m), isNow = y === now.getFullYear() && m === now.getMonth(), lastDay = isNow ? now.getDate() : days;
+  const L = ER_MONTHS[m].toUpperCase() + ' ' + y, short = ER_MONTHS.map(x => x.slice(0, 3)), ms = erMetrics(pick ? { y, m, a: iso(y, m, 1), b: iso(y, m, days), L, cur: isNow } : null);
+  const hurt = (db.incidents || []).filter(r => /^(death|injury)/i.test(r.severity || '')).map(r => ({ d: String(r.date || '').slice(0, 10), who: String(r.involved || r.guardId || r.id).trim().toLowerCase() }));
+  ms.push({ title: 'TOTAL NUMBER OF EMPLOYEES ABSENT DUE TO ACCIDENTS/INCIDENTS WHILE ON DUTY', note: 'Taken from Incident Reports with severity Injury or Death, counted on the date of the incident. Each employee is counted once in a period.', count: (a, b) => new Set(hurt.filter(x => x.d >= a && x.d <= b).map(x => x.who)).size });
+  const doc = PdfDoc(true), letter = i => 'abcdefghij'[i];
+  await pdfHead(doc);
+  doc.rule(); doc.text('HR AND ADMINISTRATION MONTHLY REPORT', { size: 16, bold: true, gap: 2 }); doc.text(L, { size: 13, bold: true, gap: 4 });
+  doc.text('Prepared by: ' + fullName(user) + ' (' + (user.dept === MAIN_ADMIN ? 'Main Admin' : (user.dept || 'HR Manager')) + ')     Date: ' + fmtD(today()), { gap: 8 });
+  doc.heading('SUMMARY');
+  const nums = Array.from({ length: days }, (x, i) => i + 1), dw = 18, tw = 40, iw = 757 - tw - dw * days;
+  doc.table(['ITEM', ...nums.map(String), 'TOTAL'], ms.map((it, i) => [letter(i) + '. ' + it.title, ...nums.map(d => d > lastDay ? '' : String(it.count(iso(y, m, d), iso(y, m, d)) || '-')), String(span(it, y, m, m))]), [iw, ...nums.map(() => dw), tw]);
+  doc.text('Columns 1 to ' + days + ' are the days of ' + L + '. A dash means none. TOTAL is for the whole month; for leave and accidents each employee is counted once, so the days may add up to more than the TOTAL.', { size: 8, gap: 8 });
+  const pm = new Date(y, m - 1, 1), py = pm.getFullYear(), p = pm.getMonth();
+  ms.forEach((it, i) => {
+    const thisM = span(it, y, m, m), prevM = span(it, py, p, p), lastM = span(it, y - 1, m, m), ytd = span(it, y, 0, m), lytd = span(it, y - 1, 0, m);
+    doc.ensure(285); doc.heading(letter(i) + '. ' + it.title);
+    doc.table([short[m] + ' ' + y, short[p] + ' ' + py + ' (previous month)', short[m] + ' ' + (y - 1) + ' (last year)', 'JAN - ' + short[m].toUpperCase() + ' ' + y, 'JAN - ' + short[m].toUpperCase() + ' ' + (y - 1)], [[thisM, prevM, lastM, ytd, lytd].map(String)], [153, 151, 151, 151, 151]);
+    doc.text(erTrend('month', thisM, prevM, short[p] + ' ' + py, short[m] + ' ' + y) + ' ' + erTrend('month', thisM, lastM, short[m] + ' ' + (y - 1), 'Against last year') + ' ' + erTrend('year', ytd, lytd, 'the same months of ' + (y - 1), 'Year to date'), { size: 9, gap: 8 });
+    const cur = short.map((x, k) => k > m ? null : span(it, y, k, k)), old = short.map((x, k) => span(it, y - 1, k, k));
+    doc.gfx(170, g => erCompare(g, g.left, g.top, g.w, 170, short, old, cur, y));
+    doc.text(it.note, { size: 8, gap: 10 });
+  });
+  doc.ensure(70); doc.rule();
+  doc.text('Prepared by: ' + fullName(user) + '     Signature: ______________________     Date: ______________', { size: 10, gap: 4 });
+  return { name: 'hr-admin-monthly-report-' + y + '-' + pad(m + 1) + '.pdf', blob: doc.build() };
+}
+/* two bars for each month: blue = the year before, red = the report year */
+function erCompare(g, x0, top, w, h, labels, old, cur, y) {
+  const padL = 30, padR = 8, padT = 30, padB = 20, ch = h - padT - padB, base = top - h + padB, slot = (w - padL - padR) / 12, bw = 18;
+  const mx = Math.max(4, Math.ceil(Math.max(...old, ...cur.map(v => v || 0)) / 4) * 4), blue = '0.09 0.15 0.33', red = '0.78 0.09 0.13';
+  const box = (c, x, yy, ww, hh) => g.ops('q ' + c + ' rg ' + x.toFixed(2) + ' ' + yy.toFixed(2) + ' ' + ww.toFixed(2) + ' ' + hh.toFixed(2) + ' re f Q');
+  g.ops('q 0.6 G 0.5 w ' + x0.toFixed(2) + ' ' + (top - h).toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re S Q');
+  g.font('MONTH BY MONTH: ' + y + ' COMPARED WITH ' + (y - 1), x0 + 8, top - 14, 9, true);
+  box(blue, x0 + w - 110, top - 14, 8, 8); g.font(String(y - 1), x0 + w - 98, top - 13, 8, false);
+  box(red, x0 + w - 55, top - 14, 8, 8); g.font(String(y), x0 + w - 43, top - 13, 8, false);
+  for (let t = 0; t <= 4; t++) {
+    const yy = base + ch * t / 4, v = String(mx * t / 4);
+    g.ops('q 0.85 G 0.4 w ' + (x0 + padL).toFixed(2) + ' ' + yy.toFixed(2) + ' m ' + (x0 + w - padR).toFixed(2) + ' ' + yy.toFixed(2) + ' l S Q');
+    g.font(v, x0 + padL - 4 - g.wid(v, 7, false), yy - 2.5, 7, false);
+  }
+  labels.forEach((l, i) => {
+    const mid = x0 + padL + slot * i + slot / 2;
+    [[old[i], mid - bw - 1, blue], [cur[i], mid + 1, red]].forEach(([v, x, c]) => { if (v == null) return; const bh = ch * v / mx, s = String(v); if (bh > 0) box(c, x, base, bw, bh); g.font(s, x + bw / 2 - g.wid(s, 7, true) / 2, base + bh + 2, 7, true); });
+    g.font(l, mid - g.wid(l, 8, false) / 2, base - 12, 8, false);
+  });
+}
 async function endReportPdf(pick) {
+  if (feat('end-reports-monthly')) return erMonthlyPdf(pick);
   const now = new Date(), sel = pick ? (() => { const pad = v => String(v).padStart(2, '0'), last = new Date(pick.y, pick.m + 1, 0).getDate(), L = ER_MONTHS[pick.m].toUpperCase() + ' ' + pick.y; return { y: pick.y, m: pick.m, a: pick.y + '-' + pad(pick.m + 1) + '-01', b: pick.y + '-' + pad(pick.m + 1) + '-' + pad(last), L, cur: pick.y === now.getFullYear() && pick.m === now.getMonth() }; })() : null;
   const P = erPeriods(sel), ms = erMetrics(sel), doc = PdfDoc(), cm = P.months[5], pm = P.months[4], cy = P.years[3], py = P.years[2];
   await pdfHead(doc);
