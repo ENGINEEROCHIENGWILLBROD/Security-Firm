@@ -1364,5 +1364,14 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "end-reports-all-average",
+    "title": "Monthly report: average of ALL TOTAL",
+    "notes": "ALL TOTAL of each month added together and divided by the number of months. January averages December and January. Publish after the ALL TOTAL update.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]
