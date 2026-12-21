@@ -1373,5 +1373,14 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "end-reports-cases",
+    "title": "Monthly report: part 2 CASES",
+    "notes": "Numbers the HR and Administration report as 1 and adds 2. CASES with a daily summary for KPSWU, County Labour Officer, High Court, Employment & Labour Relations Court and WIBA.",
+    "depts": [
+      "HR Manager",
+      "Main Admin"
+    ]
   }
 ]

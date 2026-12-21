@@ -6468,7 +6468,7 @@ async function erMonthlyPdf(pick) {
   ms.push({ title: 'TOTAL NUMBER OF EMPLOYEES ABSENT DUE TO ACCIDENTS/INCIDENTS WHILE ON DUTY', note: 'Taken from Incident Reports with severity Injury or Death, counted on the date of the incident. Each employee is counted once in a period.', count: (a, b) => new Set(hurt.filter(x => x.d >= a && x.d <= b).map(x => x.who)).size });
   const doc = PdfDoc(true), letter = i => 'abcdefghij'[i];
   await pdfHead(doc);
-  doc.rule(); doc.text('HR AND ADMINISTRATION MONTHLY REPORT', { size: 16, bold: true, gap: 2 }); doc.text(L, { size: 13, bold: true, gap: 4 });
+  doc.rule(); doc.text((feat('end-reports-cases') ? '1. ' : '') + 'HR AND ADMINISTRATION MONTHLY REPORT', { size: 16, bold: true, gap: 2 }); doc.text(L, { size: 13, bold: true, gap: 4 });
   doc.text('Prepared by: ' + fullName(user) + ' (' + (user.dept === MAIN_ADMIN ? 'Main Admin' : (user.dept || 'HR Manager')) + ')     Date: ' + fmtD(today()), { gap: 8 });
   doc.heading('SUMMARY');
   const nums = Array.from({ length: days }, (x, i) => i + 1), dw = 18, tw = 40, iw = 757 - tw - dw * days;
@@ -6498,6 +6498,19 @@ async function erMonthlyPdf(pick) {
     doc.gfx(170, g => erCompare(g, g.left, g.top, g.w, 170, short, old, cur, y));
     doc.text(it.note, { size: 8, gap: 10 });
   });
+  if (feat('end-reports-cases')) { /* part 2: CASES, counted on the day each case was opened (WIBA on the date of the incident) */
+    const day = v => (v ? (String(v).length > 10 ? localDay(v) : String(v)) : '');
+    const forum = x => (db.caseFiles || []).filter(c => c.forum === x).map(c => day(c.created));
+    const list = [['CASES BEFORE KPSWU', forum('KPSWU')], ['CASES BEFORE COUNTY LABOR OFFICER', forum('County Labour Office')], ['CASES BEFORE HIGH COURT', forum('High Court')], ['CASES BEFORE EMPLOYMENT & LABOUR RELATIONS COURT', forum('Employment & Labour Relations Court')], ['WIBA CASES', (db.wibaCases || []).map(r => day(r.doi || r.created))]];
+    const count = (arr, from, to) => arr.filter(d => d >= from && d <= to).length, month = arr => count(arr, iso(y, m, 1), iso(y, m, days));
+    const rows = list.map(([t, arr], i) => [letter(i) + '. ' + t, ...nums.map(d => d > lastDay ? '' : String(count(arr, iso(y, m, d), iso(y, m, d)) || '-')), String(month(arr))]);
+    const all = list.flatMap(x => x[1]);
+    rows.push([{ h: 'ALL TOTAL FOR ' + L }, ...nums.map(d => d > lastDay ? '' : { h: String(count(all, iso(y, m, d), iso(y, m, d)) || '-') }), { h: String(month(all)) }]);
+    doc.pageBreak(); doc.text('2. CASES', { size: 16, bold: true, gap: 2 }); doc.text(L, { size: 13, bold: true, gap: 8 });
+    doc.heading('SUMMARY');
+    doc.table(['ITEM', ...nums.map(String), 'TOTAL'], rows, [iw, ...nums.map(() => dw), tw]);
+    doc.text('Cases are counted on the date they were opened in the system, plaintiff and defendant together. WIBA cases are counted on the date of the incident. A dash means none.', { size: 8, gap: 10 });
+  }
   doc.ensure(70); doc.rule();
   doc.text('Prepared by: ' + fullName(user) + '     Signature: ______________________     Date: ______________', { size: 10, gap: 4 });
   return { name: 'hr-admin-monthly-report-' + y + '-' + pad(m + 1) + '.pdf', blob: doc.build() };
