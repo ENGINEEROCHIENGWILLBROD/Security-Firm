@@ -2555,6 +2555,15 @@ async function hoUp(d) {
     if (state.hoFile === d) { d.b2 = key; delete d.data; }
   } catch (e) { console.error(e); toast('The attachment could not reach file storage. It will be kept in the record instead.'); }
 }
+/* BDM attachment (update 'b2-bdm'). The copy stays in the record until the upload is confirmed. */
+async function bdmUp(d) {
+  if (!feat('b2-bdm') || window.CSMS_DEMO || !FB || !firmId) return;
+  try {
+    const blob = dataBlob(d.data), key = 'firms/' + firmId + '/documents/bdm/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    await fileApi(key, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
+    if (state.bdmFile === d) { d.b2 = key; delete d.data; }
+  } catch (e) { console.error(e); toast('The attachment could not reach file storage. It will be kept in the record instead.'); }
+}
 async function cFile(id, dl) {
   const c = db.contracts.find(x => x.id === id); if (!c || !c.file) return toast('No signed agreement uploaded for this contract');
   try {
@@ -5756,7 +5765,7 @@ document.addEventListener('change', e => {
   const f = e.target.closest && e.target.closest('#bdmForm2'); if (!f || !isBD() || !bdsOn()) return;
   if (e.target.id === 'bdmFile') {
     const file = e.target.files && e.target.files[0], fn = $('#bdmFileName'); state.bdmFile = null; if (fn) fn.textContent = 'No file chosen'; if (!file) return;
-    readAgreement(file, d => { state.bdmFile = d; if (fn) fn.textContent = d.name; }); return;
+    readAgreement(file, d => { state.bdmFile = d; if (fn) fn.textContent = d.name; bdmUp(d); }); return;
   }
   f.querySelectorAll('[data-dep]').forEach(x => { const c = f.elements[x.dataset.dep], val = c ? c.value : ''; x.hidden = x.dataset.val === '*' ? !val : val !== x.dataset.val; });
 });
