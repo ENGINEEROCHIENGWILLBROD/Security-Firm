@@ -117,7 +117,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <div id="workspace" class="hidden">
 <section class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Master Control Centre</h2><p>Manage firms and departments, see the project demo, and publish updates to the departments you choose. Data is saved online and shared across your devices.</p></div><span class="badge">ONLINE</span></div>
 <div class="grid"><button type="button" class="stat" data-stat="firms">Registered firms<b id="firmCount">0</b></button><button type="button" class="stat" data-stat="depts">Departments<b id="deptCount">0</b></button><button type="button" class="stat" data-stat="staff">Management staff<b id="staffCount">0</b></button><button type="button" class="stat" data-stat="live">Live updates<b id="liveCount">0</b></button><button type="button" class="stat" data-stat="active">Active now<b id="onlineCount">0</b></button></div><div id="statDetail" class="hidden" style="margin-top:14px"></div></section>
-<nav class="panel"><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="graphs">Graphs</button><button class="tab" data-tab="firms">Security firms</button><button class="tab" data-tab="bio">Fingerprint device</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="incidents">Security incidents</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="duty">Duty monitoring</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
+<nav class="panel"><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="graphs">Graphs</button><button class="tab" data-tab="firms">Security firms</button><button class="tab" data-tab="bio">Fingerprint device</button><button class="tab" data-tab="runs">Runs</button><button class="tab" data-tab="live">Live activity</button><button class="tab" data-tab="alerts" id="alertsTab">Alerts</button><button class="tab" data-tab="incidents">Security incidents</button><button class="tab" data-tab="attendance">Attendance</button><button class="tab" data-tab="duty">Duty monitoring</button><button class="tab" data-tab="health" id="healthTab">System health</button><button class="tab" data-tab="storage" id="storageTab">Storage &amp; Usage</button><button class="tab" data-tab="departments">Departments</button><button class="tab" data-tab="management">Management</button><button class="tab" data-tab="updates">Demo and updates</button><button class="tab" data-tab="audit">Audit log</button></nav>
 <section id="today" class="panel tabpage"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Today at a glance</h2><p>Sign-ins, failed attempts, alerts and quiet firms for today, and what needs your attention.</p></div><span class="badge" id="todayDate"></span></div><div id="todayBody"></div></section>
 <section id="graphs" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Graphs</h2><p>Tap a graph to open it on the whole screen, then tap any part of it for the details behind it. <span class="gLiveTag"><i></i>LIVE</span> <small>updated <span id="gLive">…</span></small></p></div></div>
 <div id="gGrid" class="gGrid"></div></section>
@@ -156,6 +156,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <div class="actions"><button type="button" id="dutyClear">Clear filters</button><button type="button" id="dutyCsv">Export CSV</button></div>
 <h3 style="margin:18px 0 6px">By department</h3><div id="dutyDepts"></div>
 <h3 style="margin:18px 0 6px">Personnel</h3><div id="dutyTable"></div></section>
+<section id="storage" class="panel tabpage hidden"><h2>Storage &amp; Usage Management</h2><p>Files in secure file storage (Backblaze).</p><button type="button" id="stRefresh">Refresh</button><div id="stBody"></div></section>
 <section id="health" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>System health monitoring</h2><p>Server status, database connection, system uptime and data backups. The system is checked every minute while this window is open. Uptime and availability are measured from these checks.</p></div><span class="badge" id="hBadge">CHECKING…</span></div>
 <div class="grid" id="hStats"></div>
 <div id="hGraph" class="hGraph"></div>
@@ -2411,6 +2412,55 @@ document.addEventListener('click', async e => {
   }
 });
 setInterval(() => { try { if (!me || bioRo() || bioBusy || !navigator.onLine) return; Object.keys(bioDocs).forEach(fid => { const d = bioDocs[fid]; if (d && d.url && d.key && Number(d.auto) > 0 && (!d.lastSync || Date.now() - new Date(d.lastSync).getTime() >= Number(d.auto) * 60000)) bioSync(fid, true); }); } catch (e) { } }, 60000);
+
+/* ---- Storage & Usage Management ---- */
+const ST_API = 'https://crest-files.crestsecuritysystemsoftware.workers.dev/stats';
+const ST_DEF = { free: 10, price: 0.00695, warn: '70,85,90,95' };
+const stCfg = () => { try { return Object.assign({}, ST_DEF, JSON.parse(localStorage.getItem('stCfg') || '{}')); } catch (e) { return Object.assign({}, ST_DEF); } };
+let stFiles = null, stAt = null, stBusy = false;
+const stSize = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + ' KB';
+const stEsc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const stCat = k => { const p = k.split('/'); if (p[2] === 'employees') return /^photo/.test(p[4] || '') ? 'Employee profile photographs' : 'Employee documents and certificates'; if (p[2] === 'incidents') return 'Incident original evidence'; return 'Other attachments'; };
+function stTable(head, keyOf) {
+  const m = {};
+  stFiles.forEach(([k, n, d]) => { const x = keyOf(k, d), r = m[x] || (m[x] = [0, 0]); r[0]++; r[1] += n; });
+  const rows = Object.keys(m).sort().map(x => '<tr><td>' + stEsc(x) + '</td><td>' + m[x][0] + '</td><td>' + stSize(m[x][1]) + '</td></tr>').join('');
+  return '<h3>' + head + '</h3><table><thead><tr><th>' + head + '</th><th>Files</th><th>Size</th></tr></thead><tbody>' + (rows || '<tr><td colspan="3">No files yet</td></tr>') + '</tbody></table>';
+}
+function stDraw() {
+  if (!stFiles) return;
+  const c = stCfg(), used = stFiles.reduce((a, f) => a + f[1], 0), free = Number(c.free) * 1e9, pct = free > 0 ? used / free * 100 : 100;
+  const hit = String(c.warn).split(',').map(Number).filter(n => n > 0 && pct >= n).sort((a, b) => b - a)[0], over = Math.max(0, used - free);
+  $('storageTab').textContent = hit ? 'Storage & Usage \u26a0' : 'Storage & Usage';
+  const firmName = id => { const f = firms.find(x => x.id === id); return f ? f.name || id : id; };
+  $('stBody').innerHTML = (hit ? '<p style="color:#c62828;font-weight:bold">Warning: ' + pct.toFixed(1) + '% of the free storage is used (warning level ' + hit + '%).</p>' : '') +
+    '<p><b>' + stSize(used) + '</b> in ' + stFiles.length + ' files. ' + pct.toFixed(2) + '% of ' + stEsc(c.free) + ' GB free. Remaining free: ' + stSize(Math.max(0, free - used)) + '. Above free: ' + stSize(over) + '.</p>' +
+    '<p>Estimated storage cost if this amount stays a whole month: <b>US$ ' + (over / 1e9 * Number(c.price)).toFixed(2) + '</b> (estimate, not an invoice).</p>' +
+    '<p>Measured ' + stAt.toLocaleString() + '. Older hidden versions, and files still kept in Firestore, are not counted.</p>' +
+    stTable('Category', k => stCat(k)) + stTable('Firm', k => firmName(k.split('/')[1])) + stTable('Month added', (k, d) => String(d).slice(0, 7)) +
+    '<h3>Settings (saved on this device)</h3><label>Free allowance, GB <input id="stFree" type="number" min="0" step="any" value="' + stEsc(c.free) + '"></label> <label>Price per extra GB a month, US$ <input id="stPrice" type="number" min="0" step="any" value="' + stEsc(c.price) + '"></label> <label>Warning levels, % <input id="stWarn" value="' + stEsc(c.warn) + '"></label> <button type="button" id="stSave">Save</button>';
+}
+async function stLoad() {
+  if (stBusy || !auth.currentUser) return;
+  stBusy = true; $('stBody').innerHTML = '<p>Measuring...</p>';
+  try {
+    const all = []; let next = '';
+    do {
+      const r = await fetch(ST_API + (next ? '?next=' + encodeURIComponent(next) : ''), { cache: 'no-store', headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken() } });
+      if (!r.ok) throw new Error('File server ' + r.status);
+      const j = await r.json(); all.push(...j.files); next = j.next;
+    } while (next);
+    stFiles = all; stAt = new Date(); stDraw();
+  } catch (e) { console.error(e); stFiles = null; $('stBody').innerHTML = '<p>Storage figures are not available right now (' + stEsc(e.message) + ').</p>'; }
+  stBusy = false;
+}
+$('storageTab').addEventListener('click', stLoad);
+$('stRefresh').addEventListener('click', stLoad);
+$('stBody').addEventListener('click', e => {
+  if (e.target.id !== 'stSave') return;
+  try { localStorage.setItem('stCfg', JSON.stringify({ free: $('stFree').value, price: $('stPrice').value, warn: $('stWarn').value })); } catch (x) { }
+  stDraw();
+});
 </script><script>
 /* App updates: banner, Update button, 30-second "Updating" screen. The GitHub workflow stamps the real build number below. */
 const APP_VERSION = 'dev';
