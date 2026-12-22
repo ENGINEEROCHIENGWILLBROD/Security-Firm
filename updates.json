@@ -1423,5 +1423,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "b2-handover",
+    "title": "Handover report attachments saved to secure file storage",
+    "notes": "New handover attachments go to secure storage. Earlier ones open as before. After choosing a file, wait a few seconds before saving. Update every device.",
+    "depts": [
+      "all"
+    ]
   }
 ]

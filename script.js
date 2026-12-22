@@ -2546,6 +2546,15 @@ async function agreementUp(d) {
     if (state.pendFile === d) { d.b2 = key; delete d.data; }
   } catch (e) { console.error(e); toast('The agreement could not reach file storage. It will be kept in the record instead.'); }
 }
+/* Handover and report attachments (update 'b2-handover'). The copy stays in the record until the upload is confirmed. */
+async function hoUp(d) {
+  if (!feat('b2-handover') || window.CSMS_DEMO || !FB || !firmId) return;
+  try {
+    const blob = dataBlob(d.data), key = 'firms/' + firmId + '/documents/handover/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    await fileApi(key, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
+    if (state.hoFile === d) { d.b2 = key; delete d.data; }
+  } catch (e) { console.error(e); toast('The attachment could not reach file storage. It will be kept in the record instead.'); }
+}
 async function cFile(id, dl) {
   const c = db.contracts.find(x => x.id === id); if (!c || !c.file) return toast('No signed agreement uploaded for this contract');
   try {
@@ -5508,8 +5517,9 @@ function handoverPage() {
     `<div class="toolbar"><input class="search" id="hoQ" type="search" placeholder="${op ? 'Search field officer, assignment, concern, action, time…' : 'Search assignment, concern, action, time…'}" aria-label="Search" autocomplete="off" value="${esc(state.q.ho || '')}"></div>` +
     `<div class="table-wrap"><table><thead><tr>${op ? '<th>FIELD OFFICER</th>' : ''}<th>NAME OF ASSIGNMENTS VISITED</th><th>ANY CONCERN STATUS</th><th>IF CONCERN AVAILABLE WHAT ACTION WAS TAKEN</th><th>SITE OB SIGN IN TIME</th><th>ATTACHED FILE</th><th>STATUS</th><th></th></tr></thead><tbody id="hoRows">${hoRows()}</tbody></table></div></div>`;
 }
-const hoOpen = f => {
+const hoOpen = async f => {
   try {
+    if (!f.data && f.b2) { toast('Opening the file...'); f = Object.assign({}, f, { data: await blobData(await (await fileApi(f.b2)).blob()) }); }
     const i = f.data.indexOf(','), mime = (/^data:([^;,]+)/.exec(f.data) || [])[1] || f.type || 'application/octet-stream', bin = atob(f.data.slice(i + 1)), u8 = new Uint8Array(bin.length);
     for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
     const url = URL.createObjectURL(new Blob([u8], { type: mime })), w = window.open(url, '_blank');
@@ -5540,7 +5550,7 @@ document.addEventListener('change', e => {
   if (!hoOn()) return;
   if (e.target.id === 'hoFile') {
     const file = e.target.files && e.target.files[0], fn = $('#hoFileName'); state.hoFile = null; if (fn) fn.textContent = 'No file chosen'; if (!file) return;
-    readAgreement(file, d => { state.hoFile = d; if (fn) fn.textContent = d.name; });
+    readAgreement(file, d => { state.hoFile = d; if (fn) fn.textContent = d.name; hoUp(d); });
   } else if (e.target.id === 'hoConcern') { const ta = $('#hoAction'); if (ta && e.target.value === 'NO') ta.value = ''; }
 });
 document.addEventListener('submit', e => {
