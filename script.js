@@ -2537,14 +2537,24 @@ function dataBlob(d) {
   for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
   return new Blob([a], { type: mime });
 }
-function cFile(id, dl) {
+/* Signed agreements in secure file storage (update 'b2-agreements'). The copy stays in the record until the upload is confirmed. */
+async function agreementUp(d) {
+  if (!feat('b2-agreements') || window.CSMS_DEMO || !FB || !firmId) return;
+  try {
+    const blob = dataBlob(d.data), key = 'firms/' + firmId + '/documents/contracts/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    await fileApi(key, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
+    if (state.pendFile === d) { d.b2 = key; delete d.data; }
+  } catch (e) { console.error(e); toast('The agreement could not reach file storage. It will be kept in the record instead.'); }
+}
+async function cFile(id, dl) {
   const c = db.contracts.find(x => x.id === id); if (!c || !c.file) return toast('No signed agreement uploaded for this contract');
   try {
-    const u = URL.createObjectURL(dataBlob(c.file.data));
+    if (!c.file.data) toast('Opening the agreement...');
+    const u = URL.createObjectURL(c.file.data ? dataBlob(c.file.data) : await (await fileApi(c.file.b2)).blob());
     if (dl) { const a = document.createElement('a'); a.href = u; a.download = c.file.name; document.body.appendChild(a); a.click(); a.remove(); }
     else if (!window.open(u, '_blank')) toast('Your browser blocked the new tab. Use Download instead.');
     setTimeout(() => URL.revokeObjectURL(u), 60000);
-  } catch (x) { toast('Could not open the agreement file'); }
+  } catch (x) { toast(navigator.onLine ? 'Could not open the agreement file' : 'You are offline. Connect to open the agreement.'); }
 }
 function readAgreement(file, cb) {
   if (!(/^(application\/pdf|image\/)/.test(file.type) || /\.(pdf|docx?|jpe?g|png|webp)$/i.test(file.name))) return toast('Upload a PDF, a Word file or a photo/scan (JPG, PNG)');
@@ -2694,7 +2704,7 @@ document.addEventListener('input', e => { if (e.target.id === 'cq') { state.q.cl
 document.addEventListener('change', e => {
   if (!state.edit || state.edit.k !== 'contracts') return;
   const f = $('#modalForm').elements, n = e.target.name;
-  if (e.target.id === 'cFile') { const fl = e.target.files[0]; if (fl) readAgreement(fl, d => { state.pendFile = d; $('#cFileName').textContent = 'Ready to save: ' + d.name; }); e.target.value = ''; }
+  if (e.target.id === 'cFile') { const fl = e.target.files[0]; if (fl) readAgreement(fl, d => { state.pendFile = d; $('#cFileName').textContent = 'Ready to save: ' + d.name; agreementUp(d); }); e.target.value = ''; }
   else if (n === 'clientId') f.siteId.innerHTML = siteOpts(e.target.value, '');
   else if (n === 'renewalDeadline') e.target.dataset.manual = '1';
   else if (n === 'endDate' && !state.edit.renew && f.renewalDeadline && (!f.renewalDeadline.value || !f.renewalDeadline.dataset.manual) && e.target.value) {

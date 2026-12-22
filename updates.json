@@ -1415,5 +1415,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "b2-agreements",
+    "title": "Signed client agreements saved to secure file storage",
+    "notes": "New agreement files go to secure storage. Earlier agreements open as before. After choosing a file, wait a few seconds before saving. Update every device.",
+    "depts": [
+      "all"
+    ]
   }
 ]
