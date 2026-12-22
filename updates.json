@@ -1391,5 +1391,13 @@
       "HR Manager",
       "Main Admin"
     ]
+  },
+  {
+    "key": "b2-docs",
+    "title": "Officer documents and photos saved to the new secure file storage",
+    "notes": "New uploads of officer documents and passport photos go to private file storage. Earlier files still open as before. Test with one dummy officer first, and update every device.",
+    "depts": [
+      "all"
+    ]
   }
 ]

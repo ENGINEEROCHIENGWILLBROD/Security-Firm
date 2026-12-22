@@ -5928,8 +5928,31 @@ function gdocRemoteDel(gid, k, count) {
   if (!FB || !firmId || !count || !navigator.onLine) return;
   try { const b = FB.writeBatch(FB.fdb); for (let n = 0; n < count; n++) b.delete(gdocRef(gid, k, n)); b.commit().catch(() => { }); } catch (e) { }
 }
+/* File storage: Backblaze B2, reached only through the secure Worker (update 'b2-docs') */
+const FILE_API = 'https://crest-files.crestsecuritysystemsoftware.workers.dev/files/';
+async function fileApi(key, opt) {
+  const token = await FB.auth.currentUser.getIdToken();
+  const r = await fetch(FILE_API + key, Object.assign({ cache: 'no-store', signal: AbortSignal.timeout(90000) }, opt, { headers: Object.assign({ Authorization: 'Bearer ' + token }, opt && opt.headers) }));
+  if (!r.ok) throw new Error('File server ' + r.status);
+  return r;
+}
+async function b2Upload(g, k, d) {
+  try {
+    let blob = dataBlob(d.data);
+    const byExt = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+    const type = byExt[String(d.name || '').split('.').pop().toLowerCase()];
+    if (type && (!blob.type || blob.type === 'application/octet-stream')) blob = new Blob([blob], { type });
+    /* a new name every time, so an earlier file is never overwritten */
+    const key = 'firms/' + firmId + '/employees/' + String(g.id).replace(/[^A-Za-z0-9_-]/g, '_') + '/' + k + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    await fileApi(key, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
+    const f = g.docs && g.docs[k]; if (f) { f.b2 = key; f.up = true; }
+    return true;
+  } catch (e) { console.error(e); return false; }
+}
+const blobData = blob => new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = () => rej(rd.error); rd.readAsDataURL(blob); });
 async function gdocUpload(g, k, d) {
   if (!FB || !firmId || !navigator.onLine) return false;
+  if (feat('b2-docs')) return b2Upload(g, k, d);
   try {
     const s = d.data, parts = []; for (let i = 0; i < s.length; i += GDOC_CHUNK) parts.push(s.slice(i, i + GDOC_CHUNK));
     const old = (g.docs && g.docs[k] && g.docs[k].chunks) || 0, b = FB.writeBatch(FB.fdb);
@@ -5941,7 +5964,9 @@ async function gdocUpload(g, k, d) {
   } catch (e) { console.error(e); return false; }
 }
 async function gdocRemoteGet(g, k) {
-  const f = g && g.docs && g.docs[k]; if (!f || !f.up || !f.chunks) return null;
+  const f = g && g.docs && g.docs[k]; if (!f || !f.up) return null;
+  if (f.b2) { const r = await fileApi(f.b2); return { name: f.name, type: f.type, size: f.size, at: f.at, data: await blobData(await r.blob()) }; }
+  if (!f.chunks) return null;
   const snaps = await Promise.all(Array.from({ length: f.chunks }, (_, i) => FB.getDoc(gdocRef(g.id, k, i))));
   if (snaps.some(x => !x.exists())) return null;
   return { name: f.name, type: f.type, size: f.size, at: f.at, data: snaps.map(x => x.data().d).join('') };
