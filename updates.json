@@ -1399,5 +1399,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "photo-compress",
+    "title": "Passport photos are made smaller automatically",
+    "notes": "Officer passport photos are reduced to about 40 KB where possible before saving. ID documents and certificates are not changed. Applies to new uploads only.",
+    "depts": [
+      "all"
+    ]
   }
 ]

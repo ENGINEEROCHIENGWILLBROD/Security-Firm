@@ -6020,10 +6020,28 @@ function gdocEnsurePhoto(g) {
     const av = document.querySelector('#sCard .gp-av'); if (av) av.innerHTML = '<img src="' + t + '" alt="">'; render();
   }).catch(() => { });
 }
+/* Passport photos only (update 'photo-compress'): aim for about 40 KB, never below 480 px. Documents are left as they are. */
+function shrinkPhoto(d) {
+  return new Promise(res => {
+    const im = new Image(); im.onerror = () => res(d);
+    im.onload = () => {
+      let out = '';
+      for (const [side, q] of [[800, .85], [800, .75], [640, .8], [640, .7], [480, .75], [480, .65]]) {
+        const k = Math.min(1, side / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+        out = cv.toDataURL('image/jpeg', q);
+        if (out.length * .75 <= 40 * 1024) break;
+      }
+      res(out && out.length < d.data.length ? Object.assign({}, d, { data: out, size: Math.round(out.length * .75) }) : d);
+    };
+    im.src = d.data;
+  });
+}
 function gdocPick(file, key, cb) {
   const def = GDOCS.find(x => x.k === key);
   if (def && def.img && !/^image\//.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) return toast('The passport photograph must be an image (JPG or PNG)');
-  readAgreement(file, cb);
+  readAgreement(file, def && def.img && feat('photo-compress') ? d => shrinkPhoto(d).then(cb) : cb);
 }
 function gdocsFormHtml() {
   return `<div class="gdocs-sec" data-ng="1"><h3>Documents (attach files or take a photo)</h3><small class="muted">All optional. PDF, Word or image. Passport photo 1 becomes the officer's profile picture.</small><div class="gdocs-grid">` +
