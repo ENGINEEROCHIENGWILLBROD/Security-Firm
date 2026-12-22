@@ -1439,5 +1439,21 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "b2-resign",
+    "title": "Resignation notice files saved to secure file storage",
+    "notes": "New resignation notices go to secure storage. Earlier ones open as before. Wait for the save to finish. Update every device.",
+    "depts": [
+      "all"
+    ]
+  },
+  {
+    "key": "b2-others",
+    "title": "Other PDF and Word attachments saved to secure file storage",
+    "notes": "PDF and Word files on incidents, clearances and hearing reports go to secure storage. Photos stay as before. Update every device.",
+    "depts": [
+      "all"
+    ]
   }
 ]

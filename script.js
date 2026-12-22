@@ -1401,10 +1401,10 @@ function drawClearance() {
   body.innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.idno || '—')}</td><td>${esc(r.job || '—')}</td><td>${esc(r.phone || '—')}</td><td>${esc(clrRsn() ? (r.reason || '—') : r.cat)}</td>${divCells(r.site, r.gid)}<td><span class="pill ${tone(r.type)}">${esc(clrName(r.type))}</span></td><td>${fmtD(r.date)}</td>${dcaAdm() ? `<td>${r.status ? `<span class="pill ${r.stTone}">${esc(r.status)}</span>` : '—'}</td>` : ''}<td>${esc(r.detail)}${r.dsrec && r.dsfile ? `<div class="acts"><button type="button" class="btn sm" data-dcafile="view" data-id="${esc(r.dsrec)}">View file</button></div>` : ''}${r.rec ? `<div class="acts">${r.file ? `<button type="button" class="btn sm" data-clact="file" data-id="${esc(r.rec)}">View notice</button> ` : ''}<button type="button" class="btn sm danger" data-clact="del" data-id="${esc(r.rec)}">Remove</button></div>` : ''}</td></tr>`).join('')
     : `<tr><td colspan="${(divOn() ? 10 : 9) + adHeads().length + (dcaAdm() ? 1 : 0)}" class="empty">${all.length ? 'No matches.' : 'No clearance records yet.'}</td></tr>`;
 }
-function clrOpenFile(id, dl) {
+async function clrOpenFile(id, dl) {
   const r = (db.clrRecs || []).find(x => x.id === id); if (!r || !r.file) return toast('No notice file uploaded for this record');
   try {
-    const u = URL.createObjectURL(dataBlob(r.file.data));
+    const u = URL.createObjectURL(r.file.data ? dataBlob(r.file.data) : await (await fileApi(r.file.b2)).blob());
     if (dl) { const a = document.createElement('a'); a.href = u; a.download = r.file.name; document.body.appendChild(a); a.click(); a.remove(); }
     else if (!window.open(u, '_blank')) toast('Your browser blocked the new tab.');
     setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -1442,7 +1442,7 @@ document.addEventListener('change', e => {
     if (!(t === 'Resigned' && k === 'Resigned with notice')) { state.clrFile = null; const fi = $('#clrFile'), fn = $('#clrFileName'); if (fi) fi.value = ''; if (fn) fn.textContent = 'No file chosen'; }
   } else if (id === 'clrFile') {
     const file = e.target.files && e.target.files[0], fn = $('#clrFileName'); state.clrFile = null; if (fn) fn.textContent = 'No file chosen'; if (!file) return;
-    readAgreement(file, d => { state.clrFile = d; if (fn) fn.textContent = d.name; });
+    readAgreement(file, d => { state.clrFile = d; if (fn) fn.textContent = d.name; resUp(d, () => state.clrFile === d); });
   }
 });
 document.addEventListener('click', e => {
@@ -2563,6 +2563,16 @@ async function bdmUp(d) {
     await fileApi(key, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
     if (state.bdmFile === d) { d.b2 = key; delete d.data; }
   } catch (e) { console.error(e); toast('The attachment could not reach file storage. It will be kept in the record instead.'); }
+}
+/* Resignation notice files (update 'b2-resign'). The copy stays in the record unless the upload is confirmed. */
+let resgBusy = false;
+async function resUp(d, still) {
+  if (!feat('b2-resign') || window.CSMS_DEMO || !FB || !firmId || !navigator.onLine) return;
+  try {
+    const blob = dataBlob(d.data), key = 'firms/' + firmId + '/documents/resignations/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    await fileApi(key, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
+    if (!still || still()) { d.b2 = key; delete d.data; }
+  } catch (e) { console.error(e); toast('The notice could not reach file storage. It will be kept in the record instead.'); }
 }
 async function cFile(id, dl) {
   const c = db.contracts.find(x => x.id === id); if (!c || !c.file) return toast('No signed agreement uploaded for this contract');
@@ -5006,7 +5016,7 @@ function incPick(file) {
   if (/^image\//.test(file.type)) dCompress(file).then(async o => done(Object.assign({ name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: o.data, at: new Date().toISOString() }, await incOrig(file)))).catch(err => bad(err.message));
   else if (/\.(pdf|docx?)$/i.test(file.name) || /pdf|msword|wordprocessingml/.test(file.type)) {
     const rd = new FileReader(); rd.onerror = () => bad('That file could not be read');
-    rd.onload = () => { if (rd.result.length > 600000) return bad('That file is too large (about 400 KB maximum). Send it as a photo or use a smaller file'); done({ name: file.name, type: file.type || 'application/octet-stream', data: rd.result, at: new Date().toISOString() }); };
+    rd.onload = () => { if (rd.result.length > 600000) return bad('That file is too large (about 400 KB maximum). Send it as a photo or use a smaller file'); docUp({ name: file.name, type: file.type || 'application/octet-stream', data: rd.result, at: new Date().toISOString() }).then(done); };
     rd.readAsDataURL(file);
   } else bad('Choose a photo, a PDF or a Word file');
 }
@@ -5028,7 +5038,19 @@ function incCompress(file) {
     rd.readAsDataURL(file);
   });
 }
-function incRead(file) {
+/* PDF and Word attachments of incidents, clearances and hearing reports (update 'b2-others'). Photos stay in the record. */
+async function docUp(d) {
+  if (!feat('b2-others') || window.CSMS_DEMO || !FB || !firmId || !navigator.onLine || !d.data || /^data:image\//.test(d.data)) return d;
+  try {
+    const blob = dataBlob(d.data), key = 'firms/' + firmId + '/documents/other/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    const byExt = /\.pdf$/i.test(d.name) ? 'application/pdf' : /\.docx$/i.test(d.name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/msword';
+    await fileApi(key, { method: 'PUT', headers: { 'Content-Type': byExt }, body: blob });
+    d.b2 = key; delete d.data;
+  } catch (e) { console.error(e); toast('The attachment could not reach file storage. It will be kept in the record instead.'); }
+  return d;
+}
+const incRead = async file => docUp(await incReadRaw(file));
+function incReadRaw(file) {
   const at = new Date().toISOString();
   if (/^image\//.test(file.type)) return incCompress(file).then(async o => Object.assign({ name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: o.data, w: o.w, h: o.h, at }, await incOrig(file)));
   if (/\.(pdf|docx?)$/i.test(file.name) || /pdf|msword|wordprocessingml/.test(file.type)) return new Promise((res, rej) => {
@@ -5098,7 +5120,7 @@ function drawRr() {
   el.innerHTML = hits.map(r => { const fl = incFiles(r); return `<div class="aud-card"><div class="aud-head"><span><b>${obHl(r.title || '', toks)}</b><br><small class="muted">${obHl(fmtD(r.date), toks)}${r.time ? ' · ' + esc(r.time) : ''} · Site: ${obHl(nameOf('sites', r.siteId) || '—', toks)} · Reported by: ${obHl(r.by || '—', toks)} · ${esc(r.severity || '')} · ${esc(r.status || '')}</small></span>${incPdfOn() ? `<span class="aud-acts no-print"><button type="button" class="btn sm primary" data-rrp="one" data-id="${esc(r.id)}">PDF</button></span>` : ''}</div>` +
     (r.description ? `<p><b>What happened:</b><br>${obHl(r.description, toks).replace(/\n/g, '<br>')}</p>` : '') + (r.action ? `<p><b>Action taken:</b><br>${obHl(r.action, toks).replace(/\n/g, '<br>')}</p>` : '') +
     (fl.length > 1 ? `<p><b>Attached files (${fl.length}):</b></p>` : '') +
-    fl.map(f => (/^image\//.test(f.type) ? `<p><img src="${esc(f.data)}" alt="${esc(f.name)}" style="max-width:100%;max-height:420px;border:1px solid #bbb"></p>` : '') + `<p><a class="btn sm" href="${esc(f.data)}" download="${esc(f.name)}">Download ${esc(f.name)}</a>${f.orig ? ` <button type="button" class="btn sm primary" data-incorig="${esc(f.orig)}" data-name="${esc(f.name)}">Full-size original</button>` : ''}</p>`).join('') + '</div>'; }).join('') ||
+    fl.map(f => (/^image\//.test(f.type) ? `<p><img src="${esc(f.data)}" alt="${esc(f.name)}" style="max-width:100%;max-height:420px;border:1px solid #bbb"></p>` : '') + `<p>${f.data ? `<a class="btn sm" href="${esc(f.data)}" download="${esc(f.name)}">Download ${esc(f.name)}</a>` : `<button type="button" class="btn sm" data-incorig="${esc(f.b2)}" data-name="${esc(f.name)}">Download ${esc(f.name)}</button>`}${f.orig ? ` <button type="button" class="btn sm primary" data-incorig="${esc(f.orig)}" data-name="${esc(f.name)}">Full-size original</button>` : ''}</p>`).join('') + '</div>'; }).join('') ||
     `<p class="empty">${toks.length ? 'No report matches your search.' : 'No report has been reported from this division yet.'}</p>`;
 }
 document.addEventListener('input', e => { if (e.target.id === 'rrq') { state.q.rr = e.target.value; drawRr(); } });
@@ -8171,10 +8193,10 @@ const dcaStatus = r => r.cst === 'admin' ? ['Waiting for Administration', 'warni
 const dcaPill = r => { const s = dcaStatus(r); return s[0] ? `<span class="pill ${s[1]}">${esc(s[0].toUpperCase())}</span>` : ''; };
 const DCA_MAP = { 'Sick off': 'Sickness/illness', 'Suspension': 'Suspended' };
 const dcaFile = r => { const f = r && r.file; return !f ? '' : `<div class="stmt-pics">${/^data:image\//.test(f.data) ? `<a href="#" data-dcafile="view" data-id="${esc(r.id)}"><img class="stmt-th" src="${f.data}" alt="${esc(f.name)}"></a>` : ''}<p>${esc(f.name)}</p><div class="acts"><button type="button" class="btn sm primary" data-dcafile="view" data-id="${esc(r.id)}">VIEW FILE</button> <button type="button" class="btn sm" data-dcafile="dl" data-id="${esc(r.id)}">DOWNLOAD</button></div></div>`; };
-function dcaViewFile(id, dl) {
+async function dcaViewFile(id, dl) {
   const r = (db.dsClr || []).find(x => x.id === id); if (!r || !r.file) return toast('No file was attached to this clearance');
   try {
-    const f = r.file, blob = dataBlob(f.data), u = URL.createObjectURL(blob);
+    const f = r.file, blob = f.data ? dataBlob(f.data) : await (await fileApi(f.b2)).blob(), u = URL.createObjectURL(blob);
     if (dl) { const a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
     else if (/^image\//.test(blob.type)) {
       const old = $('#dcaImgBox'); if (old) old.remove();
@@ -8457,7 +8479,7 @@ document.addEventListener('submit', e => {
     if (s) { s.status = 'Resigned'; s.empStatus = 'Resigned'; s.resignDate = from; db.departments.forEach(x => { if (x.headId === s.id) x.headId = null; }); }
     save(); $('#sModal').hidden = true; render(); toast(name + ' marked as resigned');
   };
-  if (fl && k === 'Resigned with notice') readAgreement(fl, done); else done(null);
+  if (fl && k === 'Resigned with notice') { if (resgBusy) return toast('Still saving, please wait'); readAgreement(fl, async d => { resgBusy = true; if (feat('b2-resign')) toast('Saving the notice...'); try { await resUp(d); done(d); } finally { resgBusy = false; } }); } else done(null);
 });
 
 /* ---- Hearing Report (update 'hearing-report'): Field officer writes or uploads it, Operation Manager approves or rejects, HR Manager gives the final approval ---- */
@@ -8487,7 +8509,7 @@ function repForm(mode, ed) {
 }
 function repText(r) { return [r.name, r.by, r.title, r.hDate, fmtD(r.hDate), r.sentAt, fmtD(r.sentAt), HRP_ST[r.status], r.text].join(' ').toLowerCase(); }
 function repFilesHtml(r) {
-  return (r.files || []).map(f => /^data:image\//.test(f.data) ? `<a href="${f.data}" download="${esc(f.name)}"><img class="stmt-th" src="${f.data}" alt="${esc(f.name)}"></a>` : `<p><a href="${f.data}" download="${esc(f.name)}">${esc(f.name)} (download)</a></p>`).join('');
+  return (r.files || []).map(f => /^data:image\//.test(f.data) ? `<a href="${f.data}" download="${esc(f.name)}"><img class="stmt-th" src="${f.data}" alt="${esc(f.name)}"></a>` : `<p>${f.data ? `<a href="${f.data}" download="${esc(f.name)}">${esc(f.name)} (download)</a>` : `<button type="button" class="btn sm" data-incorig="${esc(f.b2)}" data-name="${esc(f.name)}">Download ${esc(f.name)}</button>`}</p>`).join('');
 }
 function repCard(r) {
   const role = hrpRole(), A = (l, a, c) => `<button type="button" class="btn${c ? ' ' + c : ''}" data-rpact="${a}" data-id="${r.id}">${l}</button>`;
