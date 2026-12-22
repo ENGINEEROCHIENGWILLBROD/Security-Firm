@@ -2415,7 +2415,7 @@ setInterval(() => { try { if (!me || bioRo() || bioBusy || !navigator.onLine) re
 
 /* ---- Storage & Usage Management ---- */
 const ST_API = 'https://crest-files.crestsecuritysystemsoftware.workers.dev/stats';
-const ST_DEF = { free: 10, price: 0.00695, warn: '70,85,90,95' };
+const ST_DEF = { free: 10, price: 0.00695, warn: '70,85,90,95', add: '', grow: 0, years: '1,3,5,10,20' };
 const stCfg = () => { try { return Object.assign({}, ST_DEF, JSON.parse(localStorage.getItem('stCfg') || '{}')); } catch (e) { return Object.assign({}, ST_DEF); } };
 let stFiles = null, stAt = null, stBusy = false;
 const stSize = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + ' KB';
@@ -2426,6 +2426,42 @@ function stTable(head, keyOf) {
   stFiles.forEach(([k, n, d]) => { const x = keyOf(k, d), r = m[x] || (m[x] = [0, 0]); r[0]++; r[1] += n; });
   const rows = Object.keys(m).sort().map(x => '<tr><td>' + stEsc(x) + '</td><td>' + m[x][0] + '</td><td>' + stSize(m[x][1]) + '</td></tr>').join('');
   return '<h3>' + head + '</h3><table><thead><tr><th>' + head + '</th><th>Files</th><th>Size</th></tr></thead><tbody>' + (rows || '<tr><td colspan="3">No files yet</td></tr>') + '</tbody></table>';
+}
+/* Forecast: starts from what is stored now; monthly additions come from upload dates unless you type your own */
+function stMeasured() {
+  const now = stAt, cur = now.toISOString().slice(0, 7), m = {};
+  stFiles.forEach(([k, n, d]) => { const x = String(d).slice(0, 7); m[x] = (m[x] || 0) + n; });
+  const first = Object.keys(m).sort()[0];
+  if (!first) return { add: 0, months: 0 };
+  const full = [];
+  for (let i = 1; i <= 6; i++) { const x = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)).toISOString().slice(0, 7); if (x >= first) full.push(m[x] || 0); }
+  if (full.length) return { add: full.reduce((a, b) => a + b, 0) / full.length, months: full.length };
+  return { add: (m[cur] || 0) * 30 / Math.max(1, now.getUTCDate()), months: 0 };
+}
+function stRun(used, add, grow, months, c) {
+  let size = used, inc = add, total = 0, full = null;
+  const free = Number(c.free) * 1e9, cost = () => Math.max(0, size - free) / 1e9 * Number(c.price);
+  for (let i = 1; i <= months; i++) {
+    size += inc; total += cost(); if (full === null && size > free) full = i;
+    if (i % 12 === 0) inc *= 1 + grow / 100;
+  }
+  return { size, month: cost(), total, full };
+}
+function stForecast(used) {
+  const c = stCfg(), me = stMeasured(), add = c.add === '' ? me.add : Number(c.add) * 1e6, grow = Number(c.grow) || 0;
+  const years = String(c.years).split(',').map(Number).filter(y => y > 0 && y <= 100);
+  const rows = years.map(y => ({ y, r: stRun(used, add, grow, Math.round(y * 12), c) }));
+  const max = Math.max(1, ...rows.map(x => x.r.size)), hi = stRun(used, add, grow, 1200, c);
+  const sc = [['Quiet (half the uploads)', .5], ['Expected', 1], ['Busy (double the uploads)', 2]];
+  return '<h3>Forecast (estimates, not guarantees)</h3>' +
+    '<p>Assumes ' + stSize(add) + ' added a month (' + (c.add !== '' ? 'your figure' : me.months ? 'average of the last ' + me.months + ' full months' : 'this month so far, scaled: very little history, so treat with caution') + '), growing ' + grow + '% a year, nothing deleted.</p>' +
+    '<p>' + (hi.full === null ? 'At this rate the free storage does not fill within 100 years.' : used > Number(c.free) * 1e9 ? 'The free storage is already exceeded.' : 'The free storage would fill in about ' + (hi.full / 12).toFixed(1) + ' years.') + '</p>' +
+    rows.map(x => '<div style="margin:6px 0">' + x.y + ' yr: <b>' + stSize(x.r.size) + '</b><div style="height:10px;background:#1976d2;width:' + Math.max(1, x.r.size / max * 100) + '%"></div></div>').join('') +
+    '<table><thead><tr><th>Years</th><th>Storage</th><th>Cost per month then, US$</th><th>Total paid by then, US$</th></tr></thead><tbody>' +
+    rows.map(x => '<tr><td>' + x.y + '</td><td>' + stSize(x.r.size) + '</td><td>' + x.r.month.toFixed(2) + '</td><td>' + x.r.total.toFixed(2) + '</td></tr>').join('') + '</tbody></table>' +
+    '<h4>Scenarios: storage needed</h4><table><thead><tr><th>Scenario</th>' + years.map(y => '<th>' + y + ' yr</th>').join('') + '</tr></thead><tbody>' +
+    sc.map(([n, k]) => '<tr><td>' + n + '</td>' + years.map(y => '<td>' + stSize(stRun(used, add * k, grow, Math.round(y * 12), c).size) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' +
+    '<label>MB added a month (blank = measured) <input id="stAdd" type="number" min="0" step="any" value="' + stEsc(c.add) + '"></label> <label>Yearly growth, % <input id="stGrow" type="number" step="any" value="' + stEsc(c.grow) + '"></label> <label>Years to show <input id="stYears" value="' + stEsc(c.years) + '"></label> <button type="button" data-stsave>Save</button>';
 }
 function stDraw() {
   if (!stFiles) return;
@@ -2438,7 +2474,7 @@ function stDraw() {
     '<p>Estimated storage cost if this amount stays a whole month: <b>US$ ' + (over / 1e9 * Number(c.price)).toFixed(2) + '</b> (estimate, not an invoice).</p>' +
     '<p>Measured ' + stAt.toLocaleString() + '. Older hidden versions, and files still kept in Firestore, are not counted.</p>' +
     stTable('Category', k => stCat(k)) + stTable('Firm', k => firmName(k.split('/')[1])) + stTable('Month added', (k, d) => String(d).slice(0, 7)) +
-    '<h3>Settings (saved on this device)</h3><label>Free allowance, GB <input id="stFree" type="number" min="0" step="any" value="' + stEsc(c.free) + '"></label> <label>Price per extra GB a month, US$ <input id="stPrice" type="number" min="0" step="any" value="' + stEsc(c.price) + '"></label> <label>Warning levels, % <input id="stWarn" value="' + stEsc(c.warn) + '"></label> <button type="button" id="stSave">Save</button>';
+    stForecast(used) + '<h3>Settings (saved on this device)</h3><label>Free allowance, GB <input id="stFree" type="number" min="0" step="any" value="' + stEsc(c.free) + '"></label> <label>Price per extra GB a month, US$ <input id="stPrice" type="number" min="0" step="any" value="' + stEsc(c.price) + '"></label> <label>Warning levels, % <input id="stWarn" value="' + stEsc(c.warn) + '"></label> <button type="button" id="stSave" data-stsave>Save</button>';
 }
 async function stLoad() {
   if (stBusy || !auth.currentUser) return;
@@ -2457,8 +2493,8 @@ async function stLoad() {
 $('storageTab').addEventListener('click', stLoad);
 $('stRefresh').addEventListener('click', stLoad);
 $('stBody').addEventListener('click', e => {
-  if (e.target.id !== 'stSave') return;
-  try { localStorage.setItem('stCfg', JSON.stringify({ free: $('stFree').value, price: $('stPrice').value, warn: $('stWarn').value })); } catch (x) { }
+  if (!e.target.hasAttribute('data-stsave')) return;
+  try { localStorage.setItem('stCfg', JSON.stringify({ free: $('stFree').value, price: $('stPrice').value, warn: $('stWarn').value, add: $('stAdd').value, grow: $('stGrow').value, years: $('stYears').value })); } catch (x) { }
   stDraw();
 });
 </script><script>
