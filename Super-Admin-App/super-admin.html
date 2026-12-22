@@ -2463,18 +2463,37 @@ function stForecast(used) {
     sc.map(([n, k]) => '<tr><td>' + n + '</td>' + years.map(y => '<td>' + stSize(stRun(used, add * k, grow, Math.round(y * 12), c).size) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' +
     '<label>MB added a month (blank = measured) <input id="stAdd" type="number" min="0" step="any" value="' + stEsc(c.add) + '"></label> <label>Yearly growth, % <input id="stGrow" type="number" step="any" value="' + stEsc(c.grow) + '"></label> <label>Years to show <input id="stYears" value="' + stEsc(c.years) + '"></label> <button type="button" data-stsave>Save</button>';
 }
+let stEvents = null, stActErr = '';
+function stActivity() {
+  const day = i => new Date(stAt.getTime() - i * 864e5).toISOString().slice(0, 10), up = {};
+  stFiles.forEach(([k, n, d]) => { const x = String(d).slice(0, 10); up[x] = (up[x] || 0) + n; });
+  let prev = 0; for (let i = 1; i <= 14; i++) prev += up[day(i)] || 0;
+  const today = up[day(0)] || 0, alerts = [];
+  if (today > 1e7 && today > 3 * prev / 14) alerts.push('Unusual growth: ' + stSize(today) + ' added today.');
+  const head = '<h3>Activity (last 14 days)</h3>';
+  if (!stEvents) return { alerts, html: head + '<p>' + stEsc(stActErr || 'Not available') + '</p>' };
+  const types = ['upload', 'download', 'uploadFailed', 'downloadFailed', 'denied'], m = {};
+  stEvents.forEach(([d, t]) => { (m[d] || (m[d] = {}))[t] = (m[d][t] || 0) + 1; });
+  const week = t => { let n = 0; for (let i = 0; i < 7; i++) n += (m[day(i)] || {})[t] || 0; return n; };
+  if (week('uploadFailed') >= 3) alerts.push(week('uploadFailed') + ' uploads failed in the last 7 days.');
+  if (week('downloadFailed') >= 3) alerts.push(week('downloadFailed') + ' downloads failed in the last 7 days.');
+  if (week('denied') >= 1) alerts.push(week('denied') + ' blocked access attempts in the last 7 days.');
+  let rows = ''; for (let i = 0; i < 14; i++) { const d = day(i), r = m[d]; if (r || up[d]) rows += '<tr><td>' + d + '</td>' + types.map(t => '<td>' + ((r || {})[t] || 0) + '</td>').join('') + '<td>' + stSize(up[d] || 0) + '</td></tr>'; }
+  return { alerts, html: head + '<table><thead><tr><th>Day (UTC)</th><th>Uploads</th><th>Downloads</th><th>Failed uploads</th><th>Failed downloads</th><th>Blocked</th><th>Added</th></tr></thead><tbody>' + (rows || '<tr><td colspan="7">Nothing recorded yet</td></tr>') + '</tbody></table>' };
+}
 function stDraw() {
   if (!stFiles) return;
   const c = stCfg(), used = stFiles.reduce((a, f) => a + f[1], 0), free = Number(c.free) * 1e9, pct = free > 0 ? used / free * 100 : 100;
   const hit = String(c.warn).split(',').map(Number).filter(n => n > 0 && pct >= n).sort((a, b) => b - a)[0], over = Math.max(0, used - free);
-  $('storageTab').textContent = hit ? 'Storage & Usage \u26a0' : 'Storage & Usage';
+  const act = stActivity();
+  $('storageTab').textContent = hit || act.alerts.length ? 'Storage & Usage \u26a0' : 'Storage & Usage';
   const firmName = id => { const f = firms.find(x => x.id === id); return f ? f.name || id : id; };
-  $('stBody').innerHTML = (hit ? '<p style="color:#c62828;font-weight:bold">Warning: ' + pct.toFixed(1) + '% of the free storage is used (warning level ' + hit + '%).</p>' : '') +
+  $('stBody').innerHTML = act.alerts.map(a => '<p style="color:#c62828;font-weight:bold">Warning: ' + stEsc(a) + '</p>').join('') + (hit ? '<p style="color:#c62828;font-weight:bold">Warning: ' + pct.toFixed(1) + '% of the free storage is used (warning level ' + hit + '%).</p>' : '') +
     '<p><b>' + stSize(used) + '</b> in ' + stFiles.length + ' files. ' + pct.toFixed(2) + '% of ' + stEsc(c.free) + ' GB free. Remaining free: ' + stSize(Math.max(0, free - used)) + '. Above free: ' + stSize(over) + '.</p>' +
     '<p>Estimated storage cost if this amount stays a whole month: <b>US$ ' + (over / 1e9 * Number(c.price)).toFixed(2) + '</b> (estimate, not an invoice).</p>' +
     '<p>Measured ' + stAt.toLocaleString() + '. Older hidden versions, and files still kept in Firestore, are not counted.</p>' +
     stTable('Category', k => stCat(k)) + stTable('Firm', k => firmName(k.split('/')[1])) + stTable('Month added', (k, d) => String(d).slice(0, 7)) +
-    stForecast(used) + '<h3>Settings (saved on this device)</h3><label>Free allowance, GB <input id="stFree" type="number" min="0" step="any" value="' + stEsc(c.free) + '"></label> <label>Price per extra GB a month, US$ <input id="stPrice" type="number" min="0" step="any" value="' + stEsc(c.price) + '"></label> <label>Warning levels, % <input id="stWarn" value="' + stEsc(c.warn) + '"></label> <button type="button" id="stSave" data-stsave>Save</button>';
+    act.html + stForecast(used) + '<h3>Settings (saved on this device)</h3><label>Free allowance, GB <input id="stFree" type="number" min="0" step="any" value="' + stEsc(c.free) + '"></label> <label>Price per extra GB a month, US$ <input id="stPrice" type="number" min="0" step="any" value="' + stEsc(c.price) + '"></label> <label>Warning levels, % <input id="stWarn" value="' + stEsc(c.warn) + '"></label> <button type="button" id="stSave" data-stsave>Save</button>';
 }
 async function stLoad() {
   if (stBusy || !auth.currentUser) return;
@@ -2486,7 +2505,18 @@ async function stLoad() {
       if (!r.ok) throw new Error('File server ' + r.status);
       const j = await r.json(); all.push(...j.files); next = j.next;
     } while (next);
-    stFiles = all; stAt = new Date(); stDraw();
+    stFiles = all; stAt = new Date();
+    stEvents = null; stActErr = '';
+    try {
+      const ev = []; let cur = '';
+      do {
+        const r = await fetch(ST_API.replace('/stats', '/activity') + (cur ? '?next=' + encodeURIComponent(cur) : ''), { cache: 'no-store', headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken() } });
+        if (!r.ok) throw new Error(r.status === 501 ? 'Activity log is not set up yet (add the LOG binding in Cloudflare).' : 'Activity is not available (' + r.status + ').');
+        const j = await r.json(); ev.push(...j.events); cur = j.next;
+      } while (cur);
+      stEvents = ev;
+    } catch (e) { stActErr = e.message; }
+    stDraw();
   } catch (e) { console.error(e); stFiles = null; $('stBody').innerHTML = '<p>Storage figures are not available right now (' + stEsc(e.message) + ').</p>'; }
   stBusy = false;
 }
