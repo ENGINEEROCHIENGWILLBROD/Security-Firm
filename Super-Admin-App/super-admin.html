@@ -204,7 +204,7 @@ body.ro header h1:after{content:" · READ-ONLY";color:#f3c969}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, deleteUser, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, getDoc, getDocFromServer, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, getDoc, getDocFromServer, where } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAfZuKRG5W_ptbVsPnVhLatAw-05XdBtS4",
@@ -214,7 +214,7 @@ const firebaseConfig = {
   messagingSenderId: "1042351953985",
   appId: "1:1042351953985:web:8a5138de2a96484ccdcec0"
 };
-const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = (() => { try { return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (e) { return getFirestore(app); } })();
 let firms = [], depts = [], staff = [], releases = {}, planned = [], audit = [], unsubs = [], me = null;
 /* Declared here, before any code runs, so the first screen draw cannot reach them too early */
 let gT = null;
@@ -291,6 +291,12 @@ document.addEventListener('click', e => {
   if (statOpen) $('statDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 
+/* The 32-day sign-in history is large, so it is read only when a screen needs it */
+let histOn = false;
+function loadHist() {
+  if (histOn || !me) return; histOn = true;
+  unsubs.push(onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); plogAttReady = true; renderAttendance(); renderDuty(); gSoon(); }, e => console.error(e)));
+}
 function start() {
   audFlush();
   const onErr = e => { lsErr.push({ name: 'Live data', code: (e && e.code) || 'error', t: Date.now() }); fail(e); if (e && e.code === 'permission-denied') { stop(); signOut(auth); } };
@@ -299,10 +305,9 @@ function start() {
     onSnapshot(query(collection(db, 'departments'), orderBy('createdAt')), s => { depts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(query(collection(db, 'staff'), orderBy('createdAt')), s => { staff = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); renderBio(); }, onErr),
     onSnapshot(collection(db, 'releases'), s => { releases = {}; s.docs.forEach(d => releases[d.id] = d.data()); render(); }, e => { console.error(e); msg('Updates are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
-    onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(1000)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
+    onSnapshot(query(collection(db, 'audit'), orderBy('time', 'desc'), limit(200)), s => { audit = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, onErr),
     onSnapshot(collection(db, 'presence'), s => { pres = {}; s.docs.forEach(d => pres[d.id] = d.data()); renderRuns(); renderAlerts(); renderAttendance(); renderDuty(); renderAdoption(); renderDormant(); renderToday(); }, e => { console.error(e); msg('Runs is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { plog = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.plog = true; renderDuty(); renderRuns(); renderLive(); renderAlerts(); }, e => console.error(e)),
-    onSnapshot(query(collection(db, 'presenceLog'), where('time', '>=', new Date(Date.now() - 32 * 86400000)), orderBy('time', 'desc'), limit(8000)), s => { plogAtt = s.docs.map(d => ({ id: d.id, ...d.data() })); plogAttReady = true; renderAttendance(); renderDuty(); gSoon(); }, e => console.error(e)),
     onSnapshot(query(collection(db, 'activityLog'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { alog = s.docs.map(d => ({ id: d.id, ...d.data() })); renderLive(); renderToday(); }, e => { console.error(e); msg('Live activity is not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'loginAttempts'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(500)), s => { atts = s.docs.map(d => ({ id: d.id, ...d.data() })); alertReady.att = true; renderAlerts(); }, e => { console.error(e); alertReady.att = true; msg('Alerts for sign-in attempts are not switched on yet. Publish the latest firestore.rules in the Firebase console, then reload.', true); }),
     onSnapshot(query(collection(db, 'clientErrors'), where('time', '>=', new Date(Date.now() - 48 * 3600 * 1000)), orderBy('time', 'desc'), limit(200)), s => { cerrs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderHealthMore(); }, e => { console.error(e); lsErr.push({ name: 'Failed operations feed', code: e.code || 'error', t: Date.now() }); }),
@@ -310,8 +315,9 @@ function start() {
     onSnapshot(collection(db, 'superViewers'), s => { viewers = s.docs.map(d => ({ id: d.id, ...d.data() })); renderViewers(); }, () => { }),
     onSnapshot(collection(db, 'alertAck'), s => { acks = {}; s.docs.forEach(d => acks[d.id] = d.data()); alertReady.ack = true; renderAlerts(); }, e => { console.error(e); alertReady.ack = true; })
   ];
+  if (['attendance', 'graphs'].some(id => !$(id).classList.contains('hidden'))) loadHist();
 }
-function stop() { gActReset(); cerrs = []; lsErr = []; incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; plogAttReady = false; hCount = null; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
+function stop() { histOn = false; gActReset(); cerrs = []; lsErr = []; incStop(); unsubs.forEach(u => u()); unsubs = []; firms = []; depts = []; staff = []; releases = {}; audit = []; pres = {}; plog = []; plogAtt = []; plogAttReady = false; hCount = null; alog = []; atts = []; acks = {}; alertRows = []; alertSeen = null; alertReady = { plog: false, att: false, ack: false }; }
 
 /* Read-only Super Admin: an account listed in 'superViewers' sees everything and can change nothing (the rules enforce it; the screen just hides the controls). */
 let viewerOnly = false;
@@ -1696,7 +1702,7 @@ function ddUsers(list) {
   const rows = Object.keys(m).map(k => m[k]).sort((a, b) => b.n - a.n || b.last - a.last);
   return ddKpis([['Sign-ins', list.length], ['People', rows.length]]) + ddT(['Person', 'Department', 'Firm', 'Sign-ins', 'Last sign-in'], rows.slice(0, 200).map(b => ddTr([esc(b.name), esc(b.dept || '—'), esc(b.firm ? firmName(b.firm) : '—'), b.n, esc(stamp(b.last))])), 'Nobody signed in.');
 }
-function ddFirmDetail(id) {
+function ddFirmDetail(id) { loadHist();
   const f = firms.find(x => x.id === id); if (!f) return null;
   const dp = depts.filter(x => x.firmId === id), people = staff.filter(x => x.firmId === id && x.status !== 'Resigned'), al = alertRows.filter(a => a.firmId === id);
   const lg = plogAtt.filter(e => e.event === 'login' && e.firmId === id), d30 = Date.now() - 30 * 86400000, l30 = lg.filter(e => tms(e.time) >= d30);
@@ -1741,7 +1747,7 @@ function secDD(kind, key, d) {
 GRAPHS.find(g => g.id === 'security').dd = secDD;
 
 /* ---- details: User activity analytics ---- */
-function ddActEv() { return plogAtt.filter(e => e.event === 'login'); }
+function ddActEv() { loadHist(); return plogAtt.filter(e => e.event === 'login'); }
 GRAPHS.find(g => g.id === 'activity').dd = (kind, key, d) => {
   if (d.state) return null;
   const all = ddActEv(), N = d.days.length, dayEnd = ms => { const x = new Date(ms); x.setDate(x.getDate() + 1); return x.getTime(); };
@@ -1784,7 +1790,7 @@ GRAPHS.find(g => g.id === 'alertcentre').dd = (kind, key, d) => {
 function hLiveCount() {
   if (!hCount) return null; const U = hUsage, per = U && U.totalDocs ? U.totalBytes / U.totalDocs : 0;
   const sys = firms.length + depts.length + staff.length + Object.keys(releases).length + Object.keys(pres).length + audit.length;
-  return { t: hCount.t, recs: hCount.total, sys, total: hCount.total + sys, bytes: per ? Math.round(hCount.total * per) : null, auditCap: audit.length >= 1000 };
+  return { t: hCount.t, recs: hCount.total, sys, total: hCount.total + sys, bytes: per ? Math.round(hCount.total * per) : null, auditCap: audit.length >= 200 };
 }
 function hFirmRows() {
   const U = hUsage;
@@ -2198,7 +2204,7 @@ setInterval(ssProbe, SS_STEP); setTimeout(ssProbe, 800); setInterval(ssRender, 1
 window.addEventListener('online', ssProbe); window.addEventListener('offline', ssProbe);
 $('sRange').addEventListener('change', ssDraw);
 document.querySelector('.tab[data-tab="runs"]').addEventListener('click', () => { ssRender(); setTimeout(ssDraw, 0); });
-document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'updates') loadPlanned(); if (b.dataset.tab === 'bio') renderBio(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'attendance' || b.dataset.tab === 'graphs') loadHist(); if (b.dataset.tab === 'updates') loadPlanned(); if (b.dataset.tab === 'bio') renderBio(); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.tabpage').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab)); }));
 /* Read-only guard: every changing action is switched off for a read-only account (set up where the actions are all defined) */
 ['forceOutStaff', 'lockStaff', 'publishUpdate', 'removeDept', 'removeFirm', 'removeStaff', 'resetStaffPass', 'resignStaff', 'setDeptActive', 'setFirmStatus', 'setHead', 'setStaffDept', 'setStaffDesig', 'setStaffDiv', 'setStaffShift', 'withdrawUpdate', 'removeViewer'].forEach(n => { const f = window[n]; if (typeof f === 'function') window[n] = (...a) => viewerOnly ? msg(RO_MSG, true) : f(...a); });
 
