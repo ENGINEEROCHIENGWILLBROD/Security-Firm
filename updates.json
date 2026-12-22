@@ -1407,5 +1407,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "incident-originals",
+    "title": "Incident photos: the full-size original is kept",
+    "notes": "Each new incident photo keeps its original in secure storage, with the small copy in the report as before. Reported incidents get a Full-size original button. Needs a good connection when adding photos.",
+    "depts": [
+      "all"
+    ]
   }
 ]

@@ -4953,11 +4953,29 @@ function incFileHtml(r) {
   state.incFile = undefined; state.incBusy = false;
   return `<div class="inc-file" style="grid-column:1/-1"><label class="btn" style="display:inline-block;cursor:pointer;width:auto">ADD FILE<input type="file" id="incFile" accept="image/*,.pdf,.doc,.docx" hidden></label> <button type="button" class="btn sm" data-incfile="remove"${f ? '' : ' hidden'}>Remove file</button><br><small class="muted" id="incFileName">${f ? 'Current file: ' + esc(f.name) + '. Choose a file to replace it.' : 'Choose a photo from your gallery or a file (PDF or Word). It is sent when you press Save.'}</small></div>`;
 }
+/* Full-size original of an incident photo (update 'incident-originals'). The small copy in the report stays as before. */
+async function incOrig(file) {
+  if (!feat('incident-originals') || window.CSMS_DEMO) return {};
+  try {
+    const key = 'firms/' + firmId + '/incidents/originals/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    await fileApi(key, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file, signal: AbortSignal.timeout(180000) });
+    return { orig: key, origSize: file.size };
+  } catch (e) { console.error(e); toast('The full-size original of ' + file.name + ' was NOT saved. Keep the photo on your phone. The small copy will still go with the report.'); return {}; }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-incorig]'); if (!b || !user) return;
+  toast('Getting the original...');
+  try {
+    const u = URL.createObjectURL(await (await fileApi(b.dataset.incorig)).blob()), a = document.createElement('a');
+    a.href = u; a.download = b.dataset.name || 'original.jpg'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch (x) { console.error(x); toast(navigator.onLine ? 'Could not get the original' : 'You are offline. Connect to get the original.'); }
+});
 function incPick(file) {
   const nm = $('#incFileName'), rm = document.querySelector('[data-incfile="remove"]'); if (!file) return;
   state.incBusy = true;
   const bad = m => { state.incBusy = false; toast(m); }, done = f => { state.incBusy = false; state.incFile = f; if (nm) nm.textContent = 'Selected: ' + f.name; if (rm) rm.hidden = false; };
-  if (/^image\//.test(file.type)) dCompress(file).then(o => done({ name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: o.data, at: new Date().toISOString() })).catch(err => bad(err.message));
+  if (/^image\//.test(file.type)) dCompress(file).then(async o => done(Object.assign({ name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: o.data, at: new Date().toISOString() }, await incOrig(file)))).catch(err => bad(err.message));
   else if (/\.(pdf|docx?)$/i.test(file.name) || /pdf|msword|wordprocessingml/.test(file.type)) {
     const rd = new FileReader(); rd.onerror = () => bad('That file could not be read');
     rd.onload = () => { if (rd.result.length > 600000) return bad('That file is too large (about 400 KB maximum). Send it as a photo or use a smaller file'); done({ name: file.name, type: file.type || 'application/octet-stream', data: rd.result, at: new Date().toISOString() }); };
@@ -4984,7 +5002,7 @@ function incCompress(file) {
 }
 function incRead(file) {
   const at = new Date().toISOString();
-  if (/^image\//.test(file.type)) return incCompress(file).then(o => ({ name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: o.data, w: o.w, h: o.h, at }));
+  if (/^image\//.test(file.type)) return incCompress(file).then(async o => Object.assign({ name: (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: o.data, w: o.w, h: o.h, at }, await incOrig(file)));
   if (/\.(pdf|docx?)$/i.test(file.name) || /pdf|msword|wordprocessingml/.test(file.type)) return new Promise((res, rej) => {
     const rd = new FileReader(); rd.onerror = () => rej(new Error('That file could not be read'));
     rd.onload = () => { if (rd.result.length > 600000) return rej(new Error('That file is too large (about 400 KB maximum). Send it as a photo or use a smaller file')); res({ name: file.name, type: file.type || 'application/octet-stream', data: rd.result, at }); };
@@ -5052,7 +5070,7 @@ function drawRr() {
   el.innerHTML = hits.map(r => { const fl = incFiles(r); return `<div class="aud-card"><div class="aud-head"><span><b>${obHl(r.title || '', toks)}</b><br><small class="muted">${obHl(fmtD(r.date), toks)}${r.time ? ' · ' + esc(r.time) : ''} · Site: ${obHl(nameOf('sites', r.siteId) || '—', toks)} · Reported by: ${obHl(r.by || '—', toks)} · ${esc(r.severity || '')} · ${esc(r.status || '')}</small></span>${incPdfOn() ? `<span class="aud-acts no-print"><button type="button" class="btn sm primary" data-rrp="one" data-id="${esc(r.id)}">PDF</button></span>` : ''}</div>` +
     (r.description ? `<p><b>What happened:</b><br>${obHl(r.description, toks).replace(/\n/g, '<br>')}</p>` : '') + (r.action ? `<p><b>Action taken:</b><br>${obHl(r.action, toks).replace(/\n/g, '<br>')}</p>` : '') +
     (fl.length > 1 ? `<p><b>Attached files (${fl.length}):</b></p>` : '') +
-    fl.map(f => (/^image\//.test(f.type) ? `<p><img src="${esc(f.data)}" alt="${esc(f.name)}" style="max-width:100%;max-height:420px;border:1px solid #bbb"></p>` : '') + `<p><a class="btn sm" href="${esc(f.data)}" download="${esc(f.name)}">Download ${esc(f.name)}</a></p>`).join('') + '</div>'; }).join('') ||
+    fl.map(f => (/^image\//.test(f.type) ? `<p><img src="${esc(f.data)}" alt="${esc(f.name)}" style="max-width:100%;max-height:420px;border:1px solid #bbb"></p>` : '') + `<p><a class="btn sm" href="${esc(f.data)}" download="${esc(f.name)}">Download ${esc(f.name)}</a>${f.orig ? ` <button type="button" class="btn sm primary" data-incorig="${esc(f.orig)}" data-name="${esc(f.name)}">Full-size original</button>` : ''}</p>`).join('') + '</div>'; }).join('') ||
     `<p class="empty">${toks.length ? 'No report matches your search.' : 'No report has been reported from this division yet.'}</p>`;
 }
 document.addEventListener('input', e => { if (e.target.id === 'rrq') { state.q.rr = e.target.value; drawRr(); } });
