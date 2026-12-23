@@ -1073,8 +1073,16 @@ function supMerge() {
   });
   return n;
 }
-const supCols = () => !smOn() ? SUP_COLS : [{ l: 'NAME', get: s => s.listName ? (s.salutation ? s.salutation + ' ' : '') + s.listName : fullName(s) }, { l: 'EMAIL', get: s => emailOf(s) || s.email || '—' }]
-  .concat(SUP_COLS.slice(1).map(c => c.l === 'DATE EMPLOYED' ? { l: c.l, get: s => fmtD(s.dateEmployed || s.startDate) } : c));
+/* Update 'supervisor-columns': the NAME shows without Mr / Mrs, and EMAIL sits next to KRA PIN */
+const scOn = () => feat('supervisor-columns');
+const supCols = () => {
+  if (!smOn() && !scOn()) return SUP_COLS;
+  const name = { l: 'NAME', get: s => { const full = smOn() && s.listName ? (s.salutation ? s.salutation + ' ' : '') + s.listName : fullName(s); return scOn() ? String((smOn() && s.listName) || s.name || '').replace(/^\s*(mr|mrs|ms|miss)\b\.?\s*/i, '') : full; } };
+  const email = { l: 'EMAIL', get: s => emailOf(s) || s.email || '—' };
+  const cols = [name].concat(SUP_COLS.slice(1).map(c => smOn() && c.l === 'DATE EMPLOYED' ? { l: c.l, get: s => fmtD(s.dateEmployed || s.startDate) } : c));
+  cols.splice(scOn() ? cols.findIndex(c => c.l === 'KRA PIN') + 1 : 1, 0, email);
+  return cols;
+};
 const staffTbl = sup => `<div class="table-wrap"><table><thead><tr>${sup ? supCols().map(c => `<th>${c.l}</th>`).join('') + '<th>RESIGNATION DATE</th><th>STATUS</th>' : '<th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th><th>Designation</th><th>Department</th><th>Start date</th><th>Resignation date</th><th>Status</th>'}<th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
 const supLabel = s => fullName(s) + ' (' + (s.mno || s.idno) + ')';
 const IND_STATUS = ['Active', 'On leave', 'Suspended', 'Terminated'];
@@ -1128,7 +1136,7 @@ function drawStaff() {
   const rows = all.filter(s => !q || [s.listName, s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, s.jobNo, s.age, s.nssf, s.shif, s.kra, s.conduct, s.empStatus, s.cStart, fmtD(s.cStart), s.cEnd, fmtD(s.cEnd), deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
   $('#scount').textContent = rows.length + ' of ' + all.length;
   $('#srows').innerHTML = rows.length ? rows.map(s => sup
-    ? `<tr>${supCols().map((c, n) => `<td>${n === 0 ? esc(c.get(s)) + (s.email && !smOn() ? '<br><small class="muted">' + esc(s.email) + '</small>' : '') : esc(c.get(s))}</td>`).join('')}<td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`
+    ? `<tr>${supCols().map((c, n) => `<td>${n === 0 ? esc(c.get(s)) + (s.email && !smOn() && !scOn() ? '<br><small class="muted">' + esc(s.email) + '</small>' : '') : esc(c.get(s))}</td>`).join('')}<td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`
     : `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.email)}</small></td><td>${esc(s.idno)}</td><td>${esc(s.mno)}</td><td>${esc(s.phone)}</td><td>${esc(s.designation)}</td><td>${esc(deptName(s.deptId))}${s.deptId && (deptById(s.deptId) || {}).headId === s.id ? ' <small><strong>(Head)</strong></small>' : ''}</td><td>${fmtD(s.startDate)}</td><td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`).join('')
     : `<tr><td class="empty" colspan="${sup ? supCols().length + 3 : 10}">${all.length ? 'No matches for your search.' : (sup ? (cat ? 'No records yet. Use ADD NEW ' + CAT_META[pg].one.toUpperCase() + '.' : 'No supervisors yet. Use ADD NEW SUPERVISOR.') : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
 }

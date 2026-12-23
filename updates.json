@@ -1729,5 +1729,13 @@
     "depts": [
       "Planning Officer"
     ]
+  },
+  {
+    "key": "supervisor-columns",
+    "title": "Supervisor portal: name without Mr, EMAIL next to KRA PIN",
+    "notes": "The NAME column shows only the name. EMAIL moves beside KRA PIN.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
