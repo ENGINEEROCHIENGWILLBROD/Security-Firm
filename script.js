@@ -8423,13 +8423,49 @@ function dsoTbl(tab) {
     (rows.length ? rows.slice(0, cap).map(r => `<tr><td>${esc(r.assignment || '—')}</td><td>${esc(r.name)}</td><td>${esc(r.off || '—')}</td><td>${esc(r.reliever || '—')}</td><td>${esc(r.relOff || '—')}</td></tr>`).join('') + (rows.length > cap ? `<tr><td colspan="5" class="muted">Showing ${cap} of ${rows.length}. Search to narrow the list.</td></tr>` : '')
       : `<tr><td colspan="5" class="empty">${q ? 'No matches.' : 'No duty roster has been imported yet.'}</td></tr>`) + '</tbody>';
 }
+/* ---------- Update 'offday-types': the Division Supervisor records REGULAR'S, RELIEVER and STAND BY off days; the saved records are listed under Off Days ---------- */
+const OFK = { regular: "REGULAR'S DAY OFF", reliever: 'RELIEVER OFF DAY', standby: 'STANDBY OFF DAY' };
+const ofkOn = () => feat('offday-types');
+/* the assignment of a typed name: Duty Roster first, then the officer's deployment */
+function ofkAsg(name) {
+  const k = rsKey(name); if (!k) return '';
+  const row = dsoRows().find(r => rsKey(r.name) === k && r.assignment); if (row) return row.assignment;
+  const g = (db.guards || []).find(x => rsKey(x.name) === k); if (!g) return '';
+  const dep = permDep(g.id), sid = (dep && dep.siteId) || g.siteId;
+  return sid ? nameOf('sites', sid) : '';
+}
+function ofkList() {
+  const tab = state.odfTab === 'all' ? 'all' : 'today', d = state.dsoDate || today(), q = String(state.q.odf || '').trim().toLowerCase();
+  const me = dsoOn() ? dsMe() : null, dv = me && me.areaId ? normDiv(areaName(me.areaId)) : '';
+  const rows = (db.dsOff || []).filter(o => !o.cancel && (!dsoOn() || o.byId === user.staffId || (dv && normDiv(o.area) === dv)) && (!dsoOn() || tab === 'all' || o.date === d) &&
+    (!q || [o.date, OFK[o.kind], o.name, o.assignment, o.reliever, o.area].some(x => String(x || '').toLowerCase().includes(q)))).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return '<thead><tr><th>DATE</th><th>TYPE</th><th>NAME (RESTING)</th><th>ASSIGNMENT</th><th>RELIEVER</th><th></th></tr></thead><tbody>' +
+    (rows.length ? rows.slice(0, 300).map(o => `<tr><td>${esc(alDate(o.date))}</td><td>${esc(OFK[o.kind] || 'OFF DAY')}</td><td>${esc(o.name)}</td><td>${esc(o.assignment || '—')}</td><td>${esc(o.reliever || '—')}</td><td>${dsoOn() && !user.viewer && o.byId === user.staffId ? `<button type="button" class="btn sm" data-dsoadd="cancel" data-id="${esc(o.id)}">Cancel</button>` : ''}</td></tr>`).join('')
+      : `<tr><td colspan="6" class="empty">${q ? 'No matches.' : 'No off days saved yet.'}</td></tr>`) + '</tbody>';
+}
+const ofkSection = () => `<div class="dsh-sec">SAVED OFF DAYS</div><div class="table-wrap"><table id="ofkTbl">${ofkList()}</table></div>`;
+function ofkAddBox(d) {
+  const k = state.ofkKind, names = Array.from(new Set(dsoRows().flatMap(r => [r.name, r.reliever]).concat((db.guards || []).map(g => g.name)))).filter(Boolean);
+  const input = (id, label) => `<input class="search" id="${id}" list="dsoNames" autocomplete="off" placeholder="${label}" aria-label="${label}">`;
+  return `<div class="dsh-btns op-tabs">${Object.keys(OFK).map(x => `<button type="button" class="dsh-btn${k === x ? ' on' : ''}" data-ofk="${x}">${esc(OFK[x])}</button>`).join('')}</div>` +
+    (OFK[k] ? `<p class="dsh-note">${esc(OFK[k])} for ${esc(alDate(d))}</p><div class="toolbar"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>` +
+      (k === 'reliever' ? input('dsoName', 'Reliever name') : input('dsoName', k === 'standby' ? 'Standby officer name' : 'Regular officer name') +
+        `<input class="search" id="ofkAsgBox" readonly placeholder="Assignment (fills automatically)" aria-label="Assignment">` + input('dsoRel', 'Reliever for this day')) +
+      `<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-ofk]'); if (!b || !user || user.viewer || !dsoOn()) return; state.ofkKind = state.ofkKind === b.dataset.ofk ? '' : b.dataset.ofk; render(); });
+document.addEventListener('input', e => {
+  if (!ofkOn()) return;
+  if (e.target.id === 'dsoName') { const box = $('#ofkAsgBox'); if (box) box.value = ofkAsg(e.target.value); }
+  else if (e.target.id === 'odfQ') { const t = $('#ofkTbl'); if (t) t.innerHTML = ofkList(); }
+});
 function dsoPage() {
   const tab = state.odfTab === 'all' ? 'all' : state.odfTab === 'pend' && feat('dsup-off-add') ? 'pend' : 'today', me = dsMe(), dv = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : '', d = state.dsoDate || today();
   return `<div class="dsh">${dshTop('OFF DAYS' + (dv ? ' - ' + dv : ''))}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
     `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'today' ? ' on' : ''}" data-odf="today">WHO IS OFF</button><button type="button" class="dsh-btn${tab === 'all' ? ' on' : ''}" data-odf="all">ALL OFF DAYS</button>${feat('dsup-off-add') ? `<button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS</button>` : ''}</div>` +
-    (tab === 'today' && feat('dsup-off-add') ? dsoAddBox(d) : '') +
+    (tab === 'today' ? (ofkOn() ? ofkAddBox(d) : feat('dsup-off-add') ? dsoAddBox(d) : '') : '') +
     (tab === 'today' ? `<div class="dsh-search"><label for="dsoDate">DATE:</label><input id="dsoDate" type="date" value="${esc(d)}"></div><p class="dsh-note">${esc(alDate(d))}: the guards who are off on this day and the reliever who should relieve each of them, from the Duty Roster imported by the Field Officer.</p>` : '') +
-    `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="Search guard, assignment or reliever" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${tab === 'pend' ? odfTbl('pend') : dsoTbl(tab)}</table></div></div>`;
+    `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="Search guard, assignment or reliever" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${tab === 'pend' ? odfTbl('pend') : dsoTbl(tab)}</table></div>${ofkOn() && tab !== 'pend' ? ofkSection() : ''}</div>`;
 }
 function dsoAddBox(d) {
   const names = Array.from(new Set(dsoRows().map(r => r.name).concat((db.guards || []).map(g => g.name)))).filter(Boolean);
@@ -8445,10 +8481,13 @@ document.addEventListener('click', e => {
   if (!Array.isArray(db.dsOff)) db.dsOff = [];
   if (act === 'cancel') { const o = db.dsOff.find(x => x.id === b.dataset.id); if (o) o.cancel = true; }
   else {
-    const name = $('#dsoName').value.trim(), reliever = $('#dsoRel').value.trim(); if (!name) return toast('Enter the guard who is off');
-    if (db.dsOff.some(x => !x.cancel && x.date === d && x.name.toLowerCase() === name.toLowerCase())) return toast('He is already added for this day');
+    const kind = ofkOn() ? state.ofkKind : '', name = $('#dsoName').value.trim(), reliever = $('#dsoRel') ? $('#dsoRel').value.trim() : ''; if (!name) return toast(kind === 'reliever' ? 'Enter the reliever name' : 'Enter the guard who is off');
+    if ((kind === 'regular' || kind === 'standby') && !reliever) return toast('Enter the reliever for this day');
+    if (reliever && rsKey(reliever) === rsKey(name)) return toast('A person cannot relieve themselves');
+    if (db.dsOff.some(x => !x.cancel && x.date === d && x.name.toLowerCase() === name.toLowerCase())) return toast('Already added as off for this day');
     const g = (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase());
-    db.dsOff.push({ id: uid(), date: d, name, reliever, gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
+    const me = dsMe(), extra = kind ? { kind, assignment: kind === 'reliever' ? '' : ofkAsg(name), area: me && me.areaId ? String(areaName(me.areaId)) : '' } : {};
+    db.dsOff.push({ id: uid(), date: d, name, reliever, gid: g ? g.id : '', by: fullName(user), byId: user.staffId, ...extra });
     state.dsoAdd = false;
   }
   if (save()) { render(); toast('Saved'); }
@@ -8473,7 +8512,7 @@ function offDaysPage() {
   const tab = odfPend() && state.odfTab === 'pend' ? 'pend' : 'off', pc = odfPend() ? dofCalc().reduce((n, r) => n + r.pending.length, 0) : 0;
   return `<div class="dsh">${dshTop('OFF DAYS')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
     (odfPend() ? `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'off' ? ' on' : ''}" data-odf="off">OFF DAYS</button><button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS${dcaBadge(pc)}</button></div>` : '') +
-    `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="${tab === 'pend' ? 'Search name, job no or assignment' : 'Search name, assignment or reliever'}" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${odfTbl(tab)}</table></div></div>`;
+    `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="${tab === 'pend' ? 'Search name, job no or assignment' : 'Search name, assignment or reliever'}" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${odfTbl(tab)}</table></div>${ofkOn() && tab === 'off' ? ofkSection() : ''}</div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-odf]'); if (!b || !user || !odfOn()) return; state.odfTab = b.dataset.odf; state.q.odf = ''; render(); window.scrollTo(0, 0); });
 document.addEventListener('input', e => { if (e.target.id !== 'odfQ' || !user || !odfOn()) return; state.q.odf = e.target.value; const t = $('#odfTbl'); if (t) t.innerHTML = odfTbl((odfPend() || dsoOn()) && state.odfTab === 'pend' ? 'pend' : 'off'); });

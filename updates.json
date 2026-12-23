@@ -1504,5 +1504,15 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "offday-types",
+    "title": "Division Supervisor: Regular's, Reliever and Standby off day buttons",
+    "notes": "Record the three kinds of off day. The assignment fills automatically and saved records are searchable under Off Days.",
+    "depts": [
+      "Division Supervisor",
+      "Administration",
+      "Planning Officer"
+    ]
   }
 ]
