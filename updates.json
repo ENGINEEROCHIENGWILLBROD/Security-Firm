@@ -1673,5 +1673,13 @@
       "Division Supervisor",
       "Planning Officer"
     ]
+  },
+  {
+    "key": "planning-job-id",
+    "title": "Planning Officer: JOB/NO and ID NO in Attendance",
+    "notes": "Both show beside the name, for attendance already recorded and new signings.",
+    "depts": [
+      "Planning Officer"
+    ]
   }
 ]

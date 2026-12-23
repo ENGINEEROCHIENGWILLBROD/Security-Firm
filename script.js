@@ -667,7 +667,7 @@ const SUP_ATT_COLS = [
   { k: '_job', l: 'JOB/NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g ? (g.jobNo || g.idno || '—') : (r.jobNo || '—'); } },
   { k: '_mob', l: 'MOBILE', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g && g.phone ? g.phone : '—'; } },
   { k: '_em', l: 'EMAIL', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g && emailOf(g) ? emailOf(g) : '—'; } },
-  { k: '_idn', l: 'ID NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g ? (natId(g) || '—') : '—'; } },
+  { k: '_idn', l: 'ID NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); if (pjOn()) return (g && g.pd && g.pd.idNumber) || r.idNo || '—'; return g ? (natId(g) || '—') : '—'; } },
   { k: '_asg', l: 'ASSIGNMENT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return (g && supChkAsg(g) !== '—' ? supChkAsg(g) : r.asg) || '—'; } },
   { k: '_shf', l: 'SHIFT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return r.shift || (g ? shiftOf(g.id) : '—'); } },
   { k: '_div', l: 'DIVISION', get: r => { if (r.supDiv) return r.supDiv; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? dsDiv(g) : '—'; } },
@@ -690,7 +690,10 @@ const DS_G_BASE = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { 
 const dsGCols = () => feat('attendance-details') ? DS_G_BASE.flatMap(c => c.k === 'phone' ? [c, { k: '_em', l: 'Email', tl: 'EMAIL', get: r => emailOf(r) || '—' }] : [c]) : DS_G_BASE;
 const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => String(dsDiv(g)).toUpperCase() === a) : []; };
 const dsOn = k => k === 'guards' && isDivSup();
-const colsOf = k => dsOn(k) ? dsGCols() : supAttOn(k) ? SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm()) && (c.k !== '_idn' || !(feat('attendance-details') && user && user.dept === 'Division Supervisor')) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn() || (c.k === '_shf' && feat('attendance-details'))) && (!['_div', '_em'].includes(c.k) || feat('attendance-details')) && (c.k !== '_chk' || (feat('attendance-details') && isAdm())) && (c.k !== '_atp' || (feat('standby-type') && isAttO()))) : M[k].fields.filter(f => !f.nl);
+/* Update 'planning-job-id': the Planning Officer sees JOB/NO and ID NO next to the name, for old and new attendance */
+const pjOn = () => isAttO() && feat('planning-job-id');
+const pjOrder = cols => { if (!pjOn()) return cols; const two = cols.filter(c => c.k === '_job' || c.k === '_idn'), rest = cols.filter(c => !two.includes(c)); rest.splice(rest.findIndex(c => c.k === '_nm') + 1, 0, ...two.sort((a, b) => a.k === '_job' ? -1 : b.k === '_job' ? 1 : 0)); return rest; };
+const colsOf = k => dsOn(k) ? dsGCols() : supAttOn(k) ? pjOrder(SUP_ATT_COLS.filter(c => (c.k !== '_job' || isAdm() || pjOn()) && (c.k !== '_idn' || !(feat('attendance-details') && user && user.dept === 'Division Supervisor')) && (c.k !== '_snd' || offOn()) && (!['_shf', '_cat'].includes(c.k) || catOn() || (c.k === '_shf' && feat('attendance-details'))) && (!['_div', '_em'].includes(c.k) || feat('attendance-details')) && (c.k !== '_chk' || (feat('attendance-details') && isAdm())) && (c.k !== '_atp' || (feat('standby-type') && isAttO())))) : M[k].fields.filter(f => !f.nl);
 function list(k) {
   const m = M[k];
   return head(k, (can('edit') && !dsOn(k) ? `<button class="btn" data-act="csv" data-k="${k}">Export CSV</button>` : '') + (can('add') && !dsOn(k) && !(k === 'guards' && isAdm()) && !(k === 'attendance' && isAdm()) ? `<button class="btn primary" data-act="add" data-k="${k}">${supAttOn(k) ? 'RECORD ATTENDANCE' : '+ ' + (m.addLabel || 'Add ' + m.noun.toLowerCase())}</button>` : '') + (k === 'deployment' ? '<button class="btn" data-sojd="toggle">JOB DESCRIPTION</button>' : '') + (k === 'attendance' && attListPdfOn() ? '<button type="button" class="btn" data-attpdf="1">⇩ Download PDF</button>' : '')) +
@@ -8072,7 +8075,7 @@ function srSign(i, row, g, v, det, rem) {
   if (!r.sign1) { r.sign1 = 'Signed'; r.timeIn = t; first = true; } else if (!r.sign2) { r.sign2 = 'Signed'; r.timeOut = t; } else return toast(g.name + ' has already signed both visits');
   /* the details the Security Officer typed: fill gaps, correct spelling, keep what is right */
   const sum = det ? adtApply(g, det) : null;
-  r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.by = me; attStamp(r);
+  r.asg = state.chkAsg || r.asg || ''; r.jobNo = g.jobNo || g.idno || ''; r.idNo = (g.pd && g.pd.idNumber) || (det && det.idn) || r.idNo || ''; r.by = me; attStamp(r);
   if (feat('asg-attendance')) { r.asgN = state.chkN || r.asgN || 0; if (!r.supDiv && typeof adtMyDiv === 'function' && adtMyDiv() !== '—') r.supDiv = adtMyDiv(); if (!r.shift) r.shift = shiftOf(g.id); }
   if (adtOn()) { if (first || !r.adt) { r.adt = 1; r.shift = adtShiftNow(); } r.dtlNote = sum && sum.kept.length ? 'Different from the record, left unchanged: ' + sum.kept.join(', ') : (r.dtlNote || ''); if (catEl) r.jobCat = catEl.value; }
   else if (catEl) { r.jobCat = catEl.value; r.shift = shiftOf(g.id); }
