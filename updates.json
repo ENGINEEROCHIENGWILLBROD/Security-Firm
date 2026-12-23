@@ -1607,5 +1607,21 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "attendance-send-all",
+    "title": "NEW: Record Attendance - one SEND ALL button",
+    "notes": "Fill every Security Officer and the remarks, then send all at once. Administration and Planning Officer see the records as before.",
+    "depts": [
+      "Division Supervisor"
+    ]
+  },
+  {
+    "key": "attendance-first-visible",
+    "title": "NEW: Record Attendance - ID NO and JOB NO visible on first signing",
+    "notes": "Both can be seen while typed on the first signing. The second visit box stays hidden.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
