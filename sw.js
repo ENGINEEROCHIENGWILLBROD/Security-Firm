@@ -1,4 +1,4 @@
-const CACHE = 'csms-v23-9';
+const CACHE = 'csms-v23-10';
 const FILES = ['./','./index.html','./style.css','./script.js','./letterhead.js','./logo.png','./shield.png','./icon-192.png','./icon-512.png','./manifest.json'];
 /* the online-data library, kept on the device so the app can open without internet (same version as index.html) */
 const SDK = ['app','auth','storage','firestore'].map(n => 'https://www.gstatic.com/firebasejs/13.4.0/firebase-' + n + '.js');

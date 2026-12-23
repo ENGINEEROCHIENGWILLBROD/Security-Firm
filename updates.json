@@ -1552,5 +1552,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "attendance-full-name-pick",
+    "title": "NEW: Record Attendance shows full names while the officer types",
+    "notes": "Type two or more letters and the recorded full names appear. Tap your name so signing and details go to your existing record.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]

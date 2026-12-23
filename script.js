@@ -7855,7 +7855,7 @@ function dayAtt(gid) {
   const x = attShiftOf(a); if (!/day/i.test(x.shift)) return null;
   return { div: a.supDiv || (x.sp && x.sp.areaId ? areaName(x.sp.areaId) : ''), sup: x.sp ? fullName(x.sp) : a.by || '' };
 }
-const anlOn = () => feat('attendance-name-list');
+const anlOn = () => feat('attendance-name-list') || feat('attendance-full-name-pick');
 /* finds the Security Officer from what he typed: JOB NO first, then ID NO, then his name */
 function adtFind(d) {
   const gs = (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status)), job = adtNm(d.job), idn = adtNm(d.idn);
