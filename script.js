@@ -7888,7 +7888,7 @@ function adtFind(d) {
   if (g) { if (byName.length && !byName.some(x => x.id === g.id)) return { err: 'The name and the numbers typed do not belong to the same Security Officer. Check them and try again.' }; return { g }; }
   if (byName.length === 1) return { g: byName[0] };
   if (byName.length > 1) return { err: 'More than one Security Officer has this name and the numbers typed were not found. Check the JOB NO and ID NO.' };
-  return { err: 'No Security Officer on record matches these details. Check them, or ask Administration to add him.' };
+  return { fresh: true, err: 'No Security Officer on record matches these details. Check them, or ask Administration to add him.' };
 }
 /* fills the gaps in the record, corrects spelling differences, and leaves what is already right */
 function adtApply(g, d) {
@@ -7929,7 +7929,8 @@ const adtForm = i => {
     '<input type="' + secT() + '" data-adt="j" autocomplete="' + secA() + '" placeholder="JOB NO *" style="' + st + '">' +
     '<input type="tel" data-adt="m" autocomplete="off" placeholder="Mobile (optional)" style="' + st + '">' +
     '<input type="email" data-adt="e" autocomplete="off" placeholder="Email (optional)" style="' + st + '">' +
-    (sa() ? '' : '<button type="button" class="btn sm primary" data-srsend="' + i + '">SEND</button>') + '</div>';
+    (sa() ? '' : '<button type="button" class="btn sm primary" data-srsend="' + i + '">SEND</button>') +
+    (nofOn() && i === 0 ? '<small style="grid-column:1/-1">Not in the system? Type the full name and the ID NO or JOB NO, then send.</small>' : '') + '</div>';
 };
 /* Update 'attendance-name-list': the names of the Security Officers appear while he types, and he selects his full name */
 function anlSuggest(el) {
@@ -8002,10 +8003,15 @@ function saSendAll() {
     let g, v = '', det = null;
     if (nameEl) {
       det = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e'), gid: nameEl.dataset.pickName === nameEl.value ? nameEl.dataset.gid : '' };
-      if (!det.name || !det.idn || !det.job) return toast(no + 'fill Full name, ID NO and JOB NO');
+      if (nofMissing(det)) return toast(no + (nofOn() ? 'fill Full name and the ID NO or JOB NO' : 'fill Full name, ID NO and JOB NO'));
       if (det.mob && det.mob.replace(/\D/g, '').length < 9) return toast(no + 'the mobile number looks too short');
       if (det.em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(det.em)) return toast(no + 'the email address is not valid');
-      const m = adtFind(det); if (m.err) return toast(no + m.err); g = m.g;
+      const m = nofFind(det); if (m.err) return toast(no + m.err); g = m.g;
+      if (m.isNew) {
+        const same = (a, b) => a && b && adtNm(a) === adtNm(b);
+        if (jobs.some(x => x.isNew && (same(x.det.job, det.job) || same(x.det.idn, det.idn)))) return toast(no + 'these numbers are already on another line');
+      }
+      var isNew = !!m.isNew;
     } else {
       v = jobEl.value.trim(); g = srFind(v); if (!g) return toast(no + 'no Security Officer has that ' + srLbl());
       const known = srFind((state.chkJobs || [])[i]); if (known && known.id !== g.id) return toast(no + 'this ' + srLbl() + ' is not the Security Officer on this line');
@@ -8020,11 +8026,18 @@ function saSendAll() {
       let diff = mm(nowT()) - mm(r.timeIn); if (diff < 0) diff += 1440;
       if (diff < 60) return toast(no + g.name + ' signed the first visit at ' + r.timeIn + '. Wait one hour before the second visit.');
     }
-    jobs.push({ i, row, g, v, det, rem });
+    jobs.push({ i, row, g, v, det, rem, isNew: !!(nameEl && isNew) });
   }
   if (!jobs.length && !notes.length) return toast('Fill at least one line first');
   let n = 0;
-  for (const x of jobs) { if (!srSign(x.i, x.row, x.g, x.v, x.det, x.rem)) break; n++; }
+  const fresh = jobs.filter(x => x.isNew);
+  if (fresh.length && !nofAsk(fresh.map(x => x.det))) return;
+  for (const x of jobs) {
+    if (x.isNew) db.guards.push(x.g);
+    const ok = srSign(x.i, x.row, x.g, x.v, x.det, x.rem);
+    if (x.isNew) nofKeep(x.g);
+    if (!ok) break; n++;
+  }
   if (n === jobs.length && notes.length) {
     notes.forEach(([r, rem]) => { r.remarks = rem; r.status = /\babsent\b/i.test(rem) ? 'Absent' : /\boff\b/i.test(rem) ? 'Off duty' : 'Present'; attStamp(r); });
     save();
@@ -8046,17 +8059,44 @@ function srRow(i) {
     `<td>${esc((r && r.timeIn) || '—')}</td><td>${esc((r && r.timeOut) || '—')}</td><td>${r && r.sign1 ? 'Signed' : '—'}</td><td>${r && r.sign2 ? 'Signed' : '—'}</td>` +
     `<td>${sent || sa() ? `<input type="text" data-chkf="rem" autocomplete="off" value="${esc((r && r.remarks) || '')}" placeholder="Supervisor remarks" style="font-size:16px;padding:6px">` : '—'}</td></tr>`;
 }
+/* Update 'attendance-new-officer': a Security Officer who is not in the system is registered by the Division Supervisor at his first signing,
+   from the details available: full name and at least the ID NO or the JOB NO. The supervisor confirms first, so a typing mistake does not create a new officer. */
+const nofOn = () => feat('attendance-new-officer') && adtOn();
+const nofMissing = d => !d.name || (nofOn() ? !d.idn && !d.job : !d.idn || !d.job);
+/* returns { g, isNew } or { err } */
+function nofFind(d) {
+  const m = adtFind(d);
+  if (m.g) return !d.idn || !d.job ? { err: d.name + ' is already in the system. Fill Full name, ID NO and JOB NO' } : { g: m.g };
+  if (!m.fresh || !nofOn()) return { err: m.err };
+  if (d.name.split(' ').length < 2) return { err: 'Type at least two names for a new Security Officer' };
+  const nums = [adtNm(d.job), adtNm(d.idn)].filter(Boolean);
+  const old = (db.guards || []).concat(db.staff || []).find(p => [p.jobNo, p.mno, p.idno, p.pd && p.pd.idNumber].some(v => v && nums.includes(adtNm(v))));
+  if (old) return { err: 'These numbers belong to ' + (old.name || 'another person') + ' (' + (old.status || old.empStatus || 'on record') + '). Ask Administration to check the record.' };
+  return { isNew: true, g: { id: uid(), name: d.name, idno: d.job || d.idn, jobNo: d.job, status: 'Active', gtype: 'Regular', designation: 'Security Officer', created: new Date().toISOString(), by: fullName(user), newAtAttendance: true } };
+}
+const nofAsk = list => confirm('NOT IN THE SYSTEM:\n\n' + list.map(d => d.name + (d.job ? '  |  JOB NO ' + d.job : '') + (d.idn ? '  |  ID NO ' + d.idn : '')).join('\n') + '\n\nCheck the spelling and numbers. Register as NEW Security Officer and sign?');
+/* after signing: keeps the new officer only if the signing was saved */
+function nofKeep(g) {
+  const r = db.attendance.find(a => a.guardId === g.id);
+  if (!r) { db.guards = db.guards.filter(x => x.id !== g.id); return false; }
+  r.dtlNote = 'NEW Security Officer, registered at attendance'; save();
+  try { logAct('save', 'New Security Officer registered at attendance: ' + g.name); } catch (e) { }
+  return true;
+}
 function adtFirst(i, row) {
   const val = k => { const el = row.querySelector('[data-adt="' + k + '"]'); return el ? el.value.replace(/\s+/g, ' ').trim() : ''; };
   const nameEl = row.querySelector('[data-adt="n"]');
   const d = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e'), gid: nameEl && nameEl.dataset.pickName === nameEl.value ? nameEl.dataset.gid : '' };
   if (!d.name) return toast('Type the Security Officer\'s full name');
-  if (!d.idn) return toast('Type the ID NO');
-  if (!d.job) return toast('Type the JOB NO');
+  if (nofMissing(d)) return toast(nofOn() ? 'Type the ID NO or the JOB NO' : !d.idn ? 'Type the ID NO' : 'Type the JOB NO');
   if (d.mob && d.mob.replace(/\D/g, '').length < 9) return toast('The mobile number looks too short. Check it, or leave it empty');
   if (d.em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.em)) return toast('The email address is not valid. Check it, or leave it empty');
-  const m = adtFind(d); if (m.err) return toast(m.err);
-  srSign(i, row, m.g, '', d);
+  const m = nofFind(d); if (m.err) return toast(m.err);
+  if (!m.isNew) return srSign(i, row, m.g, '', d);
+  const catEl = catOn() ? row.querySelector('[data-chkf="cat"]') : null;
+  if (catEl && !catEl.value) return toast('Select the job category: RELIEVER, STAND BY or REGULAR');
+  if (!nofAsk([d])) return;
+  db.guards.push(m.g); srSign(i, row, m.g, '', d); nofKeep(m.g);
 }
 function srSend(i) {
   const row = document.querySelector('#chkBody tr[data-i="' + i + '"]'); if (!row) return;
