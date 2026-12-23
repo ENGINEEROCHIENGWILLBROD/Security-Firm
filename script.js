@@ -8833,13 +8833,15 @@ document.addEventListener('input', e => { if (e.target.id !== 'odfQ' || !user ||
 const arOn = () => !!user && isAttO() && feat('attendance-range');
 const arIn = r => !arOn() || ((!state.arFrom || String(r.date || '').slice(0, 10) >= state.arFrom) && (!state.arTo || String(r.date || '').slice(0, 10) <= state.arTo));
 const arTxt = () => arOn() && (state.arFrom || state.arTo) ? '   Period: ' + (state.arFrom ? fmtD(state.arFrom) : 'the beginning') + ' to ' + (state.arTo ? fmtD(state.arTo) : 'today onwards') : '';
-const arBar = () => `<div class="toolbar" id="arBar"><label>FROM <input type="date" id="arFrom" value="${esc(state.arFrom || '')}" aria-label="From date"></label> <label>TO <input type="date" id="arTo" value="${esc(state.arTo || '')}" aria-label="To date"></label> <button type="button" class="btn primary" data-ar="go">SEARCH</button> <button type="button" class="btn" data-ar="clear">CLEAR</button></div><div id="arNote" class="muted" style="margin-bottom:10px"></div>`;
+const arBar = () => `<div class="toolbar" id="arBar"><label>FROM <input type="date" id="arFrom" value="${esc(state.arFrom || '')}" aria-label="From date"></label> <label>TO <input type="date" id="arTo" value="${esc(state.arTo || '')}" aria-label="To date"></label> <button type="button" class="btn primary" data-ar="go">SEARCH</button> ${feat('attendance-yesterday') ? '<button type="button" class="btn" data-ar="yest">YESTERDAY</button> ' : ''}<button type="button" class="btn" data-ar="clear">CLEAR</button></div><div id="arNote" class="muted" style="margin-bottom:10px"></div>`;
 function arNote(rows) {
   const el = $('#arNote'); if (!el) return;
   el.innerHTML = state.arFrom || state.arTo ? `<p>Showing ${rows.length} attendance record${rows.length === 1 ? '' : 's'} from <b>${state.arFrom ? esc(fmtD(state.arFrom)) : 'the beginning'}</b> to <b>${state.arTo ? esc(fmtD(state.arTo)) : 'today onwards'}</b>.</p>${tally(rows, r => r.status)}` : 'Showing every record. Pick a FROM and a TO date, then press SEARCH.';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ar]'); if (!b || !user || !arOn()) return;
+  /* Update 'attendance-yesterday': one tap lists only the attendance recorded for yesterday */
+  if (b.dataset.ar === 'yest') { state.arFrom = state.arTo = lvIso(today(), -1); const f = $('#arFrom'), t = $('#arTo'); if (f) f.value = state.arFrom; if (t) t.value = state.arTo; drawRows('attendance'); return; }
   if (b.dataset.ar === 'clear') { state.arFrom = state.arTo = ''; const f = $('#arFrom'), t = $('#arTo'); if (f) f.value = ''; if (t) t.value = ''; drawRows('attendance'); return; }
   const f = ($('#arFrom') || {}).value || '', t = ($('#arTo') || {}).value || '';
   if (!f && !t) return toast('Pick a FROM date and a TO date');

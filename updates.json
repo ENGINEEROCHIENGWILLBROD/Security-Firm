@@ -1721,5 +1721,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "attendance-yesterday",
+    "title": "Planning Officer: YESTERDAY button in Attendance",
+    "notes": "Shows only the attendance recorded for yesterday.",
+    "depts": [
+      "Planning Officer"
+    ]
   }
 ]
