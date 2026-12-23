@@ -1463,5 +1463,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "b2-copy-old",
+    "title": "Old documents copied to secure file storage",
+    "notes": "Each admin sign-in copies up to 20 old officer and staff documents and checks them. Originals are kept.",
+    "depts": [
+      "all"
+    ]
   }
 ]

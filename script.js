@@ -6047,6 +6047,27 @@ async function gdocRemoteGet(g, k) {
 }
 /* Upload every document that is only on this device (older records, or saved while offline) */
 let gdocSyncing = false;
+/* Update 'b2-copy-old': copies officer and staff documents still held in Firestore to secure storage, checks each copy byte for byte, and keeps the Firestore original. 20 per sign-in, to limit reads. */
+async function gdocCopyOld() {
+  if (!feat('b2-copy-old') || !user || user.role !== 'admin' || user.viewer || !FB || !firmId || !navigator.onLine || !db) return;
+  let ok = 0, bad = 0, left = 0;
+  for (const g of (db.guards || []).concat(db.staff || [])) {
+    for (const k of Object.keys((g && g.docs) || {})) {
+      const f = g.docs[k]; if (!f || !f.up || !f.chunks || f.b2) continue;
+      if (ok + bad >= 20) { left++; continue; }
+      try {
+        const at = f.at, d = await gdocRemoteGet(g, k); if (!d) throw new Error('original not readable: ' + g.id + ' ' + k);
+        const blob = dataBlob(d.data), key = 'firms/' + firmId + '/employees/' + String(g.id).replace(/[^A-Za-z0-9_-]/g, '_') + '/' + k + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        await fileApi(key, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
+        const a = new Uint8Array(await blob.arrayBuffer()), c = new Uint8Array(await (await (await fileApi(key)).blob()).arrayBuffer());
+        if (a.length !== c.length || a.some((x, i) => x !== c[i])) throw new Error('copy differs: ' + key);
+        const now = g.docs[k]; if (!now || now.at !== at || now.b2) continue; /* changed while copying */
+        now.b2 = key; save(); ok++;
+      } catch (e) { console.error(e); bad++; }
+    }
+  }
+  if (ok || bad) toast(ok + ' old file(s) copied and verified' + (bad ? ', ' + bad + ' failed' : '') + (left ? ', ' + left + ' left for next sign-in' : ''));
+}
 async function gdocSyncAll() {
   if (user && user.viewer) return;
   if (gdocSyncing || !FB || !firmId || !navigator.onLine || !db) return;
@@ -9738,7 +9759,7 @@ async function enterInner(fu) {
   }
 }
 async function startFirm(fu, u, fd) {
-  await loadFirm(u.firmId); setTimeout(gdocSyncAll, 3000);
+  await loadFirm(u.firmId); setTimeout(() => gdocSyncAll().then(gdocCopyOld), 3000);
   if (u.role !== 'viewer' && (!db.company || !db.company.name)) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
   signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, deptId: u.deptId || '', staffId: fu.uid, firmId: u.firmId });
   relWatch(); presenceStart(); netGate(); firmStatusWatch(u.firmId);
