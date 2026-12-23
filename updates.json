@@ -1697,5 +1697,21 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "names-capitals",
+    "title": "Names in CAPITAL letters",
+    "notes": "Names already saved and every new name are kept in capitals.",
+    "depts": [
+      "all"
+    ]
+  },
+  {
+    "key": "offdays-fast",
+    "title": "Off Days: faster name box",
+    "notes": "The name list opens and filters quickly.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]

@@ -394,7 +394,27 @@ function reportErr(kind, e) {
 }
 window.addEventListener('error', ev => reportErr('script', ev.error || ev.message));
 window.addEventListener('unhandledrejection', ev => reportErr('background', ev.reason));
-function save() { if (user && user.viewer) return false; try { rsC.sig = ''; } catch (e) { } try { heldPersist(); } catch (e) { } dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
+/* Update 'names-capitals': names of people are kept in CAPITALS, both those already saved and every new one */
+const NAME_LISTS = ['guards', 'staff', 'trainees', 'supervisors', 'dutyRows', 'dsOff', 'leaves', 'leavePay', 'clrRecs', 'dsClr', 'lvForms', 'osLeave'];
+const PD_NAMES = ['sur', 'fore', 'ecName', 'nkName', 'spouse', 'father', 'mother', 'child1', 'child2', 'child3', 'child4', 'child5', 'child6', 'child7'];
+var ontC = null;
+function namesUpper() {
+  if (!db || !feat('names-capitals')) return 0;
+  let n = 0;
+  const up = (o, k) => { const v = o[k]; if (typeof v !== 'string') return; const u = v.toUpperCase(); if (u !== v) { o[k] = u; n++; } };
+  Object.keys(db).forEach(c => {
+    if (!Array.isArray(db[c])) return;
+    const people = NAME_LISTS.includes(c);
+    db[c].forEach(r => {
+      if (!r || typeof r !== 'object') return;
+      if (people) { up(r, 'name'); if (r.pd) PD_NAMES.forEach(k => up(r.pd, k)); }
+      up(r, 'guardName'); up(r, 'reliever'); up(r, 'rName');
+    });
+  });
+  return n;
+}
+document.head.insertAdjacentHTML('beforeend', '<style>.caps-names [data-adt="n"],.caps-names #dsoName,.caps-names #dsoRel,.caps-names #naoForm [name="name"],.caps-names [name="g_name"],.caps-names #indForm [name="name"],.caps-names #gUpdForm [name="name"],.caps-names #sUpdForm [name="name"]{text-transform:uppercase}.caps-names [data-adt="n"]::placeholder,.caps-names #dsoName::placeholder,.caps-names #dsoRel::placeholder{text-transform:none}</style>');
+function save() { if (user && user.viewer) return false; ontC = null; namesUpper(); try { rsC.sig = ''; } catch (e) { } try { heldPersist(); } catch (e) { } dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
 async function flush() {
   if (user && user.viewer) { dirty = false; return; }
   if (!FB || !firmId || !dirty) return;
@@ -5850,6 +5870,8 @@ document.addEventListener('click', e => {
 
 /* ---------- Render and routing ---------- */
 function render() {
+  ontC = null; document.documentElement.classList.toggle('caps-names', feat('names-capitals'));
+  if (namesUpper() && user && !user.viewer && !user.viewAs) save();
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
   /* Update 'remove-heading-names': entries saved with a heading as the name (TECHNICIANS, SUSPENSION, DESERTERS, CREW ...) are not people and are removed */
@@ -8608,14 +8630,29 @@ const oanOn = () => feat('offdays-all-names'); /* Update 'offdays-all-names': th
 const ontOn = () => feat('offdays-name-type') || otbOn() || oanOn(); /* Update 'offdays-name-type': full names appear while typing an off day, and Regular / Reliever / Stand by can be picked */
 const OFF_TYPES = ['Regular', 'Reliever', 'Stand by'];
 const ontNames = () => Array.from(new Map((db.guards || []).filter(dupLive).map(g => dupMain(g).name).concat((db.dutyRows || []).map(r => r.name)).filter(Boolean).map(n => [rsKey(n), n])).values()).sort();
+/* Update 'offdays-fast': the name list is worked out once (not on every tap and letter) and is drawn a few names at a time while scrolling */
+const offFast = () => feat('offdays-fast');
+function ontNamesFast() {
+  if (ontC) return ontC;
+  const gs = (db.guards || []).filter(dupLive), words = new Map();
+  gs.forEach(g => dupWords(g).forEach(w => { if (!words.has(w)) words.set(w, []); words.get(w).push(g); }));
+  const W = new Map(gs.map(g => [g, dupWords(g)]));
+  /* quick check that drops people who cannot be the same officer, before the full comparison */
+  const may = (a, b) => { let x = W.get(a), y = W.get(b); if (x.length > y.length) [x, y] = [y, x]; return x.length >= 2 && x.every(w => y.includes(w) || (y.length > x.length && w.length >= 5)); };
+  const names = gs.map(g => { const near = new Set(); W.get(g).forEach(w => words.get(w).forEach(o => { if (o !== g && may(g, o)) near.add(o); })); return near.size ? dupMain(g, [g, ...near]).name : g.name; }).concat((db.dutyRows || []).map(r => r.name)).filter(Boolean);
+  ontC = Array.from(new Map(names.map(n => [rsKey(n), n])).values()).sort().map(n => ({ n, w: String(n).toLowerCase().split(/\s+/) }));
+  return ontC;
+}
 const ontShow = e => {
   const el = e.target; if (!['dsoName', 'dsoRel'].includes(el.id) || !user || !ontOn()) return;
   if (oanOn()) { const other = document.getElementById((el.id === 'dsoName' ? 'dsoRel' : 'dsoName') + 'Box'); if (other) other.remove(); }
   const old = document.getElementById(el.id + 'Box'); if (old) old.remove();
   const q = el.value.toLowerCase().split(/\s+/).filter(Boolean); if (!oanOn() && q.join('').length < 2) return;
-  let hits = ontNames().filter(n => q.every(t => n.toLowerCase().split(/\s+/).some(w => w.startsWith(t)))); if (!oanOn()) hits = hits.slice(0, 8); if (!hits.length) return;
+  let hits = offFast() ? ontNamesFast().filter(x => q.every(t => x.w.some(w => w.startsWith(t)))).map(x => x.n) : ontNames().filter(n => q.every(t => n.toLowerCase().split(/\s+/).some(w => w.startsWith(t)))); if (!oanOn()) hits = hits.slice(0, 8); if (!hits.length) return;
   const box = document.createElement('div'); box.id = el.id + 'Box'; box.style.cssText = 'width:100%;display:flex;flex-direction:column;border:1px solid #9aa8bd;border-radius:8px;overflow:hidden' + (oanOn() ? ';max-height:300px;overflow-y:auto;-webkit-overflow-scrolling:touch' : '');
-  hits.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.ontFor = el.id; b.style.cssText = 'flex:0 0 auto;text-align:left;padding:10px;font-size:16px;border:0;border-bottom:1px solid #d5dbe6;background:#fff;color:#15233b;cursor:pointer'; box.appendChild(b); });
+  const draw = list => list.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.ontFor = el.id; b.style.cssText = 'flex:0 0 auto;text-align:left;padding:10px;font-size:16px;border:0;border-bottom:1px solid #d5dbe6;background:#fff;color:#15233b;cursor:pointer'; box.appendChild(b); });
+  let shown = offFast() ? 40 : hits.length; draw(hits.slice(0, shown));
+  if (shown < hits.length) box.addEventListener('scroll', () => { if (shown < hits.length && box.scrollTop + box.clientHeight >= box.scrollHeight - 80) { draw(hits.slice(shown, shown + 40)); shown += 40; } });
   el.after(box);
 };
 document.addEventListener('input', ontShow);
