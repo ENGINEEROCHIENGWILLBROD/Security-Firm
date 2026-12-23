@@ -1599,5 +1599,13 @@
       "Administration",
       "Field officer"
     ]
+  },
+  {
+    "key": "offdays-all-names",
+    "title": "NEW: Off days - tap the name box to see all Security Officers",
+    "notes": "The whole list opens. Scroll and select, or type to narrow it.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]

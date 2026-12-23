@@ -8447,18 +8447,22 @@ document.addEventListener('submit', e => {
 const dsoOn = () => !!user && user.dept === 'Division Supervisor' && user.role === 'supervisor' && feat('divsup-offdays');
 /* Update 'planning-sup-offdays': the Planning Officer sees the off days the Division Supervisors key in */
 const otbOn = () => feat('offdays-three-buttons'); /* Update 'offdays-three-buttons': Regular's, Reliever's and Stand by's off day buttons; Field officer sees the entries */
-const ontOn = () => feat('offdays-name-type') || otbOn(); /* Update 'offdays-name-type': full names appear while typing an off day, and Regular / Reliever / Stand by can be picked */
+const oanOn = () => feat('offdays-all-names'); /* Update 'offdays-all-names': the whole list of Security Officers opens on tapping the name box; scroll and select */
+const ontOn = () => feat('offdays-name-type') || otbOn() || oanOn(); /* Update 'offdays-name-type': full names appear while typing an off day, and Regular / Reliever / Stand by can be picked */
 const OFF_TYPES = ['Regular', 'Reliever', 'Stand by'];
 const ontNames = () => Array.from(new Map((db.guards || []).filter(dupLive).map(g => dupMain(g).name).concat((db.dutyRows || []).map(r => r.name)).filter(Boolean).map(n => [rsKey(n), n])).values()).sort();
-document.addEventListener('input', e => {
+const ontShow = e => {
   const el = e.target; if (!['dsoName', 'dsoRel'].includes(el.id) || !user || !ontOn()) return;
+  if (oanOn()) { const other = document.getElementById((el.id === 'dsoName' ? 'dsoRel' : 'dsoName') + 'Box'); if (other) other.remove(); }
   const old = document.getElementById(el.id + 'Box'); if (old) old.remove();
-  const q = el.value.toLowerCase().split(/\s+/).filter(Boolean); if (q.join('').length < 2) return;
-  const hits = ontNames().filter(n => q.every(t => n.toLowerCase().split(/\s+/).some(w => w.startsWith(t)))).slice(0, 8); if (!hits.length) return;
-  const box = document.createElement('div'); box.id = el.id + 'Box'; box.style.cssText = 'width:100%;display:flex;flex-direction:column;border:1px solid #9aa8bd;border-radius:8px;overflow:hidden';
-  hits.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.ontFor = el.id; b.style.cssText = 'text-align:left;padding:10px;font-size:16px;border:0;border-bottom:1px solid #d5dbe6;background:#fff;color:#15233b;cursor:pointer'; box.appendChild(b); });
+  const q = el.value.toLowerCase().split(/\s+/).filter(Boolean); if (!oanOn() && q.join('').length < 2) return;
+  let hits = ontNames().filter(n => q.every(t => n.toLowerCase().split(/\s+/).some(w => w.startsWith(t)))); if (!oanOn()) hits = hits.slice(0, 8); if (!hits.length) return;
+  const box = document.createElement('div'); box.id = el.id + 'Box'; box.style.cssText = 'width:100%;display:flex;flex-direction:column;border:1px solid #9aa8bd;border-radius:8px;overflow:hidden' + (oanOn() ? ';max-height:300px;overflow-y:auto;-webkit-overflow-scrolling:touch' : '');
+  hits.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.ontFor = el.id; b.style.cssText = 'flex:0 0 auto;text-align:left;padding:10px;font-size:16px;border:0;border-bottom:1px solid #d5dbe6;background:#fff;color:#15233b;cursor:pointer'; box.appendChild(b); });
   el.after(box);
-});
+};
+document.addEventListener('input', ontShow);
+document.addEventListener('focusin', e => { if (oanOn()) ontShow(e); });
 document.addEventListener('click', e => {
   const n = e.target.closest && e.target.closest('[data-ont-for]');
   if (n) { const el = document.getElementById(n.dataset.ontFor); if (el) el.value = n.textContent; n.parentNode.remove(); return; }
