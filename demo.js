@@ -99,10 +99,22 @@
     db.osTime = [mk({ staffId: 'demo', name: osN, date: addDays(d, 2), from: '14:00', to: '16:00', hours: '2h 00m', reason: 'Bank appointment.', status: 'Pending' })];
   }
 
+  /* sample off days: a division, its supervisor, a duty roster and two keyed off days */
+  function demoOffDays(dept) {
+    let area = (db.areas || []).find(a => /central/i.test(a.name));
+    if (!area) { area = { id: 'demo-central', name: 'Central' }; (db.areas = db.areas || []).push(area); }
+    const sup = (db.staff || []).find(x => x.designation === 'Division Supervisor');
+    if (sup) { sup.areaId = area.id; if (dept === 'Division Supervisor') sup.id = 'demo'; }
+    const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()], g = db.guards.slice(0, 6);
+    db.dutyRows = g.slice(0, 4).map((x, i) => ({ id: uid(), area: 'CENTRAL', name: x.name, assignment: 'Office Complex', off: i < 2 ? day : 'Sunday', reliever: g[4].name, relOff: 'Monday' }));
+    const by = sup ? sup.name : 'Demo supervisor', mk = (x, rel, type, status) => ({ id: uid(), date: today(), name: x.name, reliever: rel.name, type, status, gid: x.id, by, byId: sup ? sup.id : 'demo' });
+    db.dsOff = [mk(g[0], g[4], 'Regular', 'Off due to sickness. He called in the morning and is at the clinic.'), mk(g[5], g[4], 'Stand by', '')];
+  }
+
   const DEPT_LIST = ['Administration', 'Division Supervisor', 'Field officer', 'Operation manager', 'Store officer', 'Accounts and Finance', 'HR Manager', 'Control Room', 'Training Manager', 'Transport Manager', 'Union', 'Planning Officer', 'Office Staff Portal', 'Business Development Manager', 'Main Admin'];
   function startDemo(dept) {
     firmId = ''; db = {}; COLS().forEach(c => { db[c] = []; });
-    Object.assign(db, demoSeed()); demoExtras(); normalize();
+    Object.assign(db, demoSeed()); demoExtras(); normalize(); demoOffDays(dept);
     signIn({ email: 'demo@example.com', name: 'Demo ' + dept, salutation: '', role: dept === 'Administration' ? 'admin' : (ROLE_OF[dept] || 'staff'), dept, staffId: 'demo', firmId: 'demo' });
     const tag = document.querySelector('.topbar .tag'); if (tag) tag.textContent = 'DEMO';
   }

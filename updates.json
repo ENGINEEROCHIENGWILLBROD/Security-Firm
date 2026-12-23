@@ -1578,5 +1578,15 @@
       "Planning Officer",
       "Administration"
     ]
+  },
+  {
+    "key": "offdays-name-type",
+    "title": "NEW: Off days - full names while typing, with Regular, Reliever and Stand by",
+    "notes": "The full name appears as the Division Supervisor types. He can pick Regular, Reliever or Stand by.",
+    "depts": [
+      "Division Supervisor",
+      "Planning Officer",
+      "Administration"
+    ]
   }
 ]

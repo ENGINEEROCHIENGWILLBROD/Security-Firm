@@ -8446,10 +8446,30 @@ document.addEventListener('submit', e => {
 /* Update 'divsup-offdays': the Division Supervisor gets OFF DAYS: from the Duty Roster the Field Officer imported he sees, for his own division, which guard is off on a day and which reliever relieves him */
 const dsoOn = () => !!user && user.dept === 'Division Supervisor' && user.role === 'supervisor' && feat('divsup-offdays');
 /* Update 'planning-sup-offdays': the Planning Officer sees the off days the Division Supervisors key in */
+const ontOn = () => feat('offdays-name-type'); /* Update 'offdays-name-type': full names appear while typing an off day, and Regular / Reliever / Stand by can be picked */
+const OFF_TYPES = ['Regular', 'Reliever', 'Stand by'];
+const ontNames = () => Array.from(new Map((db.guards || []).filter(dupLive).map(g => dupMain(g).name).concat((db.dutyRows || []).map(r => r.name)).filter(Boolean).map(n => [rsKey(n), n])).values()).sort();
+document.addEventListener('input', e => {
+  const el = e.target; if (!['dsoName', 'dsoRel'].includes(el.id) || !user || !ontOn()) return;
+  const old = document.getElementById(el.id + 'Box'); if (old) old.remove();
+  const q = el.value.toLowerCase().split(/\s+/).filter(Boolean); if (q.join('').length < 2) return;
+  const hits = ontNames().filter(n => q.every(t => n.toLowerCase().split(/\s+/).some(w => w.startsWith(t)))).slice(0, 8); if (!hits.length) return;
+  const box = document.createElement('div'); box.id = el.id + 'Box'; box.style.cssText = 'width:100%;display:flex;flex-direction:column;border:1px solid #9aa8bd;border-radius:8px;overflow:hidden';
+  hits.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.ontFor = el.id; b.style.cssText = 'text-align:left;padding:10px;font-size:16px;border:0;border-bottom:1px solid #d5dbe6;background:#fff;color:#15233b;cursor:pointer'; box.appendChild(b); });
+  el.after(box);
+});
+document.addEventListener('click', e => {
+  const n = e.target.closest && e.target.closest('[data-ont-for]');
+  if (n) { const el = document.getElementById(n.dataset.ontFor); if (el) el.value = n.textContent; n.parentNode.remove(); return; }
+  const t = e.target.closest && e.target.closest('[data-offtype]'); if (!t) return;
+  const was = t.classList.contains('primary');
+  t.parentNode.querySelectorAll('[data-offtype]').forEach(b => { b.classList.remove('primary'); b.setAttribute('aria-pressed', 'false'); });
+  if (!was) { t.classList.add('primary'); t.setAttribute('aria-pressed', 'true'); }
+});
 const ostOn = () => feat('offdays-status-admin'); /* Update 'offdays-status-admin': optional reason on a keyed off day; Administration sees the list too */
 const psoOn = () => !!user && ((isAttO() && (feat('planning-sup-offdays') || ostOn())) || (isAdm() && ostOn()));
 const ostOf = (name, d) => ostOn() ? (db.dsOff || []).find(o => !o.cancel && o.date === d && rsKey(o.name) === rsKey(name)) : null;
-const ostTag = o => o && o.status ? ` <span class="pill warning" style="white-space:normal;display:block;max-width:320px;border-radius:8px">${esc(o.status)}</span>` : '';
+const ostTag = o => (ontOn() && o && o.type ? ` <span class="pill info">${esc(o.type)}</span>` : '') + (o && o.status ? ` <span class="pill warning" style="white-space:normal;display:block;min-width:180px;max-width:320px;border-radius:8px">${esc(o.status)}</span>` : '');
 const odfOn = () => !!user && (psoOn() || ((isAdm() || isAttO()) && feat('off-days')) || dsoOn());
 const odfPend = () => !!user && (isAdm() || isAttO()) && feat('off-days');
 const DOF_D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -8524,7 +8544,7 @@ function dsoAddBox(d) {
   const names = Array.from(new Set(dsoRows().map(r => r.name).concat((db.guards || []).map(g => g.name)))).filter(Boolean);
   const list = (db.dsOff || []).filter(o => o.date === d && !o.cancel && o.byId === user.staffId);
   return `<div class="dsh-btns"><button type="button" class="btn sm primary" data-dsoadd="open">+ Add</button></div>` +
-    (state.dsoAdd ? `<div class="toolbar"><input class="search" id="dsoName" list="dsoNames" placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist><input class="search" id="dsoRel" list="dsoNames" placeholder="Reliever (optional)" aria-label="Reliever">${ostOn() ? '<textarea class="search" id="dsoStat" rows="4" maxlength="500" style="width:100%;box-sizing:border-box;font-size:16px;border-radius:8px" placeholder="Status or explanation (optional), e.g. Off due to sickness. He called in the morning and is at the clinic." aria-label="Status or explanation (optional)"></textarea>' : ''}<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
+    (state.dsoAdd ? `<div class="toolbar"><input class="search" id="dsoName" ${ontOn() ? 'autocomplete="off"' : 'list="dsoNames"'} placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist><input class="search" id="dsoRel" ${ontOn() ? 'autocomplete="off"' : 'list="dsoNames"'} placeholder="Reliever (optional)" aria-label="Reliever">${ostOn() ? '<textarea class="search" id="dsoStat" rows="4" maxlength="500" style="width:100%;box-sizing:border-box;font-size:16px;border-radius:8px" placeholder="Status or explanation (optional), e.g. Off due to sickness. He called in the morning and is at the clinic." aria-label="Status or explanation (optional)"></textarea>' : ''}${ontOn() ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap">${OFF_TYPES.map(t => `<button type="button" class="btn" data-offtype="${t}" aria-pressed="false">${t.toUpperCase()}</button>`).join('')}</div>` : ''}<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
     (list.length ? `<div class="table-wrap"><table><thead><tr><th>ADDED AS OFF</th><th>RELIEVER</th><th></th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.name)}${ostTag(ostOn() ? o : null)}</td><td>${esc(o.reliever || '—')}</td><td><button type="button" class="btn sm" data-dsoadd="cancel" data-id="${esc(o.id)}">Cancel</button></td></tr>`).join('')}</tbody></table></div>` : '');
 }
 document.addEventListener('click', e => {
@@ -8538,7 +8558,7 @@ document.addEventListener('click', e => {
     if (db.dsOff.some(x => !x.cancel && x.date === d && x.name.toLowerCase() === name.toLowerCase())) return toast('He is already added for this day');
     const near = (db.guards || []).filter(x => dupLive(x) && adtSameName(x.name, name));
     const g = (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase()) || (near.length === 1 ? near[0] : null);
-    db.dsOff.push({ id: uid(), date: d, name, reliever, status: ($('#dsoStat') ? $('#dsoStat').value.trim() : ''), gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
+    db.dsOff.push({ id: uid(), date: d, name, reliever, type: ((document.querySelector('[data-offtype].primary') || {}).dataset || {}).offtype || '', status: ($('#dsoStat') ? $('#dsoStat').value.trim() : ''), gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
     state.dsoAdd = false;
   }
   if (save()) { render(); toast('Saved'); }
@@ -8551,7 +8571,7 @@ function odfTbl(tab) {
     const sp = o => (db.staff || []).find(x => x.id === o.byId), dv = o => { const p = sp(o); return p && p.areaId ? String(areaName(p.areaId)) : '—'; };
     const L = (db.dsOff || []).filter(o => !o.cancel && has(o.name, o.reliever, o.status, o.by, o.date, dv(o))).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name)));
     return '<thead><tr><th>OFF DATE</th><th>SECURITY OFFICER</th><th>RELIEVER</th><th>STATUS</th><th>DIVISION</th><th>KEYED BY</th></tr></thead><tbody>' +
-      (L.length ? L.map(o => `<tr><td>${esc(fmtD(o.date))}</td><td>${esc(o.name)}</td><td>${esc(o.reliever || '—')}</td><td>${esc(o.status || '—')}</td><td>${esc(dv(o))}</td><td>${esc(o.by || '—')}</td></tr>`).join('') : `<tr><td colspan="6" class="empty">${q ? 'No matches.' : 'No off days have been keyed by Division Supervisors yet.'}</td></tr>`) + '</tbody>';
+      (L.length ? L.map(o => `<tr><td>${esc(fmtD(o.date))}</td><td>${esc(o.name)}${ontOn() && o.type ? ` <span class="pill info">${esc(o.type)}</span>` : ''}</td><td>${esc(o.reliever || '—')}</td><td>${esc(o.status || '—')}</td><td>${esc(dv(o))}</td><td>${esc(o.by || '—')}</td></tr>`).join('') : `<tr><td colspan="6" class="empty">${q ? 'No matches.' : 'No off days have been keyed by Division Supervisors yet.'}</td></tr>`) + '</tbody>';
   }
   if (tab === 'pend') {
     const all = dofCalc().filter(r => (!dsoOn() || dsoRows().includes(r.row)) && has(r.g.name, r.g.jobNo, r.g.idno, r.row.assignment, r.offTxt));
