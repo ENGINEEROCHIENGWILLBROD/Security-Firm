@@ -8445,7 +8445,9 @@ document.addEventListener('submit', e => {
    not his off day uses the oldest pending day. Everything is worked out from the attendance records, so editing or deleting a record corrects the pending days. */
 /* Update 'divsup-offdays': the Division Supervisor gets OFF DAYS: from the Duty Roster the Field Officer imported he sees, for his own division, which guard is off on a day and which reliever relieves him */
 const dsoOn = () => !!user && user.dept === 'Division Supervisor' && user.role === 'supervisor' && feat('divsup-offdays');
-const odfOn = () => !!user && (((isAdm() || isAttO()) && feat('off-days')) || dsoOn());
+/* Update 'planning-sup-offdays': the Planning Officer sees the off days the Division Supervisors key in */
+const psoOn = () => !!user && isAttO() && feat('planning-sup-offdays');
+const odfOn = () => !!user && (psoOn() || ((isAdm() || isAttO()) && feat('off-days')) || dsoOn());
 const odfPend = () => !!user && (isAdm() || isAttO()) && feat('off-days');
 const DOF_D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const dofDays = t => { const s = String(t == null ? '' : t).toLowerCase(); return DOF_D.map((d, i) => new RegExp('\\b' + d).test(s) ? i : -1).filter(i => i >= 0); };
@@ -8527,7 +8529,8 @@ document.addEventListener('click', e => {
   else {
     const name = $('#dsoName').value.trim(), reliever = $('#dsoRel').value.trim(); if (!name) return toast('Enter the guard who is off');
     if (db.dsOff.some(x => !x.cancel && x.date === d && x.name.toLowerCase() === name.toLowerCase())) return toast('He is already added for this day');
-    const g = (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase());
+    const near = (db.guards || []).filter(x => dupLive(x) && adtSameName(x.name, name));
+    const g = (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase()) || (near.length === 1 ? near[0] : null);
     db.dsOff.push({ id: uid(), date: d, name, reliever, gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
     state.dsoAdd = false;
   }
@@ -8537,6 +8540,12 @@ document.addEventListener('change', e => { if (e.target.id !== 'dsoDate' || !dso
 function odfTbl(tab) {
   if (dsoOn() && tab !== 'pend') return dsoTbl(state.odfTab === 'all' ? 'all' : 'today');
   const q = String(state.q.odf || '').trim().toLowerCase(), has = (...v) => !q || v.some(x => String(x || '').toLowerCase().includes(q));
+  if (tab === 'sup' && psoOn()) {
+    const sp = o => (db.staff || []).find(x => x.id === o.byId), dv = o => { const p = sp(o); return p && p.areaId ? String(areaName(p.areaId)) : '—'; };
+    const L = (db.dsOff || []).filter(o => !o.cancel && has(o.name, o.reliever, o.by, o.date, dv(o))).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name)));
+    return '<thead><tr><th>OFF DATE</th><th>SECURITY OFFICER</th><th>RELIEVER</th><th>DIVISION</th><th>KEYED BY</th></tr></thead><tbody>' +
+      (L.length ? L.map(o => `<tr><td>${esc(fmtD(o.date))}</td><td>${esc(o.name)}</td><td>${esc(o.reliever || '—')}</td><td>${esc(dv(o))}</td><td>${esc(o.by || '—')}</td></tr>`).join('') : `<tr><td colspan="5" class="empty">${q ? 'No matches.' : 'No off days have been keyed by Division Supervisors yet.'}</td></tr>`) + '</tbody>';
+  }
   if (tab === 'pend') {
     const all = dofCalc().filter(r => (!dsoOn() || dsoRows().includes(r.row)) && has(r.g.name, r.g.jobNo, r.g.idno, r.row.assignment, r.offTxt));
     return '<thead><tr><th>NAME</th><th>JOB/NO</th><th>ASSIGNMENT</th><th>OFF DAY</th><th>WORKED ON HIS OFF DAY</th><th>TAKEN</th><th>PAID IN CLEARANCE</th><th>PENDING</th><th>PENDING DATES</th><th>TAKEN ON</th></tr></thead><tbody>' +
@@ -8550,13 +8559,13 @@ function odfTbl(tab) {
 }
 function offDaysPage() {
   if (dsoOn()) return dsoPage();
-  const tab = odfPend() && state.odfTab === 'pend' ? 'pend' : 'off', pc = odfPend() ? dofCalc().reduce((n, r) => n + r.pending.length, 0) : 0;
+  const tab = psoOn() && state.odfTab === 'sup' ? 'sup' : odfPend() && state.odfTab === 'pend' ? 'pend' : 'off', pc = odfPend() ? dofCalc().reduce((n, r) => n + r.pending.length, 0) : 0;
   return `<div class="dsh">${dshTop('OFF DAYS')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
-    (odfPend() ? `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'off' ? ' on' : ''}" data-odf="off">OFF DAYS</button><button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS${dcaBadge(pc)}</button></div>` : '') +
+    (odfPend() || psoOn() ? `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'off' ? ' on' : ''}" data-odf="off">OFF DAYS</button>${odfPend() ? `<button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS${dcaBadge(pc)}</button>` : ''}${psoOn() ? `<button type="button" class="dsh-btn${tab === 'sup' ? ' on' : ''}" data-odf="sup">KEYED BY SUPERVISORS</button>` : ''}</div>` : '') +
     `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="${tab === 'pend' ? 'Search name, job no or assignment' : 'Search name, assignment or reliever'}" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${odfTbl(tab)}</table></div></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-odf]'); if (!b || !user || !odfOn()) return; state.odfTab = b.dataset.odf; state.q.odf = ''; render(); window.scrollTo(0, 0); });
-document.addEventListener('input', e => { if (e.target.id !== 'odfQ' || !user || !odfOn()) return; state.q.odf = e.target.value; const t = $('#odfTbl'); if (t) t.innerHTML = odfTbl((odfPend() || dsoOn()) && state.odfTab === 'pend' ? 'pend' : 'off'); });
+document.addEventListener('input', e => { if (e.target.id !== 'odfQ' || !user || !odfOn()) return; state.q.odf = e.target.value; const t = $('#odfTbl'); if (t) t.innerHTML = odfTbl(psoOn() && state.odfTab === 'sup' ? 'sup' : (odfPend() || dsoOn()) && state.odfTab === 'pend' ? 'pend' : 'off'); });
 
 /* ---------- Update 'attendance-range': the Planning Officer's Attendance list has a FROM and TO date. SEARCH lists the records between the two dates (also in the PDF). ---------- */
 const arOn = () => !!user && isAttO() && feat('attendance-range');

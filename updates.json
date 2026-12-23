@@ -1560,5 +1560,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "planning-sup-offdays",
+    "title": "NEW: Planning Officer sees off days keyed by Division Supervisors",
+    "notes": "OFF DAYS has a KEYED BY SUPERVISORS list: date, Security Officer, reliever, division and supervisor.",
+    "depts": [
+      "Planning Officer"
+    ]
   }
 ]
