@@ -1536,5 +1536,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "day-shift-fill",
+    "title": "Deployment: fill Day shift details from attendance",
+    "notes": "Blank Shift, Division and Division Supervisor are shown from the Day shift signing. Night shift officers are not touched.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

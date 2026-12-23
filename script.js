@@ -537,9 +537,9 @@ const ADM_DEP_COLS = [
   { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_desig', l: 'DESIGNATION', feat: 'assignment-detect', get: r => adInfo(r.guardId).des }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => adOn() && adInfo(r.guardId).typ === 'Reliever' ? 'Reliever' : (r.assignType || 'Regular') }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
-  { k: '_shift', l: 'SHIFT', get: r => r.shift || shiftOf(r.guardId) }, { k: '_area', l: 'AREA', get: r => { const o = rosterOf(r.guardId); if (o) return o.area; const a = depArea(r); return a ? areaName(a) : '—'; } },
+  { k: '_shift', l: 'SHIFT', get: r => { const d = dayAtt(r.guardId); return d && dupBlank(r.shift) ? 'Day' : r.shift || shiftOf(r.guardId); } }, { k: '_area', l: 'AREA', get: r => { const o = rosterOf(r.guardId), a = o ? '' : depArea(r), v = o ? o.area : a ? areaName(a) : '—', d = dayAtt(r.guardId); return d && d.div && dupBlank(v) ? d.div : v; } },
   { k: '_asg', l: 'ASSIGNMENT', feat: 'roster-sync', get: r => rsAsg(r.guardId, '') || curText(r.guardId) || (r.siteId ? nameOf('sites', r.siteId) : '—') },
-  { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { if (feat('divsup-details')) return depSupText(r); const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' }, { k: '_email', l: 'EMAIL', feat: 'person-email', get: r => emailOf(depG(r)) || '—' },
+  { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { const d = dayAtt(r.guardId); if (d && d.sup) { const now = feat('divsup-details') ? depSupText(r) : '—'; return dupBlank(now) ? d.sup : now; } if (feat('divsup-details')) return depSupText(r); const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' }, { k: '_email', l: 'EMAIL', feat: 'person-email', get: r => emailOf(depG(r)) || '—' },
   { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }, { k: '_cond', l: 'GOOD CONDUCT STATUS', get: r => depG(r).conduct || '—' }];
 const admCols = () => ADM_DEP_COLS.filter(f => !f.feat || feat(f.feat));
 /* Update 'divsup-details': the Super Admin gives each Division Supervisor a DIVISION and a SHIFT (and can change them later).
@@ -7835,6 +7835,26 @@ function dupMain(g, list) {
   if (!m.length || m.some((p, i) => m.slice(i + 1).some(q => !dupSame(p, q)))) return g;
   return m.concat(g).sort((a, b) => dupBetter(b, a))[0];
 }
+/* Update 'day-shift-fill': blank SHIFT, DIVISION and DIVISION SUPERVISOR are shown from the officer's latest signing, when that signing was on the DAY shift.
+   A signing kept under his second (duplicate) record counts too. Nothing is shown for an officer whose latest signing was at night. Nothing stored is changed. */
+let dayCache = null;
+const attShiftOf = a => { const sp = (db.staff || []).find(x => x.id === a.supId) || (db.staff || []).find(x => isSup(x) && a.by && (fullName(x) === a.by || x.name === a.by));
+  const h = parseInt(a.timeIn, 10); return { sp, shift: a.shift || a.supShift || (sp && sp.shift) || (h >= 0 ? (h >= 6 && h < 18 ? 'Day' : 'Night') : '') }; };
+function lastSignings() {
+  if (dayCache) return dayCache;
+  const gs = (db.guards || []).filter(dupLive), byId = new Map(gs.map(g => [g.id, g])), words = new Map(), mains = new Map(), m = new Map();
+  gs.forEach(g => dupWords(g).forEach(w => { if (!words.has(w)) words.set(w, []); words.get(w).push(g); }));
+  const main = id => { if (!mains.has(id)) { const g = byId.get(id); mains.set(id, g ? dupMain(g, Array.from(new Set(dupWords(g).flatMap(w => words.get(w) || [])))).id : id); } return mains.get(id); };
+  (db.attendance || []).forEach(a => { if (!a || !a.guardId || !(a.sign1 || a.sign2)) return; const k = main(a.guardId), o = m.get(k); if (!o || String(a.date + (a.timeIn || '')) > String(o.date + (o.timeIn || ''))) m.set(k, a); });
+  setTimeout(() => { dayCache = null; }, 0);
+  return (dayCache = { m, main });
+}
+function dayAtt(gid) {
+  if (!feat('day-shift-fill')) return null;
+  const c = lastSignings(), a = c.m.get(c.main(gid)); if (!a) return null;
+  const x = attShiftOf(a); if (!/day/i.test(x.shift)) return null;
+  return { div: a.supDiv || (x.sp && x.sp.areaId ? areaName(x.sp.areaId) : ''), sup: x.sp ? fullName(x.sp) : a.by || '' };
+}
 const anlOn = () => feat('attendance-name-list');
 /* finds the Security Officer from what he typed: JOB NO first, then ID NO, then his name */
 function adtFind(d) {
@@ -10173,10 +10193,12 @@ setInterval(fillDeployment, 60000);
    and attendance, deployment and history move to it. Administration is asked first and a backup downloads. db.mergedIds keeps late entries from an offline device pointing to the right officer. */
 let omgAsked = false;
 function dupPairs() {
+  const night = new Set((db.attendance || []).filter(a => a && (a.sign1 || a.sign2) && /night/i.test(attShiftOf(a).shift)).map(a => a.guardId));
   const gs = (db.guards || []).filter(dupLive), out = [], used = new Set();
   gs.slice().sort((a, b) => dupBetter(a, b)).forEach(g => {
     if (used.has(g.id)) return; const main = dupMain(g, gs);
     if (main.id === g.id || used.has(main.id) || dupMain(main, gs).id !== main.id) return;
+    if (night.has(g.id) || night.has(main.id)) return; /* night shift officers are left alone */
     used.add(g.id); out.push({ drop: g, keep: main });
   });
   return out;
