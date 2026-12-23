@@ -10025,10 +10025,26 @@ function testReset() {
     if (save()) { try { logAct('save', 'Test data cleared (attendance ' + nAtt + ', clearances ' + nClr + ', assignments ' + nAsg + ', incidents ' + nInc + ', assignment changes ' + nChg + ')'); } catch (e) { } toast('Test data cleared'); try { render(); } catch (e) { } }
   } catch (e) { console.error(e); }
 }
+/* Update 'roster-assignment-reset': one-time removal of the test Duty Roster and all test assignments. Security officers, clients, contracts, sites and attendance stay. */
+let rarAsked = false;
+function rosterAssignReset() {
+  if (rarAsked || window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat('roster-assignment-reset')) return;
+  if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+  if (db.resetDone['roster-assignment-reset']) return;
+  const keys = ['dutyRows', 'asgList', 'asgChg', 'asgFeed', 'asgLog', 'gassign', 'deployment'], count = k => (db[k] || []).length;
+  if (!keys.some(k => count(k))) return;
+  rarAsked = true;
+  if (!confirm('Remove ALL duty roster entries (' + count('dutyRows') + ') and ALL assignments and deployments (' + (count('asgList') + count('gassign') + count('deployment')) + ')? A backup downloads first. This cannot be undone.')) return;
+  download(`backup-before-reset-${today()}.json`, JSON.stringify(db, null, 1), 'application/json');
+  keys.forEach(k => { if (Array.isArray(db[k])) db[k] = []; });
+  (db.guards || []).forEach(g => { if (g.siteId) g.siteId = ''; });
+  db.resetDone['roster-assignment-reset'] = today();
+  if (save()) { toast('Duty roster and assignments cleared'); render(); }
+}
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); testReset(); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); testReset(); setTimeout(rosterAssignReset, 6000); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }

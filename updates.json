@@ -1479,5 +1479,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "roster-assignment-reset",
+    "title": "Clear the test Duty Roster and all test assignments (one time, cannot be undone)",
+    "notes": "The Administration account is asked to confirm. A backup downloads first. Withdraw this update once it has run.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
