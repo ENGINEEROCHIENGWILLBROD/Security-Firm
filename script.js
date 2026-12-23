@@ -7946,7 +7946,7 @@ function srPage() {
     `<label for="chkN">NO. OF SECURITY OFFICERS:</label><span class="selbox"><select id="chkN"${asg ? '' : ' disabled'}><option value="">Select…</option>${nOpts.map(x => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select></span></div>` +
     (aaOn() && asg ? `<p class="dsh-note"><strong>${esc(asg)}</strong>: ${plural(total)} on this assignment.</p>` : '') +
     `<p class="muted" style="margin:8px 0">${help}</p>` +
-    `<div class="dsh-tbl tall wide sr-tbl"><table><thead><tr><th>NO.</th><th>${ad ? 'OFFICER DETAILS' : srIdOn() ? 'JOB/NO OR ID NO' : 'JOB/NO'}</th><th>NAME</th>${ad || catOn() ? '<th>SHIFT</th>' : ''}${ad ? '<th>DIVISION</th>' : ''}${catOn() ? '<th>JOB CATEGORY</th>' : ''}<th>FIRST VISIT</th><th>SECOND VISIT</th><th>FIRST SIGNATURE</th><th>SECOND SIGNATURE</th><th>SUPERVISOR REMARKS</th></tr></thead><tbody id="chkBody">${body}</tbody></table></div></div>`;
+    `<div class="dsh-tbl tall wide${feat('sup-all-lines') ? ' sr-tbl' : ''}"><table><thead><tr><th>NO.</th><th>${ad ? 'OFFICER DETAILS' : srIdOn() ? 'JOB/NO OR ID NO' : 'JOB/NO'}</th><th>NAME</th>${ad || catOn() ? '<th>SHIFT</th>' : ''}${ad ? '<th>DIVISION</th>' : ''}${catOn() ? '<th>JOB CATEGORY</th>' : ''}<th>FIRST VISIT</th><th>SECOND VISIT</th><th>FIRST SIGNATURE</th><th>SECOND SIGNATURE</th><th>SUPERVISOR REMARKS</th></tr></thead><tbody id="chkBody">${body}</tbody></table></div></div>`;
 }
 document.addEventListener('change', e => {
   if (!user || !srOn()) return;

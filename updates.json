@@ -1512,5 +1512,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "sup-all-lines",
+    "title": "Record Attendance: show every Security Officer line",
+    "notes": "Every line for the number selected is shown and the page scrolls. No line is hidden inside a small box.",
+    "depts": [
+      "all"
+    ]
   }
 ]
