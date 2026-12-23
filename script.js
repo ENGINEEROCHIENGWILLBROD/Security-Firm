@@ -7750,9 +7750,10 @@ const srFind = job => {
   const j = srLow(job); if (!j) return null;
   const gs = (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status));
   const hit = gs.find(g => srLow(g.jobNo) === j || srLow(g.idno) === j);
-  if (hit || !srIdOn()) return hit || null;
+  if (hit || !srIdOn()) return (hit && anlOn() ? dupMain(hit, gs) : hit) || null;
   const k = j.replace(/\s+/g, '');
-  return gs.find(g => { const n = srLow((g.pd && g.pd.idNumber) || '').replace(/\s+/g, ''); return n && n !== '-' && n === k; }) || null;
+  const byPd = gs.find(g => { const n = srLow((g.pd && g.pd.idNumber) || '').replace(/\s+/g, ''); return n && n !== '-' && n === k; }) || null;
+  return byPd && anlOn() ? dupMain(byPd, gs) : byPd;
 };
 /* Update 'attendance-details': on the first signing the Security Officer types his Name, ID NO, JOB NO (and Mobile and Email if he has them).
    On SEND the system finds him, fills the gaps in his record, corrects spelling differences and leaves what is already right.
@@ -7806,15 +7807,46 @@ function adtSameName(a, b) {
   if (sm.length >= 2 && sm.every(w => lg.some(v => v === w || (w.length > 3 && adtDist(w, v) <= 1)))) return true;
   return adtDist(x, y) <= Math.max(1, Math.round(Math.min(x.length, y.length) * 0.12));
 }
+/* ---------- One officer, one record ----------
+   Two records are the same officer when the shorter name (two names or more) is found inside the longer one (one letter of spelling may differ in a long name)
+   and their ID NO, JOB NO and date of birth do not disagree. Only a single clear match counts: if two different records could be meant, nothing is joined. */
+const dupBlank = v => { const t = String(v == null ? '' : v).trim(); return !t || t === '-' || t === '—'; };
+const dupWords = g => adtNameKey(g && g.name).split(' ').filter(Boolean);
+const dupLive = g => g && !['Terminated', 'Resigned'].includes(g.status);
+function dupSame(a, b) {
+  if (!a || !b || a.id === b.id) return false;
+  let x = dupWords(a), y = dupWords(b); if (x.length > y.length) [x, y] = [y, x];
+  if (x.length < 2) return false;
+  const free = y.slice();
+  for (const w of x) {
+    let at = free.indexOf(w);
+    if (at < 0 && y.length > x.length && w.length >= 5) at = free.findIndex(v => v.length >= 5 && adtDist(w, v) <= 1);
+    if (at < 0) return false; free.splice(at, 1);
+  }
+  const differ = f => !dupBlank(f(a)) && !dupBlank(f(b)) && adtNm(f(a)) !== adtNm(f(b));
+  return !differ(g => g.jobNo) && !differ(g => g.idno) && !differ(g => g.pd && g.pd.idNumber) && !differ(g => g.pd && g.pd.dob);
+}
+const dupFilled = g => Object.keys(g).filter(k => k !== 'pd' && !dupBlank(g[k])).length + Object.keys(g.pd || {}).filter(k => !dupBlank(g.pd[k])).length;
+const dupBetter = (a, b) => (dupWords(a).length - dupWords(b).length) || (dupFilled(a) - dupFilled(b)) || String(b.id).localeCompare(String(a.id));
+/* the fuller record of the same officer, or the record itself */
+function dupMain(g, list) {
+  if (!g) return g;
+  const all = (list || db.guards || []).filter(dupLive), m = all.filter(x => dupSame(g, x));
+  if (!m.length || m.some((p, i) => m.slice(i + 1).some(q => !dupSame(p, q)))) return g;
+  return m.concat(g).sort((a, b) => dupBetter(b, a))[0];
+}
+const anlOn = () => feat('attendance-name-list');
 /* finds the Security Officer from what he typed: JOB NO first, then ID NO, then his name */
 function adtFind(d) {
   const gs = (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status)), job = adtNm(d.job), idn = adtNm(d.idn);
-  const uniq = arr => Array.from(new Map(arr.map(g => [g.id, g])).values());
+  const uniq = arr => Array.from(new Map(arr.map(g => anlOn() ? dupMain(g, gs) : g).map(g => [g.id, g])).values());
   const byJob = uniq(job ? gs.filter(g => adtNm(g.jobNo) === job || adtNm(g.idno) === job) : []);
   const byId = uniq(idn ? gs.filter(g => adtNm((g.pd && g.pd.idNumber) || '') === idn) : []);
   const byName = uniq(gs.filter(g => adtSameName(g.name, d.name)));
   if (byJob.length > 1 || byId.length > 1) return { err: 'More than one Security Officer has these numbers. Ask Administration to check the records.' };
   const j = byJob[0], n = byId[0];
+  const pick = anlOn() && d.gid ? gs.find(x => x.id === d.gid) : null;
+  if (pick) { if ((j && j.id !== pick.id) || (n && n.id !== pick.id)) return { err: 'The numbers typed belong to a different Security Officer from the name selected. Check them and try again.' }; return { g: pick }; }
   if (j && n && j.id !== n.id) return { err: 'The JOB NO and the ID NO belong to different Security Officers. Check the numbers and try again.' };
   let g = j || n;
   if (g) { if (byName.length && !byName.some(x => x.id === g.id)) return { err: 'The name and the numbers typed do not belong to the same Security Officer. Check them and try again.' }; return { g }; }
@@ -7831,6 +7863,7 @@ function adtApply(g, d) {
     if (blank(cur)) { set(typed); filled.push(lbl); return; }
     const c = String(cur).trim();
     if (kind === 'name') {
+      if (anlOn() && typed.split(' ').length < c.split(/\s+/).length) return; /* never shorten a full name */
       if (c.toLowerCase().replace(/\s+/g, ' ') === typed.toLowerCase()) return;
       if (adtSameName(c, typed)) { set(c === c.toUpperCase() ? typed.toUpperCase() : typed); fixed.push(lbl); } else kept.push(lbl);
       return;
@@ -7862,6 +7895,32 @@ const adtForm = i => {
     '<input type="email" data-adt="e" autocomplete="off" placeholder="Email (optional)" style="' + st + '">' +
     '<button type="button" class="btn sm primary" data-srsend="' + i + '">SEND</button></div>';
 };
+/* Update 'attendance-name-list': the names of the Security Officers appear while he types, and he selects his full name */
+function anlSuggest(el) {
+  const host = el.closest('.sr-det'); if (!host) return;
+  let box = host.querySelector('.anl-box'); if (box) box.remove();
+  const q = el.value.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!anlOn() || q.join('').length < 2) return;
+  const gs = (db.guards || []).filter(dupLive);
+  const hits = gs.filter(g => { const w = String(g.name || '').toLowerCase().split(/\s+/); return q.every(t => w.some(v => v.startsWith(t))); })
+    .filter(g => dupMain(g, gs).id === g.id).sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 8);
+  if (!hits.length) return;
+  box = document.createElement('div'); box.className = 'anl-box';
+  box.style.cssText = 'grid-column:1/-1;display:flex;flex-direction:column;border:1px solid #9aa8bd;border-radius:6px;overflow:hidden';
+  hits.forEach(g => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = g.name; b.dataset.anl = g.id;
+    b.style.cssText = 'text-align:left;padding:9px 10px;font-size:16px;border:0;border-bottom:1px solid #d5dbe6;background:#fff;color:#15233b;cursor:pointer';
+    box.appendChild(b);
+  });
+  el.after(box);
+}
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.adt === 'n' && user) anlSuggest(e.target); });
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-anl]'); if (!b || !user) return;
+  const host = b.closest('.sr-det'), el = host && host.querySelector('[data-adt="n"]'); if (!el) return;
+  el.value = String(b.textContent).replace(/\s+/g, ' ').trim(); el.dataset.gid = b.dataset.anl; el.dataset.pickName = el.value;
+  b.parentNode.remove(); const nx = host.querySelector('[data-adt="i"]'); if (nx) nx.focus();
+});
 function srRow(i) {
   const job = (state.chkJobs || [])[i] || '', g = srFind(job), d = srDay(), r = g ? db.attendance.find(a => a.date === d && a.guardId === g.id) : null, sent = !!(r && (r.sign1 || r.sign2)), both = !!(r && r.sign1 && r.sign2), ad = adtOn();
   /* the JOB/NO is secret while recording: it is typed masked, never shown back, and the line shows only the name */
@@ -7875,7 +7934,8 @@ function srRow(i) {
 }
 function adtFirst(i, row) {
   const val = k => { const el = row.querySelector('[data-adt="' + k + '"]'); return el ? el.value.replace(/\s+/g, ' ').trim() : ''; };
-  const d = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e') };
+  const nameEl = row.querySelector('[data-adt="n"]');
+  const d = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e'), gid: nameEl && nameEl.dataset.pickName === nameEl.value ? nameEl.dataset.gid : '' };
   if (!d.name) return toast('Type the Security Officer\'s full name');
   if (!d.idn) return toast('Type the ID NO');
   if (!d.job) return toast('Type the JOB NO');
@@ -10109,6 +10169,63 @@ function fillDeployment() {
   if ((added || filled) && save()) { toast('Deployment updated: ' + added + ' officer(s) added, ' + filled + ' blank detail(s) filled'); render(); }
 }
 setInterval(fillDeployment, 60000);
+/* Update 'officer-merge': joins the two records of the same Security Officer. The full name record stays, its empty details are filled from the other one,
+   and attendance, deployment and history move to it. Administration is asked first and a backup downloads. db.mergedIds keeps late entries from an offline device pointing to the right officer. */
+let omgAsked = false;
+function dupPairs() {
+  const gs = (db.guards || []).filter(dupLive), out = [], used = new Set();
+  gs.slice().sort((a, b) => dupBetter(a, b)).forEach(g => {
+    if (used.has(g.id)) return; const main = dupMain(g, gs);
+    if (main.id === g.id || used.has(main.id) || dupMain(main, gs).id !== main.id) return;
+    used.add(g.id); out.push({ drop: g, keep: main });
+  });
+  return out;
+}
+function dupFill(to, from) {
+  Object.keys(from).forEach(k => {
+    if (k === 'id' || k === 'name') return; const v = from[k], c = to[k];
+    if (v && typeof v === 'object' && !Array.isArray(v)) { if (!c || typeof c !== 'object') to[k] = {}; dupFill(to[k], v); }
+    else if (Array.isArray(v)) { const have = new Set((c || []).map(x => JSON.stringify(x))); to[k] = (c || []).concat(v.filter(x => !have.has(JSON.stringify(x)))); }
+    else if (dupBlank(c) && !dupBlank(v)) to[k] = v;
+  });
+}
+function dupRepoint(map) {
+  const walk = o => {
+    if (Array.isArray(o)) o.forEach((v, i) => { if (typeof v === 'string') { if (map[v]) o[i] = map[v]; } else walk(v); });
+    else if (o && typeof o === 'object') Object.keys(o).forEach(k => { const v = o[k]; if (typeof v === 'string') { if (map[v]) o[k] = map[v]; } else walk(v); });
+  };
+  Object.keys(db).forEach(c => { if (c !== 'mergedIds' && !SA_OWNED.includes(c)) walk(db[c]); });
+}
+/* after joining, the same officer can have two attendance lines for one day or two deployment lines of one type: make them one */
+function dupOneLine(col, keyOf, ids) {
+  const seen = new Map();
+  db[col] = (db[col] || []).filter(r => {
+    if (!ids.has(r.guardId)) return true; const k = keyOf(r), first = seen.get(k);
+    if (!first) { seen.set(k, r); return true; }
+    dupFill(first, r); return false;
+  });
+}
+function mergeOfficers() {
+  if (window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat('officer-merge') || document.querySelector('dialog[open]')) return;
+  const late = db.mergedIds || {};
+  if ((db.attendance || []).concat(db.deployment || []).some(r => late[r.guardId])) { dupRepoint(late); save(); }
+  if (omgAsked) return;
+  const pairs = dupPairs(); if (!pairs.length) return;
+  omgAsked = true;
+  const list = pairs.slice(0, 15).map(p => p.drop.name + '  →  ' + p.keep.name).join('\n');
+  if (!confirm('Join ' + pairs.length + ' duplicate Security Officer record(s)?\n' + list + (pairs.length > 15 ? '\n…and ' + (pairs.length - 15) + ' more (see the backup)' : '') + '\nA backup downloads first.')) return;
+  download(`backup-before-officer-merge-${today()}.json`, JSON.stringify(db, null, 1), 'application/json');
+  const map = {};
+  pairs.forEach(p => { dupFill(p.keep, p.drop); map[p.drop.id] = p.keep.id; });
+  db.guards = db.guards.filter(g => !map[g.id]);
+  dupRepoint(map);
+  const ids = new Set(Object.values(map));
+  dupOneLine('attendance', r => r.guardId + '|' + r.date, ids);
+  dupOneLine('deployment', r => r.guardId + '|' + (r.assignType || 'Regular'), ids);
+  db.mergedIds = Object.assign({}, late, map);
+  if (save()) { toast(pairs.length + ' duplicate record(s) joined'); render(); }
+}
+setInterval(mergeOfficers, 30000);
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;

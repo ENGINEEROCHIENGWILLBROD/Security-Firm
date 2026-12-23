@@ -1520,5 +1520,21 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-name-list",
+    "title": "Record Attendance: select your full name from the list",
+    "notes": "Names appear while the Security Officer types. He selects his full name, so signing goes to the full record and no second name is made.",
+    "depts": [
+      "Division Supervisor"
+    ]
+  },
+  {
+    "key": "officer-merge",
+    "title": "Join duplicate Security Officer names",
+    "notes": "Administration is asked to confirm and a backup downloads first. The full name stays and its empty details are filled.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
