@@ -1588,5 +1588,16 @@
       "Planning Officer",
       "Administration"
     ]
+  },
+  {
+    "key": "offdays-three-buttons",
+    "title": "NEW: Regular's, Reliever's and Stand by's off day buttons",
+    "notes": "Regular and Stand by: name, reliever and status. Reliever: name only. Administration, Planning Officer and Field officer see the entries.",
+    "depts": [
+      "Division Supervisor",
+      "Planning Officer",
+      "Administration",
+      "Field officer"
+    ]
   }
 ]
