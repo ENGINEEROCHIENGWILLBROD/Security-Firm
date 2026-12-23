@@ -1455,5 +1455,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "b2-file-checks",
+    "title": "File checks and duplicate warning",
+    "notes": "Warns when the same file is uploaded again. Deploy the new Cloudflare Worker first. Update every device.",
+    "depts": [
+      "all"
+    ]
   }
 ]

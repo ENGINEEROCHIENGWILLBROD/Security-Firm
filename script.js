@@ -6002,7 +6002,12 @@ const FILE_API = 'https://crest-files.crestsecuritysystemsoftware.workers.dev/fi
 async function fileApi(key, opt) {
   const token = await FB.auth.currentUser.getIdToken();
   const r = await fetch(FILE_API + key, Object.assign({ cache: 'no-store', signal: AbortSignal.timeout(90000) }, opt, { headers: Object.assign({ Authorization: 'Bearer ' + token }, opt && opt.headers) }));
-  if (!r.ok) throw new Error('File server ' + r.status);
+  if (!r.ok) {
+    const why = (await r.json().catch(() => ({}))).error || 'File server ' + r.status;
+    if (opt && opt.method === 'PUT') setTimeout(() => toast(why), 400);
+    throw new Error(why);
+  }
+  if (opt && opt.method === 'PUT' && feat('b2-file-checks')) r.clone().json().then(x => { if (x.duplicateOf) setTimeout(() => toast('Note: this same file was already uploaded here before'), 800); }).catch(() => { });
   return r;
 }
 async function b2Upload(g, k, d) {
