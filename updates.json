@@ -1691,9 +1691,9 @@
     ]
   },
   {
-    "key": "attendance-new-officer",
-    "title": "NEW: Record Attendance - register a Security Officer who is not in the system",
-    "notes": "At the first signing the Division Supervisor types the full name and the ID NO or JOB NO of an officer who is not in the system, confirms, and signs him. The officer is added to the Security Officers. Publish after the Record Attendance updates.",
+    "key": "attendance-add-officer",
+    "title": "NEW: Add new Security Officer (not in system)",
+    "notes": "A button beside RECORD ATTENDANCE. The Division Supervisor fills what he knows (only the full name is required) and saves, then signs the officer in attendance. Administration fills the rest. Publish after the Record Attendance updates.",
     "depts": [
       "Division Supervisor"
     ]

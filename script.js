@@ -538,7 +538,7 @@ const ADM_DEP_COLS = [
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
   { k: '_shift', l: 'SHIFT', get: r => { const d = dayAtt(r.guardId); return d && dupBlank(r.shift) ? 'Day' : r.shift || shiftOf(r.guardId); } }, { k: '_area', l: 'AREA', get: r => { const o = rosterOf(r.guardId), a = o ? '' : depArea(r), v = o ? o.area : a ? areaName(a) : '—', d = dayAtt(r.guardId); return d && d.div && dupBlank(v) ? d.div : v; } },
-  { k: '_asg', l: 'ASSIGNMENT', feat: 'roster-sync', get: r => rsAsg(r.guardId, '') || curText(r.guardId) || (r.siteId ? nameOf('sites', r.siteId) : '—') },
+  { k: '_asg', l: 'ASSIGNMENT', feat: 'roster-sync', get: r => rsAsg(r.guardId, '') || curText(r.guardId) || (r.siteId ? nameOf('sites', r.siteId) : depG(r).asgTyped || '—') },
   { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { const v = (() => { const d = dayAtt(r.guardId); if (d && d.sup) { const now = feat('divsup-details') ? depSupText(r) : '—'; return dupBlank(now) ? d.sup : now; } if (feat('divsup-details')) return depSupText(r); const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; })(); return dupBlank(v) ? rgSup(r.guardId) || v : v; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' }, { k: '_email', l: 'EMAIL', feat: 'person-email', get: r => emailOf(depG(r)) || '—' },
   { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }, { k: '_cond', l: 'GOOD CONDUCT STATUS', get: r => depG(r).conduct || '—' }];
 const admCols = () => ADM_DEP_COLS.filter(f => !f.feat || feat(f.feat));
@@ -632,6 +632,7 @@ function dash(extra) {
     .filter(q => allowed(q[0]) && can('add') && !(isAdm() && (ADM_HIDE.includes(q[0]) || q[0] === 'attendance'))).map(q => q[0] === 'occurrence' && acgOn() ? btn('ASSIGNMENT CHANGE AND REASON', 'data-page="asgChg"') : q[0] === 'occurrence' && isField() && feat('field-monthly') ? btn('MONTHLY RETURNS', 'data-page="monthly"') : q[0] === 'occurrence' && obOn() ? btn(q[1], 'data-page="occurrence"') : btn(q[1], `data-act="add" data-k="${q[0]}"`)).join('')
     + (allowed('dutyRoster') ? btn('DUTY ROSTER', 'data-page="dutyRoster"') : '') + (allowed('asgSop') ? btn("ASSIGNMENTS SOP'S", 'data-page="asgSop"') : '') + (allowed('guards') && !isDivSup() ? btn('VIEW SECURITY OFFICERS', 'data-page="guards"') : '') + (allowed('guardsPortal') ? btn('GUARDS', 'data-page="guardsPortal"') : '') + (isAdm() && feat('crew-import') && allowed('crew') ? btn('CREW', 'data-page="crew"') : '') + (allowed('disciplinary') && !isAdm() ? btn('DISCIPLINARY', 'data-page="disciplinary"') : '') + (allowed('clearance') ? btn('CLEARANCE' + dcaAdmLbl(), 'data-page="clearance"') : '') + (allowed('dsClear') ? btn('CLEARANCE', 'data-page="dsClear"') : '') + (allowed('cof') ? btn('CLIENT CONFIRMATION OF ORDER FORM', 'data-page="cof"') : '') + (allowed('management') ? btn('MANAGEMENT', 'data-page="management"') : '') + (allowed('reports') ? btn('REPORTS', 'data-page="reports"') : '') + hrJumpBtns + (rrOn() ? btn('SUPERVISORS REPORTED INCIDENTS', 'data-page="rrep"') : '') + (allowed('storeTrainees') ? btn('TRANSFERRED TRAINEES (' + db.storeTrainees.length + ')', 'data-page="storeTrainees"') : '') + (isStore() && feat('store-buttons') ? btn('UNIFORMS', 'data-page="uniform"') + btn('STATIONERIES', 'data-page="stationery"') : '')
     + (allowed('panel') ? btn('HEARING PANEL' + ((invHR() ? invWaiting() : 0) + mnCount() ? ' (' + ((invHR() ? invWaiting() : 0) + mnCount()) + ')' : ''), 'data-page="panel"') : '') + (user.role === 'admin' ? btn('BACKUP', 'data-act="backup"') : '');
+  if (naoOn()) { const x = btns.indexOf('RECORD ATTENDANCE</button>'); btns = x < 0 ? naoBtn('dsh-btn') + btns : btns.slice(0, x + 26) + naoBtn('dsh-btn') + btns.slice(x + 26); }
   if (isField() && allowed('handover')) btns += btn('HANDING OVER REPORTS', 'data-page="handover"');
   if (dsoOn() && allowed('offDays')) btns += btn('OFF DAYS', 'data-page="offDays"');
   if (dsrOn() && allowed('dutyRoster') && !btns.includes('data-page="dutyRoster"')) btns += btn('DUTY ROSTER', 'data-page="dutyRoster"');
@@ -7717,7 +7718,7 @@ function supChkGuards() {
   if (mine.length) gs = mine;
   return gs.sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
-const supChkAsg = g => rsAsg(g.id, curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : '')) || '—';
+const supChkAsg = g => rsAsg(g.id, curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : g.asgTyped || '')) || '—';
 function supChkRows() {
   if (srOn()) return (state.chkJobs || []).map(j => { const g = srFind(j); return g ? { g, asg: supChkAsg(g), r: db.attendance.find(a => a.date === srDay() && a.guardId === g.id) || null } : null; }).filter(Boolean);
   const d = srDay(), q = String(state.q.chk || '').trim().toLowerCase();
@@ -7766,6 +7767,7 @@ const srFind = job => {
   const j = srLow(job); if (!j) return null;
   const gs = (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status));
   const hit = gs.find(g => srLow(g.jobNo) === j || srLow(g.idno) === j);
+  if (!hit) { const nw = naoFind(gs, job); if (nw) return nw; }
   if (hit || !srIdOn()) return (hit && anlOn() ? dupMain(hit, gs) : hit) || null;
   const k = j.replace(/\s+/g, '');
   const byPd = gs.find(g => { const n = srLow((g.pd && g.pd.idNumber) || '').replace(/\s+/g, ''); return n && n !== '-' && n === k; }) || null;
@@ -7888,7 +7890,7 @@ function adtFind(d) {
   if (g) { if (byName.length && !byName.some(x => x.id === g.id)) return { err: 'The name and the numbers typed do not belong to the same Security Officer. Check them and try again.' }; return { g }; }
   if (byName.length === 1) return { g: byName[0] };
   if (byName.length > 1) return { err: 'More than one Security Officer has this name and the numbers typed were not found. Check the JOB NO and ID NO.' };
-  return { fresh: true, err: 'No Security Officer on record matches these details. Check them, or ask Administration to add him.' };
+  return { err: 'No Security Officer on record matches these details. Check them, or ask Administration to add him.' };
 }
 /* fills the gaps in the record, corrects spelling differences, and leaves what is already right */
 function adtApply(g, d) {
@@ -7929,8 +7931,7 @@ const adtForm = i => {
     '<input type="' + secT() + '" data-adt="j" autocomplete="' + secA() + '" placeholder="JOB NO *" style="' + st + '">' +
     '<input type="tel" data-adt="m" autocomplete="off" placeholder="Mobile (optional)" style="' + st + '">' +
     '<input type="email" data-adt="e" autocomplete="off" placeholder="Email (optional)" style="' + st + '">' +
-    (sa() ? '' : '<button type="button" class="btn sm primary" data-srsend="' + i + '">SEND</button>') +
-    (nofOn() && i === 0 ? '<small style="grid-column:1/-1">Not in the system? Type the full name and the ID NO or JOB NO, then send.</small>' : '') + '</div>';
+    (sa() ? '' : '<button type="button" class="btn sm primary" data-srsend="' + i + '">SEND</button>') + '</div>';
 };
 /* Update 'attendance-name-list': the names of the Security Officers appear while he types, and he selects his full name */
 function anlSuggest(el) {
@@ -8003,15 +8004,11 @@ function saSendAll() {
     let g, v = '', det = null;
     if (nameEl) {
       det = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e'), gid: nameEl.dataset.pickName === nameEl.value ? nameEl.dataset.gid : '' };
-      if (nofMissing(det)) return toast(no + (nofOn() ? 'fill Full name and the ID NO or JOB NO' : 'fill Full name, ID NO and JOB NO'));
+      if (!det.name) return toast(no + 'fill Full name, ID NO and JOB NO');
       if (det.mob && det.mob.replace(/\D/g, '').length < 9) return toast(no + 'the mobile number looks too short');
       if (det.em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(det.em)) return toast(no + 'the email address is not valid');
-      const m = nofFind(det); if (m.err) return toast(no + m.err); g = m.g;
-      if (m.isNew) {
-        const same = (a, b) => a && b && adtNm(a) === adtNm(b);
-        if (jobs.some(x => x.isNew && (same(x.det.job, det.job) || same(x.det.idn, det.idn)))) return toast(no + 'these numbers are already on another line');
-      }
-      var isNew = !!m.isNew;
+      const m = adtFind(det); if ((!det.idn || !det.job) && !(m.g && m.g.addedBySup)) return toast(no + 'fill Full name, ID NO and JOB NO');
+      if (m.err) return toast(no + m.err); g = m.g;
     } else {
       v = jobEl.value.trim(); g = srFind(v); if (!g) return toast(no + 'no Security Officer has that ' + srLbl());
       const known = srFind((state.chkJobs || [])[i]); if (known && known.id !== g.id) return toast(no + 'this ' + srLbl() + ' is not the Security Officer on this line');
@@ -8026,18 +8023,11 @@ function saSendAll() {
       let diff = mm(nowT()) - mm(r.timeIn); if (diff < 0) diff += 1440;
       if (diff < 60) return toast(no + g.name + ' signed the first visit at ' + r.timeIn + '. Wait one hour before the second visit.');
     }
-    jobs.push({ i, row, g, v, det, rem, isNew: !!(nameEl && isNew) });
+    jobs.push({ i, row, g, v, det, rem });
   }
   if (!jobs.length && !notes.length) return toast('Fill at least one line first');
   let n = 0;
-  const fresh = jobs.filter(x => x.isNew);
-  if (fresh.length && !nofAsk(fresh.map(x => x.det))) return;
-  for (const x of jobs) {
-    if (x.isNew) db.guards.push(x.g);
-    const ok = srSign(x.i, x.row, x.g, x.v, x.det, x.rem);
-    if (x.isNew) nofKeep(x.g);
-    if (!ok) break; n++;
-  }
+  for (const x of jobs) { if (!srSign(x.i, x.row, x.g, x.v, x.det, x.rem)) break; n++; }
   if (n === jobs.length && notes.length) {
     notes.forEach(([r, rem]) => { r.remarks = rem; r.status = /\babsent\b/i.test(rem) ? 'Absent' : /\boff\b/i.test(rem) ? 'Off duty' : 'Present'; attStamp(r); });
     save();
@@ -8059,44 +8049,68 @@ function srRow(i) {
     `<td>${esc((r && r.timeIn) || '—')}</td><td>${esc((r && r.timeOut) || '—')}</td><td>${r && r.sign1 ? 'Signed' : '—'}</td><td>${r && r.sign2 ? 'Signed' : '—'}</td>` +
     `<td>${sent || sa() ? `<input type="text" data-chkf="rem" autocomplete="off" value="${esc((r && r.remarks) || '')}" placeholder="Supervisor remarks" style="font-size:16px;padding:6px">` : '—'}</td></tr>`;
 }
-/* Update 'attendance-new-officer': a Security Officer who is not in the system is registered by the Division Supervisor at his first signing,
-   from the details available: full name and at least the ID NO or the JOB NO. The supervisor confirms first, so a typing mistake does not create a new officer. */
-const nofOn = () => feat('attendance-new-officer') && adtOn();
-const nofMissing = d => !d.name || (nofOn() ? !d.idn && !d.job : !d.idn || !d.job);
-/* returns { g, isNew } or { err } */
-function nofFind(d) {
-  const m = adtFind(d);
-  if (m.g) return !d.idn || !d.job ? { err: d.name + ' is already in the system. Fill Full name, ID NO and JOB NO' } : { g: m.g };
-  if (!m.fresh || !nofOn()) return { err: m.err };
-  if (d.name.split(' ').length < 2) return { err: 'Type at least two names for a new Security Officer' };
-  const nums = [adtNm(d.job), adtNm(d.idn)].filter(Boolean);
-  const old = (db.guards || []).concat(db.staff || []).find(p => [p.jobNo, p.mno, p.idno, p.pd && p.pd.idNumber].some(v => v && nums.includes(adtNm(v))));
-  if (old) return { err: 'These numbers belong to ' + (old.name || 'another person') + ' (' + (old.status || old.empStatus || 'on record') + '). Ask Administration to check the record.' };
-  return { isNew: true, g: { id: uid(), name: d.name, idno: d.job || d.idn, jobNo: d.job, status: 'Active', gtype: 'Regular', designation: 'Security Officer', created: new Date().toISOString(), by: fullName(user), newAtAttendance: true } };
+/* Update 'attendance-add-officer': a button beside RECORD ATTENDANCE. The Division Supervisor adds a Security Officer who is not in the system,
+   filling what he knows (only the full name is required). He is then signed in attendance as usual; Administration fills the rest later. */
+const naoOn = () => feat('attendance-add-officer') && !!user && !isAttO() && user.role === 'supervisor' && (user.dept === 'Division Supervisor' || !!window.CSMS_DEMO);
+const naoBtn = cls => naoOn() ? `<button type="button" class="${cls}" data-nao="open">ADD NEW SECURITY OFFICER (NOT IN SYSTEM)</button>` : '';
+/* an officer added this way may have no ID NO or JOB NO yet, so the second visit also accepts his ID NO or full name */
+const naoFind = (gs, typed) => { const hit = gs.filter(g => g.addedBySup && (adtNm((g.pd && g.pd.idNumber) || '') === adtNm(typed) || adtSameName(g.name, typed))); return hit.length === 1 ? hit[0] : null; };
+const naoClose = () => { const o = document.getElementById('naoBox'); if (o) o.remove(); };
+function naoOpen() {
+  naoClose();
+  const me = dsMe(), mine = (me && me.areaId) || '', st = 'width:100%;box-sizing:border-box;font-size:16px;padding:8px;margin-top:4px';
+  const t = (n, l, ty, v, x) => `<label>${l}<input name="${n}" type="${ty || 'text'}" value="${esc(v || '')}" autocomplete="off" style="${st}"${x || ''}></label>`;
+  const sel = (n, l, opts, v) => `<label>${l}<select name="${n}" style="${st}"><option value="">Skip</option>${opts.map(o => `<option value="${esc(o[0])}"${o[0] === v ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+  const asgs = Array.from(new Set((db.sites || []).map(x => x.name).concat((db.clients || []).map(c => c.assignment)).filter(Boolean))).sort();
+  const o = document.createElement('div'); o.id = 'naoBox';
+  o.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(11,27,51,.65);overflow:auto;padding:16px';
+  o.innerHTML = `<form id="naoForm" class="panel" autocomplete="off" style="max-width:720px;margin:24px auto;background:#fff;color:#15233b;padding:18px;border-radius:12px">` +
+    `<h2 style="margin:0 0 4px">Add new Security Officer</h2><p class="muted">Fill what you know and skip the rest. Administration fills the unfilled parts later.</p>` +
+    `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">` +
+    t('name', 'Full name *', 'text', '', ' required') + t('idn', 'ID NO') + t('jobNo', 'JOB/NO') + t('designation', 'Designation', 'text', 'Security Officer') +
+    sel('atype', 'Assignment type', ['Regular', 'Reliever', 'Stand by'].map(x => [x, x]), 'Regular') + t('age', 'Age', 'number', '', ' min="18" max="80"') +
+    t('enlisted', 'Date employed', 'date') + t('cStart', 'Contract start date', 'date') + t('cEnd', 'Contract end date', 'date') +
+    sel('shift', 'Shift', SHIFTS.map(x => [x, x]), adtShiftNow()) + sel('areaId', 'Division', (db.areas || []).map(a => [a.id, a.name]), mine) +
+    t('asg', 'Assignment', 'text', state.chkAsg || '', ' list="naoAsg"') + `<datalist id="naoAsg">${asgs.map(a => `<option value="${esc(a)}"></option>`).join('')}</datalist>` +
+    t('phone', 'Mobile', 'tel') + t('email', 'Email', 'email') + t('nssf', 'NSSF NO') + t('shif', 'SHIF NO') + t('kra', 'KRA PIN') +
+    sel('conduct', 'Good conduct status', ['Active', 'Inactive'].map(x => [x, x]), '') +
+    `</div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn" data-nao="close">Cancel</button><button type="submit" class="btn primary">SAVE</button></div></form>`;
+  document.body.appendChild(o);
+  o.querySelector('[name="name"]').focus();
 }
-const nofAsk = list => confirm('NOT IN THE SYSTEM:\n\n' + list.map(d => d.name + (d.job ? '  |  JOB NO ' + d.job : '') + (d.idn ? '  |  ID NO ' + d.idn : '')).join('\n') + '\n\nCheck the spelling and numbers. Register as NEW Security Officer and sign?');
-/* after signing: keeps the new officer only if the signing was saved */
-function nofKeep(g) {
-  const r = db.attendance.find(a => a.guardId === g.id);
-  if (!r) { db.guards = db.guards.filter(x => x.id !== g.id); return false; }
-  r.dtlNote = 'NEW Security Officer, registered at attendance'; save();
-  try { logAct('save', 'New Security Officer registered at attendance: ' + g.name); } catch (e) { }
-  return true;
+function naoSave(form) {
+  const f = new FormData(form), v = k => String(f.get(k) || '').replace(/\s+/g, ' ').trim();
+  const name = v('name'), idn = v('idn'), job = v('jobNo');
+  if (name.split(' ').length < 2) return toast('Type at least two names');
+  if (v('cStart') && v('cEnd') && v('cEnd') < v('cStart')) return toast('The contract end date is before the start date');
+  const nums = [adtNm(idn), adtNm(job)].filter(Boolean);
+  const old = (db.guards || []).concat(db.staff || []).find(p => adtNameKey(p.name) === adtNameKey(name) || [p.jobNo, p.mno, p.idno, p.pd && p.pd.idNumber].some(x => x && nums.includes(adtNm(x))));
+  if (old) return toast((old.name || 'This person') + ' is already in the system. Sign him in Record Attendance');
+  let n = 1; while (db.guards.some(g => g.idno === 'NEW-' + n)) n++;
+  const site = (db.sites || []).find(x => srLow(x.name) === srLow(v('asg')));
+  const g = { id: uid(), name, idno: job || 'NEW-' + n, jobNo: job, phone: v('phone'), status: 'Active', gtype: v('atype') || 'Regular', designation: v('designation') || 'Security Officer',
+    age: v('age'), enlisted: v('enlisted'), cStart: v('cStart'), cEnd: v('cEnd'), shift: v('shift'), areaId: v('areaId'), siteId: site ? site.id : '', asgTyped: v('asg'),
+    nssf: v('nssf'), shif: v('shif'), kra: v('kra'), conduct: v('conduct'), pd: {}, created: new Date().toISOString(), by: fullName(user), addedBySup: true };
+  if (idn) g.pd.idNumber = idn;
+  if (v('email')) g.pd.email = v('email');
+  const d = { id: uid(), guardId: g.id, assignType: g.gtype === 'Reliever' ? 'Reliever' : 'Regular', siteId: g.siteId, shift: g.shift, startDate: g.enlisted || today(), created: g.created };
+  db.guards.push(g); db.deployment.push(d);
+  if (!save()) { db.guards = db.guards.filter(x => x !== g); db.deployment = db.deployment.filter(x => x !== d); return toast('Not saved'); }
+  try { logAct('save', 'New Security Officer added: ' + name); } catch (e) { }
+  naoClose(); render(); toast(name + ' saved. You can now sign him in Record Attendance');
 }
+document.addEventListener('click', e => { const b = e.target.closest('[data-nao]'); if (!b || !user || !naoOn()) return; if (b.dataset.nao === 'open') naoOpen(); else naoClose(); });
+document.addEventListener('submit', e => { if (e.target.id !== 'naoForm') return; e.preventDefault(); if (naoOn()) naoSave(e.target); });
 function adtFirst(i, row) {
   const val = k => { const el = row.querySelector('[data-adt="' + k + '"]'); return el ? el.value.replace(/\s+/g, ' ').trim() : ''; };
   const nameEl = row.querySelector('[data-adt="n"]');
   const d = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e'), gid: nameEl && nameEl.dataset.pickName === nameEl.value ? nameEl.dataset.gid : '' };
   if (!d.name) return toast('Type the Security Officer\'s full name');
-  if (nofMissing(d)) return toast(nofOn() ? 'Type the ID NO or the JOB NO' : !d.idn ? 'Type the ID NO' : 'Type the JOB NO');
   if (d.mob && d.mob.replace(/\D/g, '').length < 9) return toast('The mobile number looks too short. Check it, or leave it empty');
   if (d.em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.em)) return toast('The email address is not valid. Check it, or leave it empty');
-  const m = nofFind(d); if (m.err) return toast(m.err);
-  if (!m.isNew) return srSign(i, row, m.g, '', d);
-  const catEl = catOn() ? row.querySelector('[data-chkf="cat"]') : null;
-  if (catEl && !catEl.value) return toast('Select the job category: RELIEVER, STAND BY or REGULAR');
-  if (!nofAsk([d])) return;
-  db.guards.push(m.g); srSign(i, row, m.g, '', d); nofKeep(m.g);
+  const m = adtFind(d); if ((!d.idn || !d.job) && !(m.g && m.g.addedBySup)) return toast(!d.idn ? 'Type the ID NO' : 'Type the JOB NO');
+  if (m.err) return toast(m.err);
+  srSign(i, row, m.g, '', d);
 }
 function srSend(i) {
   const row = document.querySelector('#chkBody tr[data-i="' + i + '"]'); if (!row) return;
@@ -8159,7 +8173,7 @@ function srPage() {
     : 'Choose the assignment, then the number of Security Officers. Each Security Officer types his JOB/NO and presses SEND. The system picks his name and the time, marks the signature as Signed, and the supervisor then writes his remarks. The second SEND is the second visit.';
   const tip = sa() ? 'Choose the assignment and the number of Security Officers. Fill every line and your remarks, then press SEND ALL at the bottom.' : help;
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc(cn)} RECORD ATTENDANCE</div><div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
-    `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button><button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
+    `<div class="dsh-btns lv-nav"><button type="button" class="dsh-btn" data-chk="back">‹ BACK TO DASHBOARD</button>${naoBtn('dsh-btn')}<button type="button" class="dsh-btn" data-chk="pdf">PRINT / PDF</button><button type="button" class="dsh-btn" data-chk="blank">BLANK FORM</button></div>` +
     `<div class="dsh-search"><label for="chkDate">DATE:</label><input id="chkDate" type="date" value="${esc(d)}">${feat('asg-attendance') && aaOn() ? `<label for="chkAsg">ASSIGNMENT:</label><input id="chkAsg" list="chkAsgList" autocomplete="off" placeholder="Type or choose the assignment" value="${esc(asg)}" style="min-width:220px"><datalist id="chkAsgList">${asgs.map(a => `<option value="${esc(a)}">${esc(plural(cnt(a)))}</option>`).join('')}</datalist>` : `<label for="chkAsg">ASSIGNMENT:</label><span class="selbox"><select id="chkAsg"><option value="">Select assignment…</option>${asgs.map(a => `<option value="${esc(a)}"${srLow(a) === srLow(asg) ? ' selected' : ''}>${esc(a)}${aaOn() ? ' (' + plural(cnt(a)) + ')' : ''}</option>`).join('')}</select></span>`}` +
     `<label for="chkN">NO. OF SECURITY OFFICERS:</label><span class="selbox"><select id="chkN"${asg ? '' : ' disabled'}><option value="">Select…</option>${nOpts.map(x => `<option${x === n ? ' selected' : ''}>${x}</option>`).join('')}</select></span></div>` +
     (aaOn() && asg ? `<p class="dsh-note"><strong>${esc(asg)}</strong>: ${plural(total)} on this assignment.</p>` : '') +
