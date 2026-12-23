@@ -409,7 +409,9 @@ async function flush() {
     });
     const ops = [], tooBig = [];
     cur.forEach((o, k) => { if (synced.get(k) !== o.j) { if (o.j.length > 900000) tooBig.push(o.c); else ops.push(['set', k, o]); } });
-    synced.forEach((j, k) => { if (!cur.has(k)) ops.push(['del', k]); });
+    let kept = 0;
+    synced.forEach((j, k) => { if (!cur.has(k)) { if (user && user.role === 'admin') ops.push(['del', k]); else kept++; } });
+    if (kept) toast('Only the administrator can delete records. It is kept online.');
     if (tooBig.length) toast('One record is too large to save online (' + tooBig[0] + '). Remove its big photo or file.');
     for (let n = 0; n < ops.length; n += 400) {
       const part = ops.slice(n, n + 400), b = FB.writeBatch(FB.fdb), prev = new Map();

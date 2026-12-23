@@ -29,7 +29,9 @@ service cloud.firestore {
     match /firms/{firmId}/{sub}/{document=**} {
       allow read: if canWatch() || isMember(firmId);
       // Main Admin (role 'viewer') can only view, never change
-      allow write: if isSuper() || (isMember(firmId) && userDoc().role != 'viewer');
+      allow create, update: if isSuper() || (isMember(firmId) && userDoc().role != 'viewer');
+      // Only the firm administrator (or Super Admin) can delete records
+      allow delete: if isSuper() || (isMember(firmId) && userDoc().role != 'viewer' && (sub != 'records' || userDoc().role == 'admin'));
     }
 
     // Departments and management staff are registered by the Super Admin; the firm can read its own
