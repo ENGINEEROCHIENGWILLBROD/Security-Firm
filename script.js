@@ -10066,10 +10066,28 @@ function rosterAssignReset() {
   db.resetDone['roster-assignment-reset'] = today();
   if (save()) { toast('Duty roster and assignments cleared'); render(); }
 }
+/* Update 'omondi-test-reset': one-time removal of everything MR WILLBROD OMONDI entered while testing (clearances, attendance, incidents and other entries). Officers, staff, clients, sites and set-up records stay. */
+let omrAsked = false;
+function omondiReset() {
+  if (omrAsked || window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat('omondi-test-reset')) return;
+  if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+  if (db.resetDone['omondi-test-reset']) return;
+  const me = x => /willbrod\s+omondi/i.test(String(x || '')), ids = (db.staff || []).filter(x => me(x.name)).map(x => x.id);
+  const mine = r => !!r && (me(r.by) || ids.includes(r.byId));
+  const keep = ['guards', 'staff', 'departments', 'areas', 'clients', 'sites', 'contracts'];
+  const found = Object.keys(db).filter(k => Array.isArray(db[k]) && !keep.includes(k) && db[k].some(mine));
+  if (!found.length) return;
+  omrAsked = true;
+  if (!confirm('Remove everything entered by WILLBROD OMONDI?\n' + found.map(k => k + ': ' + db[k].filter(mine).length).join('\n') + '\nA backup downloads first. This cannot be undone.')) return;
+  download(`backup-before-omondi-reset-${today()}.json`, JSON.stringify(db, null, 1), 'application/json');
+  found.forEach(k => { db[k] = db[k].filter(r => !mine(r)); });
+  db.resetDone['omondi-test-reset'] = today();
+  if (save()) { toast('His test entries are cleared'); render(); }
+}
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); testReset(); setTimeout(rosterAssignReset, 6000); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); testReset(); setTimeout(rosterAssignReset, 6000); setTimeout(omondiReset, 9000); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }

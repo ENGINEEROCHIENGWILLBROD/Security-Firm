@@ -1496,5 +1496,13 @@
       "Division Supervisor",
       "Planning Officer"
     ]
+  },
+  {
+    "key": "omondi-test-reset",
+    "title": "Clear everything MR WILLBROD OMONDI entered while testing (one time, cannot be undone)",
+    "notes": "The Administration account is asked to confirm and a backup downloads first. Withdraw once it has run.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
