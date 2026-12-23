@@ -1623,5 +1623,44 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "shift-test-delete",
+    "title": "Delete the two test shift changes",
+    "notes": "Removes the test entries for Nimrod Musa Mwakitawa (12 Dec) and Hassan Katiba Salim (10 Dec).",
+    "depts": [
+      "Administration"
+    ]
+  },
+  {
+    "key": "asg-no-remove",
+    "title": "Assignments: Remove buttons taken away",
+    "notes": "Added assignments can no longer be removed by mistake.",
+    "depts": [
+      "Administration",
+      "HR Manager"
+    ]
+  },
+  {
+    "key": "asg-empire-name",
+    "title": "One assignment name: EMPIRE KENYA EPZ",
+    "notes": "Officers under Empire epz Kenya move to EMPIRE KENYA EPZ, and the old name is no longer offered.",
+    "depts": [
+      "Administration",
+      "HR Manager",
+      "Division Supervisor",
+      "Planning Officer"
+    ]
+  },
+  {
+    "key": "asg-caps",
+    "title": "Assignments in BOLD CAPITALS, and CONTECH LIMITED",
+    "notes": "Every assignment shows in bold capitals, with a bold list while the Division Supervisor types. Contech joins CONTECH LIMITED. A new name is confirmed before it is saved.",
+    "depts": [
+      "Administration",
+      "HR Manager",
+      "Division Supervisor",
+      "Planning Officer"
+    ]
   }
 ]

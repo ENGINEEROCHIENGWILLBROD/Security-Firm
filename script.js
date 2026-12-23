@@ -997,7 +997,8 @@ function adInfo(id, hint) {
 }
 const adHeads = () => adOn() ? ['DESIGNATION', 'ASSIGNMENT TYPE'] : [];
 const adTds = (id, hint) => { if (!adOn()) return ''; const i = adInfo(id, hint); return `<td>${esc(i.des)}</td><td>${esc(i.typ)}</td>`; };
-const rsAsg = (id, old) => {
+const rsAsg = (id, old) => asgName(rsAsgRaw(id, old));
+const rsAsgRaw = (id, old) => {
   const o = rosterOf(id);
   if (!adOn()) return o && o.assignment ? o.assignment + (o.rel ? ' (reliever)' : '') : old;
   return (o && adSplit(o.assignment).asg) || adAsg(id) || adSplit(old).asg || '';
@@ -7731,7 +7732,7 @@ function srAssignments() {
   let names = list.map(r => adSplit(r.assignment).asg);
   if (!names.length) names = (db.clients || []).map(c => c.assignment || c.name);
   aaList().forEach(a => { if (!dv || !a.area || srLow(a.area) === dv) names.push(a.name); });
-  return Array.from(new Set(names.filter(n => n && n !== '-'))).sort((a, b) => String(a).localeCompare(String(b)));
+  return Array.from(new Set(names.filter(n => n && n !== '-').map(asgName))).sort((a, b) => String(a).localeCompare(String(b)));
 }
 /* Update 'asg-add': the number of Security Officers on each assignment is shown beside it in RECORD ATTENDANCE (roster, uploads, clients and added assignments all count) */
 function srCounter() {
@@ -7741,7 +7742,7 @@ function srCounter() {
   return a => Math.max(m.get(finKey(a)) || 0, c.get(finKey(a)) || 0);
 }
 const srCnt = () => aaOn() ? srCounter() : (a => srOfficers(a).length);
-const srOfficers = asg => (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status) && asg && srLow(adSplit(supChkAsg(g)).asg) === srLow(asg));
+const srOfficers = asg => (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status) && asg && srLow(asgName(adSplit(supChkAsg(g)).asg)) === srLow(asgName(asg)));
 /* Update 'attendance-idno': a Security Officer who does not know his JOB/NO can type his ID NO (the ID Number in his profile) instead.
    The ID Number is read straight from the profile: natId() is switched on for Administration only, so the Division Supervisor would not see it. */
 const srIdOn = () => feat('attendance-idno');
@@ -9040,15 +9041,16 @@ function aaBar() {
   const form = state.aaAdd ? `<div class="panel" style="margin-top:12px"><form id="aaForm" autocomplete="off"><div class="op-form op-h"><label>Assignment name *<input name="name" required maxlength="100" placeholder="e.g. MEGA 1"></label>` +
     `<label>Division<span class="selbox"><select name="area"><option value="">None</option>${(db.areas || []).map(a => `<option>${esc(a.name)}</option>`).join('')}</select></span></label></div>` +
     `<div class="op-acts"><button type="button" class="btn" data-aa="cancel">Cancel</button><button class="btn primary" type="submit">Save assignment</button></div></form></div>` : '';
-  const added = list.length ? `<p class="dsh-note">Added assignments: ${list.map(a => esc(a.name) + ' <button type="button" class="btn sm" data-aa="rm" data-id="' + esc(a.id) + '">Remove</button>').join(' · ')}</p>` : '';
+  const added = list.length ? `<p class="dsh-note">Added assignments: ${list.map(a => (feat('asg-caps') ? '<b>' + esc(asgName(a.name)) + '</b>' : esc(a.name)) + (feat('asg-no-remove') ? '' : ' <button type="button" class="btn sm" data-aa="rm" data-id="' + esc(a.id) + '">Remove</button>')).join(' · ')}</p>` : '';
   return `<div class="dsh-btns" style="margin-top:12px"><button type="button" class="dsh-btn" data-aa="add">+ ADD ASSIGNMENT</button></div>` + form + added;
 }
 /* Update 'asg-attendance': the Division Supervisor TYPES the assignment in RECORD ATTENDANCE. A new name is saved by itself (and made a Site, as ADD ASSIGNMENT does), so next time it is offered as soon as he starts typing and
    is listed in every assignment list. The Assignments dashboard lists an assignment when attendance has been recorded on it: DIVISION is the supervisor's, TOTAL is the number he gave,
    then each Security Officer with his ASSIGNMENT TYPE (Regular, Reliever or Stand by) and SHIFT. */
 function asgSupSave(raw) {
-  const name = String(raw == null ? '' : raw).trim().replace(/\s+/g, ' '); if (!name || !user || user.viewer) return name;
+  const name = asgName(String(raw == null ? '' : raw).trim().replace(/\s+/g, ' ')); if (!name || !user || user.viewer) return name;
   const hit = srAssignments().find(a => finKey(a) === finKey(name)); if (hit) return hit;
+  if (feat('asg-caps') && !confirm('Add NEW assignment "' + name + '"?')) return '';
   const dv = String(adtMyDiv()).replace('—', '').toUpperCase();
   db.asgList = db.asgList || [];
   let st = db.sites.find(x => finKey(x.name) === finKey(name)), made = false;
@@ -9061,11 +9063,11 @@ const attTypeOf = r => { const c = String(r.jobCat || '').toUpperCase(); if (c =
 function asgAttGroups() {
   const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
   (db.attendance || []).filter(r => r.asg && r.guardId).forEach(r => {
-    const g = (db.guards || []).find(x => x.id === r.guardId), area = String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(adSplit(r.asg).asg || r.asg, area), at = String(r.date || '') + String(r.created || '');
+    const g = (db.guards || []).find(x => x.id === r.guardId), area = String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(asgName(adSplit(r.asg).asg || r.asg), area), at = String(r.date || '') + String(r.created || '');
     if (at >= o.last) { o.last = at; if (r.asgN) o.total = r.asgN; }
     const prev = o.gs.get(r.guardId); if (!prev || at >= prev.at) o.gs.set(r.guardId, { at, name: g ? g.name : '—', typ: attTypeOf(r), shift: r.shift || (g ? shiftOf(g.id) : '—') });
   });
-  aaList().filter(a => !a.fromSup).forEach(a => { const ar = String(a.area || '').toUpperCase(); if (![...m.values()].some(x => finKey(x.asg) === finKey(a.name))) get(a.name, ar); });
+  aaList().filter(a => !a.fromSup).forEach(a => { const ar = String(a.area || '').toUpperCase(); if (![...m.values()].some(x => finKey(x.asg) === finKey(asgName(a.name)))) get(asgName(a.name), ar); });
   return [...m.values()].map(o => ({ asg: o.asg, area: o.area, total: Math.max(o.total || 0, o.gs.size), people: [...o.gs.values()].sort((a, b) => a.name.localeCompare(b.name)) })).sort((a, b) => a.area.localeCompare(b.area) || a.asg.localeCompare(b.asg));
 }
 function asgAttPage() {
@@ -9089,7 +9091,7 @@ function assignmentsPage() {
 document.addEventListener('submit', e => {
   if (e.target.id !== 'aaForm' || !user || !aaOn()) return;
   e.preventDefault(); if (user.viewer) return;
-  const f = new FormData(e.target), name = String(f.get('name') || '').trim().replace(/\s+/g, ' '), area = String(f.get('area') || '').toUpperCase();
+  const f = new FormData(e.target), name = asgName(String(f.get('name') || '').trim().replace(/\s+/g, ' ')), area = String(f.get('area') || '').toUpperCase();
   if (!name) return toast('Enter the assignment name');
   db.asgList = db.asgList || [];
   if (db.asgList.some(a => finKey(a.name) === finKey(name))) return toast(name + ' is already added');
@@ -10215,6 +10217,83 @@ function winHorizApply() {
 }
 window.addEventListener('resize', winHorizApply);
 function relApplyPending() { relPending().forEach(r => relApplied.add(relTok(r))); try { localStorage.setItem(relStore(), JSON.stringify([...relApplied])); } catch (e) { } try { if (typeof presBeat === 'function') presBeat(); } catch (e) { } }
+/* Update 'asg-empire-name': there is one assignment, EMPIRE KENYA EPZ. "Empire epz Kenya" is the same place typed differently. */
+const EMPIRE_OLD = /\bempire\s*epz\s*kenya\b/gi;
+/* Update 'asg-caps': assignment names are CAPITALS and bold everywhere, and "Contech" is CONTECH LIMITED */
+function asgMerge(v) {
+  if (typeof v !== 'string') return v;
+  if (feat('asg-empire-name')) v = v.replace(EMPIRE_OLD, 'EMPIRE KENYA EPZ').replace(/\bempire\s*kenya\s*epz\b/gi, 'EMPIRE KENYA EPZ');
+  if (feat('asg-caps')) v = v.replace(/^\s*contech(\s+(ltd|limited)\.?)?\s*$/i, 'CONTECH LIMITED');
+  return v;
+}
+function asgName(v) { v = asgMerge(v); return typeof v === 'string' && feat('asg-caps') ? v.toUpperCase() : v; }
+/* moves what was saved under the old name, and removes the two test shift changes (update 'shift-test-delete'). Administration only; safe to run again. */
+function dataTidy() {
+  try {
+    if (window.CSMS_DEMO || !user || user.viewer || user.viewAs || user.role !== 'admin' || !firmId || !db || !(db.guards || []).length) return;
+    let n = 0;
+    if (feat('shift-test-delete')) {
+      const TEST = { nimrodmusamwakitawa: ['2026-12-12', 'day'], hassankatibasalim: ['2026-12-10', 'night'] };
+      db.guards.forEach(g => {
+        const t = TEST[finKey(g.name)]; if (!t || !g.shiftLog) return;
+        const keep = g.shiftLog.filter(x => !(x.date === t[0] && String(x.to).toLowerCase() === t[1] && ['', 'na'].includes(finKey(x.reason))));
+        if (keep.length !== g.shiftLog.length) { n += g.shiftLog.length - keep.length; g.shiftLog = keep; }
+      });
+    }
+    if (feat('asg-empire-name') || feat('asg-caps')) {
+      const fix = (list, k, f) => (list || []).forEach(r => { const v = (f || asgName)(r[k]); if (v !== r[k]) { r[k] = v; n++; } });
+      /* one site and one added assignment for each name: officers on a duplicate are moved to the one kept */
+      const groups = new Map();
+      (db.sites || []).forEach(x => { const k = finKey(asgName(x.name)); if (k) { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); } });
+      const old = new Map();
+      groups.forEach(list => {
+        if (!list.some(x => asgMerge(x.name) !== x.name || /empire\s*kenya\s*epz|contech\s*limited/i.test(x.name))) return;
+        const main = list.find(x => x.name === asgName(x.name)) || list[0];
+        list.forEach(x => { if (x !== main) old.set(x.id, main.id); });
+      });
+      if (old.size) {
+        ['guards', 'contracts', 'deployment', 'attendance', 'asgList'].forEach(k => (db[k] || []).forEach(r => { if (old.has(r.siteId)) r.siteId = old.get(r.siteId); }));
+        db.sites = db.sites.filter(x => !old.has(x.id)); n += old.size;
+      }
+      fix(db.sites, 'name'); fix(db.asgList, 'name');
+      const seen = new Set(), before = (db.asgList || []).length;
+      db.asgList = (db.asgList || []).filter(a => { const k = finKey(a.name); if (seen.has(k)) return false; seen.add(k); return true; });
+      n += before - db.asgList.length;
+      fix(db.attendance, 'asg'); fix(db.asgFeed, 'asg'); fix(db.clients, 'assignment'); fix(db.gassign, 'assignment'); fix(db.dutyRows, 'assignment', asgMerge);
+    }
+    if (n && save()) { try { logAct('save', 'Assignment name and test shift changes tidied (' + n + ' changes)'); } catch (e) { } render(); }
+  } catch (e) { console.error(e); }
+}
+/* 'asg-caps': bold capital suggestions under the ASSIGNMENT box (the phone's own list cannot be made bold) */
+function asgPick(el) {
+  const old = document.getElementById('asgPick'); if (old) old.remove();
+  if (!feat('asg-caps') || !user || !srOn()) return;
+  el.removeAttribute('list'); el.style.textTransform = 'uppercase'; el.style.fontWeight = '700';
+  const q = finKey(el.value), cnt = srCnt(), hits = srAssignments().filter(a => !q || finKey(a).includes(q));
+  if (!hits.length || (hits.length === 1 && finKey(hits[0]) === q)) return;
+  const box = document.createElement('div'); box.id = 'asgPick';
+  box.style.cssText = 'flex-basis:100%;width:100%;max-height:300px;overflow:auto;border:1px solid #9aa8bd;border-radius:8px;background:#fff';
+  box.addEventListener('mousedown', e => e.preventDefault());
+  hits.forEach(a => {
+    const b = document.createElement('button'), n = cnt(a); b.type = 'button'; b.textContent = a + (n ? '  (' + n + ')' : '');
+    b.style.cssText = 'display:block;width:100%;text-align:left;padding:12px;font-size:17px;font-weight:700;border:0;border-bottom:1px solid #d5dbe6;background:#fff;color:#15233b;cursor:pointer';
+    b.addEventListener('click', () => { el.value = a; box.remove(); el.dispatchEvent(new Event('change', { bubbles: true })); });
+    box.appendChild(b);
+  });
+  el.after(box);
+}
+['focusin', 'input'].forEach(t => document.addEventListener(t, e => { if (e.target.id === 'chkAsg' && e.target.tagName === 'INPUT') asgPick(e.target); }));
+document.addEventListener('focusout', e => { if (e.target.id === 'chkAsg') setTimeout(() => { const b = document.getElementById('asgPick'); if (b && document.activeElement !== e.target) b.remove(); }, 200); });
+/* 'asg-caps': every column headed ASSIGNMENT is shown in bold capitals */
+function asgBold() {
+  if (!user || !feat('asg-caps')) return;
+  document.querySelectorAll('table').forEach(t => {
+    const head = t.querySelector('tr'); if (!head) return;
+    const cols = [...head.children], at = cols.findIndex(c => /^(current )?assignment$/i.test(c.textContent.trim())); if (at < 0) return;
+    t.querySelectorAll('tbody tr').forEach(r => { const c = r.children.length === cols.length && r.children[at]; if (c && !c.dataset.asgb) { c.dataset.asgb = '1'; c.style.fontWeight = '700'; c.style.textTransform = 'uppercase'; } });
+  });
+}
+new MutationObserver(asgBold).observe(document.body, { childList: true, subtree: true });
 /* Update 'attendance-reset': clears the test data in Attendance, which includes everything the supervisors recorded with RECORD ATTENDANCE.
    It runs ONCE for the whole firm. It writes a marker (db.resetDone) so later attendance is never touched, even if the update is published again. */
 function attReset() {
@@ -10397,7 +10476,7 @@ setInterval(mergeOfficers, 30000);
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
-  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); testReset(); setTimeout(restoreDeployment, 6000); setTimeout(omondiReset, 9000); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
+  try { unsubs.push(FB.onSnapshot(FB.collection(FB.fdb, 'releases'), snap => { relDocs = snap.docs.map(d => Object.assign({ key: d.id }, d.data())); winHorizApply(); try { firmStatusRecheck(); } catch (e) { } attReset(); asgReset(); dcaReset(); testReset(); setTimeout(restoreDeployment, 6000); setTimeout(omondiReset, 9000); setTimeout(dataTidy, 8000); netGate(); if (window.csmsUpdateCheck) window.csmsUpdateCheck();
     /* applied updates only count once this list has arrived: redraw the side menu, and the first page once, so they show without signing in again */
     if (user && !user.viewer || (user && user.viewAs)) { const first = !relSeen; relSeen = true; buildNav(); route(); } if (user && user.viewer && !user.viewAs) maPick(); }, () => { })); } catch (e) { }
 }
