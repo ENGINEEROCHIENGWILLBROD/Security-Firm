@@ -1568,5 +1568,15 @@
     "depts": [
       "Planning Officer"
     ]
+  },
+  {
+    "key": "offdays-status-admin",
+    "title": "NEW: Off day status, and Administration sees supervisors' off days",
+    "notes": "Optional status such as Off due to sickness shows beside the officer. Administration and Planning Officer see the off days keyed by Division Supervisors.",
+    "depts": [
+      "Division Supervisor",
+      "Planning Officer",
+      "Administration"
+    ]
   }
 ]

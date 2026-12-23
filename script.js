@@ -8446,7 +8446,10 @@ document.addEventListener('submit', e => {
 /* Update 'divsup-offdays': the Division Supervisor gets OFF DAYS: from the Duty Roster the Field Officer imported he sees, for his own division, which guard is off on a day and which reliever relieves him */
 const dsoOn = () => !!user && user.dept === 'Division Supervisor' && user.role === 'supervisor' && feat('divsup-offdays');
 /* Update 'planning-sup-offdays': the Planning Officer sees the off days the Division Supervisors key in */
-const psoOn = () => !!user && isAttO() && feat('planning-sup-offdays');
+const ostOn = () => feat('offdays-status-admin'); /* Update 'offdays-status-admin': optional reason on a keyed off day; Administration sees the list too */
+const psoOn = () => !!user && ((isAttO() && (feat('planning-sup-offdays') || ostOn())) || (isAdm() && ostOn()));
+const ostOf = (name, d) => ostOn() ? (db.dsOff || []).find(o => !o.cancel && o.date === d && rsKey(o.name) === rsKey(name)) : null;
+const ostTag = o => o && o.status ? ` <span class="pill warning">${esc(o.status)}</span>` : '';
 const odfOn = () => !!user && (psoOn() || ((isAdm() || isAttO()) && feat('off-days')) || dsoOn());
 const odfPend = () => !!user && (isAdm() || isAttO()) && feat('off-days');
 const DOF_D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -8496,13 +8499,17 @@ function dsoTbl(tab) {
   let rows = dsoRows().filter(r => has(r.name, r.assignment, r.off, r.reliever, r.relOff));
   if (tab === 'today') {
     rows = rows.filter(r => dofDays(r.off).includes(dow));
+    if (ostOn()) { /* officers added for this day who are not on the roster's off list also show */
+      const d = state.dsoDate || today(), have = new Set(rows.map(r => rsKey(r.name)));
+      (db.dsOff || []).filter(o => !o.cancel && o.date === d && o.byId === user.staffId && !have.has(rsKey(o.name)) && has(o.name, o.reliever, o.status)).forEach(o => { const b = dsoRows().find(r => rsKey(r.name) === rsKey(o.name)) || {}; rows.push({ name: o.name, assignment: b.assignment, off: b.off, reliever: o.reliever || b.reliever, relOff: o.reliever ? '' : b.relOff }); });
+    }
     return '<thead><tr><th>ASSIGNMENT</th><th>GUARD OFF</th><th>OFF DAY</th><th>RELIEVER TO RELIEVE HIM</th><th>RELIEVER\'S OWN OFF DAY</th></tr></thead><tbody>' +
-      (rows.length ? rows.map(r => `<tr><td>${esc(r.assignment || '—')}</td><td>${esc(r.name)}</td><td>${esc(r.off || '—')}</td><td>${r.reliever ? esc(r.reliever) : '<span class="muted">No reliever on the roster</span>'}</td><td>${esc(r.relOff || '—')}${r.reliever && dofDays(r.relOff).includes(dow) ? ' <span class="pill danger">also off this day</span>' : ''}</td></tr>`).join('')
+      (rows.length ? rows.map(r => `<tr><td>${esc(r.assignment || '—')}</td><td>${esc(r.name)}${ostTag(ostOf(r.name, state.dsoDate || today()))}</td><td>${esc(r.off || '—')}</td><td>${r.reliever ? esc(r.reliever) : '<span class="muted">No reliever on the roster</span>'}</td><td>${esc(r.relOff || '—')}${r.reliever && dofDays(r.relOff).includes(dow) ? ' <span class="pill danger">also off this day</span>' : ''}</td></tr>`).join('')
         : `<tr><td colspan="5" class="empty">${(db.dutyRows || []).length ? (q ? 'No matches.' : 'Nobody is off on this day in your division.') : 'No duty roster has been imported yet.'}</td></tr>`) + '</tbody>';
   }
   const cap = 300;
   return '<thead><tr><th>ASSIGNMENT</th><th>GUARD</th><th>OFF DAY</th><th>RELIEVER</th><th>RELIEVER\'S OFF DAY</th></tr></thead><tbody>' +
-    (rows.length ? rows.slice(0, cap).map(r => `<tr><td>${esc(r.assignment || '—')}</td><td>${esc(r.name)}</td><td>${esc(r.off || '—')}</td><td>${esc(r.reliever || '—')}</td><td>${esc(r.relOff || '—')}</td></tr>`).join('') + (rows.length > cap ? `<tr><td colspan="5" class="muted">Showing ${cap} of ${rows.length}. Search to narrow the list.</td></tr>` : '')
+    (rows.length ? rows.slice(0, cap).map(r => `<tr><td>${esc(r.assignment || '—')}</td><td>${esc(r.name)}${ostTag(ostOf(r.name, today()))}</td><td>${esc(r.off || '—')}</td><td>${esc(r.reliever || '—')}</td><td>${esc(r.relOff || '—')}</td></tr>`).join('') + (rows.length > cap ? `<tr><td colspan="5" class="muted">Showing ${cap} of ${rows.length}. Search to narrow the list.</td></tr>` : '')
       : `<tr><td colspan="5" class="empty">${q ? 'No matches.' : 'No duty roster has been imported yet.'}</td></tr>`) + '</tbody>';
 }
 function dsoPage() {
@@ -8517,8 +8524,8 @@ function dsoAddBox(d) {
   const names = Array.from(new Set(dsoRows().map(r => r.name).concat((db.guards || []).map(g => g.name)))).filter(Boolean);
   const list = (db.dsOff || []).filter(o => o.date === d && !o.cancel && o.byId === user.staffId);
   return `<div class="dsh-btns"><button type="button" class="btn sm primary" data-dsoadd="open">+ Add</button></div>` +
-    (state.dsoAdd ? `<div class="toolbar"><input class="search" id="dsoName" list="dsoNames" placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist><input class="search" id="dsoRel" list="dsoNames" placeholder="Reliever (optional)" aria-label="Reliever"><button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
-    (list.length ? `<div class="table-wrap"><table><thead><tr><th>ADDED AS OFF</th><th>RELIEVER</th><th></th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.name)}</td><td>${esc(o.reliever || '—')}</td><td><button type="button" class="btn sm" data-dsoadd="cancel" data-id="${esc(o.id)}">Cancel</button></td></tr>`).join('')}</tbody></table></div>` : '');
+    (state.dsoAdd ? `<div class="toolbar"><input class="search" id="dsoName" list="dsoNames" placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist><input class="search" id="dsoRel" list="dsoNames" placeholder="Reliever (optional)" aria-label="Reliever">${ostOn() ? '<input class="search" id="dsoStat" maxlength="80" placeholder="Status (optional), e.g. Off due to sickness" aria-label="Status (optional)">' : ''}<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
+    (list.length ? `<div class="table-wrap"><table><thead><tr><th>ADDED AS OFF</th><th>RELIEVER</th><th></th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.name)}${ostTag(ostOn() ? o : null)}</td><td>${esc(o.reliever || '—')}</td><td><button type="button" class="btn sm" data-dsoadd="cancel" data-id="${esc(o.id)}">Cancel</button></td></tr>`).join('')}</tbody></table></div>` : '');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-dsoadd]'); if (!b || !user || user.viewer || !dsoOn()) return;
@@ -8531,7 +8538,7 @@ document.addEventListener('click', e => {
     if (db.dsOff.some(x => !x.cancel && x.date === d && x.name.toLowerCase() === name.toLowerCase())) return toast('He is already added for this day');
     const near = (db.guards || []).filter(x => dupLive(x) && adtSameName(x.name, name));
     const g = (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase()) || (near.length === 1 ? near[0] : null);
-    db.dsOff.push({ id: uid(), date: d, name, reliever, gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
+    db.dsOff.push({ id: uid(), date: d, name, reliever, status: ($('#dsoStat') ? $('#dsoStat').value.trim() : ''), gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
     state.dsoAdd = false;
   }
   if (save()) { render(); toast('Saved'); }
@@ -8542,9 +8549,9 @@ function odfTbl(tab) {
   const q = String(state.q.odf || '').trim().toLowerCase(), has = (...v) => !q || v.some(x => String(x || '').toLowerCase().includes(q));
   if (tab === 'sup' && psoOn()) {
     const sp = o => (db.staff || []).find(x => x.id === o.byId), dv = o => { const p = sp(o); return p && p.areaId ? String(areaName(p.areaId)) : '—'; };
-    const L = (db.dsOff || []).filter(o => !o.cancel && has(o.name, o.reliever, o.by, o.date, dv(o))).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name)));
-    return '<thead><tr><th>OFF DATE</th><th>SECURITY OFFICER</th><th>RELIEVER</th><th>DIVISION</th><th>KEYED BY</th></tr></thead><tbody>' +
-      (L.length ? L.map(o => `<tr><td>${esc(fmtD(o.date))}</td><td>${esc(o.name)}</td><td>${esc(o.reliever || '—')}</td><td>${esc(dv(o))}</td><td>${esc(o.by || '—')}</td></tr>`).join('') : `<tr><td colspan="5" class="empty">${q ? 'No matches.' : 'No off days have been keyed by Division Supervisors yet.'}</td></tr>`) + '</tbody>';
+    const L = (db.dsOff || []).filter(o => !o.cancel && has(o.name, o.reliever, o.status, o.by, o.date, dv(o))).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name)));
+    return '<thead><tr><th>OFF DATE</th><th>SECURITY OFFICER</th><th>RELIEVER</th><th>STATUS</th><th>DIVISION</th><th>KEYED BY</th></tr></thead><tbody>' +
+      (L.length ? L.map(o => `<tr><td>${esc(fmtD(o.date))}</td><td>${esc(o.name)}</td><td>${esc(o.reliever || '—')}</td><td>${esc(o.status || '—')}</td><td>${esc(dv(o))}</td><td>${esc(o.by || '—')}</td></tr>`).join('') : `<tr><td colspan="6" class="empty">${q ? 'No matches.' : 'No off days have been keyed by Division Supervisors yet.'}</td></tr>`) + '</tbody>';
   }
   if (tab === 'pend') {
     const all = dofCalc().filter(r => (!dsoOn() || dsoRows().includes(r.row)) && has(r.g.name, r.g.jobNo, r.g.idno, r.row.assignment, r.offTxt));
