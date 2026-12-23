@@ -1681,5 +1681,13 @@
     "depts": [
       "Planning Officer"
     ]
+  },
+  {
+    "key": "pdf-fit",
+    "title": "PDFs: nothing squeezed or overlapping",
+    "notes": "Table columns fit their contents. Long emails and other long words wrap inside their box.",
+    "depts": [
+      "all"
+    ]
   }
 ]

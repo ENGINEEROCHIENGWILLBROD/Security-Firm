@@ -7097,9 +7097,21 @@ function PdfDoc(land) {
       cur.ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${M} ${y.toFixed(2)} cm /Im${id} Do Q`); y -= 10;
     },
     table(head, rows, widths) {
-      const size = 8, lead = 11;
+      /* Update 'pdf-fit': columns take the width their words need, the letters shrink a little when there are many columns, and a word that is still too long goes onto the next line */
+      const fit = feat('pdf-fit'); let size = 8;
+      if (fit) {
+        const total = widths.reduce((a, b) => a + b, 0), words = t => clean(t).split(/\s+/);
+        const needAt = z => widths.map((w0, i) => { let m = 0; const see = (t, b) => words(t).forEach(x => { m = Math.max(m, wid(x, z, b)); }); see(head[i] && head[i].h !== undefined ? head[i].h : head[i], true); rows.forEach(r => { const c = r[i]; if (c && typeof c === 'object') { see(c.h || '', true); see(c.t || '', false); } else see(c, false); }); return m / 0.96 + 9; });
+        let need; for (size of [8, 7.5, 7, 6.5, 6]) { need = needAt(size); if (need.reduce((a, b) => a + b, 0) <= total) break; }
+        const solve = f => { let lo = 0, hi = total; for (let n = 0; n < 40; n++) { const mid = (lo + hi) / 2; if (f(mid).reduce((a, b) => a + b, 0) > total) hi = mid; else lo = mid; } return f(lo); };
+        widths = need.reduce((a, b) => a + b, 0) <= total ? solve(k => need.map((v, i) => Math.max(v, widths[i] * k / 100))) : solve(c => need.map(v => Math.min(v, c)));
+        widths = widths.map(w => Math.floor(w * 100) / 100);
+      }
+      const lead = size + 3;
+      const cut = (t, b, maxW) => !fit ? t : clean(t).split('\n').map(p => p.split(' ').map(w => { const out = []; while (w.length > 1 && wid(w, size, b) > maxW * 0.96) { let n = w.length - 1; while (n > 1 && wid(w.slice(0, n), size, b) > maxW * 0.96) n--; const at = Math.max(...['@', '.', '_', '-', '/'].map(x => w.lastIndexOf(x, n - 1))) + 1; if (at > n / 2) n = at; out.push(w.slice(0, n)); w = w.slice(n); } out.push(w); return out.join(' '); }).join(' ')).join('\n');
+      const lines = (t, b, i) => wrap(cut(t, b, widths[i] - 8), size, b, widths[i] - 8);
       const draw = (cells, bold, isHead) => {
-        const cols = cells.map((t, i) => t && typeof t === 'object' ? (t.h ? wrap(t.h, size, true, widths[i] - 8).map(l => ({ l, b: 1, u: 1 })) : []).concat(t.t ? wrap(t.t, size, false, widths[i] - 8).map(l => ({ l })) : []) : wrap(t, size, bold, widths[i] - 8).map(l => ({ l, b: bold }))), n = Math.max(...cols.map(c => c.length));
+        const cols = cells.map((t, i) => t && typeof t === 'object' ? (t.h ? lines(t.h, true, i).map(l => ({ l, b: 1, u: 1 })) : []).concat(t.t ? lines(t.t, false, i).map(l => ({ l })) : []) : lines(t, bold, i).map(l => ({ l, b: bold }))), n = Math.max(...cols.map(c => c.length));
         let k = 0;
         while (k < n) {
           if (y - lead - 8 < M + 14) { np(); if (!isHead) draw(head, true, true); }
