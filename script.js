@@ -1042,7 +1042,40 @@ const SUP_COLS = [
   { l: 'CURRENT CONTRACT', get: s => fmtD(s.cStart) }, { l: 'END OF CONTRACT', get: s => fmtD(s.cEnd) }, { l: 'PERIOD OF CONTRACT', get: s => periodText(s.cStart, s.cEnd) },
   { l: 'SHIFT', get: s => s.shift || '—' }, { l: 'AREA', get: s => s.areaId ? areaName(s.areaId) : '—' }, { l: 'MOBILE', get: s => s.phone || '—' },
   { l: 'NSSF NO', get: s => s.nssf || '—' }, { l: 'SHIF NO', get: s => s.shif || '—' }, { l: 'KRA PIN', get: s => s.kra || '—' }, { l: 'GOOD CONDUCT STATUS', get: s => s.conduct || '—' }];
-const staffTbl = sup => `<div class="table-wrap"><table><thead><tr>${sup ? SUP_COLS.map(c => `<th>${c.l}</th>`).join('') + '<th>RESIGNATION DATE</th><th>STATUS</th>' : '<th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th><th>Designation</th><th>Department</th><th>Start date</th><th>Resignation date</th><th>Status</th>'}<th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
+/* Update 'supervisor-merge': a supervisor registered by the Super Admin and the same person already on the list become ONE line. The gaps are filled from
+   the older line, which is then hidden (kept, not deleted). The EMAIL gets its own column. */
+const smOn = () => feat('supervisor-merge');
+const smHidden = x => !!(x && x.mergedInto) && smOn() && db.staff.some(y => y.id === x.mergedInto);
+const smBlank = v => v == null || ['', '-', '—'].includes(String(v).trim());
+function supMerge() {
+  if (!smOn() || !db || !user || user.viewer || user.viewAs || user.role !== 'admin') return 0;
+  const num = v => smBlank(v) ? '' : adtNm(v), words = x => adtNameKey(x).split(' ').filter(Boolean);
+  let n = 0;
+  (db.staff || []).filter(x => x.sa && isSup(x)).forEach(main => {
+    db.staff.filter(d => d !== main && !d.sa && !d.mergedInto && isSup(d)).forEach(d => {
+      const ids = [num(main.idno), num(d.idno)], jobs = [num(main.jobNo || main.mno), num(d.jobNo || d.mno)];
+      const sameId = ids[0] && ids[0] === ids[1], sameJob = jobs[0] && jobs[0] === jobs[1];
+      const share = words(main.name).some(w => words(d.name).includes(w));
+      const clash = (ids[0] && ids[1] && !sameId) || (jobs[0] && jobs[1] && !sameJob);
+      if (!((sameId || sameJob) && share) && !(!clash && adtSameName(main.name, d.name))) return;
+      Object.keys(d).forEach(k => {
+        if (['id', 'sa', 'pd', 'created', 'by', 'imported', 'mergedInto', 'mustChange', 'pass'].includes(k) || SA_STAFF_KEYS.includes(k)) return;
+        if (!smBlank(d[k]) && smBlank(main[k])) main[k] = d[k];
+      });
+      if (d.pd) { main.pd = main.pd || {}; Object.keys(d.pd).forEach(k => { if (!smBlank(d.pd[k]) && smBlank(main.pd[k])) main.pd[k] = d.pd[k]; }); }
+      /* the older line holds the true employment date and the full name */
+      if (!smBlank(d.startDate)) main.dateEmployed = d.startDate;
+      if (words(d.name).length > words(main.listName || main.name).length) main.listName = String(d.name).toUpperCase();
+      (db.leaves || []).forEach(l => { if (l.refId === d.id) l.refId = main.id; });
+      (db.clrRecs || []).forEach(r => { if (r.pid === d.id) r.pid = main.id; });
+      d.mergedInto = main.id; n++;
+    });
+  });
+  return n;
+}
+const supCols = () => !smOn() ? SUP_COLS : [{ l: 'NAME', get: s => s.listName ? (s.salutation ? s.salutation + ' ' : '') + s.listName : fullName(s) }, { l: 'EMAIL', get: s => emailOf(s) || s.email || '—' }]
+  .concat(SUP_COLS.slice(1).map(c => c.l === 'DATE EMPLOYED' ? { l: c.l, get: s => fmtD(s.dateEmployed || s.startDate) } : c));
+const staffTbl = sup => `<div class="table-wrap"><table><thead><tr>${sup ? supCols().map(c => `<th>${c.l}</th>`).join('') + '<th>RESIGNATION DATE</th><th>STATUS</th>' : '<th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th><th>Designation</th><th>Department</th><th>Start date</th><th>Resignation date</th><th>Status</th>'}<th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
 const supLabel = s => fullName(s) + ' (' + (s.mno || s.idno) + ')';
 const IND_STATUS = ['Active', 'On leave', 'Suspended', 'Terminated'];
 function indFormHtml(cat) {
@@ -1091,13 +1124,13 @@ function areasPage() {
     `<div class="table-wrap"><table><thead><tr><th>Area</th><th>Assignment (client, Security Officers)</th><th>Supervisor of the area</th><th></th></tr></thead><tbody>${rows || '<tr><td class="empty" colspan="4">No areas yet. Add the first one above.</td></tr>'}</tbody></table></div></div>`;
 }
 function drawStaff() {
-  const pg = state.page, cat = STAFF_CATS.includes(pg), sup = pg === 'supervisors' || cat, q = (state.q.staff || '').toLowerCase(), all = db.staff.filter(s => cat ? s.cat === pg : sup ? isSup(s) : (!isSup(s) && !s.cat));
-  const rows = all.filter(s => !q || [s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, s.jobNo, s.age, s.nssf, s.shif, s.kra, s.conduct, s.empStatus, s.cStart, fmtD(s.cStart), s.cEnd, fmtD(s.cEnd), deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+  const pg = state.page, cat = STAFF_CATS.includes(pg), sup = pg === 'supervisors' || cat, q = (state.q.staff || '').toLowerCase(), all = db.staff.filter(s => !smHidden(s)).filter(s => cat ? s.cat === pg : sup ? isSup(s) : (!isSup(s) && !s.cat));
+  const rows = all.filter(s => !q || [s.listName, s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, s.jobNo, s.age, s.nssf, s.shif, s.kra, s.conduct, s.empStatus, s.cStart, fmtD(s.cStart), s.cEnd, fmtD(s.cEnd), deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
   $('#scount').textContent = rows.length + ' of ' + all.length;
   $('#srows').innerHTML = rows.length ? rows.map(s => sup
-    ? `<tr>${SUP_COLS.map((c, n) => `<td>${n === 0 ? esc(c.get(s)) + (s.email ? '<br><small class="muted">' + esc(s.email) + '</small>' : '') : esc(c.get(s))}</td>`).join('')}<td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`
+    ? `<tr>${supCols().map((c, n) => `<td>${n === 0 ? esc(c.get(s)) + (s.email && !smOn() ? '<br><small class="muted">' + esc(s.email) + '</small>' : '') : esc(c.get(s))}</td>`).join('')}<td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`
     : `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.email)}</small></td><td>${esc(s.idno)}</td><td>${esc(s.mno)}</td><td>${esc(s.phone)}</td><td>${esc(s.designation)}</td><td>${esc(deptName(s.deptId))}${s.deptId && (deptById(s.deptId) || {}).headId === s.id ? ' <small><strong>(Head)</strong></small>' : ''}</td><td>${fmtD(s.startDate)}</td><td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`).join('')
-    : `<tr><td class="empty" colspan="${sup ? SUP_COLS.length + 3 : 10}">${all.length ? 'No matches for your search.' : (sup ? (cat ? 'No records yet. Use ADD NEW ' + CAT_META[pg].one.toUpperCase() + '.' : 'No supervisors yet. Use ADD NEW SUPERVISOR.') : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
+    : `<tr><td class="empty" colspan="${sup ? supCols().length + 3 : 10}">${all.length ? 'No matches for your search.' : (sup ? (cat ? 'No records yet. Use ADD NEW ' + CAT_META[pg].one.toUpperCase() + '.' : 'No supervisors yet. Use ADD NEW SUPERVISOR.') : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sact]'); if (!b || !user) return;
@@ -1346,7 +1379,7 @@ function clrAbsentRuns() {
 function clrPeople() {
   const gSite = g => { const r = curRec(g.id); return r ? r.assignment : (g.siteId ? nameOf('sites', g.siteId) : ''); };
   const ppl = db.guards.map(g => ({ pid: g.id, kind: 'guard', name: g.name || '', idno: natId(g) || g.idno || '', job: g.jobNo || '', phone: g.phone || '', cat: 'Security Officer', site: gSite(g) }));
-  db.staff.forEach(s => ppl.push({ pid: s.id, kind: 'staff', name: fullName(s), idno: s.idno || '', job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '' }));
+  db.staff.filter(x => !smHidden(x)).forEach(s => ppl.push({ pid: s.id, kind: 'staff', name: fullName(s), idno: s.idno || '', job: s.mno || '', phone: s.phone || '', cat: s.designation || 'Management', site: isSup(s) && s.areaId ? areaName(s.areaId) : '' }));
   return ppl.sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
 const clrLabel = p => p.name + (p.idno ? ' (' + p.idno + ')' : '');
@@ -1959,7 +1992,7 @@ const finListBtn = () => finListOn() ? `<button class="dsh-btn" data-page="finLi
 const finAllCols = ['NAME', 'ID NO', 'JOB/NO', 'DESIGNATION', 'AGE', 'SHIFT', 'MOBILE', 'EMAIL', 'STATUS'];
 const finAllRows = () => {
   const so = (db.guards || []).map(g => [g.name || '—', natId(g) || g.idno || '—', g.jobNo || '—', g.designation || 'Security Officer', g.age || '—', shiftOf(g.id), g.phone || '—', emailOf(g) || '—', g.status || '—']);
-  const st = (db.staff || []).map(x => [fullName(x) || '—', x.idno || '—', x.jobNo || '—', x.designation || (x.cat && CAT_META[x.cat] ? CAT_META[x.cat].desig : 'Staff'), x.age || '—', x.shift || '—', x.phone || '—', emailOf(x) || '—', staffStatus(x)]);
+  const st = (db.staff || []).filter(x => !smHidden(x)).map(x => [fullName(x) || '—', x.idno || '—', x.jobNo || '—', x.designation || (x.cat && CAT_META[x.cat] ? CAT_META[x.cat].desig : 'Staff'), x.age || '—', x.shift || '—', x.phone || '—', emailOf(x) || '—', staffStatus(x)]);
   return so.concat(st).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
 };
 const finListCols = () => ['_name', '_idno', '_job', '_age', '_shift', '_mob', '_email'].map(k => ADM_DEP_COLS.find(c => c.k === k)).concat({ k: '_status', l: 'STATUS', get: r => depG(r).status || '—' });
@@ -3735,7 +3768,7 @@ function impPerson(idno, jobNo, name) {
   const ok = v => v && v !== '-', L = impLow;
   if (ok(idno)) {
     const gd = db.guards.find(r => L(r.idno) === L(idno) || (natId(r) && L(natId(r)) === L(idno))); if (gd) return { kind: 'guard', rec: gd };
-    const st = db.staff.find(r => L(r.idno) === L(idno)); if (st) return { kind: 'staff', rec: st };
+    const st = db.staff.find(r => !smHidden(r) && L(r.idno) === L(idno)); if (st) return { kind: 'staff', rec: st };
   }
   if (ok(jobNo)) {
     const gd = db.guards.find(r => L(r.jobNo) === L(jobNo)); if (gd) return { kind: 'guard', rec: gd };
@@ -5872,6 +5905,7 @@ document.addEventListener('click', e => {
 function render() {
   ontC = null; document.documentElement.classList.toggle('caps-names', feat('names-capitals'));
   if (namesUpper() && user && !user.viewer && !user.viewAs) save();
+  if (supMerge()) save();
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
   /* Update 'remove-heading-names': entries saved with a heading as the name (TECHNICIANS, SUSPENSION, DESERTERS, CREW ...) are not people and are removed */

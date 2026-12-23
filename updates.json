@@ -1713,5 +1713,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "supervisor-merge",
+    "title": "Supervisor portal: one line for each supervisor, with EMAIL column",
+    "notes": "Duplicate supervisor lines are joined and the gaps filled. The older line is hidden, not deleted.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
