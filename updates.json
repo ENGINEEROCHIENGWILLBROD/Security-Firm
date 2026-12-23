@@ -1471,5 +1471,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "b2-copy-attachments",
+    "title": "Older attachments copied to secure file storage",
+    "notes": "Each admin sign-in copies up to 20 older PDF and Word attachments and checks them. Originals stay.",
+    "depts": [
+      "all"
+    ]
   }
 ]

@@ -6070,6 +6070,30 @@ async function gdocCopyOld() {
   }
   if (ok || bad) toast(ok + ' old file(s) copied and verified' + (bad ? ', ' + bad + ' failed' : '') + (left ? ', ' + left + ' left for next sign-in' : ''));
 }
+/* Update 'b2-copy-attachments': copies older PDF and Word attachments saved inside records to secure storage and checks each copy byte for byte. The original stays in the record. Photos are not copied. 20 per sign-in. */
+async function copyOldAttachments() {
+  if (!feat('b2-copy-attachments') || !user || user.role !== 'admin' || user.viewer || !FB || !firmId || !navigator.onLine || !db) return;
+  const found = [], seen = new Set();
+  const walk = o => {
+    if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o);
+    if (typeof o.data === 'string' && /^data:application\/(pdf|msword|vnd\.openxmlformats)/.test(o.data) && !o.b2) found.push(o);
+    Object.values(o).forEach(walk);
+  };
+  walk(db);
+  let ok = 0, bad = 0;
+  for (const f of found.slice(0, 20)) {
+    try {
+      const data = f.data, blob = dataBlob(data), key = 'firms/' + firmId + '/documents/older/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      await fileApi(key, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
+      const a = new Uint8Array(await blob.arrayBuffer()), c = new Uint8Array(await (await (await fileApi(key)).blob()).arrayBuffer());
+      if (a.length !== c.length || a.some((x, i) => x !== c[i])) throw new Error('copy differs: ' + key);
+      if (f.data !== data) continue; /* changed while copying */
+      f.b2 = key; save(); ok++;
+    } catch (e) { console.error(e); bad++; }
+  }
+  const left = found.length - Math.min(found.length, 20);
+  if (ok || bad) toast(ok + ' older attachment(s) copied and verified' + (bad ? ', ' + bad + ' failed' : '') + (left ? ', ' + left + ' left for next sign-in' : ''));
+}
 async function gdocSyncAll() {
   if (user && user.viewer) return;
   if (gdocSyncing || !FB || !firmId || !navigator.onLine || !db) return;
@@ -9761,7 +9785,7 @@ async function enterInner(fu) {
   }
 }
 async function startFirm(fu, u, fd) {
-  await loadFirm(u.firmId); setTimeout(() => gdocSyncAll().then(gdocCopyOld), 3000);
+  await loadFirm(u.firmId); setTimeout(() => gdocSyncAll().then(gdocCopyOld).then(copyOldAttachments), 3000);
   if (u.role !== 'viewer' && (!db.company || !db.company.name)) { db.company = Object.assign({}, db.company || {}, { name: fd.name }); save(); }
   signIn({ email: fu.email, name: u.name, salutation: u.salutation || '', role: u.role || 'staff', dept: u.dept || u.designation, deptId: u.deptId || '', staffId: fu.uid, firmId: u.firmId });
   relWatch(); presenceStart(); netGate(); firmStatusWatch(u.firmId);
