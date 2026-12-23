@@ -534,12 +534,12 @@ const depArea = r => { const og = db.guards.find(x => x.id === r.guardId); if (o
 const emailOf = p => String((p && p.pd && p.pd.email) || (p && p.email) || '').trim();
 const ADM_DEP_COLS = [
   { k: '_name', l: 'NAME', get: r => depG(r).name || '—' }, { k: '_idno', l: 'ID NO', get: r => natId(depG(r)) || depG(r).idno || '—' },
-  { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_desig', l: 'DESIGNATION', feat: 'assignment-detect', get: r => adInfo(r.guardId).des }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => adOn() && adInfo(r.guardId).typ === 'Reliever' ? 'Reliever' : (r.assignType || 'Regular') }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
+  { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_desig', l: 'DESIGNATION', feat: 'assignment-detect', get: r => adInfo(r.guardId).des }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => { if (adOn() && adInfo(r.guardId).typ === 'Reliever') return 'Reliever'; const t = rgOn() && r.assignType !== 'Reliever' ? rgType(r.guardId) : ''; return t || r.assignType || 'Regular'; } }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
   { k: '_shift', l: 'SHIFT', get: r => { const d = dayAtt(r.guardId); return d && dupBlank(r.shift) ? 'Day' : r.shift || shiftOf(r.guardId); } }, { k: '_area', l: 'AREA', get: r => { const o = rosterOf(r.guardId), a = o ? '' : depArea(r), v = o ? o.area : a ? areaName(a) : '—', d = dayAtt(r.guardId); return d && d.div && dupBlank(v) ? d.div : v; } },
   { k: '_asg', l: 'ASSIGNMENT', feat: 'roster-sync', get: r => rsAsg(r.guardId, '') || curText(r.guardId) || (r.siteId ? nameOf('sites', r.siteId) : '—') },
-  { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { const d = dayAtt(r.guardId); if (d && d.sup) { const now = feat('divsup-details') ? depSupText(r) : '—'; return dupBlank(now) ? d.sup : now; } if (feat('divsup-details')) return depSupText(r); const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' }, { k: '_email', l: 'EMAIL', feat: 'person-email', get: r => emailOf(depG(r)) || '—' },
+  { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { const v = (() => { const d = dayAtt(r.guardId); if (d && d.sup) { const now = feat('divsup-details') ? depSupText(r) : '—'; return dupBlank(now) ? d.sup : now; } if (feat('divsup-details')) return depSupText(r); const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; })(); return dupBlank(v) ? rgSup(r.guardId) || v : v; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' }, { k: '_email', l: 'EMAIL', feat: 'person-email', get: r => emailOf(depG(r)) || '—' },
   { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }, { k: '_cond', l: 'GOOD CONDUCT STATUS', get: r => depG(r).conduct || '—' }];
 const admCols = () => ADM_DEP_COLS.filter(f => !f.feat || feat(f.feat));
 /* Update 'divsup-details': the Super Admin gives each Division Supervisor a DIVISION and a SHIFT (and can change them later).
@@ -10168,15 +10168,31 @@ function restoreDeployment() {
   if (save()) { toast(lost.length + ' deployment record(s) restored'); render(); }
 }
 /* Update 'deployment-fill': officers who have been signed are listed in Security Officer Deployment and blank details are filled from the signing and the supervisor's Division and Shift. Nothing already filled is changed and no officer is listed twice. */
+/* Update 'register-fills-deployment': what the Security Officer registers at Record Attendance (assignment, shift, division, supervisor, type) fills the BLANKS in Deployment, day and night. */
+const rgOn = () => feat('register-fills-deployment');
+const rgLast = gid => (db.attendance || []).filter(a => a && a.guardId === gid && (a.sign1 || a.sign2)).sort((a, b) => String(b.date + (b.timeIn || '')).localeCompare(String(a.date + (a.timeIn || ''))))[0] || null;
+const rgType = gid => { const a = rgLast(gid), c = String((a && a.jobCat) || '').toUpperCase(); return c === 'STAND BY' ? 'Stand by' : c === 'RELIEVER' ? 'Reliever' : c === 'REGULAR' ? 'Regular' : ''; };
+const rgSup = gid => { const a = rgOn() ? rgLast(gid) : null; if (!a) return ''; const sp = attShiftOf(a).sp; return sp ? fullName(sp) : a.by || ''; };
+function rgFill(a, g) {
+  let n = 0; const x = attShiftOf(a), put = (o, k, v) => { if (v && dupBlank(o[k])) { o[k] = v; n++; } };
+  const area = (x.sp && x.sp.areaId) || ((db.areas || []).find(v => String(v.name).toLowerCase() === String(a.supDiv || '').toLowerCase()) || {}).id || '';
+  const asg = String(a.asg || '').trim(); let site = asg ? (db.sites || []).find(v => finKey(v.name) === finKey(asg)) : null;
+  if (asg && !site && dupBlank(g.siteId)) { site = { id: uid(), name: asg, clientId: '', location: '', need: '', status: 'Active', created: new Date().toISOString(), by: a.by || '' }; db.sites.push(site); }
+  const shift = a.shift || x.shift, siteId = (site && site.id) || a.siteId || '';
+  put(g, 'areaId', area); put(g, 'shift', shift); put(g, 'siteId', siteId); put(g, 'gtype', rgType(g.id));
+  (db.deployment || []).filter(r => r.guardId === g.id && r.assignType !== 'Reliever').forEach(r => { put(r, 'shift', shift); put(r, 'siteId', siteId); });
+  return n;
+}
 function fillDeployment() {
-  if (window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat('deployment-fill') || !$('#modalForm') || document.querySelector('dialog[open]')) return;
+  if (window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !(feat('deployment-fill') || rgOn()) || !$('#modalForm') || document.querySelector('dialog[open]')) return;
   const last = new Map();
-  (db.attendance || []).forEach(a => { if (!a || !a.guardId || !(a.sign1 || a.sign2)) return; const o = last.get(a.guardId); if (!o || String(a.date) > String(o.date)) last.set(a.guardId, a); });
+  (db.attendance || []).forEach(a => { if (!a || !a.guardId || !(a.sign1 || a.sign2)) return; const o = last.get(a.guardId); if (!o || String(a.date + (a.timeIn || '')) > String(o.date + (o.timeIn || ''))) last.set(a.guardId, a); });
   let added = 0, filled = 0;
   last.forEach((a, gid) => {
     const g = (db.guards || []).find(x => x.id === gid); if (!g || ['Resigned', 'Terminated'].includes(g.status)) return;
     const sp = (db.staff || []).find(x => isSup(x) && (x.name === a.by || fullName(x) === a.by));
     const shift = (sp && sp.shift) || g.shift || '', siteId = a.siteId || g.siteId || '';
+    if (rgOn()) filled += rgFill(a, g);
     if (sp && sp.areaId && !g.areaId) { g.areaId = sp.areaId; filled++; }
     if (shift && !g.shift) { g.shift = shift; filled++; }
     if (siteId && !g.siteId) { g.siteId = siteId; filled++; }
@@ -10198,7 +10214,7 @@ function dupPairs() {
   gs.slice().sort((a, b) => dupBetter(a, b)).forEach(g => {
     if (used.has(g.id)) return; const main = dupMain(g, gs);
     if (main.id === g.id || used.has(main.id) || dupMain(main, gs).id !== main.id) return;
-    if (night.has(g.id) || night.has(main.id)) return; /* night shift officers are left alone */
+    if (!rgOn() && (night.has(g.id) || night.has(main.id))) return; /* night shift officers are left alone */
     used.add(g.id); out.push({ drop: g, keep: main });
   });
   return out;
@@ -10228,7 +10244,7 @@ function dupOneLine(col, keyOf, ids) {
   });
 }
 function mergeOfficers() {
-  if (window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat('officer-merge') || document.querySelector('dialog[open]')) return;
+  if (window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !(feat('officer-merge') || rgOn()) || document.querySelector('dialog[open]')) return;
   const late = db.mergedIds || {};
   if ((db.attendance || []).concat(db.deployment || []).some(r => late[r.guardId])) { dupRepoint(late); save(); }
   if (omgAsked) return;

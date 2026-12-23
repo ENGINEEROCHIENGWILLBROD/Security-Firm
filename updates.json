@@ -1544,5 +1544,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "register-fills-deployment",
+    "title": "Deployment: fill blanks from officer registration and join duplicate names",
+    "notes": "Assignment, shift, division, supervisor and type are filled from Record Attendance, day and night. Filled details are not changed. Duplicate names are joined after Administration confirms; a backup downloads first.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]
