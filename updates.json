@@ -1662,5 +1662,16 @@
       "Division Supervisor",
       "Planning Officer"
     ]
+  },
+  {
+    "key": "asg-remove-contr",
+    "title": "Remove the assignment Contr",
+    "notes": "Removes the half typed assignment. Officers and attendance records stay.",
+    "depts": [
+      "Administration",
+      "HR Manager",
+      "Division Supervisor",
+      "Planning Officer"
+    ]
   }
 ]

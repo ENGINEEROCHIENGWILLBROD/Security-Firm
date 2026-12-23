@@ -7732,7 +7732,7 @@ function srAssignments() {
   let names = list.map(r => adSplit(r.assignment).asg);
   if (!names.length) names = (db.clients || []).map(c => c.assignment || c.name);
   aaList().forEach(a => { if (!dv || !a.area || srLow(a.area) === dv) names.push(a.name); });
-  return Array.from(new Set(names.filter(n => n && n !== '-').map(asgName))).sort((a, b) => String(a).localeCompare(String(b)));
+  return Array.from(new Set(names.filter(n => n && n !== '-' && !(feat('asg-remove-contr') && finKey(n) === 'contr')).map(asgName))).sort((a, b) => String(a).localeCompare(String(b)));
 }
 /* Update 'asg-add': the number of Security Officers on each assignment is shown beside it in RECORD ATTENDANCE (roster, uploads, clients and added assignments all count) */
 function srCounter() {
@@ -10260,6 +10260,15 @@ function dataTidy() {
       db.asgList = (db.asgList || []).filter(a => { const k = finKey(a.name); if (seen.has(k)) return false; seen.add(k); return true; });
       n += before - db.asgList.length;
       fix(db.attendance, 'asg'); fix(db.asgFeed, 'asg'); fix(db.clients, 'assignment'); fix(db.gassign, 'assignment'); fix(db.dutyRows, 'assignment', asgMerge);
+    }
+    /* update 'asg-remove-contr': the half typed assignment "Contr" is removed; officers and attendance records stay */
+    if (feat('asg-remove-contr')) {
+      const bad = v => finKey(v) === 'contr', ids = new Set((db.sites || []).filter(x => bad(x.name)).map(x => x.id));
+      ['guards', 'contracts', 'deployment', 'attendance'].forEach(k => (db[k] || []).forEach(r => { if (r.siteId && ids.has(r.siteId)) { r.siteId = ''; n++; } }));
+      [['attendance', 'asg'], ['asgFeed', 'asg'], ['clients', 'assignment'], ['gassign', 'assignment']].forEach(([k, f]) => (db[k] || []).forEach(r => { if (bad(r[f])) { r[f] = ''; n++; } }));
+      const was = (db.asgList || []).length + (db.sites || []).length;
+      db.asgList = (db.asgList || []).filter(a => !bad(a.name)); db.sites = (db.sites || []).filter(x => !ids.has(x.id));
+      n += was - db.asgList.length - db.sites.length;
     }
     if (n && save()) { try { logAct('save', 'Assignment name and test shift changes tidied (' + n + ' changes)'); } catch (e) { } render(); }
   } catch (e) { console.error(e); }
