@@ -1487,5 +1487,14 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "dsup-off-add",
+    "title": "Add who is off, Pendings and Duty Roster buttons",
+    "notes": "Division Supervisor: add an officer who is off, see pending off days and the duty roster. Planning Officer: duty roster, view only.",
+    "depts": [
+      "Division Supervisor",
+      "Planning Officer"
+    ]
   }
 ]
