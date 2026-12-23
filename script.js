@@ -8449,7 +8449,7 @@ const dsoOn = () => !!user && user.dept === 'Division Supervisor' && user.role =
 const ostOn = () => feat('offdays-status-admin'); /* Update 'offdays-status-admin': optional reason on a keyed off day; Administration sees the list too */
 const psoOn = () => !!user && ((isAttO() && (feat('planning-sup-offdays') || ostOn())) || (isAdm() && ostOn()));
 const ostOf = (name, d) => ostOn() ? (db.dsOff || []).find(o => !o.cancel && o.date === d && rsKey(o.name) === rsKey(name)) : null;
-const ostTag = o => o && o.status ? ` <span class="pill warning">${esc(o.status)}</span>` : '';
+const ostTag = o => o && o.status ? ` <span class="pill warning" style="white-space:normal;display:block;max-width:320px;border-radius:8px">${esc(o.status)}</span>` : '';
 const odfOn = () => !!user && (psoOn() || ((isAdm() || isAttO()) && feat('off-days')) || dsoOn());
 const odfPend = () => !!user && (isAdm() || isAttO()) && feat('off-days');
 const DOF_D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -8524,7 +8524,7 @@ function dsoAddBox(d) {
   const names = Array.from(new Set(dsoRows().map(r => r.name).concat((db.guards || []).map(g => g.name)))).filter(Boolean);
   const list = (db.dsOff || []).filter(o => o.date === d && !o.cancel && o.byId === user.staffId);
   return `<div class="dsh-btns"><button type="button" class="btn sm primary" data-dsoadd="open">+ Add</button></div>` +
-    (state.dsoAdd ? `<div class="toolbar"><input class="search" id="dsoName" list="dsoNames" placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist><input class="search" id="dsoRel" list="dsoNames" placeholder="Reliever (optional)" aria-label="Reliever">${ostOn() ? '<input class="search" id="dsoStat" maxlength="80" placeholder="Status (optional), e.g. Off due to sickness" aria-label="Status (optional)">' : ''}<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
+    (state.dsoAdd ? `<div class="toolbar"><input class="search" id="dsoName" list="dsoNames" placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist><input class="search" id="dsoRel" list="dsoNames" placeholder="Reliever (optional)" aria-label="Reliever">${ostOn() ? '<textarea class="search" id="dsoStat" rows="4" maxlength="500" style="width:100%;box-sizing:border-box;font-size:16px;border-radius:8px" placeholder="Status or explanation (optional), e.g. Off due to sickness. He called in the morning and is at the clinic." aria-label="Status or explanation (optional)"></textarea>' : ''}<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
     (list.length ? `<div class="table-wrap"><table><thead><tr><th>ADDED AS OFF</th><th>RELIEVER</th><th></th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.name)}${ostTag(ostOn() ? o : null)}</td><td>${esc(o.reliever || '—')}</td><td><button type="button" class="btn sm" data-dsoadd="cancel" data-id="${esc(o.id)}">Cancel</button></td></tr>`).join('')}</tbody></table></div>` : '');
 }
 document.addEventListener('click', e => {
