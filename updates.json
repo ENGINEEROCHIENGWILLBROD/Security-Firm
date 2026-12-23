@@ -1504,5 +1504,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "deployment-fill",
+    "title": "Fill Security Officer Deployment from signing",
+    "notes": "Signed officers are listed and blank details filled. No duplicates. Release after the restore has run.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

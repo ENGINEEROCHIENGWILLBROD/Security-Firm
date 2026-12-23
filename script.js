@@ -10073,9 +10073,10 @@ let drsAsked = false;
 function restoreDeployment() {
   if (drsAsked || window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat('deployment-restore')) return;
   const have = new Set((db.deployment || []).map(r => r.id)), last = new Map();
-  (db.depHistory || []).slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach(h => { if (h.depId) last.set(h.depId, h); });
+  (db.depHistory || []).slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach(h => { if (h.depId) last.set(h.guardId, h); });
+  const listed = new Set((db.deployment || []).map(r => r.guardId));
   const byName = (k, n) => { const x = (db[k] || []).find(y => y.name && nameOf(k, y.id) === n); return x ? x.id : ''; };
-  const lost = Array.from(last.values()).filter(h => !have.has(h.depId) && !/remov|delet/i.test(h.action) && (db.guards || []).some(g => g.id === h.guardId));
+  const lost = Array.from(last.values()).filter(h => !have.has(h.depId) && !listed.has(h.guardId) && !/remov|delet/i.test(h.action) && (db.guards || []).some(g => g.id === h.guardId));
   if (!lost.length) return;
   drsAsked = true;
   if (!confirm('Restore ' + lost.length + ' deployment record(s) from the Deployment history?')) return;
@@ -10086,6 +10087,28 @@ function restoreDeployment() {
   });
   if (save()) { toast(lost.length + ' deployment record(s) restored'); render(); }
 }
+/* Update 'deployment-fill': officers who have been signed are listed in Security Officer Deployment and blank details are filled from the signing and the supervisor's Division and Shift. Nothing already filled is changed and no officer is listed twice. */
+function fillDeployment() {
+  if (window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat('deployment-fill') || !$('#modalForm') || document.querySelector('dialog[open]')) return;
+  const last = new Map();
+  (db.attendance || []).forEach(a => { if (!a || !a.guardId || !(a.sign1 || a.sign2)) return; const o = last.get(a.guardId); if (!o || String(a.date) > String(o.date)) last.set(a.guardId, a); });
+  let added = 0, filled = 0;
+  last.forEach((a, gid) => {
+    const g = (db.guards || []).find(x => x.id === gid); if (!g || ['Resigned', 'Terminated'].includes(g.status)) return;
+    const sp = (db.staff || []).find(x => isSup(x) && (x.name === a.by || fullName(x) === a.by));
+    const shift = (sp && sp.shift) || g.shift || '', siteId = a.siteId || g.siteId || '';
+    if (sp && sp.areaId && !g.areaId) { g.areaId = sp.areaId; filled++; }
+    if (shift && !g.shift) { g.shift = shift; filled++; }
+    if (siteId && !g.siteId) { g.siteId = siteId; filled++; }
+    const mine = (db.deployment || []).filter(r => r.guardId === gid);
+    if (!mine.length) {
+      const rec = { id: uid(), guardId: gid, assignType: 'Regular', siteId, shift, startDate: a.date, reliefReason: '', replacesId: '', endDate: '', availability: '', notes: 'Added from signing' };
+      db.deployment.push(rec); logDep('Assigned', rec); added++;
+    } else mine.forEach(r => { if (shift && !r.shift) { r.shift = shift; filled++; } if (siteId && !r.siteId) { r.siteId = siteId; filled++; } });
+  });
+  if ((added || filled) && save()) { toast('Deployment updated: ' + added + ' officer(s) added, ' + filled + ' blank detail(s) filled'); render(); }
+}
+setInterval(fillDeployment, 60000);
 function relWatch() {
   relDocs = []; relSeen = false; try { relApplied = new Set(JSON.parse(localStorage.getItem(relStore()) || '[]')); } catch (e) { relApplied = new Set(); }
   if (!FB) return;
