@@ -1737,5 +1737,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "northern-nightday",
+    "title": "NORTHERN (MTWAPA) division and Night/Day shift for the Division Supervisor",
+    "notes": "A division written with its location, NORTHERN (MTWAPA), counts as the Northern division on the Assignments dashboard. A Division Supervisor on the Night/Day shift can record both day and night Security Officers. Publish to the whole system, then set the supervisor's Division and Shift.",
+    "depts": [
+      "all"
+    ]
   }
 ]

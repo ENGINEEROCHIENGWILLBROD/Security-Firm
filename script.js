@@ -178,8 +178,8 @@ document.addEventListener('change', e => {
 });
 /* A division may carry its location in brackets, for example NORTHERN (MTWAPA): it is still the NORTHERN division.
    A Division Supervisor with the Night/Day shift feeds both the day and the night Security Officers. */
-const divKey = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s*DIVISION\s*$/i, '').trim().toUpperCase();
-const bothSh = x => /night\s*\/\s*day|day\s*\/\s*night/i.test(String(x || ''));
+const divKey = x => String(x || '').replace(feat('northern-nightday') ? /\([^)]*\)/g : '', '').replace(/\s*DIVISION\s*$/i, '').trim().toUpperCase();
+const bothSh = x => feat('northern-nightday') && /night\s*\/\s*day|day\s*\/\s*night/i.test(String(x || ''));
 /* Update 'division-nairobi-diani': NAIROBI and DIANI are added after NORTHERN, CENTRAL and WESTERN in every division list */
 const divList = () => feat('division-nairobi-diani') ? ['NORTHERN', 'CENTRAL', 'WESTERN', 'NAIROBI', 'DIANI'] : ['NORTHERN', 'CENTRAL', 'WESTERN'];
 const divWords = () => { const d = divList(); return d.slice(0, -1).join(', ') + ' or ' + d[d.length - 1]; };
