@@ -993,7 +993,8 @@ $('hRecheck').addEventListener('click', runHealth);
 $('backupBtn').addEventListener('click', runBackup);
 document.querySelector('.tab[data-tab="health"]').addEventListener('click', () => { renderHealth(); runHealth(); });
 window.addEventListener('online', runHealth); window.addEventListener('offline', runHealth);
-setInterval(runHealth, 30000); setTimeout(runHealth, 4000);
+/* automatic checks only while the health screen is being looked at (each one costs a database read) */
+setInterval(() => { if (!document.hidden && (gOpenId === 'syshealth' || !$('health').classList.contains('hidden'))) runHealth(); }, 30000); setTimeout(runHealth, 4000);
 setInterval(() => { const u = $('hUp'); if (u && !$('health').classList.contains('hidden')) u.textContent = fmtDur(Date.now() - SESSION_START); }, 1000);
 renderHealth();
 /* ---------- Read-only accounts: list, add, remove (Super Admin only) and the screen guard ---------- */
@@ -1655,7 +1656,7 @@ GRAPHS.push({
    Live: every graph redraws by itself when any live feed changes, and once every 5 seconds so time moves on.
    Details: every part of a graph that has data-dd="kind|key" opens a detail sheet (graph.dd(kind, key, data)).
    The detail sheet is live too: it redraws while it is open. */
-let plogAttReady = false, hLive = [], hCount = null, hCountBusy = false, hUsageAuto = false;
+let plogAttReady = false, hLive = [], hCount = null, hCountBusy = false;
 const gDda = (k, v) => ' data-dd="' + esc(k + '|' + v) + '"';
 const gMidx = r => { const d = new Date(gMs(r)); return d.getFullYear() * 12 + d.getMonth(); };
 const gMLab = k => MON[k % 12] + ' ' + Math.floor(k / 12);
@@ -1808,7 +1809,6 @@ async function hCountRun() {
 function hLiveKick() {
   if (!me || !firms.length) return;
   if (!hCount || Date.now() - hCount.t > 60000) hCountRun();
-  if (!hUsageAuto && (!hUsage || Date.now() - hUsage.t > 86400000)) { hUsageAuto = true; try { measureUsage(); } catch (e) { console.error(e); } }
 }
 const ddCheck = c => ddTr([esc(new Date(c.t).toLocaleTimeString()), c.net === false ? ddPill('bad', 'Offline') : ddPill('on', 'Online'), c.sok ? c.s + ' ms' : ddPill('bad', 'No response'), c.dok ? c.d + ' ms' : ddPill('bad', 'No response'), c.lok ? c.l + ' ms' : ddPill('bad', 'Problem'), c.rok ? c.r + ' ms' : ddPill('bad', 'Failed'), c.st === 'healthy' ? ddPill('on', 'Healthy') : c.st === 'degraded' ? ddPill('warn', 'Degraded') : ddPill('bad', 'Down')]);
 const ddChecksT = list => ddT(['Time', 'Internet', 'Server', 'Database', 'Sign-in', 'Read test', 'Status'], list.map(ddCheck), 'No checks yet.');
