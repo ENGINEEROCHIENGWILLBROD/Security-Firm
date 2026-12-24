@@ -431,7 +431,7 @@ async function flush() {
     const cur = new Map();
     Object.keys(db).forEach(c => {
       if (SA_OWNED.includes(c)) return; const v = db[c];
-      if (Array.isArray(v)) v.forEach(r => { if (!r || typeof r !== 'object') return; if (!r.id) r.id = uid(); if (c === 'attendance' && r.held && heldOn()) { const hk = recKey(c, r.id); if (synced.has(hk)) cur.set(hk, { c, i: String(r.id), j: synced.get(hk) }); return; } cur.set(recKey(c, r.id), { c, i: String(r.id), j: JSON.stringify(r) }); });
+      if (Array.isArray(v)) v.forEach(r => { if (!r || typeof r !== 'object') return; if (!r.id) r.id = uid(); if ((c === 'attendance' || c === 'pendOpen') && r.held && heldOn()) { const hk = recKey(c, r.id); if (synced.has(hk)) cur.set(hk, { c, i: String(r.id), j: synced.get(hk) }); return; } cur.set(recKey(c, r.id), { c, i: String(r.id), j: JSON.stringify(r) }); });
       else if (v && typeof v === 'object') cur.set(recKey('_meta', c), { c: '_meta', i: c, j: JSON.stringify(v) });
     });
     const ops = [], tooBig = [];
@@ -676,7 +676,7 @@ function dash(extra) {
     '<rect x="10" y="22" width="28" height="20" rx="3"/><path d="M15 22 V15 a9 9 0 0 1 18 0 V22"/><circle cx="24" cy="31" r="3"/>',
     '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>',
     '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(ico).join('');
-  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div>${heldBox()}<button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
+  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div>${heldBox()}${pendBox()}<button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', aaOn() && feat('asg-feed') ? afGroups().length : reOn() ? reGroups().length : db.clients.length + aaList().length)}${box('ACTIVE SITES', sites.length)}</div>` +
     `<div class="dsh-btns">${btns}</div>` +
     (allowed('guards') ? `<div class="dsh-sec">SEARCH SECURITY OFFICER</div><div class="dsh-search"><label for="dq">SECURITY OFFICER NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
@@ -8838,7 +8838,7 @@ function dsoPage() {
     `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'today' ? ' on' : ''}" data-odf="today">WHO IS OFF</button><button type="button" class="dsh-btn${tab === 'all' ? ' on' : ''}" data-odf="all">ALL OFF DAYS</button>${feat('dsup-off-add') ? `<button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS</button>` : ''}</div>` +
     (tab === 'today' && feat('dsup-off-add') ? dsoAddBox(d) : '') +
     (tab === 'today' ? `<div class="dsh-search"><label for="dsoDate">DATE:</label><input id="dsoDate" type="date" value="${esc(d)}"></div><p class="dsh-note">${esc(alDate(d))}: the guards who are off on this day and the reliever who should relieve each of them, from the Duty Roster imported by the Field Officer.</p>` : '') +
-    (tab === 'pend' && pbOn() ? pbForm() : '') +
+    (tab === 'pend' && pbOn() ? pendBox() + pbForm() : '') +
     `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="Search guard, assignment or reliever" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${tab === 'pend' ? odfTbl('pend') : dsoTbl(tab)}</table></div></div>`;
 }
 function dsoAddBox(d) {
@@ -8932,16 +8932,48 @@ document.addEventListener('submit', e => {
   const o = db.pendOpen.find(x => x.gid === g.id);
   if (o) {
     if (!reason) return toast('He already has an entry (' + o.days + '). Type the reason for correcting it');
-    o.fixes = (o.fixes || []).concat({ on: today(), by: fullName(user), from: o.days, to: days, reason }); o.days = days; o.asAt = asAt;
+    pendList(); o.fixes = (o.fixes || []).concat({ on: today(), by: fullName(user), from: o.days, to: days, reason }); o.days = days; o.asAt = asAt;
   } else db.pendOpen.push({ id: uid(), gid: g.id, name: g.name, days, asAt, by: fullName(user), byId: user.staffId, on: today() });
-  if (save()) { e.target.reset(); render(); toast('Saved'); }
+  /* Update 'divsup-pendings-offline': keyed without internet, it waits on this device until SUBMIT */
+  const x = db.pendOpen.find(y => y.gid === g.id), wait = pendOn() && !navigator.onLine;
+  if (wait) x.held = 1; else if (!x.held) x.sentAt = new Date().toISOString();
+  if (save()) { if (x.held) pendKeep(); e.target.reset(); render(); toast(x.held ? 'Saved on this device. Press SUBMIT when the internet is back' : 'Saved'); }
+});
+const pendOn = () => heldOn() && pbOn() && feat('divsup-pendings-offline');
+const pendKey = () => 'csms_pend_' + firmId + '_' + (user ? user.staffId : '');
+function pendList() {
+  if (!pendOn() || !Array.isArray(db.pendOpen)) return [];
+  try { JSON.parse(localStorage.getItem(pendKey()) || '[]').forEach(r => { const x = db.pendOpen.find(y => y.id === r.id); if (x) Object.assign(x, r); else db.pendOpen.push(r); }); } catch (e) { }
+  return db.pendOpen.filter(r => r.held);
+}
+function pendKeep() { try { localStorage.setItem(pendKey(), JSON.stringify((db.pendOpen || []).filter(r => r.held))); } catch (e) { toast('This device could not keep the pendings'); } }
+function pendBox() {
+  if (!pendOn()) return '';
+  const n = pendList().length, off = n ? '' : ' disabled';
+  return `<div class="dsh-pend"><div class="dsh-pend-n">⏳ ${n} PENDINGS to be sent</div><div class="dsh-pend-b"><button type="button" class="dsh-pend-btn" data-pnd="send"${off}>SUBMIT</button><button type="button" class="dsh-pend-btn" data-pnd="view"${off}>VIEW</button></div></div>`;
+}
+const pendTable = L => '<div class="table-wrap"><table><thead><tr><th>NAME</th><th>PENDING DAYS</th><th>AS AT</th><th>KEYED BY</th></tr></thead><tbody>' + (L.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(String(r.days))}</td><td>${esc(fmtD(r.asAt))}</td><td>${esc(r.by || '—')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nothing here.</td></tr>') + '</tbody></table></div>';
+function pendSent() {
+  if (!isAttO() || !feat('divsup-pendings-offline')) return '';
+  const L = (db.pendOpen || []).filter(r => !r.held).sort((a, b) => String(b.sentAt || b.on).localeCompare(String(a.sentAt || a.on)));
+  return `<details open><summary><b>SENT PENDINGS from Division Supervisors (${L.length})</b></summary>${pendTable(L)}</details>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pnd]'); if (!b || !pendOn()) return; const L = pendList(), a = b.dataset.pnd;
+  if (a === 'close') { $('#sModal').hidden = true; return; }
+  if (a === 'view') { $('#sCard').innerHTML = `<h2>PENDINGS to be sent (${L.length})</h2>${pendTable(L)}<div class="form-acts"><button type="button" class="btn" data-pnd="close">Close</button><button type="button" class="btn primary" data-pnd="send">SUBMIT</button></div>`; $('#sModal').hidden = false; return; }
+  if (!L.length) return;
+  if (!navigator.onLine) return toast('No internet. The pendings stay on this device.');
+  if (!confirm('Send ' + L.length + ' pending entr' + (L.length === 1 ? 'y' : 'ies') + ' to the Planning Officer now?')) return;
+  L.forEach(r => { delete r.held; r.sentAt = new Date().toISOString(); });
+  pendKeep(); if (save()) { $('#sModal').hidden = true; render(); toast('Pendings sent'); }
 });
 function offDaysPage() {
   if (dsoOn()) return dsoPage();
   const tab = psoOn() && state.odfTab === 'sup' ? 'sup' : odfPend() && state.odfTab === 'pend' ? 'pend' : 'off', pc = odfPend() ? dofCalc().reduce((n, r) => n + r.pending.length, 0) : 0;
   return `<div class="dsh">${dshTop('OFF DAYS')}<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>` +
     (odfPend() || psoOn() ? `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'off' ? ' on' : ''}" data-odf="off">OFF DAYS</button>${odfPend() ? `<button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS${dcaBadge(pc)}</button>` : ''}${psoOn() ? `<button type="button" class="dsh-btn${tab === 'sup' ? ' on' : ''}" data-odf="sup">KEYED BY SUPERVISORS</button>` : ''}</div>` : '') +
-    `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="${tab === 'pend' ? 'Search name, job no or assignment' : 'Search name, assignment or reliever'}" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${odfTbl(tab)}</table></div></div>`;
+    (tab === 'pend' ? pendSent() : '') + `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="${tab === 'pend' ? 'Search name, job no or assignment' : 'Search name, assignment or reliever'}" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${odfTbl(tab)}</table></div></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-odf]'); if (!b || !user || !odfOn()) return; state.odfTab = b.dataset.odf; state.q.odf = ''; render(); window.scrollTo(0, 0); });
 document.addEventListener('input', e => { if (e.target.id !== 'odfQ' || !user || !odfOn()) return; state.q.odf = e.target.value; const t = $('#odfTbl'); if (t) t.innerHTML = odfTbl(psoOn() && state.odfTab === 'sup' ? 'sup' : (odfPend() || dsoOn()) && state.odfTab === 'pend' ? 'pend' : 'off'); });

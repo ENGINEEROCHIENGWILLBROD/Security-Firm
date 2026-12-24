@@ -1819,5 +1819,14 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "divsup-pendings-offline",
+    "title": "Division Supervisor: PENDINGS keyed offline, then submitted",
+    "notes": "Pendings keyed without internet wait on the device with VIEW and SUBMIT. The Planning Officer sees the sent list.",
+    "depts": [
+      "Division Supervisor",
+      "Planning Officer"
+    ]
   }
 ]
