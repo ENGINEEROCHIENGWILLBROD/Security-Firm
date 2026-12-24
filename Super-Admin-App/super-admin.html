@@ -241,7 +241,7 @@ nav .tab[data-tab="audit"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%
 <div class="grid" id="liveStats"></div><div class="actions"><button type="button" id="livePause">Pause feed</button></div><div id="liveFeed" style="margin-top:10px"></div></section>
 <section id="alerts" class="panel tabpage hidden"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Alerts and notifications</h2><p>Missed sign-outs, late arrivals, absent personnel and suspicious sign-in attempts. A desktop notification is shown when a new alert arrives while this window is open.</p></div><span class="badge" id="alertBadge">0 NEW</span></div>
 <div class="grid" id="alertStats"></div>
-<div class="grid" style="margin:10px 0"><label>Show firm<select id="alertFirm"></select></label><label>Alert type<select id="alertType"><option value="">All alerts</option><option value="missed">Missed sign-outs</option><option value="late">Late arrivals</option><option value="absent">Absent personnel</option><option value="susp">Suspicious sign-ins</option></select></label><label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" id="alertAckShow"> Show acknowledged</label></div>
+<div class="grid" style="margin:10px 0"><label>Show firm<select id="alertFirm"></select></label><label>Alert type<select id="alertType"><option value="">All alerts</option><option value="missed">Closed without signing out</option><option value="late">Late arrivals</option><option value="absent">Absent personnel</option><option value="susp">Suspicious sign-ins</option></select></label><label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" id="alertAckShow"> Show acknowledged</label></div>
 <div class="actions"><button type="button" id="alertAckAll">Acknowledge all shown</button><button type="button" id="alertCfgBtn">Alert settings</button></div>
 <form id="alertCfg" class="grid hidden" style="margin-top:10px"><label>Late if first sign-in is after<input type="time" name="late" value="08:30"></label><label>Absent if no sign-in by<input type="time" name="absent" value="10:00"></label><label>Odd-hours sign-in from (hour)<input type="number" name="oddFrom" min="0" max="23" value="22"></label><label>Odd-hours sign-in until (hour)<input type="number" name="oddTo" min="0" max="23" value="5"></label><label>Failed sign-ins before alert<input type="number" name="fails" min="2" max="20" value="3"></label><div class="actions"><button class="primary" type="submit">Save settings</button></div></form>
 <div id="alertList" style="margin-top:12px"></div></section>
@@ -626,7 +626,7 @@ $('staffPass').value = genPass(); $('staffForm').elements.startDate.value = toda
 let pres = {}, plog = [], plogAtt = [], alog = [], livePaused = false, liveShown = null;
 let atts = [], acks = {}, alertRows = [], alertSeen = null, alertReady = { plog: false, att: false, ack: false };
 const tms = t => t && t.toMillis ? t.toMillis() : 0;
-const PRES_STALE = 180000; /* no heartbeat for 3 minutes = inactive (covers a phone that died or lost internet) */
+const PRES_STALE = 720000; /* the app signals every 5 minutes; nothing for 12 minutes = inactive (covers a phone that died or lost internet) */
 const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const isOn = p => !!p && p.online === true && Date.now() - tms(p.lastSeen) < PRES_STALE;
 const seenToday = p => !!p && Math.max(tms(p.lastSeen), tms(p.lastLogin)) >= dayStart();
@@ -694,13 +694,13 @@ const alertCfg = () => { try { return Object.assign({}, ALERT_DEF, JSON.parse(lo
 const hm = v => { const p = String(v || '0:0').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); };
 const minOf = ms => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
 const ackKey = id => encodeURIComponent(id).replace(/\./g, '%2E');
-const ALERT_TYPES = { missed: ['Missed sign-out', 'out'], late: ['Late arrival', 'out'], absent: ['Absent', 'none'], susp: ['Suspicious sign-in', 'bad'] };
+const ALERT_TYPES = { missed: ['Closed without signing out', 'out'], late: ['Late arrival', 'out'], absent: ['Absent', 'none'], susp: ['Suspicious sign-in', 'bad'] };
 function computeAlerts() {
   const c = alertCfg(), out = [], now = Date.now(), t0 = dayStart(), t1 = t0 - 86400000;
   const people = staff.filter(x => x.status !== 'Resigned'), byId = {}; staff.forEach(x => byId[x.id] = x);
   const mk = (type, id, time, x, text, sev, extra) => out.push(Object.assign({ type, id, time, sev: sev || 'med', who: x ? x.name : (extra && extra.who) || '', firmId: x ? x.firmId : '', deptId: x ? x.deptId : '', text }, extra || {}));
   /* missed sign-outs: still shown signed in but no heartbeat for 10 minutes, or signed in again without ever signing out */
-  Object.keys(pres).forEach(id => { const p = pres[id], x = byId[id]; if (!x || x.status === 'Resigned') return; if (p.online === true && now - tms(p.lastSeen) > 10 * 60000) mk('missed', 'missed:' + id + ':' + tms(p.lastLogin), tms(p.lastSeen), x, 'Signed in ' + stamp(tms(p.lastLogin)) + ' and never signed out. Last seen ' + stamp(tms(p.lastSeen)) + '.'); });
+  Object.keys(pres).forEach(id => { const p = pres[id], x = byId[id]; if (!x || x.status === 'Resigned') return; if (p.online === true && now - tms(p.lastSeen) > PRES_STALE) mk('missed', 'missed:' + id + ':' + tms(p.lastLogin), tms(p.lastSeen), x, 'Signed in ' + stamp(tms(p.lastLogin)) + ' and never signed out. Last seen ' + stamp(tms(p.lastSeen)) + '.'); });
   const perUid = {}; plog.slice().sort((a, b) => tms(a.time) - tms(b.time)).forEach(e => { (perUid[e.uid] = perUid[e.uid] || []).push(e); });
   Object.keys(perUid).forEach(u => { let open = null; perUid[u].forEach(e => { if (e.event === 'login') { if (open && byId[u]) mk('missed', 'missed:' + u + ':' + tms(open.time), tms(open.time), byId[u], 'Signed in ' + stamp(tms(open.time)) + ' and signed in again without signing out.'); open = e; } else if (e.event === 'logout') open = null; }); });
   /* late arrivals: first sign-in of the day after the set time */
@@ -1120,7 +1120,7 @@ function dormRows() {
   const now = Date.now(), ms = t => t && t.toMillis ? t.toMillis() : 0;
   return firms.map(f => {
     const ppl = Object.values(pres).filter(p => p && p.firmId === f.id), seen = ppl.reduce((m, p) => Math.max(m, ms(p.lastSeen)), 0), login = ppl.reduce((m, p) => Math.max(m, ms(p.lastLogin)), 0);
-    const online = ppl.filter(p => p.online === true && now - ms(p.lastSeen) < 180000).length, last = Math.max(seen, login), days = last ? Math.floor((now - last) / 864e5) : null;
+    const online = ppl.filter(p => p.online === true && now - ms(p.lastSeen) < PRES_STALE).length, last = Math.max(seen, login), days = last ? Math.floor((now - last) / 864e5) : null;
     const quiet = f.status === 'Active' && (days === null || days >= dormDays);
     return { f, ppl: ppl.length, staffN: staff.filter(x => x.firmId === f.id && x.status !== 'Resigned').length, online, last, days, quiet };
   }).sort((a, b) => (b.quiet - a.quiet) || ((b.days === null ? 1e9 : b.days) - (a.days === null ? 1e9 : a.days)));
