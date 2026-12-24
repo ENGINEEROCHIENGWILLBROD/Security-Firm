@@ -421,7 +421,7 @@ function namesUpper() {
   return n;
 }
 document.head.insertAdjacentHTML('beforeend', '<style>.caps-names [data-adt="n"],.caps-names #dsoName,.caps-names #dsoRel,.caps-names #naoForm [name="name"],.caps-names [name="g_name"],.caps-names #indForm [name="name"],.caps-names #gUpdForm [name="name"],.caps-names #sUpdForm [name="name"]{text-transform:uppercase}.caps-names [data-adt="n"]::placeholder,.caps-names #dsoName::placeholder,.caps-names #dsoRel::placeholder{text-transform:none}</style>');
-function save() { if (user && user.viewer) return false; ontC = null; namesUpper(); try { rsC.sig = ''; } catch (e) { } try { heldPersist(); } catch (e) { } dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
+function save() { rowTextReset(); if (user && user.viewer) return false; ontC = null; namesUpper(); try { rsC.sig = ''; } catch (e) { } try { heldPersist(); } catch (e) { } dirty = true; clearTimeout(flushT); flushT = setTimeout(flush, 500); return true; }
 async function flush() {
   if (user && user.viewer) { dirty = false; return; }
   if (!FB || !firmId || !dirty) return;
@@ -473,6 +473,7 @@ function putRemote(c, i, j) {
   } catch (e) { console.error(e); }
 }
 function remoteChanged() {
+  rowTextReset();
   clearTimeout(remoteT);
   remoteT = setTimeout(function again() {
     if (!user) return;
@@ -755,9 +756,17 @@ function attGroups(rows) {
   return [...map.values()].sort((a, b) => pos(a.div) - pos(b.div) || a.div.localeCompare(b.div) || sh(a.shift) - sh(b.shift) || a.name.localeCompare(b.name))
     .map((x, i) => Object.assign(x, { title: (i + 1) + '. ' + x.div + ' ' + x.shift + ' SHIFT ATTENDANCE (' + x.name + ')' }));
 }
+var rowTexts;
+function rowTextReset() { rowTexts = new WeakMap(); }
+function rowText(k, r, fields) {
+  const make = () => fields.map(f => String(cell(f, r[f.k], 1, r))).join('\n').toLowerCase();
+  if (!feat('fast-system')) return make();
+  if (!rowTexts) rowTextReset(); let c = rowTexts.get(r); if (!c || c.k !== k) rowTexts.set(r, c = { k, t: make() });
+  return c.t;
+}
 function drawRows(k) {
   const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? admCols() : colsOf(k), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
-  const base = dsOn(k) ? dsGuards() : db[k], rows = base.filter(r => !q || (depAdm || supAttOn(k) || dsOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q)) || (k === 'guards' && !dsOn(k) && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).filter(r => k !== 'attendance' || arIn(r)).sort((a, b) => key(b).localeCompare(key(a)));
+  const base = dsOn(k) ? dsGuards() : db[k], rows = base.filter(r => !q || rowText(k, r, depAdm || supAttOn(k) || dsOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).includes(q) || (k === 'guards' && !dsOn(k) && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).filter(r => k !== 'attendance' || arIn(r)).sort((a, b) => key(b).localeCompare(key(a)));
   $('#count').textContent = rows.length + ' of ' + base.length;
   if (k === 'attendance') arNote(rows);
   if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
@@ -5918,6 +5927,7 @@ document.addEventListener('click', e => {
 
 /* ---------- Render and routing ---------- */
 function render() {
+  rowTextReset();
   ontC = null; document.documentElement.classList.toggle('caps-names', feat('names-capitals'));
   if (namesUpper() && user && !user.viewer && !user.viewAs) save();
   if (supMerge()) save();
@@ -10148,7 +10158,7 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('submit', e => { if (!isViewer()) return; e.preventDefault(); e.stopImmediatePropagation(); toast('View only: Main Admin cannot make changes'); }, true);
 document.addEventListener('change', e => { if (!isViewer() || !e.target.closest) return; if (e.target.closest('#page, #modal, #sModal') && e.target.matches('input[type=file], .dp-in, [data-asg], [data-tid]')) { e.stopImmediatePropagation(); e.target.value = e.target.defaultValue || ''; toast('View only: Main Admin cannot make changes'); } }, true);
-new MutationObserver(() => { if (isViewer()) maLock(); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(perFrame(() => { if (isViewer()) maLock(); })).observe(document.body, { childList: true, subtree: true });
 
 /* ---------- Update 'main-admin-pdf': PDF button for Main Admin on every page and dashboard of every department ----------
    A PDF button sits next to LOG OUT FROM DEPARTMENT. It turns whatever page is on screen (dashboards, count boxes, lists, tables)
@@ -10165,7 +10175,7 @@ function maPdfSync() {
   const a = document.getElementById('maOut') || document.getElementById('menuToggle'); if (!a) return;
   a.insertAdjacentHTML('afterend', '<button type="button" class="btn ma-pdf" id="maPdf" title="Download or print this page as a PDF">PDF</button>');
 }
-new MutationObserver(() => { try { maPdfSync(); } catch (e) { } }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(perFrame(() => { try { maPdfSync(); } catch (e) { } })).observe(document.body, { childList: true, subtree: true });
 const MA_SKIP_SEL = '.head-actions,.toolbar,.dsh-btns,.dsh-search,.dsh-out,.dsh-backrow,.dsh-strip,.dsh-logo,.no-print,.dp-bar,.form-acts,.ofp-btn,.ofp-pop,.pd-screen,.print-letterhead';
 const MA_SKIP_TAG = /^(SCRIPT|STYLE|BUTTON|SVG|CANVAS|IMG|NAV|NOSCRIPT|IFRAME|VIDEO|AUDIO|DATALIST|LINK|META)$/;
 const MA_BLK_TAG = /^(DIV|SECTION|ARTICLE|P|H[1-6]|UL|OL|LI|TABLE|FORM|FIELDSET|LEGEND|HEADER|FOOTER|MAIN|ASIDE|DL|DT|DD|FIGURE|PRE|BLOCKQUOTE|HR)$/;
@@ -10509,7 +10519,13 @@ const relTok = r => r.key + '@' + (r.rev || 0);
 const deptAlias = d => d === 'Attendance Officer' ? 'Planning Officer' : d; /* the Planning Officer was first called Attendance Officer: updates published under the old name still reach him */
 const relFor = r => !!r && r.status === 'Live' && Array.isArray(r.depts) && !!user && (r.depts.includes('all') || r.depts.some(x => deptAlias(x) === deptAlias(user.dept)) || (user.dept === 'Division Supervisor' && r.depts.includes('Area Supervisor')));
 const relPending = () => relDocs.filter(r => relFor(r) && !relApplied.has(relTok(r)));
-function feat(key) { return !!window.CSMS_DEMO || relDocs.some(r => r.key === key && relFor(r)); }
+var featMemo, featDocs, featDept;
+function feat(key) {
+  if (window.CSMS_DEMO) return true;
+  const d = user ? user.dept : null; if (featDocs !== relDocs || featDept !== d) { featMemo = new Map(); featDocs = relDocs; featDept = d; }
+  let v = featMemo.get(key); if (v === undefined) featMemo.set(key, v = relDocs.some(r => r.key === key && relFor(r)));
+  return v;
+}
 /* Windows horizontal layout: on Windows (the PC app or a PC browser) every screen, popup and form spreads across the width.
    Android and phones are never touched: they stay vertical. Switched on by the update 'windows-horizontal'. */
 const isWinPC = () => /Windows NT/i.test(navigator.userAgent) && !/Android|Mobile/i.test(navigator.userAgent);
@@ -11496,4 +11512,18 @@ function abWords(text) {
     if (!bar) { bar = document.createElement('button'); bar.id = 'icBar'; bar.type = 'button'; bar.className = 'btn primary'; bar.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:8000'; document.body.appendChild(bar); }
     bar.dataset.ic = isDs() ? 'sup' : 'adm'; if (bar.textContent !== text) bar.textContent = text;
   }, 1500);
+})();
+
+/* Update 'fast-system': faster search and buttons */
+function perFrame(fn) { let waiting = false; return () => { if (!feat('fast-system')) return fn(); if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; fn(); }); }; }
+(() => {
+  /* search boxes redraw when typing pauses, so the letters appear at once */
+  const timers = new WeakMap();
+  window.addEventListener('input', e => {
+    const t = e.target;
+    if (!e.isTrusted || !t || t.tagName !== 'INPUT' || !(t.type === 'search' || /q$/i.test(t.id)) || !feat('fast-system')) return;
+    e.stopImmediatePropagation(); clearTimeout(timers.get(t));
+    timers.set(t, setTimeout(() => { if (t.isConnected) t.dispatchEvent(new Event('input', { bubbles: true })); }, 180));
+  }, true);
+  const st = document.createElement('style'); st.textContent = 'button,a,select,input,label,summary{touch-action:manipulation}'; document.head.appendChild(st);
 })();

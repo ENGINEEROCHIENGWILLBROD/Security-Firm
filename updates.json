@@ -1811,5 +1811,13 @@
       "Division Supervisor",
       "Administration"
     ]
+  },
+  {
+    "key": "fast-system",
+    "title": "Faster search and buttons",
+    "notes": "Typing in search shows at once and results follow. Less background work after each tap.",
+    "depts": [
+      "all"
+    ]
   }
 ]
