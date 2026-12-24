@@ -12,6 +12,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 let _n = 0;
 const uid = () => Date.now().toString(36) + (_n++).toString(36) + Math.random().toString(36).slice(2, 5);
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+/* Update 'day-6am': the attendance day runs from 6 AM to 6 AM. The night shift (6 PM to 6 AM) stays on the list of the day it started. */
+const dutyDay = () => feat('day-6am') ? adtShiftDate() : today();
 const nowT = () => new Date().toTimeString().slice(0, 5);
 const KEY = 'csms_phase2';
 
@@ -181,7 +183,8 @@ document.addEventListener('change', e => {
 const divKey = x => String(x || '').replace(feat('northern-nightday') ? /\([^)]*\)/g : '', '').replace(/\s*DIVISION\s*$/i, '').trim().toUpperCase();
 const bothSh = x => feat('northern-nightday') && /night\s*\/\s*day|day\s*\/\s*night/i.test(String(x || ''));
 /* Update 'division-nairobi-diani': NAIROBI and DIANI are added after NORTHERN, CENTRAL and WESTERN in every division list */
-const divList = () => feat('division-nairobi-diani') ? ['NORTHERN', 'CENTRAL', 'WESTERN', 'NAIROBI', 'DIANI'] : ['NORTHERN', 'CENTRAL', 'WESTERN'];
+const MTWAPA = 'NORTHERN (MTWAPA)';
+const divList = () => ['NORTHERN'].concat(feat('northern-nightday') ? [MTWAPA] : [], ['CENTRAL', 'WESTERN'], feat('division-nairobi-diani') ? ['NAIROBI', 'DIANI'] : []);
 const divWords = () => { const d = divList(); return d.slice(0, -1).join(', ') + ' or ' + d[d.length - 1]; };
 /* Update 'field-roster-list': search and list for each division. The second OFF DUTY is the reliever's. */
 Object.assign(M, { dutyRows: { title: 'Duty Roster', sub: '', icon: '▦', noun: 'Roster entry', fields: [
@@ -634,7 +637,7 @@ document.addEventListener('change', e => {
 /* ---------- Pages ---------- */
 function dash(extra) {
   if (state.supChk && supChkOn()) return supChkPage();
-  const d = today(), att = db.attendance.filter(a => a.date === d), onDuty = a => a.status === 'Present' || a.status === 'Late';
+  const d = dutyDay(), att = db.attendance.filter(a => a.date === d), onDuty = a => a.status === 'Present' || a.status === 'Late';
   const sites = db.sites.filter(s => s.status === 'Active'), open = db.incidents.filter(i => i.status !== 'Closed').length;
   const cnt = f => new Set(att.filter(f).map(a => a.guardId)).size;
   const duty = cnt(onDuty), absent = cnt(a => a.status === 'Absent'), leave = leaveCount();
@@ -695,7 +698,7 @@ const SUP_ATT_COLS = [
   { k: '_idn', l: 'ID NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); if (pjOn()) return (g && g.pd && g.pd.idNumber) || r.idNo || '—'; return g ? (natId(g) || '—') : '—'; } },
   { k: '_asg', l: 'ASSIGNMENT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return (g && supChkAsg(g) !== '—' ? supChkAsg(g) : r.asg) || '—'; } },
   { k: '_shf', l: 'SHIFT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return r.shift || (g ? shiftOf(g.id) : '—'); } },
-  { k: '_div', l: 'DIVISION', get: r => { if (r.supDiv) return r.supDiv; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? dsDiv(g) : '—'; } },
+  { k: '_div', l: 'DIVISION', get: r => { if (mtwapaBy(r.supId, r.by)) return MTWAPA; if (r.supDiv) return r.supDiv; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? dsDiv(g) : '—'; } },
   { k: '_cat', l: 'JOB CATEGORY', get: r => r.jobCat || '—' },
   /* Update 'standby-type': the Planning Officer sees the ASSIGNMENT TYPE (Regular, Reliever or Stand by) of every attendance line */
   { k: '_atp', l: 'ASSIGNMENT TYPE', get: r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : '—'; } },
@@ -738,11 +741,11 @@ function attGroups(rows) {
   const low = x => String(x || '').trim().toLowerCase(), sups = db.staff.filter(isSup), order = divList(), map = new Map();
   rows.forEach(r => {
     const sup = sups.find(x => x.id === r.supId) || sups.find(x => r.by && low(fullName(x)) === low(r.by)), g = db.guards.find(x => x.id === r.guardId);
-    let div = r.supDiv || (sup && sup.areaId ? areaName(sup.areaId) : '') || (g ? dsDiv(g) : '');
+    let div = mtwapaBy(r.supId, r.by) ? MTWAPA : r.supDiv || (sup && sup.areaId ? areaName(sup.areaId) : '') || (g ? dsDiv(g) : '');
     div = div && div !== '—' ? String(div).toUpperCase().replace(/\s*DIVISION\s*$/, '') : 'UNASSIGNED DIVISION';
     const shift = String((r.adt && r.shift) || r.supShift || (sup && !bothSh(sup.shift) && sup.shift) || r.shift || (g ? shiftOf(g.id) : '') || 'Day').toUpperCase().replace(/\s*SHIFT\s*$/, '');
     let name = sup ? fullName(sup) : '';
-    if (!name) name = sups.filter(x => x.status !== 'Resigned' && x.areaId && divKey(areaName(x.areaId)) === divKey(div) && (bothSh(x.shift) || String(x.shift || '').toUpperCase() === shift)).map(fullName).join(', ');
+    if (!name) name = sups.filter(x => x.status !== 'Resigned' && x.areaId && String(areaName(x.areaId)).toUpperCase() === div && (bothSh(x.shift) || String(x.shift || '').toUpperCase() === shift)).map(fullName).join(', ');
     name = (name || r.by || 'SUPERVISOR NOT ASSIGNED').toUpperCase();
     const key = [div, shift, name].join('|');
     if (!map.has(key)) map.set(key, { div, shift, name, rows: [] });
@@ -814,7 +817,7 @@ function crReportsPage() {
     `<div class="dsh-btns">${b('O.B REPORTS', 'occurrence')}${b('OPERATIONS DEPARTMENT REPORTS', 'crOps')}${b('TECHNICAL DEPARTMENT REPORTS', 'crTech')}</div></div>`;
 }
 function reports() {
-  const att = db.attendance.filter(a => a.date === today());
+  const att = db.attendance.filter(a => a.date === dutyDay());
   const box = (t, b) => `<section class="panel"><div class="panel-head"><h2>${t}</h2></div>${b}</section>`;
   return `<div class="print-head"><img src="${esc(coLogo())}" alt=""><div><strong>${esc(co().name)}</strong><p>Operations report, ${today()}</p></div></div>` +
     head('reports', '<button class="btn primary" data-act="print">Print report</button>') +
@@ -839,7 +842,7 @@ function unionReports() {
     `<div class="grid2">${box('Cases by side', tally(cf, c => SIDE_LBL[c.side] || c.side))}${box('Disciplinary cases by status', tally(dc, c => c.status || 'Open'))}</div>`;
 }
 function aoReports() {
-  const at = db.attendance || [], td = at.filter(a => a.date === today()), dc = db.dsClr || [], box = (t, b) => `<section class="panel"><div class="panel-head"><h2>${t}</h2></div>${b}</section>`;
+  const at = db.attendance || [], td = at.filter(a => a.date === dutyDay()), dc = db.dsClr || [], box = (t, b) => `<section class="panel"><div class="panel-head"><h2>${t}</h2></div>${b}</section>`;
   return `<div class="print-head"><img src="${esc(coLogo())}" alt=""><div><strong>${esc(co().name)}</strong><p>Attendance report, ${today()}</p></div></div>` +
     head('reports', '<button class="btn primary" data-act="print">Print report</button>') +
     `<div class="stats"><div class="stat"><b>${td.length}</b><strong>Attendance records today</strong></div><div class="stat"><b>${at.length}</b><strong>All attendance records</strong></div><div class="stat"><b>${dc.length}</b><strong>Clearances saved</strong></div></div>` +
@@ -6299,7 +6302,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-page]'); if (!b) return;
   if (b.dataset.page) { state.supChk = false; closeMenu(); const to = b.dataset.page; if (to !== state.page) { if (state.page !== 'overview' && to !== 'overview' && b.closest('#page') && !b.closest('.menu-wrap')) cameFrom[to] = state.page; else delete cameFrom[to]; } if (b.dataset.page === 'management') state.mv = 'home'; if (b.dataset.page === 'leave') state.lv = 'home'; if (b.dataset.page === 'cases') { state.cv = 'home'; state.cAdd = false; } if (location.hash.slice(1) === b.dataset.page) route(); else location.hash = b.dataset.page; return; }
   const { act, k, id } = b.dataset;
-  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = adtOn() ? '' : today(); render(); window.scrollTo(0, 0); } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
+  if (act === 'add') { if (k === 'attendance' && supChkOn()) { state.supChk = true; state.chkDate = adtOn() ? '' : dutyDay(); render(); window.scrollTo(0, 0); } else openForm(k); } else if (act === 'edit') openForm(k, id); else if (act === 'del') del(k, id); else if (act === 'hist') showHist(id);
   else if (act === 'signout') $('#logout').click(); else if (act === 'dsearch') dSearch(); else if (act === 'regsave') regSave(); else if (act === 'regall') document.querySelectorAll('select[data-tid]').forEach(x => { x.value = 'Present'; }); else if (act === 'regdate') { state.regDate = b.dataset.d; render(); }
   else if (act === 'dclear') { state.q[isTrain() ? 'trainees' : 'guards'] = ''; const i = $('#dq'); if (i) { i.value = ''; i.focus(); } }
   else if (act === 'trPeriod') { const f = $('#trPeriod'), a = f.elements.trFrom.value, e2 = f.elements.trTo.value; if (!a && !e2) return toast('Pick a From date and a To date'); if (a && e2 && e2 < a) return toast('The To date must be on or after the From date'); state.trFrom = a; state.trTo = e2; drawRows('trainees'); }
@@ -6569,7 +6572,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if (e.target.id === 'hrxq') hrxList(); });
 document.addEventListener('change', e => { if (e.target.name === 'ct_type') { const b = $('#ctResBox'); if (b) b.hidden = e.target.value !== 'Resignation'; } });
 function hrBody() {
-  const emps = hrEmps(), tdy = today(), att = db.attendance.filter(a => a.date === tdy && emps.some(g => g.id === a.guardId));
+  const emps = hrEmps(), tdy = dutyDay(), att = db.attendance.filter(a => a.date === tdy && emps.some(g => g.id === a.guardId));
   const btn = (t, a) => `<button class="dsh-btn" ${a}>${t}</button>`, box = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
   const tbl = (cls, heads, body, cols) => `<div class="dsh-tbl ${cls || ''}"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${cols || heads.length}">Nothing to show</td></tr>`}</tbody></table></div>`;
   const cnt = st => new Set(att.filter(a => a.status === st).map(a => a.guardId)).size;
@@ -7849,7 +7852,7 @@ const adtOn = () => feat('attendance-details') && srOn();
 const adtShiftNow = () => { const h = new Date().getHours(); return h >= 6 && h < 18 ? 'Day' : 'Night'; };
 /* a night shift runs from 6 PM to 6 AM, so a signing between midnight and 6 AM belongs to the night shift that started the evening before */
 const adtShiftDate = () => { const n = new Date(); if (n.getHours() < 6) n.setDate(n.getDate() - 1); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
-const srDay = () => state.chkDate || (adtOn() ? adtShiftDate() : today());
+const srDay = () => state.chkDate || (adtOn() ? adtShiftDate() : dutyDay());
 const adtMyDiv = () => { const me = dsMe(); return me && me.areaId ? String(areaName(me.areaId)) : '—'; };
 function adtLock() {
   if (!adtOn() || !user || user.dept !== 'Division Supervisor') return '';
@@ -7939,7 +7942,7 @@ function dayAtt(gid) {
   if (!feat('day-shift-fill')) return null;
   const c = lastSignings(), a = c.m.get(c.main(gid)); if (!a) return null;
   const x = attShiftOf(a); if (!/day/i.test(x.shift)) return null;
-  return { div: a.supDiv || (x.sp && x.sp.areaId ? areaName(x.sp.areaId) : ''), sup: x.sp ? fullName(x.sp) : a.by || '' };
+  return { div: mtwapaBy(a.supId, a.by) ? MTWAPA : a.supDiv || (x.sp && x.sp.areaId ? areaName(x.sp.areaId) : ''), sup: x.sp ? fullName(x.sp) : a.by || '' };
 }
 const anlOn = () => feat('attendance-name-list') || feat('attendance-full-name-pick');
 /* finds the Security Officer from what he typed: JOB NO first, then ID NO, then his name */
@@ -8309,7 +8312,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (!user || !supChkOn()) return;
-  if (e.target.id === 'chkDate') { state.chkDate = e.target.value || today(); render(); }
+  if (e.target.id === 'chkDate') { state.chkDate = e.target.value || dutyDay(); render(); }
   else if (e.target.dataset && e.target.dataset.chkf) supChkSave(e.target);
 });
 document.addEventListener('input', e => { if (e.target.id === 'chkq' && user && supChkOn()) { state.q.chk = e.target.value; const b = $('#chkBody'); if (b) { const rows = supChkRows(); b.innerHTML = rows.length ? rows.map((x, i) => `<tr data-chkg="${esc(x.g.id)}"><td>${i + 1}</td><td class="l">${esc(x.g.name)}</td><td class="l">${esc(x.asg)}</td><td><input type="checkbox" data-chkf="s1" aria-label="Sign round 1"${x.r && x.r.sign1 ? ' checked' : ''}></td><td><input type="time" data-chkf="t1" value="${esc((x.r && x.r.timeIn) || '')}"></td><td><input type="checkbox" data-chkf="s2" aria-label="Sign round 2"${x.r && x.r.sign2 ? ' checked' : ''}></td><td><input type="time" data-chkf="t2" value="${esc((x.r && x.r.timeOut) || '')}"></td><td><input type="text" data-chkf="rem" autocomplete="off" value="${esc((x.r && x.r.remarks) || '')}" placeholder="Remarks"></td></tr>`).join('') : '<tr><td colspan="8" class="empty">No Security Officers to list.</td></tr>'; } } });
@@ -8843,17 +8846,20 @@ document.addEventListener('input', e => { if (e.target.id !== 'odfQ' || !user ||
 
 /* ---------- Update 'attendance-range': the Planning Officer's Attendance list has a FROM and TO date. SEARCH lists the records between the two dates (also in the PDF). ---------- */
 const arOn = () => !!user && isAttO() && feat('attendance-range');
-const arIn = r => !arOn() || ((!state.arFrom || String(r.date || '').slice(0, 10) >= state.arFrom) && (!state.arTo || String(r.date || '').slice(0, 10) <= state.arTo));
+let arLastDay = '';
+setInterval(() => { if (!user || !feat('day-6am')) return; const d = dutyDay(); if (arLastDay && arLastDay !== d && $('#modal').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) { arLastDay = d; render(); } else if (!arLastDay) arLastDay = d; }, 30000);
+const arDayOnly = () => arOn() && feat('day-6am') && !state.arFrom && !state.arTo;
+const arIn = r => arDayOnly() ? String(r.date || '').slice(0, 10) === dutyDay() : !arOn() || ((!state.arFrom || String(r.date || '').slice(0, 10) >= state.arFrom) && (!state.arTo || String(r.date || '').slice(0, 10) <= state.arTo));
 const arTxt = () => arOn() && (state.arFrom || state.arTo) ? '   Period: ' + (state.arFrom ? fmtD(state.arFrom) : 'the beginning') + ' to ' + (state.arTo ? fmtD(state.arTo) : 'today onwards') : '';
 const arBar = () => `<div class="toolbar" id="arBar"><label>FROM <input type="date" id="arFrom" value="${esc(state.arFrom || '')}" aria-label="From date"></label> <label>TO <input type="date" id="arTo" value="${esc(state.arTo || '')}" aria-label="To date"></label> <button type="button" class="btn primary" data-ar="go">SEARCH</button> ${feat('attendance-yesterday') ? '<button type="button" class="btn" data-ar="yest">YESTERDAY</button> ' : ''}<button type="button" class="btn" data-ar="clear">CLEAR</button></div><div id="arNote" class="muted" style="margin-bottom:10px"></div>`;
 function arNote(rows) {
   const el = $('#arNote'); if (!el) return;
-  el.innerHTML = state.arFrom || state.arTo ? `<p>Showing ${rows.length} attendance record${rows.length === 1 ? '' : 's'} from <b>${state.arFrom ? esc(fmtD(state.arFrom)) : 'the beginning'}</b> to <b>${state.arTo ? esc(fmtD(state.arTo)) : 'today onwards'}</b>.</p>${tally(rows, r => r.status)}` : 'Showing every record. Pick a FROM and a TO date, then press SEARCH.';
+  el.innerHTML = state.arFrom || state.arTo ? `<p>Showing ${rows.length} attendance record${rows.length === 1 ? '' : 's'} from <b>${state.arFrom ? esc(fmtD(state.arFrom)) : 'the beginning'}</b> to <b>${state.arTo ? esc(fmtD(state.arTo)) : 'today onwards'}</b>.</p>${tally(rows, r => r.status)}` : arDayOnly() ? `<p>Showing <b>${esc(fmtD(dutyDay()))}</b> only (6 AM to 6 AM). For an earlier day, pick FROM and TO, then press SEARCH.</p>${tally(rows, r => r.status)}` : 'Showing every record. Pick a FROM and a TO date, then press SEARCH.';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ar]'); if (!b || !user || !arOn()) return;
   /* Update 'attendance-yesterday': one tap lists only the attendance recorded for yesterday */
-  if (b.dataset.ar === 'yest') { state.arFrom = state.arTo = lvIso(today(), -1); const f = $('#arFrom'), t = $('#arTo'); if (f) f.value = state.arFrom; if (t) t.value = state.arTo; drawRows('attendance'); return; }
+  if (b.dataset.ar === 'yest') { state.arFrom = state.arTo = lvIso(dutyDay(), -1); const f = $('#arFrom'), t = $('#arTo'); if (f) f.value = state.arFrom; if (t) t.value = state.arTo; drawRows('attendance'); return; }
   if (b.dataset.ar === 'clear') { state.arFrom = state.arTo = ''; const f = $('#arFrom'), t = $('#arTo'); if (f) f.value = ''; if (t) t.value = ''; drawRows('attendance'); return; }
   const f = ($('#arFrom') || {}).value || '', t = ($('#arTo') || {}).value || '';
   if (!f && !t) return toast('Pick a FROM date and a TO date');
@@ -9215,7 +9221,6 @@ function asgSupSave(raw) {
 }
 const attTypeOf = r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : 'Regular'; };
 /* NORTHERN (MTWAPA) is its own division on the Assignments dashboard: everything signed or added by its Division Supervisor, MR. JUSTUS WANDERA, is listed there */
-const MTWAPA = 'NORTHERN (MTWAPA)';
 function mtwapaBy(supId, by) {
   if (!feat('northern-nightday')) return false;
   const s = (db.staff || []).find(x => x.id === supId), who = String((s && s.name) || by || '');

@@ -1741,7 +1741,15 @@
   {
     "key": "northern-nightday",
     "title": "NORTHERN (MTWAPA) division under Assignments, and Night/Day shift",
-    "notes": "A NORTHERN (MTWAPA) button appears after NORTHERN on the Assignments dashboard, listing everything signed by MR. JUSTUS WANDERA. A Division Supervisor on the Night/Day shift can record both day and night Security Officers. Publish to the whole system, then set the supervisor's Division and Shift.",
+    "notes": "A NORTHERN (MTWAPA) button appears after NORTHERN on the Assignments dashboard, listing everything signed by MR. JUSTUS WANDERA. The division also appears in the Planning Officer's attendance and the division lists. A Division Supervisor on the Night/Day shift can record both day and night Security Officers. Publish to the whole system, then set the supervisor's Division and Shift.",
+    "depts": [
+      "all"
+    ]
+  },
+  {
+    "key": "day-6am",
+    "title": "Attendance day runs from 6 AM to 6 AM, one list per day",
+    "notes": "Night shift attendance stays on the day it started. The Planning Officer's Attendance list shows the current day only; FROM and TO show earlier days. Publish to the whole system.",
     "depts": [
       "all"
     ]
