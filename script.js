@@ -1099,7 +1099,22 @@ const supCols = () => {
   cols.splice(scOn() ? cols.findIndex(c => c.l === 'KRA PIN') + 1 : 1, 0, email);
   return cols;
 };
-const staffTbl = sup => `<div class="table-wrap"><table><thead><tr>${sup ? supCols().map(c => `<th>${c.l}</th>`).join('') + '<th>RESIGNATION DATE</th><th>STATUS</th>' : '<th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th><th>Designation</th><th>Department</th><th>Start date</th><th>Resignation date</th><th>Status</th>'}<th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
+/* the INCHARGES list also shows the ASSIGNMENT given in Super Admin */
+const icCols = () => { const c = supCols(); if (state.page === 'incharge' && feat('incharge')) c.splice(c.findIndex(x => x.l === 'DIVISION') + 1, 0, { l: 'ASSIGNMENT', get: s => s.assignment || '—' }); return c; };
+/* fill the gaps of the listed incharge from his Super Admin registration (matched by JOB NO or ID NO); his name is never changed and nobody is added twice */
+function icFill() {
+  if (!feat('incharge') || !user || user.viewer || user.viewAs || user.role !== 'admin') return 0;
+  const low = v => String(v || '').trim().toLowerCase(); let n = 0;
+  saStaff.filter(a => a.designation === 'Incharge' && a.status !== 'Resigned').forEach(a => {
+    const hits = (db.staff || []).filter(r => !r.sa && r.cat === 'incharge' && ((low(a.jobNo) && low(r.jobNo) === low(a.jobNo)) || (low(a.idno) && low(r.idno) === low(a.idno))));
+    if (hits.length !== 1) return;
+    const r = hits[0], gap = v => !low(v) || /^[-—]+$/.test(low(v));
+    ['idno', 'jobNo', 'shift', 'areaId', 'phone', 'email'].forEach(k => { if (gap(r[k]) && a[k] && !String(a[k]).endsWith('@incharge.crest.invalid')) { r[k] = a[k]; n++; } });
+    if (a.assignment && r.assignment !== a.assignment) { r.assignment = a.assignment; n++; }
+  });
+  return n;
+}
+const staffTbl = sup => `<div class="table-wrap"><table><thead><tr>${sup ? icCols().map(c => `<th>${c.l}</th>`).join('') + '<th>RESIGNATION DATE</th><th>STATUS</th>' : '<th>Name</th><th>ID No</th><th>M/No</th><th>Phone</th><th>Designation</th><th>Department</th><th>Start date</th><th>Resignation date</th><th>Status</th>'}<th></th></tr></thead><tbody id="srows"></tbody></table></div>`;
 const supLabel = s => fullName(s) + ' (' + (s.mno || s.idno) + ')';
 const IND_STATUS = ['Active', 'On leave', 'Suspended', 'Terminated'];
 function indFormHtml(cat) {
@@ -1149,12 +1164,12 @@ function areasPage() {
 }
 function drawStaff() {
   const pg = state.page, cat = STAFF_CATS.includes(pg), sup = pg === 'supervisors' || cat, q = (state.q.staff || '').toLowerCase(), all = db.staff.filter(s => !smHidden(s)).filter(s => cat ? s.cat === pg : sup ? isSup(s) : (!isSup(s) && !s.cat));
-  const rows = all.filter(s => !q || [s.listName, s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, areaName(s.areaId), s.shift, s.jobNo, s.age, s.nssf, s.shif, s.kra, s.conduct, s.empStatus, s.cStart, fmtD(s.cStart), s.cEnd, fmtD(s.cEnd), deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+  const rows = all.filter(s => !q || [s.listName, s.salutation, s.name, s.idno, s.mno, s.phone, s.designation, s.email, s.assignment, areaName(s.areaId), s.shift, s.jobNo, s.age, s.nssf, s.shif, s.kra, s.conduct, s.empStatus, s.cStart, fmtD(s.cStart), s.cEnd, fmtD(s.cEnd), deptName(s.deptId), s.startDate, fmtD(s.startDate), s.resignDate, fmtD(s.resignDate), staffStatus(s)].some(v => String(v || '').toLowerCase().includes(q))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
   $('#scount').textContent = rows.length + ' of ' + all.length;
   $('#srows').innerHTML = rows.length ? rows.map(s => sup
-    ? `<tr>${supCols().map((c, n) => `<td>${n === 0 ? esc(c.get(s)) + (s.email && !smOn() && !scOn() ? '<br><small class="muted">' + esc(s.email) + '</small>' : '') : esc(c.get(s))}</td>`).join('')}<td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`
+    ? `<tr>${icCols().map((c, n) => `<td>${n === 0 ? esc(c.get(s)) + (s.email && !smOn() && !scOn() ? '<br><small class="muted">' + esc(s.email) + '</small>' : '') : esc(c.get(s))}</td>`).join('')}<td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`
     : `<tr><td>${esc(fullName(s))}<br><small class="muted">${esc(s.email)}</small></td><td>${esc(s.idno)}</td><td>${esc(s.mno)}</td><td>${esc(s.phone)}</td><td>${esc(s.designation)}</td><td>${esc(deptName(s.deptId))}${s.deptId && (deptById(s.deptId) || {}).headId === s.id ? ' <small><strong>(Head)</strong></small>' : ''}</td><td>${fmtD(s.startDate)}</td><td>${fmtD(s.resignDate)}</td><td>${staffPill(s)}</td><td class="acts"><button class="btn sm" data-sact="details" data-id="${s.id}">Details</button></td></tr>`).join('')
-    : `<tr><td class="empty" colspan="${sup ? supCols().length + 3 : 10}">${all.length ? 'No matches for your search.' : (sup ? (cat ? 'No records yet. Use ADD NEW ' + CAT_META[pg].one.toUpperCase() + '.' : 'No supervisors yet. Use ADD NEW SUPERVISOR.') : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
+    : `<tr><td class="empty" colspan="${sup ? icCols().length + 3 : 10}">${all.length ? 'No matches for your search.' : (sup ? (cat ? 'No records yet. Use ADD NEW ' + CAT_META[pg].one.toUpperCase() + '.' : 'No supervisors yet. Use ADD NEW SUPERVISOR.') : 'No department staff yet. Use “Add new” to create the first account.')}</td></tr>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sact]'); if (!b || !user) return;
@@ -5931,6 +5946,7 @@ function render() {
   ontC = null; document.documentElement.classList.toggle('caps-names', feat('names-capitals'));
   if (namesUpper() && user && !user.viewer && !user.viewAs) save();
   if (supMerge()) save();
+  if (icFill()) save();
   const k = state.page; if (syncSessions()) save();
   $('#app').appendChild($('#menuWrap'));
   /* Update 'remove-heading-names': entries saved with a heading as the name (TECHNICIANS, SUSPENSION, DESERTERS, CREW ...) are not people and are removed */
@@ -11464,7 +11480,7 @@ function abWords(text) {
 
 /* Update 'incharge': an Incharge records attendance (offline too) and sends it to his Division Supervisor, who submits it. */
 (() => {
-  const isIc = () => !!user && user.dept === 'Incharge', isDs = () => !!user && user.dept === 'Division Supervisor', isAd = () => !!user && user.dept === 'Administration';
+  const isIc = () => !!user && user.dept === 'Incharge', isDs = () => !!user && user.dept === 'Division Supervisor';
   const low = v => String(v || '').trim().toLowerCase(), now = () => new Date().toTimeString().slice(0, 5);
   const key = () => 'csms_ic_' + firmId + '_' + user.staffId;
   const drafts = () => { try { return JSON.parse(localStorage.getItem(key()) || '[]'); } catch (e) { return []; } };
@@ -11492,13 +11508,6 @@ function abWords(text) {
   }
   const waiting = () => (db.incharge || []).filter(r => r.supId === user.staffId && r.status === 'sent');
   const supView = () => box('<h2>INCHARGES recorded attendance</h2>' + table(waiting(), r => esc(r.icName)) + (waiting().length ? '<p><button type="button" class="btn primary" data-ic="submit">SUBMIT</button></p>' : ''), 1);
-  function adminView() {
-    const rows = saStaff.filter(x => x.designation === 'Incharge').map(x => {
-      const g = find(x.jobNo) || find(x.idno) || find(x.name) || {}, s = saStaff.find(y => y.id === x.supervisorId);
-      return '<tr><td>' + [x.name || g.name, x.idno || idOf(g), x.jobNo || jobOf(g), x.phone || g.phone, x.shift || g.shift, x.areaName, x.email, s ? fullName(s) : ''].map(v => esc(v || '—')).join('</td><td>') + '</td></tr>';
-    });
-    box('<h2>INCHARGES</h2><div style="overflow:auto"><table><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>MOBILE</th><th>SHIFT</th><th>DIVISION</th><th>EMAIL</th><th>SUPERVISOR</th></tr>' + rows.join('') + '</table></div>', 1);
-  }
   function submit() {
     const L = waiting(); if (!navigator.onLine) return toast('No internet. Submit when the network is back.');
     if (!L.length || !confirm('Submit ' + L.length + ' record(s) as your attendance?')) return;
@@ -11519,7 +11528,7 @@ function abWords(text) {
     const b = e.target.closest('[data-ic]'); if (!b || !user) return; const a = b.dataset.ic, val = id => document.getElementById(id).value.trim();
     if (a === 'close') document.getElementById('icBox').remove();
     else if (a === 'out') { document.getElementById('icBox').remove(); document.getElementById('logout').click(); }
-    else if (a === 'sup') supView(); else if (a === 'adm') adminView(); else if (a === 'submit') submit();
+    else if (a === 'sup') supView(); else if (a === 'submit') submit();
     else if (a === 'del') { keep(drafts().filter(r => r.id !== b.dataset.id)); portal(); }
     else if (a === 'save') {
       const g = find(val('icQ')), d = val('icD'); if (!g) return toast('Officer not found. Use the Job No or ID No.');
@@ -11539,10 +11548,10 @@ function abWords(text) {
     const o = document.getElementById('icBox'); let bar = document.getElementById('icBar');
     if (!user || !db.guards) { if (o) o.remove(); if (bar) bar.remove(); return; }
     if (isIc()) { if (!o || (o.querySelector('[data-wait]') && feat('incharge'))) portal(); return; }
-    const n = feat('incharge') && isDs() ? waiting().length : 0, text = n ? 'INCHARGES recorded attendance (' + n + ')' : feat('incharge') && isAd() ? 'INCHARGES' : '';
+    const n = feat('incharge') && isDs() ? waiting().length : 0, text = n ? 'INCHARGES recorded attendance (' + n + ')' : '';
     if (!text) { if (bar) bar.remove(); return; }
     if (!bar) { bar = document.createElement('button'); bar.id = 'icBar'; bar.type = 'button'; bar.className = 'btn primary'; bar.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:8000'; document.body.appendChild(bar); }
-    bar.dataset.ic = isDs() ? 'sup' : 'adm'; if (bar.textContent !== text) bar.textContent = text;
+    bar.dataset.ic = 'sup'; if (bar.textContent !== text) bar.textContent = text;
   }, 1500);
 })();
 
