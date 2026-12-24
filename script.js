@@ -10872,10 +10872,10 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
   let shown = false;
   const bar = document.createElement('div');
   bar.id = 'updBar'; bar.hidden = true; bar.setAttribute('role', 'status');
-  bar.innerHTML = '<span>A new version is available. The update takes about 30 seconds and you will be signed out; your data is kept.</span><button class="btn" id="updNow" type="button">Update</button><button class="btn" id="updLater" type="button">Later</button>';
+  bar.innerHTML = '<span>A new version is available. The update takes a moment and you will be signed out; your data is kept.</span><button class="btn" id="updNow" type="button">Update</button><button class="btn" id="updLater" type="button">Later</button>';
   const ov = document.createElement('div');
   ov.id = 'updScreen'; ov.hidden = true;
-  ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><div class="upd-count"></div><p>Please wait. Do not close the app.</p><button class="btn" id="updRetry" type="button" hidden>Try again</button></div>';
+  ov.innerHTML = '<div class="upd-box"><strong>Updating</strong><div class="upd-dots"><i></i><i></i><i></i></div><div class="upd-count"></div><p>Please wait. Do not close the app.</p><button class="btn" id="updRetry" type="button" hidden>Try again</button> <button class="btn" id="updBack" type="button" hidden>Back to app</button></div>';
   document.body.append(bar, ov);
   const barMsg = bar.querySelector('span');
   /* The banner shows only when an update for this person's department is live and not yet applied */
@@ -10884,13 +10884,13 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
     const p = relPending();
     if (!p.length) { bar.hidden = true; shown = false; return; }
     if (shown) return;
-    barMsg.textContent = 'An update for your department is ready: ' + p.map(r => r.title || r.key).join(', ') + '. It takes about 30 seconds and you will be signed out; your data is kept.';
+    barMsg.textContent = 'An update for your department is ready: ' + p.map(r => r.title || r.key).join(', ') + '. It takes a moment and you will be signed out; your data is kept.';
     shown = true; bar.hidden = false;
   }
   window.csmsUpdateCheck = check;
   let busy = false;
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const get = async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error(f); return r.text(); };
+  const get = async f => { const c = new AbortController(), t = setTimeout(() => c.abort(), 90000); try { const r = await fetch(f, { cache: 'reload', signal: c.signal }); if (!r.ok) throw new Error(f); return await r.text(); } finally { clearTimeout(t); } };
   /* Download the whole new build. Returns its number only when every file has arrived. */
   async function download() {
     try {
@@ -10903,25 +10903,25 @@ const APP_VERSION = 'dev'; /* the GitHub workflow stamps the real build number h
   async function applyUpdate() {
     if (busy) return; busy = true;
     bar.hidden = true; ov.hidden = false;
-    const num = ov.querySelector('.upd-count'), msg = ov.querySelector('p'), retry = ov.querySelector('#updRetry');
-    retry.hidden = true; msg.textContent = 'Please wait. Do not close the app.';
-    let left = 30, v = '';
-    num.textContent = left + ' seconds';
-    const tick = setInterval(() => { left = Math.max(0, left - 1); num.textContent = left ? left + ' seconds' : 'Finishing…'; }, 1000);
+    const num = ov.querySelector('.upd-count'), msg = ov.querySelector('p'), retry = ov.querySelector('#updRetry'), back = ov.querySelector('#updBack');
+    retry.hidden = back.hidden = true; msg.textContent = 'Please wait. Do not close the app.';
+    let v = '', secs = 0, over = false;
+    num.textContent = 'Downloading…';
+    const tick = setInterval(() => { num.textContent = 'Downloading… ' + (++secs) + ' s'; }, 1000);
     const end = Date.now() + 180000;
-    (async () => { while (!v && Date.now() < end) { v = await download(); if (!v) await wait(3000); } })();
-    await wait(30000);
-    while (!v && Date.now() < end) await wait(1000);
-    clearInterval(tick);
-    if (!v) { busy = false; num.textContent = ''; msg.textContent = 'The update could not finish. Check your internet and try again.'; retry.hidden = false; return; }
+    (async () => { while (!v && !over && Date.now() < end) { v = await download(); if (!v) await wait(3000); } })();
+    while (!v && Date.now() < end) await wait(500);
+    over = true; clearInterval(tick);
+    if (!v) { busy = false; num.textContent = ''; msg.textContent = 'The update could not finish. Check your internet and try again, or go back to the app.'; retry.hidden = back.hidden = false; return; }
+    num.textContent = 'Opening…';
     relApplyPending();
     try { sessionStorage.removeItem('csms_user'); } catch (e) { } /* sign out only; records in localStorage are untouched */
-    try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); } catch (e) { }
-    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
+    /* the offline copy is kept: the download above has already refreshed it, and it is what opens if the network drops now */
     location.replace(location.pathname + '?v=' + v);
   }
   document.addEventListener('click', e => {
     if (e.target.id === 'updNow' || e.target.id === 'updRetry') applyUpdate();
+    else if (e.target.id === 'updBack') { ov.hidden = true; shown = false; }
     else if (e.target.id === 'updLater') { bar.hidden = true; setTimeout(() => { shown = false; }, 10 * 60 * 1000); }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
