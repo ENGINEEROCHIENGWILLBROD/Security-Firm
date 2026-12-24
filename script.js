@@ -176,6 +176,10 @@ document.addEventListener('change', e => {
   const n = e.target.value.trim().toLowerCase(), p = (db.staff || []).find(x => String(fullName(x)).toLowerCase() === n || String(x.name).toLowerCase() === n), f = $('#modalForm').elements;
   if (p) { f.idno.value = p.idno || ''; f.jobNo.value = p.jobNo || p.mno || ''; f.designation.value = p.designation || ''; }
 });
+/* A division may carry its location in brackets, for example NORTHERN (MTWAPA): it is still the NORTHERN division.
+   A Division Supervisor with the Night/Day shift feeds both the day and the night Security Officers. */
+const divKey = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/\s*DIVISION\s*$/i, '').trim().toUpperCase();
+const bothSh = x => /night\s*\/\s*day|day\s*\/\s*night/i.test(String(x || ''));
 /* Update 'division-nairobi-diani': NAIROBI and DIANI are added after NORTHERN, CENTRAL and WESTERN in every division list */
 const divList = () => feat('division-nairobi-diani') ? ['NORTHERN', 'CENTRAL', 'WESTERN', 'NAIROBI', 'DIANI'] : ['NORTHERN', 'CENTRAL', 'WESTERN'];
 const divWords = () => { const d = divList(); return d.slice(0, -1).join(', ') + ' or ' + d[d.length - 1]; };
@@ -567,9 +571,9 @@ const admCols = () => ADM_DEP_COLS.filter(f => !f.feat || feat(f.feat));
    of the Security Officer's division AND shift (a night shift officer in Central shows the night shift supervisor of Central). */
 function depSupText(r) {
   const o = rosterOf(r.guardId); let a = depArea(r);
-  if (o && o.area) { const ar = db.areas.find(x => String(x.name).toUpperCase() === String(o.area).toUpperCase()); if (ar) a = ar.id; }
+  if (o && o.area) { const ar = db.areas.find(x => divKey(x.name) === divKey(o.area)); if (ar) a = ar.id; }
   const sp = a ? supOfArea(a) : []; if (!sp.length) return '—';
-  const sh = r.shift || shiftOf(r.guardId), same = sp.filter(s => s.shift === sh), pick = same.length ? same : sp.filter(s => !s.shift);
+  const sh = r.shift || shiftOf(r.guardId), exact = sp.filter(s => s.shift === sh), same = exact.length ? exact : sp.filter(s => bothSh(s.shift)), pick = same.length ? same : sp.filter(s => !s.shift);
   return pick.length ? pick.map(fullName).join(', ') : '—';
 }
 function divSupBadge() {
@@ -709,7 +713,7 @@ const DS_G_BASE = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { 
   { k: '_dv', l: 'DIVISION', get: dsDiv }, { k: '_sh', l: 'SHIFT', get: r => shiftOf(r.id) }, { k: 'status', l: 'Status', type: 'sel', pill: 1 }];
 /* Update 'attendance-details': after his first signing the Division Supervisor sees the officer's name, mobile and email; JOB NO and ID NO stay secret */
 const dsGCols = () => feat('attendance-details') ? DS_G_BASE.flatMap(c => c.k === 'phone' ? [c, { k: '_em', l: 'Email', tl: 'EMAIL', get: r => emailOf(r) || '—' }] : [c]) : DS_G_BASE;
-const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => String(dsDiv(g)).toUpperCase() === a) : []; };
+const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => divKey(dsDiv(g)) === divKey(a)) : []; };
 const dsOn = k => k === 'guards' && isDivSup();
 /* Update 'planning-job-id': the Planning Officer sees JOB/NO and ID NO next to the name, for old and new attendance */
 const pjOn = () => isAttO() && feat('planning-job-id');
@@ -728,7 +732,7 @@ const attDivOn = k => k === 'attendance' && feat('attendance-divisions');
 /* kept on each record when it is signed, so moving a supervisor later does not move his old records */
 function attStamp(r) {
   const me = user && user.dept === 'Division Supervisor' && user.staffId ? db.staff.find(x => x.id === user.staffId) : null; if (!me) return;
-  r.supId = me.id; r.supDiv = me.areaId ? String(areaName(me.areaId)) : ''; r.supShift = me.shift || '';
+  r.supId = me.id; r.supDiv = me.areaId ? String(areaName(me.areaId)) : ''; r.supShift = bothSh(me.shift) ? '' : me.shift || '';
 }
 function attGroups(rows) {
   const low = x => String(x || '').trim().toLowerCase(), sups = db.staff.filter(isSup), order = divList(), map = new Map();
@@ -736,9 +740,9 @@ function attGroups(rows) {
     const sup = sups.find(x => x.id === r.supId) || sups.find(x => r.by && low(fullName(x)) === low(r.by)), g = db.guards.find(x => x.id === r.guardId);
     let div = r.supDiv || (sup && sup.areaId ? areaName(sup.areaId) : '') || (g ? dsDiv(g) : '');
     div = div && div !== '—' ? String(div).toUpperCase().replace(/\s*DIVISION\s*$/, '') : 'UNASSIGNED DIVISION';
-    const shift = String((r.adt && r.shift) || r.supShift || (sup && sup.shift) || r.shift || (g ? shiftOf(g.id) : '') || 'Day').toUpperCase().replace(/\s*SHIFT\s*$/, '');
+    const shift = String((r.adt && r.shift) || r.supShift || (sup && !bothSh(sup.shift) && sup.shift) || r.shift || (g ? shiftOf(g.id) : '') || 'Day').toUpperCase().replace(/\s*SHIFT\s*$/, '');
     let name = sup ? fullName(sup) : '';
-    if (!name) name = sups.filter(x => x.status !== 'Resigned' && x.areaId && String(areaName(x.areaId)).toUpperCase() === div && String(x.shift || '').toUpperCase() === shift).map(fullName).join(', ');
+    if (!name) name = sups.filter(x => x.status !== 'Resigned' && x.areaId && divKey(areaName(x.areaId)) === divKey(div) && (bothSh(x.shift) || String(x.shift || '').toUpperCase() === shift)).map(fullName).join(', ');
     name = (name || r.by || 'SUPERVISOR NOT ASSIGNED').toUpperCase();
     const key = [div, shift, name].join('|');
     if (!map.has(key)) map.set(key, { div, shift, name, rows: [] });
@@ -933,7 +937,7 @@ function staffUpdateForm(s) {
   $('#sCard').innerHTML = `<form id="sUpdForm" class="${feat('admin-update-wide') ? 'upd-wide' : ''}" data-id="${s.id}" autocomplete="off"><h2>Update: ${esc(fullName(s))} (${esc(s.idno)})</h2><p class="muted">Change anything below, then press Update. The ID NO cannot be changed here.</p>` +
     `<div class="op-form">${STAFF_UPD_FIELDS().map(fh).join('')}<label>Designation<input value="${esc(s.designation || '')}" readonly tabindex="-1"></label>` +
     `<label>Area${need ? ' *' : ''}<span class="selbox"><select name="area"><option value="">${need ? 'Select area…' : 'None'}</option>${db.areas.map(a => `<option value="${a.id}"${s.areaId === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></span></label>` +
-    `<label>Shift${need ? ' *' : ''}<span class="selbox"><select name="shift"><option value="">${need ? 'Select…' : 'None'}</option>${SHIFTS.map(x => `<option${s.shift === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label></div>${pdFormHtml(s.pd, 'pd_', false)}` +
+    `<label>Shift${need ? ' *' : ''}<span class="selbox"><select name="shift"><option value="">${need ? 'Select…' : 'None'}</option>${SHIFTS.concat(bothSh(s.shift) || (s.sa && bothSh((saStaff.find(x => x.id === s.id) || {}).shift)) ? ['Night/Day'] : []).map(x => `<option${s.shift === x ? ' selected' : ''}>${x}</option>`).join('')}</select></span></label></div>${pdFormHtml(s.pd, 'pd_', false)}` +
     `<div class="form-acts"><button type="button" class="btn" data-gpd="back" data-id="${s.id}">Cancel</button><button class="btn primary" type="submit">Update</button></div></form>`;
   if (s.sa) SA_STAFF_KEYS.forEach(k => { const el = $('#sUpdForm [name="' + k + '"]'); if (el) { el.disabled = true; el.title = 'Changed by the Super Admin'; } });
   if (s.sa && feat('divsup-details')) { const sx = saStaff.find(x => x.id === s.id) || {}; [['area', sx.areaId], ['shift', sx.shift]].forEach(([n, v]) => { const el = v && $('#sUpdForm [name="' + n + '"]'); if (el) { el.disabled = true; el.title = 'Set by the Super Admin'; } }); }
@@ -947,10 +951,10 @@ document.addEventListener('submit', e => {
   const ar = db.areas.find(x => x.id === o.area), sh = o.shift || '';
   if (!o.name) return toast('Enter the full name');
   if (o.cStart && o.cEnd && o.cEnd < o.cStart) return toast('The contract end date must be on or after the start date');
-  if (isSup(s)) { if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh)) return toast('Choose a shift'); }
+  if (isSup(s)) { if (!ar) return toast('Choose an area'); if (!SHIFTS.includes(sh) && !bothSh(sh)) return toast('Choose a shift'); }
   const snap = JSON.stringify({ staff: db.staff, departments: db.departments });
   const keep = s.sa ? Object.fromEntries(SA_STAFF_KEYS.map(k => [k, s[k]])) : {};
-  Object.assign(s, { name: o.name, jobNo: o.jobNo || '', mno: o.jobNo || '', phone: o.phone || '', empStatus: o.empStatus || 'Active', nssf: o.nssf || '', shif: o.shif || '', kra: o.kra || '', cStart: o.cStart || '', cEnd: o.cEnd || '', age: o.age || '', conduct: o.conduct || '', areaId: ar ? ar.id : '', shift: SHIFTS.includes(sh) ? sh : '' });
+  Object.assign(s, { name: o.name, jobNo: o.jobNo || '', mno: o.jobNo || '', phone: o.phone || '', empStatus: o.empStatus || 'Active', nssf: o.nssf || '', shif: o.shif || '', kra: o.kra || '', cStart: o.cStart || '', cEnd: o.cEnd || '', age: o.age || '', conduct: o.conduct || '', areaId: ar ? ar.id : '', shift: SHIFTS.includes(sh) || bothSh(sh) ? sh : '' });
   if (o.startDate) s.startDate = o.startDate;
   Object.assign(s, keep);
   const pd = pdCollect(o, 'pd_'); pdKeep(s, pd); if (s.pd && s.pd.members) pd.members = s.pd.members; if (Object.keys(pd).length) s.pd = pd; else delete s.pd;
@@ -4165,7 +4169,7 @@ const normDiv = x => String(x || '').replace(/\s*DIVISION$/i, '').trim().toUpper
 const rosterKeys = () => feat('roster-standby') ? ['name', 'assignment', 'off', 'reliever', 'relOff', 'standby'] : ['name', 'assignment', 'off', 'reliever', 'relOff'];
 const rosterEd = () => !!user && isField() && can('add');
 function rosterScope() {
-  if (dsrOn()) { const me = dsMe(); return { area: me && me.areaId ? String(areaName(me.areaId)) : '', shift: me && me.shift ? (/night/i.test(me.shift) ? 'Night' : 'Day') : '' }; }
+  if (dsrOn()) { const me = dsMe(); return { area: me && me.areaId ? divKey(areaName(me.areaId)) : '', shift: me && me.shift && !bothSh(me.shift) ? (/night/i.test(me.shift) ? 'Night' : 'Day') : '' }; }
   return { area: state.rosterArea, shift: rsShiftOn() ? state.rosterShift : '' };
 }
 function rosterRows(all) {
@@ -5150,7 +5154,7 @@ function incStamp(o) {
     if (state.incBusy) { toast('Wait a moment, the file is still loading'); return false; }
     if (state.incFile) o.file = state.incFile; else if (state.incFile === false) o.file = null;
   }
-  const me = dsMe(), dv = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; if (dv) o.division = dv;
+  const me = dsMe(), dv = me && me.areaId ? divKey(areaName(me.areaId)) : ''; if (dv) o.division = dv;
   return true;
 }
 document.addEventListener('change', e => { if (e.target.id === 'incFile') { if (incMulti()) incPickMany(e.target.files); else incPick(e.target.files && e.target.files[0]); e.target.value = ''; } });
@@ -5169,7 +5173,7 @@ P.rrep = { title: 'Supervisors Reported Incidents', sub: 'Incident reports repor
 function incDiv(r) {
   if (r.division) return String(r.division).toUpperCase();
   const s = (db.staff || []).find(x => x.areaId && String(x.name || '').toLowerCase() === String(r.by || '').toLowerCase());
-  return s ? String(areaName(s.areaId)).toUpperCase() : '';
+  return s ? divKey(areaName(s.areaId)) : '';
 }
 function incHay(r) { return [r.title, r.date, fmtD(r.date), r.time, nameOf('sites', r.siteId), r.by, r.severity, r.status, r.description, r.action, incFiles(r).map(f => f.name).join(' ')].join(' ').toLowerCase(); }
 function rrList() {
@@ -7807,11 +7811,11 @@ function supChkPage() {
 const srOn = () => supChkOn() && (feat('sup-record-form') || attAll());
 const srLow = x => String(x == null ? '' : x).trim().toLowerCase();
 function srAssignments() {
-  const me = user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null, dv = me && me.areaId ? srLow(areaName(me.areaId)) : '';
-  const rows = db.dutyRows || []; let list = rows.filter(r => !dv || srLow(r.area) === dv); if (!list.length) list = rows;
+  const me = user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null, dv = me && me.areaId ? srLow(divKey(areaName(me.areaId))) : '';
+  const rows = db.dutyRows || []; let list = rows.filter(r => !dv || srLow(divKey(r.area)) === dv); if (!list.length) list = rows;
   let names = list.map(r => adSplit(r.assignment).asg);
   if (!names.length) names = (db.clients || []).map(c => c.assignment || c.name);
-  aaList().forEach(a => { if (!dv || !a.area || srLow(a.area) === dv) names.push(a.name); });
+  aaList().forEach(a => { if (!dv || !a.area || srLow(divKey(a.area)) === dv) names.push(a.name); });
   return Array.from(new Set(names.filter(n => n && n !== '-' && !(feat('asg-remove-contr') && finKey(n) === 'contr')).map(asgName))).sort((a, b) => String(a).localeCompare(String(b)));
 }
 /* Update 'asg-add': the number of Security Officers on each assignment is shown beside it in RECORD ATTENDANCE (roster, uploads, clients and added assignments all count) */
@@ -7849,7 +7853,7 @@ const srDay = () => state.chkDate || (adtOn() ? adtShiftDate() : today());
 const adtMyDiv = () => { const me = dsMe(); return me && me.areaId ? String(areaName(me.areaId)) : '—'; };
 function adtLock() {
   if (!adtOn() || !user || user.dept !== 'Division Supervisor') return '';
-  const me = dsMe(), sh = String((me && me.shift) || '').toLowerCase(), mine = /night/.test(sh) ? 'Night' : /day/.test(sh) ? 'Day' : '';
+  const me = dsMe(), sh = String((me && me.shift) || '').toLowerCase(), mine = bothSh(sh) ? '' : /night/.test(sh) ? 'Night' : /day/.test(sh) ? 'Day' : '';
   if (!mine) return '';
   const now = adtShiftNow(); if (now === mine) return '';
   return 'You are a ' + mine.toUpperCase() + ' SHIFT Division Supervisor, so you cannot sign Security Officers during the ' + now.toUpperCase() + ' shift (' + (now === 'Night' ? '6:00 PM to 6:00 AM' : '6:00 AM to 6:00 PM') + '). To sign ' + now.toLowerCase() + ' shift Security Officers, kindly contact your software engineering team to change your shift.';
@@ -7921,7 +7925,7 @@ function dupMain(g, list) {
    A signing kept under his second (duplicate) record counts too. Nothing is shown for an officer whose latest signing was at night. Nothing stored is changed. */
 let dayCache = null;
 const attShiftOf = a => { const sp = (db.staff || []).find(x => x.id === a.supId) || (db.staff || []).find(x => isSup(x) && a.by && (fullName(x) === a.by || x.name === a.by));
-  const h = parseInt(a.timeIn, 10); return { sp, shift: a.shift || a.supShift || (sp && sp.shift) || (h >= 0 ? (h >= 6 && h < 18 ? 'Day' : 'Night') : '') }; };
+  const h = parseInt(a.timeIn, 10); return { sp, shift: a.shift || a.supShift || (sp && !bothSh(sp.shift) && sp.shift) || (h >= 0 ? (h >= 6 && h < 18 ? 'Day' : 'Night') : '') }; };
 function lastSignings() {
   if (dayCache) return dayCache;
   const gs = (db.guards || []).filter(dupLive), byId = new Map(gs.map(g => [g.id, g])), words = new Map(), mains = new Map(), m = new Map();
@@ -8753,7 +8757,7 @@ ORDER.splice(ORDER.indexOf('dcaFin') + 1, 0, 'offDays');
 function odfBtn() { return user && (isAdm() || (isField() && otbOn())) && odfOn() ? '<button class="dsh-btn" data-page="offDays">OFF DAYS</button>' : ''; }
 function dsoRows() {
   const me = dsMe(), dv = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : '';
-  return (db.dutyRows || []).filter(r => !dv || String(r.area || '').replace(/\s*DIVISION$/i, '').trim().toUpperCase() === dv.replace(/\s*DIVISION$/i, '').trim());
+  return (db.dutyRows || []).filter(r => !dv || divKey(r.area) === divKey(dv));
 }
 function dsoTbl(tab) {
   const q = String(state.q.odf || '').trim().toLowerCase(), has = (...v) => !q || v.some(x => String(x || '').toLowerCase().includes(q)), d = state.dsoDate || today(), dow = new Date(d + 'T00:00:00').getDay();
@@ -9211,7 +9215,7 @@ function asgSupSave(raw) {
 }
 const attTypeOf = r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : 'Regular'; };
 function asgAttGroups() {
-  const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
+  const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(divKey(area)); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
   (db.attendance || []).filter(r => r.asg && r.guardId).forEach(r => {
     const g = (db.guards || []).find(x => x.id === r.guardId), area = String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(asgName(adSplit(r.asg).asg || r.asg), area), at = String(r.date || '') + String(r.created || '');
     if (at >= o.last) { o.last = at; if (r.asgN) o.total = r.asgN; }
@@ -9222,13 +9226,13 @@ function asgAttGroups() {
 }
 function asgAttPage() {
   const all = asgAttGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
-  const byDv = !!feat('asg-divisions'), dvOf = r => String(r.area || '').replace(/\s*DIVISION$/i, '').trim().toUpperCase();
+  const byDv = !!feat('asg-divisions'), dvOf = r => divKey(r.area), dvName = d => { const a = (db.areas || []).find(v => divKey(v.name) === d && String(v.name).includes('(')); return a ? String(a.name).toUpperCase() : d; };
   const DV = ['CENTRAL', 'NORTHERN', 'WESTERN', 'NAIROBI', 'DIANI'], other = all.filter(r => !DV.includes(dvOf(r))), pick = byDv ? (state.asgDiv || '') : '';
   const gr = pick ? all.filter(r => pick === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === pick) : all;
-  const row = r => { const n = Math.max(1, r.people.length), first = r.people[0]; return `<tr><td class="l" rowspan="${n}">${esc(r.asg)}</td><td class="l" rowspan="${n}">${esc(r.area || '—')}</td><td rowspan="${n}">${r.total}</td>` + (first ? `<td class="l">${esc(first.name)}</td><td>${esc(first.typ)}</td><td>${esc(first.shift)}</td></tr>` : '<td class="l">—</td><td>—</td><td>—</td></tr>') + r.people.slice(1).map(p => `<tr><td class="l">${esc(p.name)}</td><td>${esc(p.typ)}</td><td>${esc(p.shift)}</td></tr>`).join(''); };
-  const dvBtns = byDv ? `<div class="dsh-btns">${DV.concat(other.length ? ['NO DIVISION'] : []).map(d => { const n = all.filter(r => d === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === d).length; return `<button type="button" class="dsh-btn${pick === d ? ' on' : ''}" data-asgdiv="${esc(d)}">${esc(d)} (${n})</button>`; }).join('')}</div>` : '';
+  const row = r => { const n = Math.max(1, r.people.length), first = r.people[0]; return `<tr><td class="l" rowspan="${n}">${esc(r.asg)}</td><td class="l" rowspan="${n}">${esc(r.area ? dvName(divKey(r.area)) : '—')}</td><td rowspan="${n}">${r.total}</td>` + (first ? `<td class="l">${esc(first.name)}</td><td>${esc(first.typ)}</td><td>${esc(first.shift)}</td></tr>` : '<td class="l">—</td><td>—</td><td>—</td></tr>') + r.people.slice(1).map(p => `<tr><td class="l">${esc(p.name)}</td><td>${esc(p.typ)}</td><td>${esc(p.shift)}</td></tr>`).join(''); };
+  const dvBtns = byDv ? `<div class="dsh-btns">${DV.concat(other.length ? ['NO DIVISION'] : []).map(d => { const n = all.filter(r => d === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === d).length; return `<button type="button" class="dsh-btn${pick === d ? ' on' : ''}" data-asgdiv="${esc(d)}">${esc(dvName(d))} (${n})</button>`; }).join('')}</div>` : '';
   const back = pick ? `<div class="dsh-backrow"><button class="dsh-btn" data-asgdiv="">← ALL DIVISIONS</button></div>` : `<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>`;
-  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD' + (pick ? ' - ' + pick : ''))}${back}` +
+  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD' + (pick ? ' - ' + dvName(pick) : ''))}${back}` +
     `<div class="dsh-cards two">${card('ASSIGNMENTS', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.people.length, 0))}</div>` + dvBtns +
     `<p class="dsh-note">An assignment is listed here when the Division Supervisor records attendance on it. The division, the number of Security Officers and the officers come from his RECORD ATTENDANCE.${byDv && !pick ? ' Press a division to see its assignments.' : ''}</p>` +
     (byDv && !pick ? '' : `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS</th><th>ASSIGNMENT TYPE</th><th>SHIFT</th></tr></thead><tbody>${gr.map(row).join('') || '<tr><td class="empty" colspan="6">No assignments yet. They appear when a Division Supervisor records attendance.</td></tr>'}</tbody></table></div>`) + `</div>`;
