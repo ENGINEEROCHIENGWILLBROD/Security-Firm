@@ -1769,5 +1769,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "pendings-balance",
+    "title": "Pendings: old pending days keyed by the Division Supervisor, off day reasons and owed days",
+    "notes": "The Division Supervisor enters pendings from before the system once per officer (correction needs a reason). The system counts on from that date. An off day on a day that is not the officer's own needs a reason: pending day used, swap (he owes a day), sick (no change) or other. Others with the PENDINGS button only view. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

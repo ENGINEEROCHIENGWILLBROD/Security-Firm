@@ -276,7 +276,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('dsOff', 'osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'wibaCases', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog', 'handOverReps', 'handOverOps', 'bdmRecs');
+const COLS = () => Object.keys(M).concat('dsOff', 'pendOpen', 'osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'wibaCases', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog', 'handOverReps', 'handOverOps', 'bdmRecs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -402,7 +402,7 @@ function reportErr(kind, e) {
 window.addEventListener('error', ev => reportErr('script', ev.error || ev.message));
 window.addEventListener('unhandledrejection', ev => reportErr('background', ev.reason));
 /* Update 'names-capitals': names of people are kept in CAPITALS, both those already saved and every new one */
-const NAME_LISTS = ['guards', 'staff', 'trainees', 'supervisors', 'dutyRows', 'dsOff', 'leaves', 'leavePay', 'clrRecs', 'dsClr', 'lvForms', 'osLeave'];
+const NAME_LISTS = ['guards', 'staff', 'trainees', 'supervisors', 'dutyRows', 'dsOff', 'pendOpen', 'leaves', 'leavePay', 'clrRecs', 'dsClr', 'lvForms', 'osLeave'];
 const PD_NAMES = ['sur', 'fore', 'ecName', 'nkName', 'spouse', 'father', 'mother', 'child1', 'child2', 'child3', 'child4', 'child5', 'child6', 'child7'];
 var ontC = null;
 function namesUpper() {
@@ -8589,7 +8589,7 @@ function dcaAoLbl() { if (dcaAo()) state.dcaSel = null; return dcaAo() ? dcaBadg
 function dcaDetail(r) {
   const kv = (l, v) => `<p><b>${l}</b><br>${esc(v || '-')}</p>`;
   let h = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${kv('Security Officer', r.name)}${kv('Clearance type', r.type)}${kv('Sent by (Division Supervisor)', r.by)}${kv('Sent on', dcaDay(r.sentAt || r.created))}</div><p style="white-space:pre-wrap"><b>Note</b><br>${esc(r.note)}</p>${dcaFile(r)}`;
-  if (r.act) h += `<div class="dsh-sec">ADMINISTRATION</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${kv('Action', r.act)}${r.act === 'Paid' ? kv('How', dcaHowTxt(r)) : ''}${r.pdDates && r.pdDates.length ? kv('Pending off days dates', r.pdDates.map(d => dcaDay(d)).join(', ')) : ''}${kv('Added by', r.admBy)}${kv('Date', dcaDay(r.admAt))}</div>${r.admNote ? `<p style="white-space:pre-wrap"><b>Remarks</b><br>${esc(r.admNote)}</p>` : ''}`;
+  if (r.act) h += `<div class="dsh-sec">ADMINISTRATION</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${kv('Action', r.act)}${r.act === 'Paid' ? kv('How', dcaHowTxt(r)) : ''}${r.pdDates && r.pdDates.length ? kv('Pending off days dates', r.pdDates.map(d => pbOld(d) ? pbLbl(d) : dcaDay(d)).join(', ')) : ''}${kv('Added by', r.admBy)}${kv('Date', dcaDay(r.admAt))}</div>${r.admNote ? `<p style="white-space:pre-wrap"><b>Remarks</b><br>${esc(r.admNote)}</p>` : ''}`;
   if (r.aoAt) h += `<div class="dsh-sec">PLANNING OFFICER</div><p>${r.aoOk ? 'Approved' : 'Rejected'} by ${esc(r.aoBy || '-')} on ${dcaDay(r.aoAt)}</p>`;
   if (r.finAt) h += `<div class="dsh-sec">ACCOUNTS AND FINANCE</div><p>${r.finOk ? 'Approved' : 'Rejected'} by ${esc(r.finBy || '-')} on ${dcaDay(r.finAt)}</p>`;
   if (r.cst === 'rejected') h += `<p class="lv-msg"><b>REJECTED</b> by ${esc(r.rejBy || '-')} (${esc(r.rejDept || '-')}) on ${dcaDay(r.rejAt)}.<br><b>Reason:</b> ${esc(r.rejReason || '-')}</p>`;
@@ -8607,7 +8607,7 @@ function dcaAdmBox() {
     const can = (sel.cst === 'admin' || sel.cst === 'rejected') && !user.viewer;
     body = `<div class="panel">${dcaBack}${dcaDetail(sel)}` + (can ? `<div class="dsh-sec">ACTION</div><form id="dcaAdmForm" autocomplete="off" data-id="${esc(sel.id)}"><div class="op-form">` +
       `<p class="op-wide"><label><input type="radio" name="act" value="Paid" required> PAID</label> &nbsp; <label><input type="radio" name="act" value="Unpaid"> UNPAID</label></p>` +
-      `<div class="op-wide" id="dcaHowBox" style="display:none"><label>How? *<span class="selbox"><select name="how"><option value="">Select…</option>${dcaHow.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select></span></label><label id="dcaOtherBox" style="display:none">Other, please state *<input type="text" name="howOther" maxlength="200"></label>${(pd => `<p id="dcaPdBox" class="lv-msg" style="display:none"><b>Pending off days: ${pd.n}</b>${pd.dates.length ? '<br>' + pd.dates.map(d => esc(fmtD(d))).join(', ') : ''}<br><small>These days are deducted from his pending off days once Accounts and Finance gives the final approval.</small>${pd.found ? '' : '<br><small>This name is not matched to a Security Officer, so no pending days could be found.</small>'}</p>`)(dcaPend(sel))}</div>` +
+      `<div class="op-wide" id="dcaHowBox" style="display:none"><label>How? *<span class="selbox"><select name="how"><option value="">Select…</option>${dcaHow.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select></span></label><label id="dcaOtherBox" style="display:none">Other, please state *<input type="text" name="howOther" maxlength="200"></label>${(pd => `<p id="dcaPdBox" class="lv-msg" style="display:none"><b>Pending off days: ${pd.n}</b>${pd.dates.length ? '<br>' + pd.dates.map(d => esc(pbLbl(d))).join(', ') : ''}<br><small>These days are deducted from his pending off days once Accounts and Finance gives the final approval.</small>${pd.found ? '' : '<br><small>This name is not matched to a Security Officer, so no pending days could be found.</small>'}</p>`)(dcaPend(sel))}</div>` +
       `<label class="op-wide">Remarks (optional)<textarea name="admNote" rows="3"></textarea></label></div><div class="op-acts"><button type="submit" class="btn primary">SAVE AND SEND TO PLANNING OFFICER</button></div></form>` : '') + `</div>`;
   } else if (open) {
     const w = dcaRecs().filter(r => r.cst === 'admin' || r.cst === 'rejected').sort((a, b) => String(b.sentAt || b.created).localeCompare(String(a.sentAt || a.created))), s = dcaRecs().filter(r => ['ao', 'fin', 'done'].includes(r.cst)).sort((a, b) => String(b.admAt).localeCompare(String(a.admAt)));
@@ -8720,7 +8720,7 @@ document.addEventListener('click', e => {
 const ostOn = () => feat('offdays-status-admin') || otbOn(); /* Update 'offdays-status-admin': optional reason on a keyed off day; Administration sees the list too */
 const psoOn = () => !!user && ((isAttO() && (feat('planning-sup-offdays') || ostOn())) || (isAdm() && ostOn()) || (isField() && otbOn()));
 const ostOf = (name, d) => ostOn() ? (db.dsOff || []).find(o => !o.cancel && o.date === d && rsKey(o.name) === rsKey(name)) : null;
-const ostTag = o => (ontOn() && o && o.type ? ` <span class="pill info">${esc(o.type)}${otbOn() ? '&#39;s off day' : ''}</span>` : '') + (o && o.status ? ` <span class="pill warning" style="white-space:normal;display:block;min-width:180px;max-width:320px;border-radius:8px">${esc(o.status)}</span>` : '');
+const ostTag = o => (pbOn() && o && o.why ? ` <span class="pill info">${esc(PB_WHY[o.why] || '')}</span>` : '') + (ontOn() && o && o.type ? ` <span class="pill info">${esc(o.type)}${otbOn() ? '&#39;s off day' : ''}</span>` : '') + (o && o.status ? ` <span class="pill warning" style="white-space:normal;display:block;min-width:180px;max-width:320px;border-radius:8px">${esc(o.status)}</span>` : '');
 const odfOn = () => !!user && (psoOn() || ((isAdm() || isAttO()) && feat('off-days')) || dsoOn());
 const odfPend = () => !!user && (isAdm() || isAttO()) && feat('off-days');
 const DOF_D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -8736,25 +8736,40 @@ function dofRow(g) {
   if (!hit) { hit = dofC.idx.find(x => x.rk && x.rk === k) || dofC.idx.find(x => x.rt.size && sub(x.rt, t)); rel = !!hit; }
   const out = hit ? { row: hit.r, rel } : null; dofC.res.set(ck, out); return out;
 }
+/* Update 'pendings-balance': the Division Supervisor keys the pendings an officer had before the system; counting continues after that date.
+   An off day given on a day that is not the officer's own off day needs a reason: a pending day used, a swap (he owes one day), sick, or other. */
+const pbOn = () => feat('pendings-balance');
+const PB_WHY = { pend: 'Using a pending day', swap: 'Swap: will work his own off day', sick: 'Sick', other: 'Other' };
+const pbOld = d => String(d).includes('#');
+const pbLbl = d => pbOld(d) ? 'Old (before ' + fmtD(String(d).split('#')[0]) + ')' : fmtD(d);
+const pbOpen = gid => pbOn() ? (db.pendOpen || []).find(o => o.gid === gid) : null;
 function dofCalc(only) {
   /* days already paid out in a finally approved clearance (How: Pending off days) are no longer pending */
   const paidBy = {}; (db.dsClr || []).forEach(r => { if (r.cst === 'done' && r.how === 'Pending off days' && Array.isArray(r.pdDates)) { const gg = (db.guards || []).find(x => x.id === r.gid) || (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === String(r.name || '').trim().toLowerCase()); if (gg) (paidBy[gg.id] = paidBy[gg.id] || new Set()); if (gg) r.pdDates.forEach(d => paidBy[gg.id].add(d)); } });
   const by = {}; (db.attendance || []).forEach(a => { if (a.guardId && a.date) (by[a.guardId] = by[a.guardId] || []).push(a); });
-  (db.dsOff || []).forEach(o => { if (o.gid && !o.cancel) (by[o.gid] = by[o.gid] || []).push({ date: o.date, status: 'Off duty' }); });
+  (db.dsOff || []).forEach(o => { if (o.gid && !o.cancel) (by[o.gid] = by[o.gid] || []).push({ date: o.date, status: 'Off duty', why: o.why || '' }); });
   const out = [];
   (db.guards || []).forEach(g => {
     if (only && g.id !== only) return;
-    const recs = by[g.id]; if (!recs) return;
-    const m = dofRow(g); if (!m) return;
-    const offTxt = (m.rel ? m.row.relOff : m.row.off) || '', days = dofDays(offTxt); if (!days.length) return;
-    const q = [], taken = [], paid = [], pset = paidBy[g.id] || new Set(), seen = new Set();
+    const op = pbOpen(g.id), recs = by[g.id] || []; if (!recs.length && !op) return;
+    const m = dofRow(g), offTxt = m ? (m.rel ? m.row.relOff : m.row.off) || '' : '', days = dofDays(offTxt); if (!days.length && !op) return;
+    const q = [], taken = [], paid = [], owes = [], pset = paidBy[g.id] || new Set(), seen = new Set(), why = {};
+    let earned = 0;
+    if (op) for (let i = 0; i < op.days; i++) { const t = op.asAt + '#' + i; if (pset.has(t)) paid.push(t); else q.push(t); }
+    if (pbOn()) recs.forEach(a => { if (a.why) why[String(a.date).slice(0, 10)] = a.why; });
     recs.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(a => {
-      const d = String(a.date).slice(0, 10); if (seen.has(d)) return; seen.add(d);
+      const d = String(a.date).slice(0, 10); if (seen.has(d) || !days.length || (op && d <= op.asAt)) return; seen.add(d);
       const isOff = days.includes(new Date(d + 'T00:00:00').getDay());
-      if (isOff && (a.status === 'Present' || a.status === 'Late')) { if (pset.has(d)) paid.push(d); else q.push(d); }
-      else if (!isOff && a.status === 'Off duty' && q.length) taken.push({ worked: q.shift(), on: d });
+      if (isOff && (a.status === 'Present' || a.status === 'Late')) {
+        if (owes.length) owes.shift(); else { earned++; if (pset.has(d)) paid.push(d); else q.push(d); }
+      } else if (!isOff && a.status === 'Off duty') {
+        const w = why[d];
+        if (w === 'swap') owes.push(d);
+        else if ((!w || w === 'pend') && q.length) taken.push({ worked: q.shift(), on: d });
+      }
     });
-    if (q.length || taken.length || paid.length) out.push({ g, row: m.row, offTxt, earned: q.length + taken.length + paid.length, pending: q, taken, paid });
+    const old = op ? op.days : 0;
+    if (q.length || taken.length || paid.length || owes.length || op) out.push({ g, row: m ? m.row : null, offTxt, old, earned: pbOn() ? earned : q.length + taken.length + paid.length, pending: q, taken, paid, owes, op });
   });
   return out.sort((a, b) => b.pending.length - a.pending.length || String(a.g.name).localeCompare(String(b.g.name)));
 }
@@ -8789,6 +8804,7 @@ function dsoPage() {
     `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'today' ? ' on' : ''}" data-odf="today">WHO IS OFF</button><button type="button" class="dsh-btn${tab === 'all' ? ' on' : ''}" data-odf="all">ALL OFF DAYS</button>${feat('dsup-off-add') ? `<button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS</button>` : ''}</div>` +
     (tab === 'today' && feat('dsup-off-add') ? dsoAddBox(d) : '') +
     (tab === 'today' ? `<div class="dsh-search"><label for="dsoDate">DATE:</label><input id="dsoDate" type="date" value="${esc(d)}"></div><p class="dsh-note">${esc(alDate(d))}: the guards who are off on this day and the reliever who should relieve each of them, from the Duty Roster imported by the Field Officer.</p>` : '') +
+    (tab === 'pend' && pbOn() ? pbForm() : '') +
     `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="Search guard, assignment or reliever" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${tab === 'pend' ? odfTbl('pend') : dsoTbl(tab)}</table></div></div>`;
 }
 function dsoAddBox(d) {
@@ -8796,7 +8812,7 @@ function dsoAddBox(d) {
   const list = (db.dsOff || []).filter(o => o.date === d && !o.cancel && o.byId === user.staffId);
   const kind = otbOn() ? state.dsoKind || '' : '', short = kind === 'Reliever';
   return (otbOn() ? `<div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">${OFF_TYPES.map(t => `<button type="button" class="btn${kind === t ? ' primary' : ''}" data-dsokind="${t}" aria-pressed="${kind === t}" style="width:100%">${t.toUpperCase()}'S OFF DAY</button>`).join('')}</div>` : `<div class="dsh-btns"><button type="button" class="btn sm primary" data-dsoadd="open">+ Add</button></div>`) +
-    ((otbOn() ? kind : state.dsoAdd) ? `<div class="toolbar"><input class="search" id="dsoName" ${ontOn() ? 'autocomplete="off"' : 'list="dsoNames"'} placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>${short ? '' : `<input class="search" id="dsoRel" ${ontOn() ? 'autocomplete="off"' : 'list="dsoNames"'} placeholder="Reliever (optional)" aria-label="Reliever">${ostOn() ? '<textarea class="search" id="dsoStat" rows="4" maxlength="500" style="width:100%;box-sizing:border-box;font-size:16px;border-radius:8px" placeholder="Status or explanation (optional), e.g. Off due to sickness. He called in the morning and is at the clinic." aria-label="Status or explanation (optional)"></textarea>' : ''}${ontOn() && !otbOn() ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap">${OFF_TYPES.map(t => `<button type="button" class="btn" data-offtype="${t}" aria-pressed="false">${t.toUpperCase()}</button>`).join('')}</div>` : ''}`}<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
+    ((otbOn() ? kind : state.dsoAdd) ? `<div class="toolbar">${pbOn() ? `<span class="selbox" style="width:100%"><select id="dsoWhy" aria-label="Reason for the off day" style="font-size:16px"><option value="">Reason (needed if this is not his own off day)</option>${Object.keys(PB_WHY).map(k => `<option value="${k}">${esc(PB_WHY[k])}</option>`).join('')}</select></span>` : ''}<input class="search" id="dsoName" ${ontOn() ? 'autocomplete="off"' : 'list="dsoNames"'} placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>${short ? '' : `<input class="search" id="dsoRel" ${ontOn() ? 'autocomplete="off"' : 'list="dsoNames"'} placeholder="Reliever (optional)" aria-label="Reliever">${ostOn() ? '<textarea class="search" id="dsoStat" rows="4" maxlength="500" style="width:100%;box-sizing:border-box;font-size:16px;border-radius:8px" placeholder="Status or explanation (optional), e.g. Off due to sickness. He called in the morning and is at the clinic." aria-label="Status or explanation (optional)"></textarea>' : ''}${ontOn() && !otbOn() ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap">${OFF_TYPES.map(t => `<button type="button" class="btn" data-offtype="${t}" aria-pressed="false">${t.toUpperCase()}</button>`).join('')}</div>` : ''}`}<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
     (list.length ? `<div class="table-wrap"><table><thead><tr><th>ADDED AS OFF</th><th>RELIEVER</th><th></th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.name)}${ostTag(ostOn() ? o : null)}</td><td>${esc(o.reliever || '—')}</td><td><button type="button" class="btn sm" data-dsoadd="cancel" data-id="${esc(o.id)}">Cancel</button></td></tr>`).join('')}</tbody></table></div>` : '');
 }
 document.addEventListener('click', e => {
@@ -8810,7 +8826,16 @@ document.addEventListener('click', e => {
     if (db.dsOff.some(x => !x.cancel && x.date === d && x.name.toLowerCase() === name.toLowerCase())) return toast('He is already added for this day');
     const near = (db.guards || []).filter(x => dupLive(x) && adtSameName(x.name, name));
     const g = (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase()) || (near.length === 1 ? near[0] : null);
-    db.dsOff.push({ id: uid(), date: d, name, reliever, type: otbOn() ? state.dsoKind || '' : ((document.querySelector('[data-offtype].primary') || {}).dataset || {}).offtype || '', status: ($('#dsoStat') ? $('#dsoStat').value.trim() : ''), gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
+    let why = '';
+    if (pbOn()) {
+      why = ($('#dsoWhy') || {}).value || '';
+      const c = g ? dofCalc(g.id)[0] : null, mr = g ? dofRow(g) : null, own = mr ? dofDays(mr.rel ? mr.row.relOff : mr.row.off) : [];
+      if (own.includes(new Date(d + 'T00:00:00').getDay())) why = '';
+      else if (own.length && !why) return toast('This is not his own off day. Select the reason');
+      if (why === 'pend' && !(c && c.pending.length)) return toast('He has no pending day to use');
+      if (why === 'other' && $('#dsoStat') && !$('#dsoStat').value.trim()) return toast('Type the other reason in the explanation box');
+    }
+    db.dsOff.push({ why, id: uid(), date: d, name, reliever, type: otbOn() ? state.dsoKind || '' : ((document.querySelector('[data-offtype].primary') || {}).dataset || {}).offtype || '', status: ($('#dsoStat') ? $('#dsoStat').value.trim() : ''), gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
     state.dsoAdd = false; state.dsoKind = '';
   }
   if (save()) { render(); toast('Saved'); }
@@ -8824,10 +8849,12 @@ function odfTbl(tab) {
     const sp = o => (db.staff || []).find(x => x.id === o.byId), dv = o => { const p = sp(o); return p && p.areaId ? String(areaName(p.areaId)) : '—'; };
     const L = (db.dsOff || []).filter(o => !o.cancel && has(o.name, o.reliever, o.status, o.by, o.date, dv(o))).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name)));
     return '<thead><tr><th>OFF DATE</th><th>SECURITY OFFICER</th><th>RELIEVER</th><th>STATUS</th><th>DIVISION</th><th>KEYED BY</th></tr></thead><tbody>' +
-      (L.length ? L.map(o => `<tr><td>${esc(fmtD(o.date))}</td><td>${esc(o.name)}${ontOn() && o.type ? ` <span class="pill info">${esc(o.type)}</span>` : ''}</td><td>${esc(o.reliever || '—')}</td><td>${esc(o.status || '—')}</td><td>${esc(dv(o))}</td><td>${esc(o.by || '—')}</td></tr>`).join('') : `<tr><td colspan="6" class="empty">${q ? 'No matches.' : 'No off days have been keyed by Division Supervisors yet.'}</td></tr>`) + '</tbody>';
+      (L.length ? L.map(o => `<tr><td>${esc(fmtD(o.date))}</td><td>${esc(o.name)}${ontOn() && o.type ? ` <span class="pill info">${esc(o.type)}</span>` : ''}</td><td>${esc(o.reliever || '—')}</td><td>${esc([pbOn() && PB_WHY[o.why], o.status].filter(Boolean).join(': ') || '—')}</td><td>${esc(dv(o))}</td><td>${esc(o.by || '—')}</td></tr>`).join('') : `<tr><td colspan="6" class="empty">${q ? 'No matches.' : 'No off days have been keyed by Division Supervisors yet.'}</td></tr>`) + '</tbody>';
   }
   if (tab === 'pend') {
-    const all = dofCalc().filter(r => (!dsoOn() || dsoRows().includes(r.row)) && has(r.g.name, r.g.jobNo, r.g.idno, r.row.assignment, r.offTxt));
+    const mine = pbOn() && dsoOn() ? new Set(pbMine().map(g => g.id)) : null;
+    const all = dofCalc().filter(r => (!dsoOn() || (mine ? mine.has(r.g.id) : dsoRows().includes(r.row))) && has(r.g.name, r.g.jobNo, r.g.idno, (r.row || {}).assignment, r.offTxt));
+    if (pbOn()) return pbTable(all, q);
     return '<thead><tr><th>NAME</th><th>JOB/NO</th><th>ASSIGNMENT</th><th>OFF DAY</th><th>WORKED ON HIS OFF DAY</th><th>TAKEN</th><th>PAID IN CLEARANCE</th><th>PENDING</th><th>PENDING DATES</th><th>TAKEN ON</th></tr></thead><tbody>' +
       (all.length ? all.map(r => `<tr><td>${esc(r.g.name)}</td><td>${esc(r.g.jobNo || r.g.idno || '—')}</td><td>${esc(r.row.assignment || '—')}</td><td>${esc(r.offTxt)}</td><td>${r.earned}</td><td>${r.taken.length}</td><td>${r.paid.length}</td><td><span class="pill ${r.pending.length ? 'warning' : 'success'}">${r.pending.length}</span></td><td>${r.pending.map(d => esc(fmtD(d))).join('<br>') || '—'}</td><td>${r.taken.map(t => esc(fmtD(t.on)) + ' <small class="muted">(for ' + esc(fmtD(t.worked)) + ')</small>').join('<br>') || '—'}</td></tr>`).join('')
         : `<tr><td colspan="10" class="empty">${q ? 'No matches.' : 'No pending off days yet. A day is added when a Security Officer is recorded Present on his off day.'}</td></tr>`) + '</tbody>';
@@ -8837,6 +8864,44 @@ function odfTbl(tab) {
     (rows.length ? rows.slice(0, cap).map(r => `<tr><td>${esc(r.area || '—')}</td><td>${esc(r.name)}</td><td>${esc(r.assignment || '—')}</td><td>${esc(r.off || '—')}</td><td>${esc(r.reliever || '—')}</td><td>${esc(r.relOff || '—')}</td></tr>`).join('') + (rows.length > cap ? `<tr><td colspan="6" class="muted">Showing ${cap} of ${rows.length}. Search to narrow the list.</td></tr>` : '')
       : `<tr><td colspan="6" class="empty">${q ? 'No matches.' : 'No duty roster added yet.'}</td></tr>`) + '</tbody>';
 }
+/* the officers of this Division Supervisor's own division: from the Duty Roster and from their records */
+function pbMine() {
+  const me = dsMe(), live = (db.guards || []).filter(dupLive);
+  if (!me || !me.areaId) return live;
+  const keys = new Set(dsoRows().flatMap(r => [rsKey(r.name), rsKey(r.reliever)]).filter(Boolean));
+  return live.filter(g => g.areaId === me.areaId || keys.has(rsKey(g.name)));
+}
+const pbPick = g => g.name + (g.jobNo ? ' - ' + g.jobNo : '');
+function pbForm() {
+  if (!dsoOn() || user.viewer) return '';
+  return `<div class="panel"><p><b>Pendings from before the system</b>. Enter them once for each officer. To correct an entry, select him again and give the reason.</p><form id="pbForm" autocomplete="off" class="op-form">` +
+    `<label>Security Officer *<input name="who" list="pbNames" required></label><datalist id="pbNames">${pbMine().map(g => `<option value="${esc(pbPick(g))}">`).join('')}</datalist>` +
+    `<label>Old pending days *<input type="number" name="days" min="0" max="366" step="1" required></label>` +
+    `<label>Counted up to (this date included) *<input type="date" name="asAt" value="${today()}" max="${today()}" required></label>` +
+    `<label>Reason for correcting<input name="reason" maxlength="200" placeholder="Only when correcting"></label>` +
+    `<div class="op-acts"><button type="submit" class="btn primary">SAVE</button></div></form></div>`;
+}
+function pbTable(all, q) {
+  const by = r => !r.op ? '—' : esc(r.op.by) + ' <small class="muted">' + esc(fmtD(r.op.on)) + '</small>' + (r.op.fixes || []).map(f => '<br><small class="muted">Corrected ' + f.from + ' to ' + f.to + ' by ' + esc(f.by) + ': ' + esc(f.reason) + '</small>').join('');
+  return '<thead><tr><th>NAME</th><th>JOB/NO</th><th>ASSIGNMENT</th><th>OFF DAY</th><th>OLD</th><th>EARNED</th><th>USED</th><th>PAID</th><th>BALANCE</th><th>OWES</th><th>PENDING DATES</th><th>TAKEN ON</th><th>OLD PENDINGS RECORDED BY</th></tr></thead><tbody>' +
+    (all.length ? all.map(r => `<tr><td>${esc(r.g.name)}</td><td>${esc(r.g.jobNo || r.g.idno || '—')}</td><td>${esc((r.row || {}).assignment || '—')}</td><td>${esc(r.offTxt || '—')}</td><td>${r.old}</td><td>${r.earned}</td><td>${r.taken.length}</td><td>${r.paid.length}</td><td><span class="pill ${r.pending.length ? 'warning' : 'success'}">${r.pending.length}</span></td><td>${r.owes.length ? `<span class="pill danger">Owes ${r.owes.length} day${r.owes.length === 1 ? '' : 's'}</span>` : '—'}</td><td>${r.pending.map(d => esc(pbLbl(d))).join('<br>') || '—'}</td><td>${r.taken.map(t => esc(fmtD(t.on)) + ' <small class="muted">(for ' + esc(pbLbl(t.worked)) + ')</small>').join('<br>') || '—'}</td><td>${by(r)}</td></tr>`).join('')
+      : `<tr><td colspan="13" class="empty">${q ? 'No matches.' : 'No pendings recorded yet.'}</td></tr>`) + '</tbody>';
+}
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'pbForm') return; e.preventDefault(); if (!user || user.viewer || !dsoOn() || !pbOn()) return;
+  const f = new FormData(e.target), v = k => String(f.get(k) || '').trim(), who = v('who').toLowerCase(), days = Number(v('days')), asAt = v('asAt'), reason = v('reason');
+  const hits = pbMine().filter(g => pbPick(g).toLowerCase() === who || String(g.name).toLowerCase() === who);
+  if (hits.length !== 1) return toast('Select one Security Officer from your division list');
+  if (v('days') === '' || !Number.isInteger(days) || days < 0 || days > 366) return toast('Enter the number of pending days');
+  if (!asAt || asAt > today()) return toast('Pick a date that is today or earlier');
+  const g = hits[0]; if (!Array.isArray(db.pendOpen)) db.pendOpen = [];
+  const o = db.pendOpen.find(x => x.gid === g.id);
+  if (o) {
+    if (!reason) return toast('He already has an entry (' + o.days + '). Type the reason for correcting it');
+    o.fixes = (o.fixes || []).concat({ on: today(), by: fullName(user), from: o.days, to: days, reason }); o.days = days; o.asAt = asAt;
+  } else db.pendOpen.push({ id: uid(), gid: g.id, name: g.name, days, asAt, by: fullName(user), byId: user.staffId, on: today() });
+  if (save()) { e.target.reset(); render(); toast('Saved'); }
+});
 function offDaysPage() {
   if (dsoOn()) return dsoPage();
   const tab = psoOn() && state.odfTab === 'sup' ? 'sup' : odfPend() && state.odfTab === 'pend' ? 'pend' : 'off', pc = odfPend() ? dofCalc().reduce((n, r) => n + r.pending.length, 0) : 0;
