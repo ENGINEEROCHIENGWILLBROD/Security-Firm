@@ -10276,7 +10276,10 @@ $('#pwForm').addEventListener('submit', async e => {
    Signing in marks the person Active; a heartbeat keeps them Active while the system is open;
    signing out (or closing the app) marks them Inactive. If a device just dies, the Super Admin
    treats a person with no heartbeat for 3 minutes as Inactive. */
-const PRES_BEAT = 60000;
+/* Update 'presence-5min': the person shows Active as soon as the app is opened; after that the "still here" signal is sent every 5 minutes instead of every minute. */
+const presEvery = () => feat('presence-5min') ? 300000 : 60000;
+let presSent = 0;
+const presTick = () => { if (Date.now() - presSent >= presEvery() - 5000) presBeat(); };
 let presT = null, presOn = false, presUnsub = null;
 /* The Super Admin can sign a person out remotely: it stamps 'forceOut' on their presence record. A session that started before that stamp signs out. */
 function presWatchForce() {
@@ -10293,6 +10296,7 @@ const presBase = () => ({ uid: user.staffId, firmId: user.firmId, deptId: user.d
 const presPage = () => (P[state.page] && P[state.page].title) || '';
 async function presBeat() {
   if (!presOn || !user || !FB || !FB.setDoc) return;
+  presSent = Date.now();
   try { await FB.setDoc(presRef(), Object.assign(presBase(), { online: true, lastSeen: FB.serverTimestamp(), page: presPage() }), { merge: true }); } catch (e) { }
 }
 async function presenceStart() {
@@ -10300,14 +10304,15 @@ async function presenceStart() {
   presOn = true; clearInterval(presT);
   try {
     let resume = false;
-    try { const d = await FB.getDoc(presRef()); const p = d.exists() ? d.data() : null; resume = !!(p && p.online === true && p.lastSeen && p.lastSeen.toMillis && Date.now() - p.lastSeen.toMillis() < 3 * PRES_BEAT); } catch (e) { }
+    try { const d = await FB.getDoc(presRef()); const p = d.exists() ? d.data() : null; resume = !!(p && p.online === true && p.lastSeen && p.lastSeen.toMillis && Date.now() - p.lastSeen.toMillis() < 3 * presEvery()); } catch (e) { }
+    presSent = Date.now();
     if (resume) await presBeat();
     else {
       await FB.setDoc(presRef(), Object.assign(presBase(), { online: true, lastLogin: FB.serverTimestamp(), lastSeen: FB.serverTimestamp(), page: presPage() }), { merge: true });
       await FB.addDoc(FB.collection(FB.fdb, 'presenceLog'), Object.assign(presBase(), { event: 'login', time: FB.serverTimestamp() }));
     }
   } catch (e) { console.error(e); }
-  presT = setInterval(presBeat, PRES_BEAT); presWatchForce();
+  presT = setInterval(presTick, 60000); presWatchForce();
 }
 async function presenceStop() {
   clearInterval(presT); presT = null; try { if (presUnsub) presUnsub(); } catch (e) { } presUnsub = null;

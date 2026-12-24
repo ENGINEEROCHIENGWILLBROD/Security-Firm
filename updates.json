@@ -1753,5 +1753,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "presence-5min",
+    "title": "Active as soon as the app is opened; signal every 5 minutes",
+    "notes": "A person shows Active when they open the app. The signal is then sent every 5 minutes instead of every minute, which uses fewer reads and writes. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
