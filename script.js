@@ -7832,7 +7832,7 @@ const srCnt = () => aaOn() ? srCounter() : (a => srOfficers(a).length);
 const srOfficers = asg => (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status) && asg && srLow(asgName(adSplit(supChkAsg(g)).asg)) === srLow(asgName(asg)));
 /* Update 'attendance-idno': a Security Officer who does not know his JOB/NO can type his ID NO (the ID Number in his profile) instead.
    The ID Number is read straight from the profile: natId() is switched on for Administration only, so the Division Supervisor would not see it. */
-const srIdOn = () => feat('attendance-idno');
+const srIdOn = () => feat('attendance-idno') || feat('attendance-number-only');
 const srLbl = () => srIdOn() ? 'Job/No or ID No' : 'Job/No';
 const srFind = job => {
   const j = srLow(job); if (!j) return null;
@@ -8063,7 +8063,7 @@ function saKeep() {
 /* checks every filled line first: if one line is wrong, nothing is sent */
 function saSendAll() {
   const lk = adtLock(); if (lk) return adtNotice(lk);
-  const jobs = [], notes = [], seen = new Set();
+  const jobs = [], notes = [], missing = [], seen = new Set();
   for (const row of document.querySelectorAll('#chkBody tr[data-i]')) {
     const i = parseInt(row.dataset.i, 10), no = 'Line ' + (i + 1) + ': ', q = s => row.querySelector(s);
     const val = k => { const el = q('[data-adt="' + k + '"]'); return el ? el.value.replace(/\s+/g, ' ').trim() : ''; };
@@ -8084,7 +8084,7 @@ function saSendAll() {
       const m = adtFind(det); if ((!det.idn || !det.job) && !(m.g && m.g.addedBySup)) return toast(no + 'fill Full name, ID NO and JOB NO');
       if (m.err) return toast(no + m.err); g = m.g;
     } else {
-      v = jobEl.value.trim(); g = srFind(v); if (!g) return toast(no + 'no Security Officer has that ' + srLbl());
+      v = jobEl.value.trim(); g = srFind(v); if (!g && anoOn() && !row.dataset.chkg) { missing.push({ i, v }); continue; } if (!g) return toast(no + 'no Security Officer has that ' + srLbl());
       const known = srFind((state.chkJobs || [])[i]); if (known && known.id !== g.id) return toast(no + 'this ' + srLbl() + ' is not the Security Officer on this line');
     }
     const cat = q('[data-chkf="cat"]'); if (cat && !cat.value) return toast(no + 'select the job category');
@@ -8099,7 +8099,7 @@ function saSendAll() {
     }
     jobs.push({ i, row, g, v, det, rem });
   }
-  if (!jobs.length && !notes.length) return toast('Fill at least one line first');
+  if (!jobs.length && !notes.length && !missing.length) return toast('Fill at least one line first');
   let n = 0;
   for (const x of jobs) { if (!srSign(x.i, x.row, x.g, x.v, x.det, x.rem)) break; n++; }
   if (n === jobs.length && notes.length) {
@@ -8107,15 +8107,38 @@ function saSendAll() {
     save();
   }
   const b = document.querySelector('#chkBody');
-  if (n === jobs.length && b) { b.dataset.sa = ''; saDraft = {}; }
+  if (n === jobs.length && b && !missing.length) { b.dataset.sa = ''; saDraft = {}; }
+  /* lines with a number not found stay on the page and open the full form; what was sent is cleared */
+  if (n === jobs.length && missing.length) { jobs.forEach(x => { const el = x.row.querySelector('[data-chkf="job"]'); if (el) el.value = ''; }); missing.forEach(x => anoFlag(x.i, true)); }
   render();
-  if (n === jobs.length) toast(n ? 'Sent ' + n + ' Security Officer' + (n === 1 ? '' : 's') + ' to Attendance' : 'Remarks sent');
+  if (n === jobs.length && missing.length) anoPopup(missing);
+  if (n === jobs.length && (n || !missing.length)) toast(n ? 'Sent ' + n + ' Security Officer' + (n === 1 ? '' : 's') + ' to Attendance' : 'Remarks sent');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-saall]') && user && sa()) saSendAll(); });
+/* Update 'attendance-number-only': every signing is by JOB NO or ID NO alone. The full first-signing form opens only for a line whose number is not found. */
+const anoOn = () => feat('attendance-number-only') && adtOn();
+const anoKey = i => saKey() + '|' + i;
+const anoNeed = i => !!(state.anoNeed && state.anoNeed[anoKey(i)]);
+function anoFlag(i, on) { state.anoNeed = state.anoNeed || {}; if (on) state.anoNeed[anoKey(i)] = 1; else delete state.anoNeed[anoKey(i)]; }
+function anoPopup(list) {
+  const old = document.getElementById('anoPop'); if (old) old.remove();
+  const o = document.createElement('div'); o.id = 'anoPop'; o.setAttribute('role', 'alert');
+  o.style.cssText = 'position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(11,27,51,.5)';
+  o.innerHTML = `<div style="background:#fff;color:#15233b;border-radius:12px;padding:20px;max-width:360px;text-align:center;font-size:16px">${list.map(x => `<p style="margin:6px 0"><b>Line ${x.i + 1}: number ${esc(x.v)} not found.</b></p>`).join('')}<p style="margin:10px 0 0">Kindly provide the full details for ${list.length === 1 ? 'this Security Officer' : 'these Security Officers'}.</p></div>`;
+  o.addEventListener('click', () => o.remove()); document.body.appendChild(o); setTimeout(() => o.remove(), 5000);
+}
+function anoRedraw(i) {
+  const row = document.querySelector('#chkBody tr[data-i="' + i + '"]'); if (!row) return;
+  const keep = ['cat', 'rem'].map(k => { const el = row.querySelector('[data-chkf="' + k + '"]'); return [k, el ? el.value : '']; });
+  const tmp = document.createElement('tbody'); tmp.innerHTML = srRow(i); const nr = tmp.firstElementChild; row.replaceWith(nr);
+  keep.forEach(([k, v]) => { const el = nr.querySelector('[data-chkf="' + k + '"]'); if (el && v) el.value = v; });
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-anoback]'); if (b && user && anoOn()) { const i = parseInt(b.dataset.anoback, 10); anoFlag(i, false); anoRedraw(i); } });
 function srRow(i) {
   const job = (state.chkJobs || [])[i] || '', g = srFind(job), d = srDay(), r = g ? db.attendance.find(a => a.date === d && a.guardId === g.id) : null, sent = !!(r && (r.sign1 || r.sign2)), both = !!(r && r.sign1 && r.sign2), ad = adtOn();
   /* the JOB/NO is secret while recording: it is typed masked, never shown back, and the line shows only the name */
-  const entry = both ? 'Done' : ad && !(r && r.sign1) ? adtForm(i) : `<input type="password" data-chkf="job" autocomplete="new-password" placeholder="${srLbl()}" style="width:120px;min-width:100px;font-size:16px;padding:6px" value="">${sa() ? '' : ` <button type="button" class="btn sm primary" data-srsend="${i}">SEND</button>`}`;
+  const full = ad && !(r && r.sign1) && (!anoOn() || anoNeed(i));
+  const entry = both ? 'Done' : full ? adtForm(i) + (anoOn() ? `<button type="button" class="btn sm" data-anoback="${i}">TYPE NUMBER AGAIN</button>` : '') : `<input type="${anoOn() && !(r && r.sign1) ? 'text' : 'password'}" data-chkf="job" autocomplete="new-password" placeholder="${srLbl()}" style="width:120px;min-width:100px;font-size:16px;padding:6px" value="">${sa() ? '' : ` <button type="button" class="btn sm primary" data-srsend="${i}">SEND</button>`}`;
   const shCell = ad ? `<td>${esc((sent && r.shift) || adtShiftNow())}</td>` : catOn() ? `<td>${g && sent ? esc(r.shift || shiftOf(g.id)) : '—'}</td>` : '';
   const dvCell = ad ? `<td>${esc((sent && r.supDiv) || adtMyDiv())}</td>` : '';
   const ctCell = catOn() ? `<td><span class="selbox"><select data-chkf="cat" aria-label="Job category" style="font-size:16px;padding:6px"><option value="">Select…</option>${JOB_CATS.map(c => `<option${r && r.jobCat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></span></td>` : '';
@@ -8192,6 +8215,7 @@ function srSend(i) {
   if (adtOn() && row.querySelector('[data-adt="n"]')) return adtFirst(i, row);
   const v = row.querySelector('[data-chkf="job"]').value.trim(), g = srFind(v);
   if (!v) return toast('Enter the ' + srLbl());
+  if (!g && anoOn() && !row.dataset.chkg) { anoFlag(i, true); anoRedraw(i); return anoPopup([{ i, v }]); }
   if (!g) return toast('No Security Officer has the ' + srLbl() + ' ' + v);
   srSign(i, row, g, v, null);
 }

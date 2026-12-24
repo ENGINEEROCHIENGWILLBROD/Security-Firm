@@ -1793,5 +1793,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-number-only",
+    "title": "Division Supervisor: sign Security Officers by JOB NO or ID NO only",
+    "notes": "Every signing is by number. Full details are asked only for a number that is not found, then saved to the officer's record.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
