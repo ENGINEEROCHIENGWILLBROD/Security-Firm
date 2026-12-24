@@ -763,3 +763,6 @@ html.cbx-on select.cbx-sel{-webkit-appearance:none;appearance:none;padding-right
 
 /* RECORD ATTENDANCE: every officer line is shown, the page scrolls instead of a small box inside it */
 .dsh-tbl.tall.sr-tbl{max-height:none}
+.dsh-pends{display:flex;flex-direction:row;justify-content:flex-end;align-items:stretch;gap:8px;margin:6px 0}
+.dsh-pends:empty{display:none}
+.dsh-pends .dsh-pend{position:static;flex:0 1 260px;max-width:none;min-width:0}

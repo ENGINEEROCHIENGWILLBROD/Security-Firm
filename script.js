@@ -676,7 +676,7 @@ function dash(extra) {
     '<rect x="10" y="22" width="28" height="20" rx="3"/><path d="M15 22 V15 a9 9 0 0 1 18 0 V22"/><circle cx="24" cy="31" r="3"/>',
     '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>',
     '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(ico).join('');
-  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div>${heldBox()}${pendBox()}<button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
+  return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><div class="dsh-pends">${heldBox()}${pendBox()}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
     `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', aaOn() && feat('asg-feed') ? afGroups().length : reOn() ? reGroups().length : db.clients.length + aaList().length)}${box('ACTIVE SITES', sites.length)}</div>` +
     `<div class="dsh-btns">${btns}</div>` +
     (allowed('guards') ? `<div class="dsh-sec">SEARCH SECURITY OFFICER</div><div class="dsh-search"><label for="dq">SECURITY OFFICER NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
@@ -8854,26 +8854,26 @@ function dsoPage() {
     `<div class="dsh-btns op-tabs"><button type="button" class="dsh-btn${tab === 'today' ? ' on' : ''}" data-odf="today">WHO IS OFF</button><button type="button" class="dsh-btn${tab === 'all' ? ' on' : ''}" data-odf="all">ALL OFF DAYS</button>${feat('dsup-off-add') ? `<button type="button" class="dsh-btn${tab === 'pend' ? ' on' : ''}" data-odf="pend">PENDINGS</button>` : ''}</div>` +
     (tab === 'today' && feat('dsup-off-add') ? dsoAddBox(d) : '') +
     (tab === 'today' ? `<div class="dsh-search"><label for="dsoDate">DATE:</label><input id="dsoDate" type="date" value="${esc(d)}"></div><p class="dsh-note">${esc(alDate(d))}: the guards who are off on this day and the reliever who should relieve each of them, from the Duty Roster imported by the Field Officer.</p>` : '') +
-    (tab === 'pend' && pbOn() ? pendBox() + pbForm() : '') +
+    (tab === 'today' || tab === 'pend' ? `<div class="dsh-pends">${tab === 'pend' || oqOn() ? pendBox() : ''}</div>` : '') + (tab === 'pend' && pbOn() ? pbForm() : '') +
     `<div class="toolbar"><input class="search" id="odfQ" type="search" placeholder="Search guard, assignment or reliever" aria-label="Search" value="${esc(state.q.odf || '')}"></div><div class="table-wrap"><table id="odfTbl">${tab === 'pend' ? odfTbl('pend') : dsoTbl(tab)}</table></div></div>`;
 }
 function dsoAddBox(d) {
   const names = Array.from(new Set(dsoRows().map(r => r.name).concat((db.guards || []).map(g => g.name)))).filter(Boolean);
-  const list = (db.dsOff || []).filter(o => o.date === d && !o.cancel && o.byId === user.staffId);
+  const list = (db.dsOff || []).concat(oqList()).filter(o => o.date === d && !o.cancel && o.byId === user.staffId);
   const kind = otbOn() ? state.dsoKind || '' : '', short = kind === 'Reliever';
   return (otbOn() ? `<div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">${OFF_TYPES.map(t => `<button type="button" class="btn${kind === t ? ' primary' : ''}" data-dsokind="${t}" aria-pressed="${kind === t}" style="width:100%">${t.toUpperCase()}'S OFF DAY</button>`).join('')}</div>` : `<div class="dsh-btns"><button type="button" class="btn sm primary" data-dsoadd="open">+ Add</button></div>`) +
     ((otbOn() ? kind : state.dsoAdd) ? `<div class="toolbar">${pbOn() ? `<span class="selbox" style="width:100%"><select id="dsoWhy" aria-label="Reason for the off day" style="font-size:16px"><option value="">Reason (needed if this is not his own off day)</option>${Object.keys(PB_WHY).map(k => `<option value="${k}">${esc(PB_WHY[k])}</option>`).join('')}</select></span>` : ''}<input class="search" id="dsoName" ${ontOn() ? 'autocomplete="off"' : 'list="dsoNames"'} placeholder="Guard who is off" aria-label="Guard who is off"><datalist id="dsoNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>${short ? '' : `<input class="search" id="dsoRel" ${ontOn() ? 'autocomplete="off"' : 'list="dsoNames"'} placeholder="Reliever (optional)" aria-label="Reliever">${ostOn() ? '<textarea class="search" id="dsoStat" rows="4" maxlength="500" style="width:100%;box-sizing:border-box;font-size:16px;border-radius:8px" placeholder="Status or explanation (optional), e.g. Off due to sickness. He called in the morning and is at the clinic." aria-label="Status or explanation (optional)"></textarea>' : ''}${ontOn() && !otbOn() ? `<div style="width:100%;display:flex;gap:6px;flex-wrap:wrap">${OFF_TYPES.map(t => `<button type="button" class="btn" data-offtype="${t}" aria-pressed="false">${t.toUpperCase()}</button>`).join('')}</div>` : ''}`}<button type="button" class="btn primary" data-dsoadd="save">Save</button></div>` : '') +
-    (list.length ? `<div class="table-wrap"><table><thead><tr><th>ADDED AS OFF</th><th>RELIEVER</th><th></th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.name)}${ostTag(ostOn() ? o : null)}</td><td>${esc(o.reliever || '—')}</td><td><button type="button" class="btn sm" data-dsoadd="cancel" data-id="${esc(o.id)}">Cancel</button></td></tr>`).join('')}</tbody></table></div>` : '');
+    (list.length ? `<div class="table-wrap"><table><thead><tr><th>ADDED AS OFF</th><th>RELIEVER</th><th></th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.name)}${ostTag(ostOn() ? o : null)}${o.held ? ' <span class="muted">(waiting to be sent)</span>' : ''}</td><td>${esc(o.reliever || '—')}</td><td><button type="button" class="btn sm" data-dsoadd="cancel" data-id="${esc(o.id)}">Cancel</button></td></tr>`).join('')}</tbody></table></div>` : '');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-dsoadd]'); if (!b || !user || user.viewer || !dsoOn()) return;
   const act = b.dataset.dsoadd, d = state.dsoDate || today();
   if (act === 'open') { state.dsoAdd = !state.dsoAdd; return render(); }
   if (!Array.isArray(db.dsOff)) db.dsOff = [];
-  if (act === 'cancel') { const o = db.dsOff.find(x => x.id === b.dataset.id); if (o) o.cancel = true; }
+  if (act === 'cancel') { const Q = oqList(); if (Q.some(x => x.id === b.dataset.id)) { if (oqKeep(Q.filter(x => x.id !== b.dataset.id))) render(); return; } const o = db.dsOff.find(x => x.id === b.dataset.id); if (o) o.cancel = true; }
   else {
     const name = $('#dsoName').value.trim(), reliever = $('#dsoRel') ? $('#dsoRel').value.trim() : ''; if (!name) return toast('Enter the guard who is off');
-    if (db.dsOff.some(x => !x.cancel && x.date === d && x.name.toLowerCase() === name.toLowerCase())) return toast('He is already added for this day');
+    if (db.dsOff.concat(oqList()).some(x => !x.cancel && x.date === d && x.name.toLowerCase() === name.toLowerCase())) return toast('He is already added for this day');
     const near = (db.guards || []).filter(x => dupLive(x) && adtSameName(x.name, name));
     const g = (db.guards || []).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase()) || (near.length === 1 ? near[0] : null);
     let why = '';
@@ -8882,11 +8882,13 @@ document.addEventListener('click', e => {
       const c = g ? dofCalc(g.id)[0] : null, mr = g ? dofRow(g) : null, own = mr ? dofDays(mr.rel ? mr.row.relOff : mr.row.off) : [];
       if (own.includes(new Date(d + 'T00:00:00').getDay())) why = '';
       else if (own.length && !why) return toast('This is not his own off day. Select the reason');
-      if (why === 'pend' && !(c && c.pending.length)) return toast('He has no pending day to use');
+      if (why === 'pend' && !(c && c.pending.length > oqList().filter(x => x.why === 'pend' && x.gid === g.id).length)) return toast('He has no pending day to use');
       if (why === 'other' && $('#dsoStat') && !$('#dsoStat').value.trim()) return toast('Type the other reason in the explanation box');
     }
-    db.dsOff.push({ why, id: uid(), date: d, name, reliever, type: otbOn() ? state.dsoKind || '' : ((document.querySelector('[data-offtype].primary') || {}).dataset || {}).offtype || '', status: ($('#dsoStat') ? $('#dsoStat').value.trim() : ''), gid: g ? g.id : '', by: fullName(user), byId: user.staffId });
+    const row = { why, id: uid(), date: d, name, reliever, type: otbOn() ? state.dsoKind || '' : ((document.querySelector('[data-offtype].primary') || {}).dataset || {}).offtype || '', status: ($('#dsoStat') ? $('#dsoStat').value.trim() : ''), gid: g ? g.id : '', by: fullName(user), byId: user.staffId };
     state.dsoAdd = false; state.dsoKind = '';
+    if (oqOn() && !navigator.onLine) { row.held = 1; if (oqKeep(oqList().concat(row))) { render(); toast('Saved on this device. Press SUBMIT when the internet is back'); } return; }
+    db.dsOff.push(row);
   }
   if (save()) { render(); toast('Saved'); }
 });
@@ -8963,10 +8965,16 @@ function pendList() {
   return db.pendOpen.filter(r => r.held);
 }
 function pendKeep() { try { localStorage.setItem(pendKey(), JSON.stringify((db.pendOpen || []).filter(r => r.held))); } catch (e) { toast('This device could not keep the pendings'); } }
+/* Update 'divsup-offdays-offline': off days picked without internet wait on this device with the pendings until SUBMIT */
+const oqOn = () => dsoOn() && !user.viewer && feat('divsup-offdays-offline');
+const oqKey = () => 'csms_offq_' + firmId + '_' + (user ? user.staffId : '');
+function oqList() { if (!oqOn()) return []; try { return JSON.parse(localStorage.getItem(oqKey()) || '[]'); } catch (e) { return []; } }
+function oqKeep(L) { try { localStorage.setItem(oqKey(), JSON.stringify(L)); return true; } catch (e) { toast('This device could not keep the off days'); return false; } }
+const oqTable = L => L.length ? '<div class="table-wrap"><table><thead><tr><th>DATE</th><th>OFF</th><th>RELIEVER</th><th>REASON</th></tr></thead><tbody>' + L.map(o => `<tr><td>${esc(fmtD(o.date))}</td><td>${esc(o.name)}</td><td>${esc(o.reliever || '—')}</td><td>${esc((o.why && PB_WHY[o.why]) || o.status || '—')}</td></tr>`).join('') + '</tbody></table></div>' : '';
 function pendBox() {
-  if (!pendOn()) return '';
-  const n = pendList().length, off = n ? '' : ' disabled';
-  return `<div class="dsh-pend"><div class="dsh-pend-n">⏳ ${n} PENDINGS to be sent</div><div class="dsh-pend-b"><button type="button" class="dsh-pend-btn" data-pnd="send"${off}>SUBMIT</button><button type="button" class="dsh-pend-btn" data-pnd="view"${off}>VIEW</button></div></div>`;
+  if (!pendOn() && !oqOn()) return '';
+  const n = pendList().length + oqList().length, off = n ? '' : ' disabled';
+  return `<div class="dsh-pend"><div class="dsh-pend-n">⏳ ${n} OFF DAYS to be sent</div><div class="dsh-pend-b"><button type="button" class="dsh-pend-btn" data-pnd="send"${off}>SUBMIT</button><button type="button" class="dsh-pend-btn" data-pnd="view"${off}>VIEW</button></div></div>`;
 }
 const pendTable = L => '<div class="table-wrap"><table><thead><tr><th>NAME</th><th>PENDING DAYS</th><th>AS AT</th><th>KEYED BY</th></tr></thead><tbody>' + (L.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(String(r.days))}</td><td>${esc(fmtD(r.asAt))}</td><td>${esc(r.by || '—')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nothing here.</td></tr>') + '</tbody></table></div>';
 function pendSent() {
@@ -8975,14 +8983,16 @@ function pendSent() {
   return `<details open><summary><b>SENT PENDINGS from Division Supervisors (${L.length})</b></summary>${pendTable(L)}</details>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-pnd]'); if (!b || !pendOn()) return; const L = pendList(), a = b.dataset.pnd;
+  const b = e.target.closest('[data-pnd]'); if (!b || (!pendOn() && !oqOn())) return; const L = pendList(), Q = oqList(), n = L.length + Q.length, a = b.dataset.pnd;
   if (a === 'close') { $('#sModal').hidden = true; return; }
-  if (a === 'view') { $('#sCard').innerHTML = `<h2>PENDINGS to be sent (${L.length})</h2>${pendTable(L)}<div class="form-acts"><button type="button" class="btn" data-pnd="close">Close</button><button type="button" class="btn primary" data-pnd="send">SUBMIT</button></div>`; $('#sModal').hidden = false; return; }
-  if (!L.length) return;
-  if (!navigator.onLine) return toast('No internet. The pendings stay on this device.');
-  if (!confirm('Send ' + L.length + ' pending entr' + (L.length === 1 ? 'y' : 'ies') + ' to the Planning Officer now?')) return;
+  if (a === 'view') { $('#sCard').innerHTML = `<h2>OFF DAYS to be sent (${n})</h2>${oqTable(Q)}${L.length ? '<h3>PENDINGS</h3>' + pendTable(L) : ''}<div class="form-acts"><button type="button" class="btn" data-pnd="close">Close</button><button type="button" class="btn primary" data-pnd="send">SUBMIT</button></div>`; $('#sModal').hidden = false; return; }
+  if (!n) return;
+  if (!navigator.onLine) return toast('No internet. The off days stay on this device.');
+  if (!confirm('Send ' + n + ' off day entr' + (n === 1 ? 'y' : 'ies') + ' now?')) return;
   L.forEach(r => { delete r.held; r.sentAt = new Date().toISOString(); });
-  pendKeep(); if (save()) { $('#sModal').hidden = true; render(); toast('Pendings sent'); }
+  if (!Array.isArray(db.dsOff)) db.dsOff = [];
+  Q.forEach(o => { if (!db.dsOff.some(x => x.id === o.id || (!x.cancel && x.date === o.date && x.name.toLowerCase() === o.name.toLowerCase()))) db.dsOff.push(o); });
+  if (save()) { if (pendOn()) pendKeep(); if (Q.length) oqKeep([]); $('#sModal').hidden = true; render(); toast('Off days sent'); }
 });
 function offDaysPage() {
   if (dsoOn()) return dsoPage();

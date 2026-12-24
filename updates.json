@@ -1828,5 +1828,13 @@
       "Division Supervisor",
       "Planning Officer"
     ]
+  },
+  {
+    "key": "divsup-offdays-offline",
+    "title": "Division Supervisor: off days offline, boxes side by side",
+    "notes": "Off days picked without internet wait on the device with the pendings, under OFF DAYS to be sent, until SUBMIT.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]
