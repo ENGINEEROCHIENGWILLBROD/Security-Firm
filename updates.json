@@ -1785,5 +1785,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "asg-day-night",
+    "title": "Assignments dashboard: DAY and NIGHT buttons in each division",
+    "notes": "Press a division, pick the date, then DAY (6 AM to 6 PM) or NIGHT (6 PM to 6 AM) to see that shift's assignments and Security Officers. A night shift stays on the date it started. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

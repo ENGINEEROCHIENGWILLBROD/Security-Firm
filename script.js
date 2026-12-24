@@ -9308,30 +9308,53 @@ function mtwapaRec(gid) {
   return a && mtwapaBy(a.supId, a.by) ? a : null;
 }
 function mtwapaSup(a) { const s = (db.staff || []).find(x => x.id === a.supId); return s ? fullName(s) : a.by || '—'; }
-function asgAttGroups() {
+/* Update 'asg-day-night': inside a division the Assignments dashboard has DAY (6 AM to 6 PM) and NIGHT (6 PM to 6 AM) buttons and a date.
+   A night shift stays on the date it started, so an officer signed at 00:01 is on the previous day's NIGHT list. */
+function asgShiftOf(r) {
+  const s = String(attShiftOf(r).shift || ''), n = /night/i.test(s), d = /day/i.test(s);
+  if (n !== d) return n ? 'Night' : 'Day';
+  const h = parseInt(r.timeIn, 10); return h >= 0 ? (h >= 6 && h < 18 ? 'Day' : 'Night') : '';
+}
+function asgDateOf(r) {
+  const c = new Date(r.created || ''), iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  if (asgShiftOf(r) !== 'Night' || isNaN(c) || c.getHours() >= 6 || r.date !== iso(c)) return r.date || '';
+  c.setDate(c.getDate() - 1); return iso(c);
+}
+function asgAttGroups(keep) {
   const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
-  (db.attendance || []).filter(r => r.asg && r.guardId).forEach(r => {
+  (db.attendance || []).filter(r => r.asg && r.guardId && (!keep || keep(r))).forEach(r => {
     const g = (db.guards || []).find(x => x.id === r.guardId), area = mtwapaBy(r.supId, r.by) ? MTWAPA : String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(asgName(adSplit(r.asg).asg || r.asg), area), at = String(r.date || '') + String(r.created || '');
     if (at >= o.last) { o.last = at; if (r.asgN) o.total = r.asgN; }
-    const prev = o.gs.get(r.guardId); if (!prev || at >= prev.at) o.gs.set(r.guardId, { at, name: g ? g.name : '—', typ: attTypeOf(r), shift: r.shift || (g ? shiftOf(g.id) : '—') });
+    const prev = o.gs.get(r.guardId); if (!prev || at >= prev.at) o.gs.set(r.guardId, { at, name: g ? g.name : '—', typ: attTypeOf(r), shift: keep ? asgShiftOf(r) || '—' : r.shift || (g ? shiftOf(g.id) : '—') });
   });
-  aaList().filter(a => !a.fromSup || mtwapaBy('', a.by)).forEach(a => { const mt = mtwapaBy('', a.by), ar = mt ? MTWAPA : String(a.area || '').toUpperCase(); if (![...m.values()].some(x => finKey(x.asg) === finKey(asgName(a.name)) && (!mt || x.area === MTWAPA))) get(asgName(a.name), ar); });
+  aaList().filter(a => !keep && (!a.fromSup || mtwapaBy('', a.by))).forEach(a => { const mt = mtwapaBy('', a.by), ar = mt ? MTWAPA : String(a.area || '').toUpperCase(); if (![...m.values()].some(x => finKey(x.asg) === finKey(asgName(a.name)) && (!mt || x.area === MTWAPA))) get(asgName(a.name), ar); });
   return [...m.values()].map(o => ({ asg: o.asg, area: o.area, total: Math.max(o.total || 0, o.gs.size), people: [...o.gs.values()].sort((a, b) => a.name.localeCompare(b.name)) })).sort((a, b) => a.area.localeCompare(b.area) || a.asg.localeCompare(b.asg));
 }
 function asgAttPage() {
   const all = asgAttGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
   const byDv = !!feat('asg-divisions'), dvOf = r => String(r.area || '').replace(/\s*DIVISION$/i, '').trim().toUpperCase();
   const DV = ['CENTRAL', 'NORTHERN'].concat(feat('northern-nightday') ? [MTWAPA] : [], ['WESTERN', 'NAIROBI', 'DIANI']), other = all.filter(r => !DV.includes(dvOf(r))), pick = byDv ? (state.asgDiv || '') : '';
-  const gr = pick ? all.filter(r => pick === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === pick) : all;
+  const inPick = r => pick === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === pick;
+  let gr = pick ? all.filter(inPick) : all, shiftBar = '', needShift = false;
+  if (pick && feat('asg-day-night')) {
+    const date = state.asgDate || adtShiftDate(), sh = state.asgShift || '';
+    const of = k => asgAttGroups(r => asgDateOf(r) === date && (asgShiftOf(r) || 'Not set') === k).filter(inPick);
+    const num = x => x.reduce((n, r) => n + r.people.length, 0), lists = { Day: of('Day'), Night: of('Night'), 'Not set': of('Not set') };
+    shiftBar = `<div class="dsh-btns" style="margin-top:12px"><label>Date (a night shift counts on the day it started) <input type="date" data-asgdate value="${esc(date)}"></label></div>` +
+      `<div class="dsh-btns">${['Day', 'Night'].concat(num(lists['Not set']) ? ['Not set'] : []).map(k => `<button type="button" class="dsh-btn${sh === k ? ' on' : ''}" data-asgshift="${k}">${k === 'Not set' ? 'SHIFT NOT SET' : k.toUpperCase()} (${num(lists[k])})</button>`).join('')}</div>`;
+    gr = sh ? lists[sh] || [] : []; needShift = !sh;
+  }
   const row = r => { const n = Math.max(1, r.people.length), first = r.people[0]; return `<tr><td class="l" rowspan="${n}">${esc(r.asg)}</td><td class="l" rowspan="${n}">${esc(r.area || '—')}</td><td rowspan="${n}">${r.total}</td>` + (first ? `<td class="l">${esc(first.name)}</td><td>${esc(first.typ)}</td><td>${esc(first.shift)}</td></tr>` : '<td class="l">—</td><td>—</td><td>—</td></tr>') + r.people.slice(1).map(p => `<tr><td class="l">${esc(p.name)}</td><td>${esc(p.typ)}</td><td>${esc(p.shift)}</td></tr>`).join(''); };
   const dvBtns = byDv ? `<div class="dsh-btns">${DV.concat(other.length ? ['NO DIVISION'] : []).map(d => { const n = all.filter(r => d === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === d).length; return `<button type="button" class="dsh-btn${pick === d ? ' on' : ''}" data-asgdiv="${esc(d)}">${esc(d)} (${n})</button>`; }).join('')}</div>` : '';
   const back = pick ? `<div class="dsh-backrow"><button class="dsh-btn" data-asgdiv="">← ALL DIVISIONS</button></div>` : `<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>`;
   return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD' + (pick ? ' - ' + pick : ''))}${back}` +
-    `<div class="dsh-cards two">${card('ASSIGNMENTS', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.people.length, 0))}</div>` + dvBtns +
+    `<div class="dsh-cards two">${card('ASSIGNMENTS', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.people.length, 0))}</div>` + dvBtns + shiftBar +
     `<p class="dsh-note">An assignment is listed here when the Division Supervisor records attendance on it. The division, the number of Security Officers and the officers come from his RECORD ATTENDANCE.${byDv && !pick ? ' Press a division to see its assignments.' : ''}</p>` +
-    (byDv && !pick ? '' : `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS</th><th>ASSIGNMENT TYPE</th><th>SHIFT</th></tr></thead><tbody>${gr.map(row).join('') || '<tr><td class="empty" colspan="6">No assignments yet. They appear when a Division Supervisor records attendance.</td></tr>'}</tbody></table></div>`) + `</div>`;
+    (byDv && !pick ? '' : needShift ? '<p class="dsh-note">Press DAY or NIGHT to see the assignments and Security Officers.</p>' : `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS</th><th>ASSIGNMENT TYPE</th><th>SHIFT</th></tr></thead><tbody>${gr.map(row).join('') || '<tr><td class="empty" colspan="6">No assignments to show. They appear when a Division Supervisor records attendance.</td></tr>'}</tbody></table></div>`) + `</div>`;
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-asgdiv]'); if (!b || !user || !feat('asg-divisions')) return; state.asgDiv = b.dataset.asgdiv || ''; render(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-asgdiv]'); if (!b || !user || !feat('asg-divisions')) return; state.asgDiv = b.dataset.asgdiv || ''; state.asgShift = ''; state.asgDate = ''; render(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-asgshift]'); if (!b || !user || !feat('asg-day-night')) return; state.asgShift = b.dataset.asgshift; render(); });
+document.addEventListener('change', e => { if (!e.target.matches('[data-asgdate]') || !user || !feat('asg-day-night')) return; state.asgDate = e.target.value; render(); });
 function assignmentsPage() {
   const h = assignmentsPageBase();
   return aaOn() ? h.replace(/<div class="dsh-backrow">.*?<\/div>/, m => m + aaBar()) : h;
