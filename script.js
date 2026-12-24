@@ -7994,6 +7994,9 @@ function adtApply(g, d) {
   return { filled, fixed, kept };
 }
 const adtSummary = x => [x.filled.length ? 'filled ' + x.filled.join(', ') : '', x.fixed.length ? 'corrected ' + x.fixed.join(', ') : '', x.kept.length ? 'left as in the record (different) ' + x.kept.join(', ') : ''].filter(Boolean).join('; ');
+/* Update 'attendance-email-optional': the email never stops a signing. Empty, "none", "N/A" or a wrongly typed email is simply left out and the rest is sent. */
+const emailOpt = () => feat('attendance-email-optional');
+const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const adtForm = i => {
   const st = 'font-size:16px;padding:6px;width:100%;box-sizing:border-box';
   return '<div class="sr-det" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;min-width:290px;max-width:520px">' +
@@ -8001,7 +8004,7 @@ const adtForm = i => {
     '<input type="' + secT() + '" data-adt="i" autocomplete="' + secA() + '" placeholder="ID NO *" style="' + st + '">' +
     '<input type="' + secT() + '" data-adt="j" autocomplete="' + secA() + '" placeholder="JOB NO *" style="' + st + '">' +
     '<input type="tel" data-adt="m" autocomplete="off" placeholder="Mobile (optional)" style="' + st + '">' +
-    '<input type="email" data-adt="e" autocomplete="off" placeholder="Email (optional)" style="' + st + '">' +
+    '<input type="' + (emailOpt() ? 'text' : 'email') + '" inputmode="email" data-adt="e" autocomplete="off" placeholder="' + (emailOpt() ? 'Email (not required)' : 'Email (optional)') + '" style="' + st + '">' +
     (sa() ? '' : '<button type="button" class="btn sm primary" data-srsend="' + i + '">SEND</button>') + '</div>';
 };
 /* Update 'attendance-name-list': the names of the Security Officers appear while he types, and he selects his full name */
@@ -8077,7 +8080,7 @@ function saSendAll() {
       det = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e'), gid: nameEl.dataset.pickName === nameEl.value ? nameEl.dataset.gid : '' };
       if (!det.name) return toast(no + 'fill Full name, ID NO and JOB NO');
       if (det.mob && det.mob.replace(/\D/g, '').length < 9) return toast(no + 'the mobile number looks too short');
-      if (det.em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(det.em)) return toast(no + 'the email address is not valid');
+      if (det.em && !emailOk(det.em)) { if (!emailOpt()) return toast(no + 'the email address is not valid'); det.em = ''; }
       const m = adtFind(det); if ((!det.idn || !det.job) && !(m.g && m.g.addedBySup)) return toast(no + 'fill Full name, ID NO and JOB NO');
       if (m.err) return toast(no + m.err); g = m.g;
     } else {
@@ -8143,7 +8146,7 @@ function naoOpen() {
     t('enlisted', 'Date employed', 'date') + t('cStart', 'Contract start date', 'date') + t('cEnd', 'Contract end date', 'date') +
     sel('shift', 'Shift', SHIFTS.map(x => [x, x]), adtShiftNow()) + sel('areaId', 'Division', (db.areas || []).map(a => [a.id, a.name]), mine) +
     t('asg', 'Assignment', 'text', state.chkAsg || '', ' list="naoAsg"') + `<datalist id="naoAsg">${asgs.map(a => `<option value="${esc(a)}"></option>`).join('')}</datalist>` +
-    t('phone', 'Mobile', 'tel') + t('email', 'Email', 'email') + t('nssf', 'NSSF NO') + t('shif', 'SHIF NO') + t('kra', 'KRA PIN') +
+    t('phone', 'Mobile', 'tel') + t('email', emailOpt() ? 'Email (not required)' : 'Email', emailOpt() ? 'text' : 'email') + t('nssf', 'NSSF NO') + t('shif', 'SHIF NO') + t('kra', 'KRA PIN') +
     sel('conduct', 'Good conduct status', ['Active', 'Inactive'].map(x => [x, x]), '') +
     `</div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn" data-nao="close">Cancel</button><button type="submit" class="btn primary">SAVE</button></div></form>`;
   document.body.appendChild(o);
@@ -8163,7 +8166,7 @@ function naoSave(form) {
     age: v('age'), enlisted: v('enlisted'), cStart: v('cStart'), cEnd: v('cEnd'), shift: v('shift'), areaId: v('areaId'), siteId: site ? site.id : '', asgTyped: v('asg'),
     nssf: v('nssf'), shif: v('shif'), kra: v('kra'), conduct: v('conduct'), pd: {}, created: new Date().toISOString(), by: fullName(user), addedBySup: true };
   if (idn) g.pd.idNumber = idn;
-  if (v('email')) g.pd.email = v('email');
+  if (v('email') && (!emailOpt() || emailOk(v('email')))) g.pd.email = v('email');
   const d = { id: uid(), guardId: g.id, assignType: g.gtype === 'Reliever' ? 'Reliever' : 'Regular', siteId: g.siteId, shift: g.shift, startDate: g.enlisted || today(), created: g.created };
   db.guards.push(g); db.deployment.push(d);
   if (!save()) { db.guards = db.guards.filter(x => x !== g); db.deployment = db.deployment.filter(x => x !== d); return toast('Not saved'); }
@@ -8178,7 +8181,7 @@ function adtFirst(i, row) {
   const d = { name: val('n'), idn: val('i'), job: val('j'), mob: val('m'), em: val('e'), gid: nameEl && nameEl.dataset.pickName === nameEl.value ? nameEl.dataset.gid : '' };
   if (!d.name) return toast('Type the Security Officer\'s full name');
   if (d.mob && d.mob.replace(/\D/g, '').length < 9) return toast('The mobile number looks too short. Check it, or leave it empty');
-  if (d.em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.em)) return toast('The email address is not valid. Check it, or leave it empty');
+  if (d.em && !emailOk(d.em)) { if (!emailOpt()) return toast('The email address is not valid. Check it, or leave it empty'); d.em = ''; }
   const m = adtFind(d); if ((!d.idn || !d.job) && !(m.g && m.g.addedBySup)) return toast(!d.idn ? 'Type the ID NO' : 'Type the JOB NO');
   if (m.err) return toast(m.err);
   srSign(i, row, m.g, '', d);

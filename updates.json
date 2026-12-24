@@ -1761,5 +1761,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "attendance-email-optional",
+    "title": "Record Attendance: email is not required",
+    "notes": "The Security Officer can be signed with no email. If something like none or N/A, or a wrongly typed email, is entered, it is left out and the attendance is still sent. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]
