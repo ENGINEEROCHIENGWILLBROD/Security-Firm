@@ -1801,5 +1801,15 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "incharge",
+    "title": "Incharge portal: record attendance and send it to the Division Supervisor",
+    "notes": "Incharge records attendance (offline too) and sends it online. The linked Division Supervisor views and submits it. Administration sees an INCHARGES list.",
+    "depts": [
+      "Incharge",
+      "Division Supervisor",
+      "Administration"
+    ]
   }
 ]

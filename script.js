@@ -24,7 +24,7 @@ const DEPTS = ['Division Supervisor', 'Field officer', 'Operation manager', 'Sto
 /* Old designations on saved accounts are renamed to the new ones when the app loads */
 const DESIG_RENAME = { 'Area Supervisor': 'Division Supervisor', 'Accountant': 'Accounts and Finance', 'Finance Manager': 'Accounts and Finance', 'Control Room Supervisor': 'Control Room' };
 const LOGIN_DEPTS = ['Administration'].concat(DEPTS);
-const ROLE_OF = { 'Division Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Union': 'supervisor', 'Planning Officer': 'supervisor', 'Office Staff Portal': 'staff', 'Business Development Manager': 'supervisor', 'Main Admin': 'viewer' };
+const ROLE_OF = { 'Division Supervisor': 'supervisor', 'Field officer': 'supervisor', 'Operation manager': 'supervisor', 'Store officer': 'staff', 'Accounts and Finance': 'staff', 'HR Manager': 'supervisor', 'Control Room': 'supervisor', 'Training Manager': 'supervisor', 'Transport Manager': 'supervisor', 'Union': 'supervisor', 'Planning Officer': 'supervisor', 'Office Staff Portal': 'staff', 'Business Development Manager': 'supervisor', 'Main Admin': 'viewer', 'Incharge': 'staff' };
 /* Update 'transport-manager': TRANSPORT MANAGER is added to the department list */
 const deptsNow = () => DEPTS.concat(feat('transport-manager') ? ['Transport Manager'] : [], feat('union') ? ['Union'] : [], feat('attendance-officer') ? ['Planning Officer'] : [], feat('office-staff-portal') ? ['Office Staff Portal'] : [], feat('business-dev-manager') ? ['Business Development Manager'] : []);
 const SALUTES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Mx', 'Dr', 'Prof', 'Eng.', 'Hon.', 'Rev.', 'Pastor', 'Sheikh', 'Capt.', 'Maj.', 'Col.', 'Lt.', 'Gen.', 'Amb.', 'Adv.', 'Sir', 'Madam'];
@@ -276,7 +276,7 @@ const ORDER = ['overview', 'storeTrainees', 'uniform', 'areas', 'asgSop', 'guard
 
 /* ---------- Storage ---------- */
 let db;
-const COLS = () => Object.keys(M).concat('dsOff', 'pendOpen', 'osAttendance', 'osLeave', 'osTime', 'depHistory', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'wibaCases', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog', 'handOverReps', 'handOverOps', 'bdmRecs');
+const COLS = () => Object.keys(M).concat('dsOff', 'pendOpen', 'osAttendance', 'osLeave', 'osTime', 'depHistory', 'incharge', 'staff', 'areas', 'leaves', 'leavePay', 'departments', 'contracts', 'gassign', 'gpDetention', 'gpJail', 'trRegister', 'storeTrainees', 'uniformStock', 'uniformIssues', 'stationery', 'stationeryIssues', 'storeForms', 'asgLog', 'discCases', 'empDemo', 'shiftDemo', 'opsRec', 'cofRec', 'stmtRec', 'invRec', 'attRec', 'hearRep', 'dsClr', 'asgChg', 'lvForms', 'cases', 'thirdParty', 'wibaCases', 'caseFiles', 'caseDemoOff', 'clrRecs', 'nrNotices', 'sopDocs', 'monthlyReturns', 'obSheets', 'supReports', 'morningForms', 'inactiveTxs', 'fttReports', 'batteryReports', 'asgFeed', 'asgList', 'empShiftLog', 'handOverReps', 'handOverOps', 'bdmRecs');
 /* Training sessions: status follows the dates; trainees take their dates from the session */
 const sessStatus = x => { if (x.status === 'Cancelled') return 'Cancelled'; const a = x.startDate || x.date || '', b = x.endDate || a, t = today(); if (!a) return x.status || 'Scheduled'; return t < a ? 'Scheduled' : t > b ? 'Ended' : 'Ongoing'; };
 function syncSessions() {
@@ -375,7 +375,7 @@ document.addEventListener('click', e => {
 });
 function netGate() {
   try {
-    const on = !window.CSMS_DEMO && !!user && feat('divsup-offline'), ds = on && offOn();
+    const on = !window.CSMS_DEMO && !!user && feat('divsup-offline'), ds = on && (offOn() || (!!user && user.dept === 'Incharge'));
     const el = (id, css) => { let x = document.getElementById(id); if (!x) { x = document.createElement('div'); x.id = id; x.setAttribute('role', 'status'); x.style.cssText = css; document.body.appendChild(x); } return x; };
     const wall = el('netWall', 'position:fixed;inset:0;z-index:99999;background:#0e1a3d;color:#fff;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:18px');
     wall.textContent = 'No internet connection. This portal works online only. It will continue by itself when the internet is back.';
@@ -11412,4 +11412,88 @@ function abWords(text) {
   const later = () => { clearTimeout(timer); timer = setTimeout(pass, 60); };
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true });
   later();
+})();
+
+/* Update 'incharge': an Incharge records attendance (offline too) and sends it to his Division Supervisor, who submits it. */
+(() => {
+  const isIc = () => !!user && user.dept === 'Incharge', isDs = () => !!user && user.dept === 'Division Supervisor', isAd = () => !!user && user.dept === 'Administration';
+  const low = v => String(v || '').trim().toLowerCase(), now = () => new Date().toTimeString().slice(0, 5);
+  const key = () => 'csms_ic_' + firmId + '_' + user.staffId;
+  const drafts = () => { try { return JSON.parse(localStorage.getItem(key()) || '[]'); } catch (e) { return []; } };
+  const keep = L => { try { localStorage.setItem(key(), JSON.stringify(L)); return true; } catch (e) { toast('This device could not save the record'); return false; } };
+  const me = () => saStaff.find(x => x.id === user.staffId) || {};
+  const jobOf = g => g.jobNo || g.idno || '', idOf = g => (g.pd && g.pd.idNumber) || '';
+  const find = v => { v = low(v); const L = (db.guards || []).filter(g => v && [g.name, jobOf(g), g.idno, idOf(g)].some(x => low(x) === v)); return L.length === 1 ? L[0] : null; };
+  const table = (L, extra) => '<div style="overflow:auto"><table><tr><th>DATE</th><th>NAME</th><th>JOB NO</th><th>1ST</th><th>2ND</th><th>REMARKS</th><th></th></tr>' + (L.map(r => '<tr><td>' + [r.date, r.name, r.jobNo, r.timeIn, r.timeOut, r.remarks].map(x => esc(x || '—')).join('</td><td>') + '</td><td>' + extra(r) + '</td></tr>').join('') || '<tr><td colspan="7">Nothing here.</td></tr>') + '</table></div>';
+  const box = (html, close) => {
+    let o = document.getElementById('icBox');
+    if (!o) { o = document.createElement('div'); o.id = 'icBox'; o.style.cssText = 'position:fixed;inset:0;z-index:9000;overflow:auto;background:#fff;color:#15233b;padding:16px'; document.body.appendChild(o); }
+    o.innerHTML = (close ? '<button type="button" class="btn" data-ic="close">Close</button>' : '') + html;
+  };
+  function portal() {
+    if (!feat('incharge')) return box('<h2>INCHARGE</h2><p data-wait>Waiting for the Super Admin to publish this update.</p><button type="button" class="btn" data-ic="out">Sign out</button>');
+    const m = me(), sup = saStaff.find(x => x.id === m.supervisorId), D = drafts();
+    const sent = (db.incharge || []).filter(r => r.icId === user.staffId).slice(-30).reverse();
+    const inp = (id, label, type, val) => '<label>' + label + '<input id="' + id + '" type="' + type + '" value="' + (val || '') + '"' + (id === 'icQ' ? ' list="icL" autocomplete="off"' : '') + '></label>';
+    box('<h2>INCHARGE: ' + esc(user.name) + '</h2><p>Division: ' + esc(m.areaName || '—') + ' · Shift: ' + esc(m.shift || '—') + ' · Supervisor: ' + esc(sup ? fullName(sup) : '—') + '</p>' +
+      '<div class="grid">' + inp('icD', 'Date', 'date', today()) + inp('icQ', 'Officer name, ID No or Job No', 'text') + inp('icA', 'First visit', 'time', now()) + inp('icB', 'Second visit', 'time') + inp('icR', 'Remarks', 'text') + '</div>' +
+      '<datalist id="icL">' + (db.guards || []).map(g => '<option value="' + esc(jobOf(g) || g.name) + '">' + esc(g.name) + '</option>').join('') + '</datalist><p id="icWho"></p>' +
+      '<button type="button" class="btn primary" data-ic="save">SAVE</button> <button type="button" class="btn" data-ic="out">Sign out</button>' +
+      '<h3>Saved on this device (' + D.length + ')</h3>' + table(D, r => '<button type="button" class="btn" data-ic="del" data-id="' + r.id + '">Remove</button>') +
+      '<p><button type="button" class="btn primary" data-ic="send">SUBMIT TO DIVISION SUPERVISOR</button></p><h3>Sent</h3>' + table(sent, r => r.status === 'submitted' ? 'Submitted' : 'With supervisor'));
+  }
+  const waiting = () => (db.incharge || []).filter(r => r.supId === user.staffId && r.status === 'sent');
+  const supView = () => box('<h2>INCHARGES recorded attendance</h2>' + table(waiting(), r => esc(r.icName)) + (waiting().length ? '<p><button type="button" class="btn primary" data-ic="submit">SUBMIT</button></p>' : ''), 1);
+  function adminView() {
+    const rows = saStaff.filter(x => x.designation === 'Incharge').map(x => {
+      const g = find(x.jobNo) || find(x.idno) || find(x.name) || {}, s = saStaff.find(y => y.id === x.supervisorId);
+      return '<tr><td>' + [x.name || g.name, x.idno || idOf(g), x.jobNo || jobOf(g), x.phone || g.phone, x.shift || g.shift, x.areaName, x.email, s ? fullName(s) : ''].map(v => esc(v || '—')).join('</td><td>') + '</td></tr>';
+    });
+    box('<h2>INCHARGES</h2><div style="overflow:auto"><table><tr><th>NAME</th><th>ID NO</th><th>JOB NO</th><th>MOBILE</th><th>SHIFT</th><th>DIVISION</th><th>EMAIL</th><th>SUPERVISOR</th></tr>' + rows.join('') + '</table></div>', 1);
+  }
+  function submit() {
+    const L = waiting(); if (!navigator.onLine) return toast('No internet. Submit when the network is back.');
+    if (!L.length || !confirm('Submit ' + L.length + ' record(s) as your attendance?')) return;
+    L.forEach(x => {
+      let r = db.attendance.find(a => a.date === x.date && a.guardId === x.guardId);
+      if (!r) { r = { id: uid(), created: new Date().toISOString(), date: x.date, guardId: x.guardId, siteId: '', timeIn: '', timeOut: '', offDays: '', by: fullName(user) }; db.attendance.push(r); }
+      /* fill gaps only: what is already recorded is never overwritten */
+      if (!r.timeIn && x.timeIn) { r.timeIn = x.timeIn; r.sign1 = 'Signed'; }
+      if (!r.timeOut && x.timeOut) { r.timeOut = x.timeOut; r.sign2 = 'Signed'; }
+      r.remarks = r.remarks || x.remarks; r.jobNo = r.jobNo || x.jobNo; r.idNo = r.idNo || x.idNo;
+      r.status = r.status || (/\babsent\b/i.test(r.remarks) ? 'Absent' : /\boff\b/i.test(r.remarks) ? 'Off duty' : 'Present');
+      attStamp(r); x.status = 'submitted';
+    });
+    save(); toast('Attendance submitted'); supView();
+  }
+  document.addEventListener('input', e => { if (e.target.id === 'icQ') { const g = find(e.target.value); document.getElementById('icWho').textContent = g ? g.name + ' · Job No ' + jobOf(g) + ' · ID ' + (idOf(g) || '—') : ''; } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ic]'); if (!b || !user) return; const a = b.dataset.ic, val = id => document.getElementById(id).value.trim();
+    if (a === 'close') document.getElementById('icBox').remove();
+    else if (a === 'out') { document.getElementById('icBox').remove(); document.getElementById('logout').click(); }
+    else if (a === 'sup') supView(); else if (a === 'adm') adminView(); else if (a === 'submit') submit();
+    else if (a === 'del') { keep(drafts().filter(r => r.id !== b.dataset.id)); portal(); }
+    else if (a === 'save') {
+      const g = find(val('icQ')), d = val('icD'); if (!g) return toast('Officer not found. Use the Job No or ID No.');
+      if (!d || !(val('icA') || val('icB') || val('icR'))) return toast('Enter the date and a visit time or remarks');
+      const L = drafts(); if (L.some(r => r.date === d && r.guardId === g.id)) return toast(g.name + ' is already on the list');
+      L.push({ id: uid(), date: d, guardId: g.id, name: g.name, jobNo: jobOf(g), idNo: idOf(g), timeIn: val('icA'), timeOut: val('icB'), remarks: val('icR') });
+      if (keep(L)) portal();
+    } else if (a === 'send') {
+      const L = drafts(), m = me(); if (!L.length) return toast('Save at least one record first');
+      if (!navigator.onLine) return toast('No internet. The records stay on this device.');
+      if (!m.supervisorId) return toast('No Division Supervisor is linked to you. Contact the Super Admin.');
+      L.forEach(r => db.incharge.push(Object.assign({}, r, { icId: user.staffId, icName: fullName(user), supId: m.supervisorId, status: 'sent', created: new Date().toISOString() })));
+      if (save()) { keep([]); toast('Sent to your Division Supervisor'); portal(); }
+    }
+  });
+  setInterval(() => {
+    const o = document.getElementById('icBox'); let bar = document.getElementById('icBar');
+    if (!user || !db.guards) { if (o) o.remove(); if (bar) bar.remove(); return; }
+    if (isIc()) { if (!o || (o.querySelector('[data-wait]') && feat('incharge'))) portal(); return; }
+    const n = feat('incharge') && isDs() ? waiting().length : 0, text = n ? 'INCHARGES recorded attendance (' + n + ')' : feat('incharge') && isAd() ? 'INCHARGES' : '';
+    if (!text) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('button'); bar.id = 'icBar'; bar.type = 'button'; bar.className = 'btn primary'; bar.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:8000'; document.body.appendChild(bar); }
+    bar.dataset.ic = isDs() ? 'sup' : 'adm'; if (bar.textContent !== text) bar.textContent = text;
+  }, 1500);
 })();
