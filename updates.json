@@ -1755,9 +1755,9 @@
     ]
   },
   {
-    "key": "presence-5min",
-    "title": "Active as soon as the app is opened; signal every 5 minutes",
-    "notes": "A person shows Active when they open the app. The signal is then sent every 5 minutes instead of every minute, which uses fewer reads and writes. Publish to the whole system.",
+    "key": "presence-off",
+    "title": "Stop the repeating \"still here\" signal",
+    "notes": "A person shows Active when they open the app and Inactive when they sign out or close it. Nothing is sent every minute, which saves writes and reads. Publish to the whole system.",
     "depts": [
       "all"
     ]

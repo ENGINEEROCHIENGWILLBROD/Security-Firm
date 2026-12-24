@@ -10276,10 +10276,10 @@ $('#pwForm').addEventListener('submit', async e => {
    Signing in marks the person Active; a heartbeat keeps them Active while the system is open;
    signing out (or closing the app) marks them Inactive. If a device just dies, the Super Admin
    treats a person with no heartbeat for 3 minutes as Inactive. */
-/* Update 'presence-5min': the person shows Active as soon as the app is opened; after that the "still here" signal is sent every 5 minutes instead of every minute. */
-const presEvery = () => feat('presence-5min') ? 300000 : 60000;
+/* Update 'presence-off': no repeating "still here" signal. The person is marked Active once when the app is opened, and Inactive when they sign out or close it. */
+const presEvery = () => feat('presence-off') ? 43200000 / 3 : 60000;
 let presSent = 0;
-const presTick = () => { if (Date.now() - presSent >= presEvery() - 5000) presBeat(); };
+const presTick = () => { if (!feat('presence-off') && Date.now() - presSent >= 55000) presBeat(); };
 let presT = null, presOn = false, presUnsub = null;
 /* The Super Admin can sign a person out remotely: it stamps 'forceOut' on their presence record. A session that started before that stamp signs out. */
 function presWatchForce() {
@@ -10333,8 +10333,9 @@ function logAct(type, detail) {
   if (actLast[key] && now - actLast[key] < gap) return; actLast[key] = now;
   try { FB.addDoc(FB.collection(FB.fdb, 'activityLog'), Object.assign(presBase(), { event: type, detail: String(detail || '').slice(0, 200), time: FB.serverTimestamp() })).catch(() => { }); } catch (e) { }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) presBeat(); });
-window.addEventListener('hashchange', () => { if (presOn) presBeat(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !feat('presence-off')) presBeat(); });
+window.addEventListener('pageshow', e => { if (e.persisted && feat('presence-off')) presBeat(); });
+window.addEventListener('hashchange', () => { if (presOn && !feat('presence-off')) presBeat(); });
 window.addEventListener('pagehide', () => {
   /* closing the tab or app: best-effort "Inactive" (the 3-minute rule covers it if this does not get through) */
   if (presOn && user && FB && FB.setDoc) { try { FB.setDoc(presRef(), Object.assign(presBase(), { online: false, lastLogout: FB.serverTimestamp(), lastSeen: FB.serverTimestamp() }), { merge: true }); } catch (e) { } }
