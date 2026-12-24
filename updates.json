@@ -1777,5 +1777,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "mtwapa-officers",
+    "title": "NORTHERN (MTWAPA) officers show the right division and supervisor",
+    "notes": "In All Security Officers and Deployment, an officer last recorded by the NORTHERN (MTWAPA) supervisor shows NORTHERN (MTWAPA) and that supervisor, not the NORTHERN night supervisor. Publish to the whole system.",
+    "depts": [
+      "all"
+    ]
   }
 ]

@@ -73,7 +73,7 @@ const M = {
     { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
     { k: '_desig', l: 'Designation', tl: 'DESIGNATION', nf: 1, get nl() { return !adOn(); }, get: r => adInfo(r.id).des },
     { k: '_atype', l: 'Assignment type', tl: 'ASSIGNMENT TYPE', nf: 1, get nl() { return !adOn(); }, get: r => adInfo(r.id).typ },
-    { k: '_area', l: 'Area', nf: 1, get nl() { return !(feat('admin-update-shift') || feat('roster-sync')); }, get: r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; } },
+    { k: '_area', l: 'Area', nf: 1, get nl() { return !(feat('admin-update-shift') || feat('roster-sync')); }, get: r => { if (mtwapaRec(r.id)) return MTWAPA; const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; } },
     { k: 'status', l: 'Status', type: 'sel', opts: ['Active', 'On leave', 'Suspended', 'Resigned', 'Terminated'], pill: 1 },
     { k: 'gtype', l: 'Security Officer type', type: 'sel', get opts() { return feat('standby-type') ? ['Regular', 'Reliever', 'Stand by'] : ['Regular', 'Reliever']; }, nl: 1, hr: 1 },
     { k: 'designation', l: 'Designation', nl: 1, hr: 1 },
@@ -564,9 +564,9 @@ const ADM_DEP_COLS = [
   { k: '_job', l: 'JOB/NO', get: r => depG(r).jobNo || '—' }, { k: '_desig', l: 'DESIGNATION', feat: 'assignment-detect', get: r => adInfo(r.guardId).des }, { k: '_atype', l: 'ASSIGNMENT TYPE', get: r => { if (adOn() && adInfo(r.guardId).typ === 'Reliever') return 'Reliever'; const t = rgOn() && r.assignType !== 'Reliever' ? rgType(r.guardId) : ''; return t || r.assignType || 'Regular'; } }, { k: '_age', l: 'AGE', get: r => depG(r).age || '—' },
   { k: '_emp', l: 'DATE EMPLOYED', get: r => fmtD(depG(r).enlisted) }, { k: '_cur', l: 'CURRENT CONTRACT', get: r => fmtD(effContract(depG(r)).start) },
   { k: '_end', l: 'END OF CONTRACT', get: r => fmtD(effContract(depG(r)).end) }, { k: '_per', l: 'PERIOD OF CONTRACT', get: r => { const c = effContract(depG(r)); return periodText(c.start, c.end); } },
-  { k: '_shift', l: 'SHIFT', get: r => { const d = dayAtt(r.guardId); return d && dupBlank(r.shift) ? 'Day' : r.shift || shiftOf(r.guardId); } }, { k: '_area', l: 'AREA', get: r => { const o = rosterOf(r.guardId), a = o ? '' : depArea(r), v = o ? o.area : a ? areaName(a) : '—', d = dayAtt(r.guardId); return d && d.div && dupBlank(v) ? d.div : v; } },
+  { k: '_shift', l: 'SHIFT', get: r => { const d = dayAtt(r.guardId); return d && dupBlank(r.shift) ? 'Day' : r.shift || shiftOf(r.guardId); } }, { k: '_area', l: 'AREA', get: r => { if (mtwapaRec(r.guardId)) return MTWAPA; const o = rosterOf(r.guardId), a = o ? '' : depArea(r), v = o ? o.area : a ? areaName(a) : '—', d = dayAtt(r.guardId); return d && d.div && dupBlank(v) ? d.div : v; } },
   { k: '_asg', l: 'ASSIGNMENT', feat: 'roster-sync', get: r => rsAsg(r.guardId, '') || curText(r.guardId) || (r.siteId ? nameOf('sites', r.siteId) : depG(r).asgTyped || '—') },
-  { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { const v = (() => { const d = dayAtt(r.guardId); if (d && d.sup) { const now = feat('divsup-details') ? depSupText(r) : '—'; return dupBlank(now) ? d.sup : now; } if (feat('divsup-details')) return depSupText(r); const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; })(); return dupBlank(v) ? rgSup(r.guardId) || v : v; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' }, { k: '_email', l: 'EMAIL', feat: 'person-email', get: r => emailOf(depG(r)) || '—' },
+  { k: '_sup', l: 'DIVISION SUPERVISOR', get: r => { const mt = mtwapaRec(r.guardId); if (mt) return mtwapaSup(mt); const v = (() => { const d = dayAtt(r.guardId); if (d && d.sup) { const now = feat('divsup-details') ? depSupText(r) : '—'; return dupBlank(now) ? d.sup : now; } if (feat('divsup-details')) return depSupText(r); const a = depArea(r), sp = a ? supOfArea(a) : []; return sp.length ? sp.map(fullName).join(', ') : '—'; })(); return dupBlank(v) ? rgSup(r.guardId) || v : v; } }, { k: '_mob', l: 'MOBILE', get: r => depG(r).phone || '—' }, { k: '_email', l: 'EMAIL', feat: 'person-email', get: r => emailOf(depG(r)) || '—' },
   { k: '_nssf', l: 'NSSF NO', get: r => depG(r).nssf || '—' }, { k: '_kra', l: 'KRA PIN', get: r => depG(r).kra || '—' }, { k: '_cond', l: 'GOOD CONDUCT STATUS', get: r => depG(r).conduct || '—' }];
 const admCols = () => ADM_DEP_COLS.filter(f => !f.feat || feat(f.feat));
 /* Update 'divsup-details': the Super Admin gives each Division Supervisor a DIVISION and a SHIFT (and can change them later).
@@ -713,7 +713,7 @@ const dsMe = () => user && user.staffId ? db.staff.find(x => x.id === user.staff
 const dsDiv = r => { const o = rosterOf(r.id); if (o) return o.area; const a = guardAreaId(r); return a ? areaName(a) : '—'; };
 const DS_G_BASE = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { k: 'siteId', l: 'Assigned site', tl: 'Current assignment', type: 'ref', ref: 'sites', cur: 1 },
   { k: '_desig', l: 'Designation', tl: 'DESIGNATION', get: r => adInfo(r.id).des }, { k: '_atype', l: 'Assignment type', tl: 'ASSIGNMENT TYPE', get: r => adInfo(r.id).typ },
-  { k: '_dv', l: 'DIVISION', get: dsDiv }, { k: '_sh', l: 'SHIFT', get: r => shiftOf(r.id) }, { k: 'status', l: 'Status', type: 'sel', pill: 1 }];
+  { k: '_dv', l: 'DIVISION', get: r => mtwapaRec(r.id) ? MTWAPA : dsDiv(r) }, { k: '_sh', l: 'SHIFT', get: r => shiftOf(r.id) }, { k: 'status', l: 'Status', type: 'sel', pill: 1 }];
 /* Update 'attendance-details': after his first signing the Division Supervisor sees the officer's name, mobile and email; JOB NO and ID NO stay secret */
 const dsGCols = () => feat('attendance-details') ? DS_G_BASE.flatMap(c => c.k === 'phone' ? [c, { k: '_em', l: 'Email', tl: 'EMAIL', get: r => emailOf(r) || '—' }] : [c]) : DS_G_BASE;
 const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => divKey(dsDiv(g)) === divKey(a)) : []; };
@@ -9294,6 +9294,20 @@ function mtwapaBy(supId, by) {
   const s = (db.staff || []).find(x => x.id === supId), who = String((s && s.name) || by || '');
   return (/\bJUSTUS\b/i.test(who) && /\bWANDERA\b/i.test(who)) || !!(s && s.areaId && /MTWAPA/i.test(areaName(s.areaId)));
 }
+/* Update 'mtwapa-officers': an officer whose latest attendance was recorded by the NORTHERN (MTWAPA) supervisor shows that division and supervisor
+   in All Security Officers and the deployment list. When another supervisor records him later, he follows that supervisor again. */
+let mtCache = null;
+function mtwapaRec(gid) {
+  if (!feat('mtwapa-officers') || !gid) return null;
+  if (!mtCache) {
+    const main = lastSignings().main, m = new Map(), at = a => String(a.date || '') + String(a.timeIn || '') + String(a.created || '');
+    (db.attendance || []).forEach(a => { if (!a || !a.guardId) return; const k = main(a.guardId), o = m.get(k); if (!o || at(a) > at(o)) m.set(k, a); });
+    mtCache = { m, main }; setTimeout(() => { mtCache = null; }, 0);
+  }
+  const a = mtCache.m.get(mtCache.main(gid));
+  return a && mtwapaBy(a.supId, a.by) ? a : null;
+}
+function mtwapaSup(a) { const s = (db.staff || []).find(x => x.id === a.supId); return s ? fullName(s) : a.by || '—'; }
 function asgAttGroups() {
   const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
   (db.attendance || []).filter(r => r.asg && r.guardId).forEach(r => {
