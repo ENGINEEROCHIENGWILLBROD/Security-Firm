@@ -9214,25 +9214,32 @@ function asgSupSave(raw) {
   return name;
 }
 const attTypeOf = r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : 'Regular'; };
+/* NORTHERN (MTWAPA) is its own division on the Assignments dashboard: everything signed or added by its Division Supervisor, MR. JUSTUS WANDERA, is listed there */
+const MTWAPA = 'NORTHERN (MTWAPA)';
+function mtwapaBy(supId, by) {
+  if (!feat('northern-nightday')) return false;
+  const s = (db.staff || []).find(x => x.id === supId), who = String((s && s.name) || by || '');
+  return (/\bJUSTUS\b/i.test(who) && /\bWANDERA\b/i.test(who)) || !!(s && s.areaId && /MTWAPA/i.test(areaName(s.areaId)));
+}
 function asgAttGroups() {
-  const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(divKey(area)); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
+  const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
   (db.attendance || []).filter(r => r.asg && r.guardId).forEach(r => {
-    const g = (db.guards || []).find(x => x.id === r.guardId), area = String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(asgName(adSplit(r.asg).asg || r.asg), area), at = String(r.date || '') + String(r.created || '');
+    const g = (db.guards || []).find(x => x.id === r.guardId), area = mtwapaBy(r.supId, r.by) ? MTWAPA : String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(asgName(adSplit(r.asg).asg || r.asg), area), at = String(r.date || '') + String(r.created || '');
     if (at >= o.last) { o.last = at; if (r.asgN) o.total = r.asgN; }
     const prev = o.gs.get(r.guardId); if (!prev || at >= prev.at) o.gs.set(r.guardId, { at, name: g ? g.name : '—', typ: attTypeOf(r), shift: r.shift || (g ? shiftOf(g.id) : '—') });
   });
-  aaList().filter(a => !a.fromSup).forEach(a => { const ar = String(a.area || '').toUpperCase(); if (![...m.values()].some(x => finKey(x.asg) === finKey(asgName(a.name)))) get(asgName(a.name), ar); });
+  aaList().filter(a => !a.fromSup || mtwapaBy('', a.by)).forEach(a => { const mt = mtwapaBy('', a.by), ar = mt ? MTWAPA : String(a.area || '').toUpperCase(); if (![...m.values()].some(x => finKey(x.asg) === finKey(asgName(a.name)) && (!mt || x.area === MTWAPA))) get(asgName(a.name), ar); });
   return [...m.values()].map(o => ({ asg: o.asg, area: o.area, total: Math.max(o.total || 0, o.gs.size), people: [...o.gs.values()].sort((a, b) => a.name.localeCompare(b.name)) })).sort((a, b) => a.area.localeCompare(b.area) || a.asg.localeCompare(b.asg));
 }
 function asgAttPage() {
   const all = asgAttGroups(), card = (l, n) => `<div class="dsh-card"><span class="dsh-lbl">${l}</span><div class="dsh-num">${n}</div></div>`;
-  const byDv = !!feat('asg-divisions'), dvOf = r => divKey(r.area), dvName = d => { const a = (db.areas || []).find(v => divKey(v.name) === d && String(v.name).includes('(')); return a ? String(a.name).toUpperCase() : d; };
-  const DV = ['CENTRAL', 'NORTHERN', 'WESTERN', 'NAIROBI', 'DIANI'], other = all.filter(r => !DV.includes(dvOf(r))), pick = byDv ? (state.asgDiv || '') : '';
+  const byDv = !!feat('asg-divisions'), dvOf = r => String(r.area || '').replace(/\s*DIVISION$/i, '').trim().toUpperCase();
+  const DV = ['CENTRAL', 'NORTHERN'].concat(feat('northern-nightday') ? [MTWAPA] : [], ['WESTERN', 'NAIROBI', 'DIANI']), other = all.filter(r => !DV.includes(dvOf(r))), pick = byDv ? (state.asgDiv || '') : '';
   const gr = pick ? all.filter(r => pick === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === pick) : all;
-  const row = r => { const n = Math.max(1, r.people.length), first = r.people[0]; return `<tr><td class="l" rowspan="${n}">${esc(r.asg)}</td><td class="l" rowspan="${n}">${esc(r.area ? dvName(divKey(r.area)) : '—')}</td><td rowspan="${n}">${r.total}</td>` + (first ? `<td class="l">${esc(first.name)}</td><td>${esc(first.typ)}</td><td>${esc(first.shift)}</td></tr>` : '<td class="l">—</td><td>—</td><td>—</td></tr>') + r.people.slice(1).map(p => `<tr><td class="l">${esc(p.name)}</td><td>${esc(p.typ)}</td><td>${esc(p.shift)}</td></tr>`).join(''); };
-  const dvBtns = byDv ? `<div class="dsh-btns">${DV.concat(other.length ? ['NO DIVISION'] : []).map(d => { const n = all.filter(r => d === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === d).length; return `<button type="button" class="dsh-btn${pick === d ? ' on' : ''}" data-asgdiv="${esc(d)}">${esc(dvName(d))} (${n})</button>`; }).join('')}</div>` : '';
+  const row = r => { const n = Math.max(1, r.people.length), first = r.people[0]; return `<tr><td class="l" rowspan="${n}">${esc(r.asg)}</td><td class="l" rowspan="${n}">${esc(r.area || '—')}</td><td rowspan="${n}">${r.total}</td>` + (first ? `<td class="l">${esc(first.name)}</td><td>${esc(first.typ)}</td><td>${esc(first.shift)}</td></tr>` : '<td class="l">—</td><td>—</td><td>—</td></tr>') + r.people.slice(1).map(p => `<tr><td class="l">${esc(p.name)}</td><td>${esc(p.typ)}</td><td>${esc(p.shift)}</td></tr>`).join(''); };
+  const dvBtns = byDv ? `<div class="dsh-btns">${DV.concat(other.length ? ['NO DIVISION'] : []).map(d => { const n = all.filter(r => d === 'NO DIVISION' ? !DV.includes(dvOf(r)) : dvOf(r) === d).length; return `<button type="button" class="dsh-btn${pick === d ? ' on' : ''}" data-asgdiv="${esc(d)}">${esc(d)} (${n})</button>`; }).join('')}</div>` : '';
   const back = pick ? `<div class="dsh-backrow"><button class="dsh-btn" data-asgdiv="">← ALL DIVISIONS</button></div>` : `<div class="dsh-backrow"><button class="dsh-btn" data-page="overview">← BACK TO DASHBOARD</button></div>`;
-  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD' + (pick ? ' - ' + dvName(pick) : ''))}${back}` +
+  return `<div class="dsh">${dshTop('ASSIGNMENTS DASHBOARD' + (pick ? ' - ' + pick : ''))}${back}` +
     `<div class="dsh-cards two">${card('ASSIGNMENTS', gr.length)}${card('SECURITY OFFICERS ASSIGNED', gr.reduce((n, r) => n + r.people.length, 0))}</div>` + dvBtns +
     `<p class="dsh-note">An assignment is listed here when the Division Supervisor records attendance on it. The division, the number of Security Officers and the officers come from his RECORD ATTENDANCE.${byDv && !pick ? ' Press a division to see its assignments.' : ''}</p>` +
     (byDv && !pick ? '' : `<div class="dsh-sec">ASSIGNMENTS</div><div class="dsh-tbl tall wide"><table><thead><tr><th>ASSIGNMENT</th><th>DIVISION</th><th>TOTAL SECURITY OFFICERS</th><th>SECURITY OFFICERS</th><th>ASSIGNMENT TYPE</th><th>SHIFT</th></tr></thead><tbody>${gr.map(row).join('') || '<tr><td class="empty" colspan="6">No assignments yet. They appear when a Division Supervisor records attendance.</td></tr>'}</tbody></table></div>`) + `</div>`;
