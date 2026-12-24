@@ -572,7 +572,7 @@ async function passwordUsed(key, emails, password) {
 }
 /* Incharge fields: Job No and linked supervisor; gaps are filled from the firm's officer records and typed values are never replaced */
 function icFields(f, ic) {
-  if (!f.elements.jobNo) f.elements.mno.closest('label').insertAdjacentHTML('afterend', '<label class="icf">Job No<input name="jobNo" autocomplete="off"></label><label class="icf">Linked Division Supervisor<select name="supervisorId"></select></label>');
+  if (!f.elements.jobNo) f.elements.mno.closest('label').insertAdjacentHTML('afterend', '<label class="icf">Job No<input name="jobNo" autocomplete="off"></label><label class="icf">Assignment<input name="assignment" autocomplete="off"></label><label class="icf">Linked Division Supervisor<select name="supervisorId"></select></label>');
   f.querySelectorAll('.icf').forEach(x => x.classList.toggle('hidden', !ic));
   f.elements.mno.closest('label').classList.toggle('hidden', ic);
   f.elements.mno.required = f.elements.email.required = !ic; f.elements.jobNo.required = f.elements.supervisorId.required = ic;
@@ -587,11 +587,14 @@ $('staffForm').addEventListener('change', async e => {
   if (!['name', 'idno', 'jobNo'].includes(e.target.name)) return;
   const v = e.target.value.trim().toLowerCase(); if (!v || !f.firm.value) return;
   try {
-    const snap = await getDocs(query(collection(db, 'firms', f.firm.value, 'records'), where('c', '==', 'guards')));
-    const hit = snap.docs.map(d => JSON.parse(d.data().j)).filter(r => [r.name, r.jobNo, r.idno, r.pd && r.pd.idNumber].some(x => String(x || '').trim().toLowerCase() === v));
+    const snap = await getDocs(query(collection(db, 'firms', f.firm.value, 'records'), where('c', 'in', ['staff', 'guards'])));
+    const rows = snap.docs.map(d => Object.assign(JSON.parse(d.data().j), { _c: d.data().c })), has = r => [r.name, r.jobNo, r.idno, r.pd && r.pd.idNumber].some(x => String(x || '').trim().toLowerCase() === v);
+    let hit = rows.filter(r => r._c === 'staff' && r.cat === 'incharge' && has(r)); /* the INCHARGES list first, then the officer records */
+    if (!hit.length) hit = rows.filter(r => r._c === 'guards' && has(r));
     if (hit.length !== 1) return;
     const r = hit[0], fill = (k, val) => { if (!f[k].value && val) f[k].value = val; };
-    fill('name', r.name); fill('idno', r.pd && r.pd.idNumber); fill('jobNo', r.jobNo || r.idno); fill('phone', r.phone);
+    const listed = r._c === 'staff';
+    fill('name', r.name); fill('idno', listed ? r.idno : r.pd && r.pd.idNumber); fill('jobNo', listed ? r.jobNo : r.jobNo || r.idno); fill('phone', r.phone); fill('email', r.email); fill('shift', r.shift); fill('areaId', r.areaId); fill('assignment', r.assignment);
   } catch (x) { msg('Could not look up the officer records.', true); }
 });
 $('staffForm').addEventListener('change', e => {
@@ -608,7 +611,7 @@ $('staffForm').addEventListener('submit', async e => {
   if (deptId && deptId !== '__ao__' && !depts.some(d => d.id === deptId && d.firmId === firmId && d.active !== false)) return msg('Choose an active department of that firm.', true);
   if (staff.some(x => x.firmId === firmId && String(x.idno).toLowerCase() === o.idno.toLowerCase())) return msg('That ID No is already registered in this firm.', true);
   if (o.designation === 'Incharge') {
-    o.jobNo = g('jobNo'); o.mno = o.jobNo; o.supervisorId = g('supervisorId');
+    o.jobNo = g('jobNo'); o.mno = o.jobNo; o.supervisorId = g('supervisorId'); o.assignment = g('assignment').toUpperCase();
     if (!o.jobNo || !o.supervisorId) return msg('Enter the Job No and the linked Division Supervisor.', true);
     if (staff.some(x => x.firmId === firmId && String(x.jobNo || '').toLowerCase() === o.jobNo.toLowerCase())) return msg('That Job No is already registered in this firm.', true);
     if (!o.email) { o.email = (o.jobNo + '.' + firmId.slice(0, 6)).toLowerCase().replace(/[^a-z0-9.]/g, '') + '@incharge.crest.invalid'; alert('No email given. The Incharge signs in with:\n' + o.email); }
