@@ -690,6 +690,8 @@ const supAttOn = k => k === 'attendance' && !!user && (feat('sup-attendance-list
    Administration, Field officer, Operation manager and HR Manager only see what was picked. */
 const catOn = () => feat('attendance-shift-cat');
 const JOB_CATS = ['RELIEVER', 'STAND BY', 'REGULAR'];
+/* Update 'jobcat-permanent': PERMANENT is also offered under JOB CATEGORY */
+const jobCats = () => feat('jobcat-permanent') ? JOB_CATS.concat('PERMANENT') : JOB_CATS;
 const SUP_ATT_COLS = [
   { k: 'date', l: 'DATE', get: r => fmtD(r.date) },
   { k: '_nm', l: 'NAME', get: r => nameOf('guards', r.guardId) },
@@ -702,7 +704,7 @@ const SUP_ATT_COLS = [
   { k: '_div', l: 'DIVISION', get: r => { if (mtwapaBy(r.supId, r.by)) return MTWAPA; if (r.supDiv) return r.supDiv; const g = attG(r.guardId); return g ? dsDiv(g) : '—'; } },
   { k: '_cat', l: 'JOB CATEGORY', get: r => r.jobCat || '—' },
   /* Update 'standby-type': the Planning Officer sees the ASSIGNMENT TYPE (Regular, Reliever or Stand by) of every attendance line */
-  { k: '_atp', l: 'ASSIGNMENT TYPE', get: r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = attG(r.guardId); return g ? adInfo(g.id).typ : '—'; } },
+  { k: '_atp', l: 'ASSIGNMENT TYPE', get: r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'PERMANENT') return 'Permanent'; if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = attG(r.guardId); return g ? adInfo(g.id).typ : '—'; } },
   { k: '_v1', l: 'SUPERVISOR FIRST VISIT', get: r => r.timeIn || '—' },
   { k: '_v2', l: 'SUPERVISOR SECOND VISIT', get: r => r.timeOut || '—' },
   { k: '_s1', l: 'FIRST SIGNATURE', get: r => r.sign1 ? 'Signed' : '—' },
@@ -8176,7 +8178,7 @@ function srRow(i) {
   const entry = both ? 'Done' : full ? adtForm(i) + (anoOn() ? `<button type="button" class="btn sm" data-anoback="${i}">TYPE NUMBER AGAIN</button>` : '') : `<input type="${anoOn() && !(r && r.sign1) ? 'text' : 'password'}" data-chkf="job" autocomplete="new-password" placeholder="${srLbl()}" style="width:120px;min-width:100px;font-size:16px;padding:6px" value="">${sa() ? '' : ` <button type="button" class="btn sm primary" data-srsend="${i}">SEND</button>`}`;
   const shCell = ad ? `<td>${esc((sent && r.shift) || adtShiftNow())}</td>` : catOn() ? `<td>${g && sent ? esc(r.shift || shiftOf(g.id)) : '—'}</td>` : '';
   const dvCell = ad ? `<td>${esc((sent && r.supDiv) || adtMyDiv())}</td>` : '';
-  const ctCell = catOn() ? `<td><span class="selbox"><select data-chkf="cat" aria-label="Job category" style="font-size:16px;padding:6px"><option value="">Select…</option>${JOB_CATS.map(c => `<option${r && r.jobCat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></span></td>` : '';
+  const ctCell = catOn() ? `<td><span class="selbox"><select data-chkf="cat" aria-label="Job category" style="font-size:16px;padding:6px"><option value="">Select…</option>${jobCats().map(c => `<option${r && r.jobCat === c ? ' selected' : ''}>${c}</option>`).join('')}</select></span></td>` : '';
   return `<tr data-chkg="${g && sent ? esc(g.id) : ''}" data-i="${i}"><td>${i + 1}</td><td class="sr-job">${entry}</td><td class="l" data-nm>${g && sent ? esc(g.name) : '—'}</td>` + shCell + dvCell + ctCell +
     `<td>${esc((r && r.timeIn) || '—')}</td><td>${esc((r && r.timeOut) || '—')}</td><td>${r && r.sign1 ? 'Signed' : '—'}</td><td>${r && r.sign2 ? 'Signed' : '—'}</td>` +
     `<td>${sent || sa() ? `<input type="text" data-chkf="rem" autocomplete="off" value="${esc((r && r.remarks) || '')}" placeholder="Supervisor remarks" style="font-size:16px;padding:6px">` : '—'}</td></tr>`;
@@ -8257,7 +8259,7 @@ function srSend(i) {
 function srSign(i, row, g, v, det, rem) {
   const d = srDay(), me = fullName(user);
   const catEl = catOn() ? row.querySelector('[data-chkf="cat"]') : null;
-  if (catEl && !catEl.value) return toast('Select the job category: RELIEVER, STAND BY or REGULAR');
+  if (catEl && !catEl.value) return toast('Select the job category: RELIEVER, STAND BY, REGULAR' + (feat('jobcat-permanent') ? ' or PERMANENT' : ''));
   state.chkJobs = state.chkJobs || [];
   const known = srFind(state.chkJobs[i]); if (known && known.id !== g.id) return toast('This ' + srLbl() + ' is not the Security Officer on this line');
   if (state.chkJobs.some((x, j) => j !== i && srFind(x) && srFind(x).id === g.id)) return toast(g.name + ' is already on this list');
@@ -9388,7 +9390,7 @@ function asgSupSave(raw) {
   save(); try { logAct('save', 'Assignment added at Record Attendance: ' + name); } catch (x) { } toast(name + ' saved. It will be offered next time you type it.');
   return name;
 }
-const attTypeOf = r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : 'Regular'; };
+const attTypeOf = r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'PERMANENT') return 'Permanent'; if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : 'Regular'; };
 /* NORTHERN (MTWAPA) is its own division on the Assignments dashboard: everything signed or added by its Division Supervisor, MR. JUSTUS WANDERA, is listed there */
 function mtwapaBy(supId, by) {
   if (!feat('northern-nightday')) return false;

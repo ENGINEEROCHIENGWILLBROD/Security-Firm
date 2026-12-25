@@ -1845,5 +1845,14 @@
       "Division Supervisor",
       "Administration"
     ]
+  },
+  {
+    "key": "jobcat-permanent",
+    "title": "Division Supervisor: PERMANENT under JOB CATEGORY",
+    "notes": "PERMANENT can be picked under JOB CATEGORY when recording attendance.",
+    "depts": [
+      "Division Supervisor",
+      "Administration"
+    ]
   }
 ]
