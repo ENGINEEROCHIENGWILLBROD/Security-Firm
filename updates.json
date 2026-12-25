@@ -1862,5 +1862,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "fix-attendance-3190-3090",
+    "title": "Correction: 24/12 night attendance from 3190 to 3090",
+    "notes": "Moves the Central night shift signing of 24/12/2026 from ELIUD WAFULA NDOMBI (3190) to SIMON BARASA JUMA (3090). Administration confirms once.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

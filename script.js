@@ -10752,6 +10752,41 @@ function omondiReset() {
   db.resetDone['omondi-test-reset'] = today();
   if (save()) { toast('His test entries are cleared'); render(); }
 }
+/* Update 'fix-attendance-3190-3090': the Central night shift signing of 24/12/2026 recorded on ELIUD WAFULA NDOMBI (3190) belongs to SIMON BARASA JUMA (3090). Runs once, from an Administration account. */
+let f39Asked = false;
+function fix3190() {
+  const KEY = 'fix-attendance-3190-3090', DAY = '2026-12-24';
+  if (f39Asked || window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat(KEY) || !(db.guards || []).length) return;
+  if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+  if (db.resetDone[KEY]) return;
+  const by = (no, nm) => db.guards.filter(g => [g.jobNo, g.idno].some(v => String(v || '').trim() === no) && String(g.name || '').toUpperCase().includes(nm));
+  const from = by('3190', 'ELIUD'), to = by('3090', 'SIMON'), ids = from.map(g => g.id);
+  const night = r => /night/i.test(String(r.shift || r.supShift || '')), central = r => /central/i.test(String(r.supDiv || ''));
+  const hits = (db.attendance || []).filter(r => r.date === DAY && ids.includes(r.guardId) && night(r) && central(r));
+  const stop = why => { f39Asked = true; alert('Attendance correction 3190 to 3090 was NOT made: ' + why); };
+  if (!hits.length) return;
+  if (to.length !== 1 || hits.length !== 1) return stop('the officers or the record could not be matched to one person each.');
+  const r = hits[0], s = to[0], w = from.find(g => g.id === r.guardId);
+  if (db.attendance.some(a => a.date === DAY && a.guardId === s.id)) return stop(s.name + ' already has attendance on 24/12/2026.');
+  f39Asked = true;
+  if (!confirm('Move the 24/12/2026 Central night shift attendance from ' + w.name + ' (3190) to ' + s.name + ' (3090)?')) return;
+  const siteId = r.siteId;
+  r.guardId = s.id; r.jobNo = s.jobNo || s.idno || ''; r.idNo = (s.pd && s.pd.idNumber) || ''; r.siteId = s.siteId || siteId || ''; r.dtlNote = '';
+  /* a Deployment line made only by the wrong signing is taken off the wrong officer; the right officer is added from his attendance */
+  if (!db.attendance.some(a => a.guardId === w.id && (a.sign1 || a.sign2))) {
+    const made = (db.deployment || []).filter(d => d.guardId === w.id && d.notes === 'Added from signing' && d.startDate === DAY);
+    made.forEach(d => logDep('Removed', d));
+    if (made.length) {
+      db.deployment = db.deployment.filter(d => !made.includes(d));
+      const site = (db.sites || []).find(v => finKey(v.name) === finKey(r.asg || ''));
+      if (site && w.siteId === site.id) w.siteId = '';
+      if (/night/i.test(String(w.shift || ''))) w.shift = '';
+    }
+  }
+  db.resetDone[KEY] = today();
+  if (save()) { try { logAct('save', 'Attendance of 24/12/2026 moved from ' + w.name + ' (3190) to ' + s.name + ' (3090)'); } catch (e) { } toast('Attendance moved to ' + s.name); render(); }
+}
+setInterval(fix3190, 15000);
 /* Update 'deployment-restore': rebuilds lost Security Officer Deployment records from the Deployment history. It only adds what is missing and never removes anything. */
 let drsAsked = false;
 function restoreDeployment() {
