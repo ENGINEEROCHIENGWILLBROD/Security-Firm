@@ -1854,5 +1854,13 @@
       "Division Supervisor",
       "Administration"
     ]
+  },
+  {
+    "key": "permanent-asg-position",
+    "title": "Permanent: ASSIGNMENT column between DIVISION and MOBILE",
+    "notes": "Administration > Permanent shows ASSIGNMENT just before MOBILE.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

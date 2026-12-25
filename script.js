@@ -1102,7 +1102,7 @@ const supCols = () => {
   return cols;
 };
 /* the INCHARGES list also shows the ASSIGNMENT given in Super Admin */
-const icCols = () => { const c = supCols(); if (state.page === 'incharge' && feat('incharge')) c.splice(c.findIndex(x => x.l === 'DIVISION') + 1, 0, { l: 'ASSIGNMENT', get: s => s.assignment || '—' }); if (state.page === 'permanent' && feat('permanent-attendance')) c.splice(c.findIndex(x => x.l === 'DIVISION') + 1, 0, { l: 'ASSIGNMENT', get: permAsg }); return c; };
+const icCols = () => { const c = supCols(); if (state.page === 'incharge' && feat('incharge')) c.splice(c.findIndex(x => x.l === 'DIVISION') + 1, 0, { l: 'ASSIGNMENT', get: s => s.assignment || '—' }); if (state.page === 'permanent' && feat('permanent-attendance')) c.splice(feat('permanent-asg-position') ? c.findIndex(x => x.l === 'MOBILE') : c.findIndex(x => x.l === 'DIVISION') + 1, 0, { l: 'ASSIGNMENT', get: permAsg }); return c; };
 /* fill the gaps of the listed incharge from his Super Admin registration (matched by JOB NO or ID NO); his name is never changed and nobody is added twice */
 function icFill() {
   if (!feat('incharge') || !user || user.viewer || user.viewAs || user.role !== 'admin') return 0;
