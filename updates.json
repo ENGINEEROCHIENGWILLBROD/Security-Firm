@@ -1836,5 +1836,14 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "permanent-attendance",
+    "title": "Division Supervisor: record attendance of PERMANENT staff, with Assignment",
+    "notes": "RECORD ATTENDANCE accepts the JOB NO or ID NO of anyone in the Permanent list. Administration > Permanent gets an ASSIGNMENT column.",
+    "depts": [
+      "Division Supervisor",
+      "Administration"
+    ]
   }
 ]

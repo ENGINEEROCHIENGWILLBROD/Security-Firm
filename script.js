@@ -513,7 +513,7 @@ async function loadFirm(fid) {
 
 
 /* ---------- Helpers ---------- */
-const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); return r ? r.name : '—'; };
+const nameOf = (col, id) => { const r = (db[col] || []).find(x => x.id === id); if (r) return r.name; const p = col === 'guards' && (db.staff || []).find(x => x.id === id && x.cat === 'permanent'); return p ? p.name : '—'; };
 const tone = v => ({ Successful: 'success', Pending: 'warning', Failed: 'danger', Active: 'success', Present: 'success', Closed: 'success', Low: 'info', Medium: 'warning', High: 'danger', Critical: 'danger', Death: 'danger', 'Injury (Low)': 'info', 'Injury (Medium)': 'warning', 'Injury (High)': 'danger', Open: 'danger', 'Under review': 'warning', Late: 'warning', 'On leave': 'warning', Absent: 'danger', Suspended: 'danger', 'In training': 'info', Completed: 'success', Withdrawn: 'danger', Terminated: 'danger', Regular: 'info', Resigned: 'danger', 'Deserter / Absentee': 'danger', 'Contract ended': 'warning', 'Sickness/illness': 'warning', 'Requested unpaid days off': 'warning', 'Summary dismissal': 'danger', Reliever: 'warning', Available: 'success', Unavailable: 'danger', Assigned: 'success', Removed: 'danger', Expired: 'danger', Upcoming: 'info', Scheduled: 'info', Ongoing: 'success', Ended: 'danger', Cancelled: 'danger', 'Renewal due': 'warning', 'Renewal overdue': 'danger' }[v] || 'info');
 const pill = v => v ? `<span class="pill ${tone(v)}">${esc(v)}</span>` : '';
 function cell(f, v, plain, r) {
@@ -693,16 +693,16 @@ const JOB_CATS = ['RELIEVER', 'STAND BY', 'REGULAR'];
 const SUP_ATT_COLS = [
   { k: 'date', l: 'DATE', get: r => fmtD(r.date) },
   { k: '_nm', l: 'NAME', get: r => nameOf('guards', r.guardId) },
-  { k: '_job', l: 'JOB/NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g ? (g.jobNo || g.idno || '—') : (r.jobNo || '—'); } },
-  { k: '_mob', l: 'MOBILE', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g && g.phone ? g.phone : '—'; } },
-  { k: '_em', l: 'EMAIL', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return g && emailOf(g) ? emailOf(g) : '—'; } },
-  { k: '_idn', l: 'ID NO', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); if (pjOn()) return (g && g.pd && g.pd.idNumber) || r.idNo || '—'; return g ? (natId(g) || '—') : '—'; } },
-  { k: '_asg', l: 'ASSIGNMENT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return (g && supChkAsg(g) !== '—' ? supChkAsg(g) : r.asg) || '—'; } },
-  { k: '_shf', l: 'SHIFT', get: r => { const g = (db.guards || []).find(x => x.id === r.guardId); return r.shift || (g ? shiftOf(g.id) : '—'); } },
-  { k: '_div', l: 'DIVISION', get: r => { if (mtwapaBy(r.supId, r.by)) return MTWAPA; if (r.supDiv) return r.supDiv; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? dsDiv(g) : '—'; } },
+  { k: '_job', l: 'JOB/NO', get: r => { const g = attG(r.guardId); return g ? (g.jobNo || g.idno || '—') : (r.jobNo || '—'); } },
+  { k: '_mob', l: 'MOBILE', get: r => { const g = attG(r.guardId); return g && g.phone ? g.phone : '—'; } },
+  { k: '_em', l: 'EMAIL', get: r => { const g = attG(r.guardId); return g && emailOf(g) ? emailOf(g) : '—'; } },
+  { k: '_idn', l: 'ID NO', get: r => { const g = attG(r.guardId); if (pjOn()) return (g && g.pd && g.pd.idNumber) || r.idNo || '—'; return g ? (natId(g) || '—') : '—'; } },
+  { k: '_asg', l: 'ASSIGNMENT', get: r => { const g = attG(r.guardId); return (g && !(g.cat === 'permanent' && r.asg) && supChkAsg(g) !== '—' ? supChkAsg(g) : r.asg) || '—'; } },
+  { k: '_shf', l: 'SHIFT', get: r => { const g = attG(r.guardId); return r.shift || (g ? shiftOf(g.id) : '—'); } },
+  { k: '_div', l: 'DIVISION', get: r => { if (mtwapaBy(r.supId, r.by)) return MTWAPA; if (r.supDiv) return r.supDiv; const g = attG(r.guardId); return g ? dsDiv(g) : '—'; } },
   { k: '_cat', l: 'JOB CATEGORY', get: r => r.jobCat || '—' },
   /* Update 'standby-type': the Planning Officer sees the ASSIGNMENT TYPE (Regular, Reliever or Stand by) of every attendance line */
-  { k: '_atp', l: 'ASSIGNMENT TYPE', get: r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = (db.guards || []).find(x => x.id === r.guardId); return g ? adInfo(g.id).typ : '—'; } },
+  { k: '_atp', l: 'ASSIGNMENT TYPE', get: r => { const c = String(r.jobCat || '').toUpperCase(); if (c === 'STAND BY') return 'Stand by'; if (c === 'RELIEVER') return 'Reliever'; if (c === 'REGULAR') return 'Regular'; const g = attG(r.guardId); return g ? adInfo(g.id).typ : '—'; } },
   { k: '_v1', l: 'SUPERVISOR FIRST VISIT', get: r => r.timeIn || '—' },
   { k: '_v2', l: 'SUPERVISOR SECOND VISIT', get: r => r.timeOut || '—' },
   { k: '_s1', l: 'FIRST SIGNATURE', get: r => r.sign1 ? 'Signed' : '—' },
@@ -741,7 +741,7 @@ function attStamp(r) {
 function attGroups(rows) {
   const low = x => String(x || '').trim().toLowerCase(), sups = db.staff.filter(isSup), order = divList(), map = new Map();
   rows.forEach(r => {
-    const sup = sups.find(x => x.id === r.supId) || sups.find(x => r.by && low(fullName(x)) === low(r.by)), g = db.guards.find(x => x.id === r.guardId);
+    const sup = sups.find(x => x.id === r.supId) || sups.find(x => r.by && low(fullName(x)) === low(r.by)), g = attG(r.guardId);
     let div = mtwapaBy(r.supId, r.by) ? MTWAPA : r.supDiv || (sup && sup.areaId ? areaName(sup.areaId) : '') || (g ? dsDiv(g) : '');
     div = div && div !== '—' ? String(div).toUpperCase().replace(/\s*DIVISION\s*$/, '') : 'UNASSIGNED DIVISION';
     const shift = String((r.adt && r.shift) || r.supShift || (sup && !bothSh(sup.shift) && sup.shift) || r.shift || (g ? shiftOf(g.id) : '') || 'Day').toUpperCase().replace(/\s*SHIFT\s*$/, '');
@@ -1100,7 +1100,7 @@ const supCols = () => {
   return cols;
 };
 /* the INCHARGES list also shows the ASSIGNMENT given in Super Admin */
-const icCols = () => { const c = supCols(); if (state.page === 'incharge' && feat('incharge')) c.splice(c.findIndex(x => x.l === 'DIVISION') + 1, 0, { l: 'ASSIGNMENT', get: s => s.assignment || '—' }); return c; };
+const icCols = () => { const c = supCols(); if (state.page === 'incharge' && feat('incharge')) c.splice(c.findIndex(x => x.l === 'DIVISION') + 1, 0, { l: 'ASSIGNMENT', get: s => s.assignment || '—' }); if (state.page === 'permanent' && feat('permanent-attendance')) c.splice(c.findIndex(x => x.l === 'DIVISION') + 1, 0, { l: 'ASSIGNMENT', get: permAsg }); return c; };
 /* fill the gaps of the listed incharge from his Super Admin registration (matched by JOB NO or ID NO); his name is never changed and nobody is added twice */
 function icFill() {
   if (!feat('incharge') || !user || user.viewer || user.viewAs || user.role !== 'admin') return 0;
@@ -1124,7 +1124,7 @@ function indFormHtml(cat) {
   return `<form id="indForm" class="staff-form" hidden><div class="ind-grid">` +
     `<input type="hidden" name="supId" value="__new"><h3 class="ind-title">ADD NEW ${cm ? esc(cm.one.toUpperCase()) : 'SUPERVISOR'}</h3>` +
     `<div class="sup-new">` +
-    t('Full name *', 'name') + t('ID NO *', 'idno') + t('JOB NO', 'jobNo') + t('Phone', 'phone', ' type="tel"') + sl('Status', 'empStatus', IND_STATUS) +
+    t('Full name *', 'name') + t('ID NO *', 'idno') + t('JOB NO', 'jobNo') + (state.page === 'permanent' && feat('permanent-attendance') ? t('Assignment', 'assignment') : '') + t('Phone', 'phone', ' type="tel"') + sl('Status', 'empStatus', IND_STATUS) +
     `<label>Designation<input value="${cm ? esc(cm.desig) : 'Division Supervisor'}" readonly tabindex="-1"></label>` +
     t('NSSF no', 'nssf') + t('SHIF no', 'shif') + t('KRA PIN', 'kra') +
     calField('Contract start date', 'cStart', '', {}) + calField('Contract end date', 'cEnd', '', { minFrom: 'cStart' }) +
@@ -1216,6 +1216,7 @@ document.addEventListener('submit', e => {
     const rec = { id: uid(), name, idno, mno: g('jobNo'), jobNo: g('jobNo'), phone: g('phone'), designation: cm ? cm.desig : 'Division Supervisor', empStatus: st, nssf: g('nssf'), shif: g('shif'), kra: g('kra'),
       cStart, cEnd, age: g('age'), conduct: g('conduct'), email: '', pass: '', deptId: '', startDate: cStart || today(), areaId: ar ? ar.id : '', shift: SHIFTS.includes(sh) ? sh : '',
       status: st === 'Terminated' ? 'Resigned' : 'Active', mustChange: false, created: new Date().toISOString(), by: user.name }; if (cat) rec.cat = cat;
+    if (cat === 'permanent' && g('assignment')) rec.assignment = asgName(g('assignment'));
     if (st === 'Terminated') rec.resignDate = today();
     db.staff.push(rec); const pd = state.pendDocs || {}; save(); indReset(); e.target.hidden = true; render();
     toast(cat ? name + ' added to ' + cm.title : name + ' added as a new supervisor for ' + ar.name + ' (' + sh + ' shift)');
@@ -7815,7 +7816,12 @@ function supChkGuards() {
   if (mine.length) gs = mine;
   return gs.sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
-const supChkAsg = g => rsAsg(g.id, curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : g.asgTyped || '')) || '—';
+/* Update 'permanent-attendance': the Division Supervisor also records attendance of PERMANENT staff (Administration > Permanent), and that list shows their ASSIGNMENT. */
+function attPerm() { return feat('permanent-attendance') ? (db.staff || []).filter(p => p.cat === 'permanent' && p.status !== 'Resigned') : []; }
+function attG(id) { return (db.guards || []).find(x => x.id === id) || (db.staff || []).find(x => x.id === id && x.cat === 'permanent'); }
+function attPermFind(...nums) { const k = nums.map(n => String(n || '').replace(/\s+/g, '').toLowerCase()).filter(n => n && n !== '-'); return k.length ? attPerm().find(p => [p.jobNo, p.idno].some(x => k.includes(String(x || '').replace(/\s+/g, '').toLowerCase()))) || null : null; }
+function permAsg(p) { const a = (db.attendance || []).filter(r => r.guardId === p.id && r.asg).sort((x, y) => String(y.date).localeCompare(String(x.date)))[0]; return (a && a.asg) || p.assignment || '—'; }
+const supChkAsg = g => g.cat === 'permanent' ? permAsg(g) : rsAsg(g.id, curText(g.id) || (g.siteId ? nameOf('sites', g.siteId) : g.asgTyped || '')) || '—';
 function supChkRows() {
   if (srOn()) return (state.chkJobs || []).map(j => { const g = srFind(j); return g ? { g, asg: supChkAsg(g), r: db.attendance.find(a => a.date === srDay() && a.guardId === g.id) || null } : null; }).filter(Boolean);
   const d = srDay(), q = String(state.q.chk || '').trim().toLowerCase();
@@ -7843,6 +7849,7 @@ function srAssignments() {
   const me = user && user.staffId ? db.staff.find(x => x.id === user.staffId) : null, dv = me && me.areaId ? srLow(divKey(areaName(me.areaId))) : '';
   const rows = db.dutyRows || []; let list = rows.filter(r => !dv || srLow(divKey(r.area)) === dv); if (!list.length) list = rows;
   let names = list.map(r => adSplit(r.assignment).asg);
+  attPerm().forEach(p => { if (p.assignment) names.push(p.assignment); });
   if (!names.length) names = (db.clients || []).map(c => c.assignment || c.name);
   aaList().forEach(a => { if (!dv || !a.area || srLow(divKey(a.area)) === dv) names.push(a.name); });
   return Array.from(new Set(names.filter(n => n && n !== '-' && !(feat('asg-remove-contr') && finKey(n) === 'contr')).map(asgName))).sort((a, b) => String(a).localeCompare(String(b)));
@@ -7862,6 +7869,7 @@ const srIdOn = () => feat('attendance-idno') || feat('attendance-number-only');
 const srLbl = () => srIdOn() ? 'Job/No or ID No' : 'Job/No';
 const srFind = job => {
   const j = srLow(job); if (!j) return null;
+  const pm = attPermFind(job); if (pm) return pm;
   const gs = (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status));
   const hit = gs.find(g => srLow(g.jobNo) === j || srLow(g.idno) === j);
   if (!hit) { const nw = naoFind(gs, job); if (nw) return nw; }
@@ -7973,6 +7981,7 @@ function dayAtt(gid) {
 const anlOn = () => feat('attendance-name-list') || feat('attendance-full-name-pick');
 /* finds the Security Officer from what he typed: JOB NO first, then ID NO, then his name */
 function adtFind(d) {
+  const pm = attPermFind(d.job, d.idn); if (pm) return adtSameName(pm.name, d.name) ? { g: pm } : { err: 'The name and the numbers typed do not belong to the same person. Check them and try again.' };
   const gs = (db.guards || []).filter(g => !['Terminated', 'Resigned'].includes(g.status)), job = adtNm(d.job), idn = adtNm(d.idn);
   const uniq = arr => Array.from(new Map(arr.map(g => anlOn() ? dupMain(g, gs) : g).map(g => [g.id, g])).values());
   const byJob = uniq(job ? gs.filter(g => adtNm(g.jobNo) === job || adtNm(g.idno) === job) : []);
@@ -8079,7 +8088,7 @@ function saKeep() {
   if (state.chkAsg && !(state.chkJobs || []).some(Boolean)) {
     const me = fullName(user), d = srDay();
     state.chkJobs = db.attendance.filter(a => a.date === d && a.by === me && a.sign1 && srLow(a.asg) === srLow(state.chkAsg))
-      .map(a => (db.guards || []).find(g => g.id === a.guardId)).filter(Boolean).map(g => g.jobNo || g.idno).filter(Boolean).slice(0, state.chkN || 0);
+      .map(a => attG(a.guardId)).filter(Boolean).map(g => g.jobNo || g.idno).filter(Boolean).slice(0, state.chkN || 0);
   }
   setTimeout(() => document.querySelectorAll('#chkBody tr[data-i]').forEach(tr => {
     const o = saDraft[key + '|' + tr.dataset.i]; if (!o) return;
@@ -8338,7 +8347,7 @@ function supChkSave(el) {
     const done = db.attendance.find(a => a.date === srDay() && a.guardId === row.dataset.chkg);
     if (!(done && done.sign1 && done.sign2)) return;
   }
-  const gid = row && row.dataset.chkg, g = db.guards.find(x => x.id === gid);
+  const gid = row && row.dataset.chkg, g = attG(gid);
   if (f === 'cat') { /* job category: kept on the line until SEND; once sent, it is saved on the day's record */
     const rc = g && catOn() ? db.attendance.find(a => a.date === srDay() && a.guardId === gid) : null;
     if (rc && el.value) { rc.jobCat = el.value; save(); } return;
@@ -9415,7 +9424,7 @@ function asgDateOf(r) {
 function asgAttGroups(keep) {
   const m = new Map(), get = (asg, area) => { const k = finKey(asg) + '|' + finKey(area); if (!m.has(k)) m.set(k, { asg, area, total: 0, last: '', gs: new Map() }); return m.get(k); };
   (db.attendance || []).filter(r => r.asg && r.guardId && (!keep || keep(r))).forEach(r => {
-    const g = (db.guards || []).find(x => x.id === r.guardId), area = mtwapaBy(r.supId, r.by) ? MTWAPA : String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(asgName(adSplit(r.asg).asg || r.asg), area), at = String(r.date || '') + String(r.created || '');
+    const g = attG(r.guardId), area = mtwapaBy(r.supId, r.by) ? MTWAPA : String(r.supDiv || (g ? dsDiv(g) : '') || '').replace('—', '').toUpperCase(), o = get(asgName(adSplit(r.asg).asg || r.asg), area), at = String(r.date || '') + String(r.created || '');
     if (at >= o.last) { o.last = at; if (r.asgN) o.total = r.asgN; }
     const prev = o.gs.get(r.guardId); if (!prev || at >= prev.at) o.gs.set(r.guardId, { at, name: g ? g.name : '—', typ: attTypeOf(r), shift: keep ? asgShiftOf(r) || '—' : r.shift || (g ? shiftOf(g.id) : '—') });
   });
