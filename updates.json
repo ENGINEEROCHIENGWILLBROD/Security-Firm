@@ -1870,5 +1870,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "fix-eliud-clear",
+    "title": "Clear the details left on ELIUD WAFULA NDOMBI (3190)",
+    "notes": "Publish after the 24/12 correction. Clears his shift, division and assignment. Administration confirms once.",
+    "depts": [
+      "Administration"
+    ]
   }
 ]

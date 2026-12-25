@@ -10787,6 +10787,28 @@ function fix3190() {
   if (save()) { try { logAct('save', 'Attendance of 24/12/2026 moved from ' + w.name + ' (3190) to ' + s.name + ' (3090)'); } catch (e) { } toast('Attendance moved to ' + s.name); render(); }
 }
 setInterval(fix3190, 15000);
+/* Update 'fix-eliud-clear': once the 24/12 signing is on SIMON BARASA JUMA, the shift, division and assignment left on ELIUD WAFULA NDOMBI (3190) are cleared. Runs once. */
+let f31Asked = false;
+function clear3190() {
+  const KEY = 'fix-eliud-clear', DAY = '2026-12-24';
+  if (f31Asked || window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat(KEY) || !(db.guards || []).length) return;
+  if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+  if (db.resetDone[KEY]) return;
+  const by = (no, nm) => db.guards.filter(g => [g.jobNo, g.idno].some(v => String(v || '').trim() === no) && String(g.name || '').toUpperCase().includes(nm));
+  const from = by('3190', 'ELIUD'), to = by('3090', 'SIMON'), on = list => (db.attendance || []).some(a => a.date === DAY && list.some(g => g.id === a.guardId));
+  if (!from.length || on(from) || !on(to)) return;
+  f31Asked = true;
+  if (!confirm('Clear the shift, division and assignment of ELIUD WAFULA NDOMBI (3190)?')) return;
+  const ids = from.map(g => g.id);
+  from.forEach(g => { g.shift = ''; g.areaId = ''; g.siteId = ''; g.asgTyped = ''; });
+  const made = (db.deployment || []).filter(d => ids.includes(d.guardId) && d.notes === 'Added from signing' && d.startDate === DAY);
+  made.forEach(d => logDep('Removed', d));
+  db.deployment = (db.deployment || []).filter(d => !made.includes(d));
+  db.deployment.filter(d => ids.includes(d.guardId) && d.assignType !== 'Reliever').forEach(d => { d.shift = ''; d.siteId = ''; });
+  db.resetDone[KEY] = today();
+  if (save()) { try { logAct('save', 'Shift, division and assignment cleared for ELIUD WAFULA NDOMBI (3190)'); } catch (e) { } toast('ELIUD WAFULA NDOMBI cleared'); render(); }
+}
+setInterval(clear3190, 15000);
 /* Update 'deployment-restore': rebuilds lost Security Officer Deployment records from the Deployment history. It only adds what is missing and never removes anything. */
 let drsAsked = false;
 function restoreDeployment() {
