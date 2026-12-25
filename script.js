@@ -533,7 +533,7 @@ function download(name, text, type) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 function csv(k) {
-  const f = k === 'deployment' && isAdm() ? admCols() : M[k].fields, rows = [f.map(x => x.tl || x.l)].concat(db[k].map(r => f.map(x => cell(x, r[x.k], 1, r))));
+  const f = k === 'deployment' && isAdm() ? admCols() : M[k].fields, rows = [f.map(x => x.tl || x.l)].concat((k === 'attendance' ? ownAtt(db[k]) : db[k]).map(r => f.map(x => cell(x, r[x.k], 1, r))));
   download(`${k}-${today()}.csv`, rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv');
 }
 const head = (k, extra) => `<div class="page-head"><div><h1>${P[k].title}</h1><p class="muted">${P[k].sub}</p></div><div class="head-actions">${extra || ''}</div></div>`;
@@ -638,7 +638,7 @@ document.addEventListener('change', e => {
 /* ---------- Pages ---------- */
 function dash(extra) {
   if (state.supChk && supChkOn()) return supChkPage();
-  const d = dutyDay(), att = db.attendance.filter(a => a.date === d), onDuty = a => a.status === 'Present' || a.status === 'Late';
+  const d = dutyDay(), att = ownAtt(db.attendance).filter(a => a.date === d), own = ownOn() ? ownDash(d) : null, onDuty = a => a.status === 'Present' || a.status === 'Late';
   const sites = db.sites.filter(s => s.status === 'Active'), open = db.incidents.filter(i => i.status !== 'Closed').length;
   const cnt = f => new Set(att.filter(f).map(a => a.guardId)).size;
   const duty = cnt(onDuty), absent = cnt(a => a.status === 'Absent'), leave = leaveCount();
@@ -677,10 +677,10 @@ function dash(extra) {
     '<path d="M6 42 V19 L24 6 L42 19 V42 Z"/><rect x="16" y="24" width="16" height="10"/><path d="M3 42 H45"/>',
     '<rect x="12" y="14" width="22" height="28" rx="3"/><path d="M30 14 V4"/><circle cx="23" cy="26" r="5"/><path d="M17 36 H29"/>'].map(ico).join('');
   return `<div class="dsh"><div class="dsh-top"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${db.company && db.company.name ? esc(db.company.name.toUpperCase()) : 'SECURITY MANAGEMENT SYSTEM'}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><div class="dsh-strip">${strip}</div><div class="dsh-pends">${heldBox()}${pendBox()}</div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>` +
-    `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', aaOn() && feat('asg-feed') ? afGroups().length : reOn() ? reGroups().length : db.clients.length + aaList().length)}${box('ACTIVE SITES', sites.length)}</div>` +
+    `<div class="dsh-cards four">${box('ON DUTY TODAY', duty)}${box('ABSENT TODAY', absent)}${box('TOTAL ASSIGNMENTS', own ? own.total : aaOn() && feat('asg-feed') ? afGroups().length : reOn() ? reGroups().length : db.clients.length + aaList().length)}${box('ACTIVE SITES', own ? own.active : sites.length)}</div>` +
     `<div class="dsh-btns">${btns}</div>` +
     (allowed('guards') ? `<div class="dsh-sec">SEARCH SECURITY OFFICER</div><div class="dsh-search"><label for="dq">SECURITY OFFICER NAME / NUMBER / PHONE:</label><input id="dq" type="search" autocomplete="off">${btn('SEARCH', 'data-act="dsearch"')}${btn('CLEAR', 'data-act="dclear"')}</div>` : '') +
-    `<div class="dsh-sec">SECURITY OFFICERS BY SITE</div><div class="dsh-tbl"><table><thead><tr><th>SITE</th><th>REQUIRED</th><th>ASSIGNED</th><th>ON DUTY</th><th>ABSENT</th><th>SHORT</th></tr></thead><tbody>${rows}</tbody></table></div>` +
+    `<div class="dsh-sec">SECURITY OFFICERS BY SITE</div><div class="dsh-tbl"><table><thead><tr><th>SITE</th><th>REQUIRED</th><th>ASSIGNED</th><th>ON DUTY</th><th>ABSENT</th><th>SHORT</th></tr></thead><tbody>${own ? own.rows : rows}</tbody></table></div>` +
     `<div class="dsh-sec">RECENT DEPLOYMENTS</div><div class="dsh-tbl"><table><thead><tr><th>SECURITY OFFICER</th><th>SITE</th><th>TYPE</th><th>START</th><th>END</th><th>DAYS ON SITE</th></tr></thead><tbody>${dep}</tbody></table></div>${extra || ''}</div>`;
 }
 const periodBar = () => `<form id="trPeriod" class="period" autocomplete="off" onsubmit="return false"><div class="period-t">SEARCH BY TRAINING SESSION PERIOD</div><div class="period-r">${calField('From date', 'trFrom', state.trFrom, { maxFrom: 'trTo' })}${calField('To date', 'trTo', state.trTo, { minFrom: 'trFrom' })}<div class="period-b"><button type="button" class="btn primary" data-act="trPeriod">Search</button><button type="button" class="btn" data-act="trPeriodClear">Clear</button></div></div><p class="muted" id="periodNote"></p></form>`;
@@ -721,6 +721,31 @@ const DS_G_BASE = [{ k: 'name', l: 'Full name' }, { k: 'phone', l: 'Phone' }, { 
 const dsGCols = () => feat('attendance-details') ? DS_G_BASE.flatMap(c => c.k === 'phone' ? [c, { k: '_em', l: 'Email', tl: 'EMAIL', get: r => emailOf(r) || '—' }] : [c]) : DS_G_BASE;
 const dsGuards = () => { const me = dsMe(), a = me && me.areaId ? String(areaName(me.areaId)).toUpperCase() : ''; return a ? db.guards.filter(g => divKey(dsDiv(g)) === divKey(a)) : []; };
 const dsOn = k => k === 'guards' && isDivSup();
+/* Update 'divsup-own-records': the Division Supervisor sees only the attendance HE recorded: the Attendance list, its PDF and CSV, and the dashboard counts and site table */
+const ownOn = () => !!user && user.dept === 'Division Supervisor' && user.role === 'supervisor' && feat('divsup-own-records');
+function ownAtt(list) {
+  if (!ownOn()) return list || [];
+  const me = dsMe(), low = x => String(x || '').trim().toLowerCase(), names = new Set([user.name, fullName(user), me && me.name, me && fullName(me)].map(low).filter(Boolean));
+  return (list || []).filter(r => r.supId ? !!me && r.supId === me.id : names.has(low(r.by)));
+}
+/* the assignment of one of his attendance lines, as he fed it */
+function ownAsg(r) {
+  const g = attG(r.guardId), a = r.asg || (g ? supChkAsg(g) : '') || (r.siteId ? nameOf('sites', r.siteId) : '');
+  return a && a !== '—' ? String(a).trim() : '';
+}
+/* dashboard figures from his own records: assignments he has recorded, those recorded today, and one table line for each */
+function ownDash(day) {
+  const all = ownAtt(db.attendance), low = x => x.toLowerCase(), names = new Map(), latest = new Map(), today_ = all.filter(a => a.date === day);
+  all.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(r => { const a = ownAsg(r); if (!a) return; names.set(low(a), a); latest.set(r.guardId, low(a)); });
+  const active = new Set(today_.map(r => low(ownAsg(r))).filter(Boolean));
+  const rows = [...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, name]) => {
+    const site = db.sites.find(s => low(String(s.name).trim()) === k), need = Number(site && site.need) || 0;
+    const here = f => new Set(today_.filter(r => low(ownAsg(r)) === k && f(r)).map(r => r.guardId)).size;
+    const on = here(r => r.status === 'Present' || r.status === 'Late'), ab = here(r => r.status === 'Absent');
+    return `<tr><td>${esc(name)}</td><td>${need}</td><td>${[...latest.values()].filter(v => v === k).length}</td><td>${on}</td><td>${ab}</td><td>${Math.max(0, need - on)}</td></tr>`;
+  }).join('') || '<tr><td colspan="6">No attendance recorded yet</td></tr>';
+  return { total: names.size, active: active.size, rows };
+}
 /* Update 'planning-job-id': the Planning Officer sees JOB/NO and ID NO next to the name, for old and new attendance */
 const pjOn = () => isAttO() && feat('planning-job-id');
 const pjOrder = cols => { if (!pjOn()) return cols; const two = cols.filter(c => c.k === '_job' || c.k === '_idn'), rest = cols.filter(c => !two.includes(c)); rest.splice(rest.findIndex(c => c.k === '_nm') + 1, 0, ...two.sort((a, b) => a.k === '_job' ? -1 : b.k === '_job' ? 1 : 0)); return rest; };
@@ -768,7 +793,7 @@ function rowText(k, r, fields) {
 }
 function drawRows(k) {
   const m = M[k], q = (state.q[k] || '').toLowerCase(), depAdm = k === 'deployment' && isAdm(), cols = depAdm ? admCols() : colsOf(k), key = r => String(r.date || r.recruited || r.startDate || r.created || '');
-  const base = dsOn(k) ? dsGuards() : db[k], rows = base.filter(r => !q || rowText(k, r, depAdm || supAttOn(k) || dsOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).includes(q) || (k === 'guards' && !dsOn(k) && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).filter(r => k !== 'attendance' || arIn(r)).sort((a, b) => key(b).localeCompare(key(a)));
+  const base = dsOn(k) ? dsGuards() : k === 'attendance' ? ownAtt(db[k]) : db[k], rows = base.filter(r => !q || rowText(k, r, depAdm || supAttOn(k) || dsOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).includes(q) || (k === 'guards' && !dsOn(k) && (gHistText(r.id).includes(q) || String(r.idno || '').toLowerCase().includes(q)))).filter(r => k !== 'trainees' || inPeriod(r)).filter(r => k !== 'attendance' || arIn(r)).sort((a, b) => key(b).localeCompare(key(a)));
   $('#count').textContent = rows.length + ' of ' + base.length;
   if (k === 'attendance') arNote(rows);
   if (k === 'trainees' && $('#periodNote')) { const f = state.trFrom, e = state.trTo, ss = db.trSchedule.filter(x => (!e || x.startDate <= e) && (!f || x.endDate >= f));
@@ -793,8 +818,8 @@ function drawRows(k) {
 const attListPdfOn = () => feat('attendance-pdf') && !!user && user.role !== 'guard';
 function attListRows() {
   const k = 'attendance', m = M[k], q = (state.q[k] || '').toLowerCase(), cols = colsOf(k).filter(c => c.k !== '_snd' && c.k !== '_chk'), key = r => String(r.date || r.created || '');
-  const rows = (db[k] || []).filter(arIn).filter(r => !q || (supAttOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q))).sort((a, b) => key(b).localeCompare(key(a)));
-  return { cols, rows, total: (db[k] || []).length, q: state.q[k] || '' };
+  const rows = ownAtt(db[k]).filter(arIn).filter(r => !q || (supAttOn(k) ? cols : m.fields.filter(f => !/^_(desig|atype)$/.test(f.k) || adOn())).some(f => String(cell(f, r[f.k], 1, r)).toLowerCase().includes(q))).sort((a, b) => key(b).localeCompare(key(a)));
+  return { cols, rows, total: ownAtt(db[k]).length, q: state.q[k] || '' };
 }
 async function attListPdf() {
   const { cols, rows, q } = attListRows(), doc = PdfDoc(true), cn = (co().name || 'CREST SECURITY SERVICE LTD').toUpperCase();
@@ -828,7 +853,7 @@ function crReportsPage() {
     `<div class="dsh-btns">${b('O.B REPORTS', 'occurrence')}${b('OPERATIONS DEPARTMENT REPORTS', 'crOps')}${b('TECHNICAL DEPARTMENT REPORTS', 'crTech')}</div></div>`;
 }
 function reports() {
-  const att = db.attendance.filter(a => a.date === dutyDay());
+  const att = ownAtt(db.attendance).filter(a => a.date === dutyDay());
   const box = (t, b) => `<section class="panel"><div class="panel-head"><h2>${t}</h2></div>${b}</section>`;
   return `<div class="print-head"><img src="${esc(coLogo())}" alt=""><div><strong>${esc(co().name)}</strong><p>Operations report, ${today()}</p></div></div>` +
     head('reports', '<button class="btn primary" data-act="print">Print report</button>') +

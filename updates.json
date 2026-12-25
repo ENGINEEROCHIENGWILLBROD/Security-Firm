@@ -1878,5 +1878,13 @@
     "depts": [
       "Administration"
     ]
+  },
+  {
+    "key": "divsup-own-records",
+    "title": "Division Supervisor: Attendance, dashboard counts and Security Officers by site show only what he recorded",
+    "notes": "Attendance (list, PDF and CSV) shows only the lines this supervisor recorded. On duty today, Absent today, Total assignments, Active sites and Security Officers by site are counted from those lines only.",
+    "depts": [
+      "Division Supervisor"
+    ]
   }
 ]

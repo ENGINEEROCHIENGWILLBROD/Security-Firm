@@ -108,6 +108,8 @@
     const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()], g = db.guards.slice(0, 6);
     db.dutyRows = g.slice(0, 4).map((x, i) => ({ id: uid(), area: 'CENTRAL', name: x.name, assignment: 'Office Complex', off: i < 2 ? day : 'Sunday', reliever: g[4].name, relOff: 'Monday' }));
     const by = sup ? sup.name : 'Demo supervisor', mk = (x, rel, type, status) => ({ id: uid(), date: today(), name: x.name, reliever: rel.name, type, status, gid: x.id, by, byId: sup ? sup.id : 'demo' });
+    /* some of the sample attendance is recorded by this Division Supervisor, so his own list and counts have something to show */
+    if (dept === 'Division Supervisor') db.attendance.forEach((a, i) => { if (i % 2 === 0 || i === 9) { a.supId = 'demo'; a.supDiv = area.name; a.by = 'Demo ' + dept; } });
     db.dsOff = [mk(g[0], g[4], 'Regular', 'Off due to sickness. He called in the morning and is at the clinic.'), mk(g[5], g[4], 'Stand by', '')];
   }
 
