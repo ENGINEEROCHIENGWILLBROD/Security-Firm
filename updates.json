@@ -1886,5 +1886,13 @@
     "depts": [
       "Division Supervisor"
     ]
+  },
+  {
+    "key": "newyear-2027-banner",
+    "title": "Happy New Year 2027 banner on the dashboards",
+    "notes": "Temporary festive banner beside the company details. Disappears by itself after 10 January 2027, 11:59 PM.",
+    "depts": [
+      "all"
+    ]
   }
 ]

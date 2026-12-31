@@ -5986,6 +5986,7 @@ function render() {
   if (k !== 'management') ($('#page .dsh') || $('#page')).prepend($('#menuWrap'));
   document.querySelectorAll('#page .cx-head').forEach(x => x.remove());
   if (k !== 'management' && !$('#page .dsh')) $('#menuWrap').insertAdjacentHTML('afterend', `<div class="cx-head"><img class="dsh-logo" src="${esc(coLogo())}" alt="${esc(co().name)}"><div class="dsh-mid"><div class="dsh-title">${esc((db.company && db.company.name ? db.company.name : 'Security Management System').toUpperCase())} ${esc(P[k] ? P[k].title.toUpperCase() : '')}</div>${coAddr()}<div class="dsh-user">Logged in: ${esc(fullName(user).toUpperCase())} (${esc((user.dept || user.role).toUpperCase())})</div></div><button class="dsh-btn dsh-out" data-act="signout">LOG OUT</button></div>`);
+  if (k === 'overview' && Date.now() <= NY27_END && feat('newyear-2027-banner')) { const m = $('#page .dsh-top .dsh-mid'); if (m && !$('#page .ny27')) m.insertAdjacentHTML('afterend', ny27Html()); }
   divSupBadge();
   $('#menuWrap').style.display = k === 'management' ? 'none' : '';
   if (k === 'clients') drawClients(); else if (k === 'occurrence' && obOn()) drawOb(); else if (k === 'rrep' && rrOn()) { if (state.rrV) drawRr(); } else if (k === 'crOps' && croOn()) { if (state.croV === 'sup' && sprOn()) drawSpr(); else if (state.croV === 'morn' && mrfOn()) drawMrf(); } else if (M[k] && k !== 'supervisors') drawRows(k);
@@ -10614,6 +10615,13 @@ const deptAlias = d => d === 'Attendance Officer' ? 'Planning Officer' : d; /* t
 const relFor = r => !!r && r.status === 'Live' && Array.isArray(r.depts) && !!user && (r.depts.includes('all') || r.depts.some(x => deptAlias(x) === deptAlias(user.dept)) || (user.dept === 'Division Supervisor' && r.depts.includes('Area Supervisor')));
 const relPending = () => relDocs.filter(r => relFor(r) && !relApplied.has(relTok(r)));
 var featMemo, featDocs, featDept;
+/* NEW YEAR 2027 banner (temporary): removes itself after 10 Jan 2027, 11:59 PM Kenya time */
+const NY27_END = Date.parse('2027-01-10T23:59:59+03:00');
+function ny27Html() {
+  const burst = (x, y, r, c) => Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9, q = i % 2 ? r : r * .65; return `<path d="M${x + Math.cos(a) * r * .25} ${y + Math.sin(a) * r * .25}L${x + Math.cos(a) * q} ${y + Math.sin(a) * q}" stroke="${c}"/><circle cx="${x + Math.cos(a) * (q + 4)}" cy="${y + Math.sin(a) * (q + 4)}" r="1.5" fill="${c}"/>`; }).join('');
+  return `<div class="ny27"><svg viewBox="0 0 800 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke-width="1.5">${burst(75, 55, 48, '#f6c84c')}${burst(170, 120, 28, '#ffe9a8')}${burst(690, 45, 42, '#f6c84c')}${burst(760, 125, 26, '#fff')}</svg><div><h2><span>Happy</span>NEW YEAR 2027!</h2><b>CREST SECURITY SERVICES LTD</b></div><div><p>May this New Year bring you greater security, peace, success and prosperity.</p><em>Thank you for your continued trust!</em></div></div>`;
+}
+setInterval(() => { if (Date.now() > NY27_END) document.querySelectorAll('.ny27').forEach(x => x.remove()); }, 30000);
 function feat(key) {
   if (window.CSMS_DEMO) return true;
   const d = user ? user.dept : null; if (featDocs !== relDocs || featDept !== d) { featMemo = new Map(); featDocs = relDocs; featDept = d; }
