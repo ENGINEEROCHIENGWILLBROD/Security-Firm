@@ -1894,5 +1894,13 @@
     "depts": [
       "all"
     ]
+  },
+  {
+    "key": "newyear-2027-year",
+    "title": "Happy New Year banner now shows 2027",
+    "notes": "Writes 2027 on the Happy New Year banner. Disappears with the banner after 10 January 2027, 11:59 PM.",
+    "depts": [
+      "all"
+    ]
   }
 ]
