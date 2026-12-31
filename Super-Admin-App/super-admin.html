@@ -173,17 +173,14 @@ nav .tab[data-tab="health"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http
 nav .tab[data-tab="storage"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cellipse%20cx%3D%2712%27%20cy%3D%275%27%20rx%3D%278%27%20ry%3D%273%27/%3E%3Cpath%20d%3D%27M4%205v14c0%204%2016%204%2016%200V5M4%2012c0%204%2016%204%2016%200%27/%3E%3C/svg%3E")}
 nav .tab[data-tab="updates"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M20%208a8%208%200%2000-15-1M4%203v4h4M4%2016a8%208%200%200015%201M20%2021v-4h-4%27/%3E%3C/svg%3E")}
 nav .tab[data-tab="audit"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%203h9l4%204v14H6zM9%2011h7M9%2015h7M9%207h3%27/%3E%3C/svg%3E")}
-.ny27{position:relative;overflow:hidden;box-sizing:border-box;flex:1 1 420px;min-width:0;min-height:150px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 24px;padding:14px 18px;border:2px solid #d4af37;border-radius:12px;background:linear-gradient(120deg,#06122e,#10285c 55%,#06122e);color:#fff;text-align:center;font-family:Georgia,'Times New Roman',serif;box-shadow:0 6px 18px rgba(6,18,46,.35)}
-.ny27>svg{position:absolute;inset:0;width:100%;height:100%;opacity:.75;pointer-events:none}
-.ny27>div{position:relative;text-shadow:0 2px 6px #000}
-.ny27 h2{margin:0;font:italic 700 clamp(26px,3.2vw,46px)/1.05 Georgia,serif;color:#f6d36b;text-transform:none}
-.ny27 h2 span{display:block;font-size:.65em;color:#fff}
-.ny27 b{display:block;margin-top:6px;font-size:12px;letter-spacing:1.5px;color:#f6d36b}
-.ny27 p{margin:0 0 8px;max-width:250px;font:italic 15px/1.45 Georgia,serif;color:#fff}
-.ny27 em{display:inline-block;padding:6px 14px;border-radius:20px;background:#e6bd4f;color:#06122e;text-shadow:none;font:700 12px Arial,sans-serif}
+.ny27{flex:1 1 440px;min-width:0;align-self:center;line-height:0}
+.ny27 svg{display:block;width:100%;height:auto;aspect-ratio:860/200;max-height:220px;border-radius:4px}
+.dsh-top .ny27~.dsh-out{position:absolute;top:4px;right:4px;z-index:2}
+.dsh-top .ny27~.dsh-pends{order:9;flex-basis:100%}
 @media(max-width:700px){.ny27{flex-basis:100%}}
 @media print{.ny27{display:none!important}}
-.ny27{margin:10px}.ny27 img{position:relative;width:70px;background:#fff;border-radius:10px;padding:6px}
+.ny27{margin:10px}
+@media(max-width:700px),(pointer:coarse){#ny27Slot{position:sticky;top:64px;z-index:35}#ny27Slot .ny27{margin:0;background:#06102e}}
 </style></head><body>
 <header><button type="button" id="menuBtn" aria-label="Open or close the menu" aria-expanded="true">&#9776;</button><div><h1><span class="long">SECURITY MANAGEMENT SYSTEM — </span><span id="pageName">SUPER ADMIN</span></h1><small>Online · Firebase</small></div><div><small id="who"></small> <button id="logout" class="hidden">Sign out</button></div></header>
 <div id="ny27Slot"></div>
@@ -191,11 +188,12 @@ nav .tab[data-tab="audit"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%
 /* NEW YEAR 2027 banner (temporary): removes itself after 10 Jan 2027, 11:59 PM Kenya time */
 const NY27_END = Date.parse('2027-01-10T23:59:59+03:00');
 function ny27Html() {
-  const burst = (x, y, r, c) => Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9, q = i % 2 ? r : r * .65; return `<path d="M${x + Math.cos(a) * r * .25} ${y + Math.sin(a) * r * .25}L${x + Math.cos(a) * q} ${y + Math.sin(a) * q}" stroke="${c}"/><circle cx="${x + Math.cos(a) * (q + 4)}" cy="${y + Math.sin(a) * (q + 4)}" r="1.5" fill="${c}"/>`; }).join('');
-  return `<div class="ny27"><svg viewBox="0 0 800 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke-width="1.5">${burst(75, 55, 48, '#f6c84c')}${burst(170, 120, 28, '#ffe9a8')}${burst(690, 45, 42, '#f6c84c')}${burst(760, 125, 26, '#fff')}</svg><div><h2><span>Happy</span>NEW YEAR 2027!</h2><b>CREST SECURITY SERVICES LTD</b></div><div><p>May this New Year bring you greater security, peace, success and prosperity.</p><em>Thank you for your continued trust!</em></div></div>`;
+  const burst = (x, y, r, c) => Array.from({ length: 22 }, (_, i) => { const a = i * Math.PI / 11, q = i % 2 ? r : r * .7; return `<path d="M${x + Math.cos(a) * r * .15} ${y + Math.sin(a) * r * .15}L${x + Math.cos(a) * q} ${y + Math.sin(a) * q}" stroke="${c}" stroke-opacity=".8"/><circle cx="${x + Math.cos(a) * (q + 3)}" cy="${y + Math.sin(a) * (q + 3)}" r="1.6" fill="${c}"/>`; }).join('');
+  const script = "font-family=\"'Segoe Script','Brush Script MT',cursive\" font-weight=\"700\" font-style=\"italic\" text-anchor=\"middle\"", serif = "font-family=\"Georgia,'Times New Roman',serif\" font-style=\"italic\" text-anchor=\"middle\" fill=\"#fff\"";
+  return `<div class="ny27"><svg viewBox="0 0 860 200" role="img" aria-label="Happy New Year from all of us at Crest Security Services Ltd"><defs><linearGradient id="nyBg" x1="0" x2="1"><stop offset="0" stop-color="#0b1b4a" stop-opacity="0"/><stop offset=".18" stop-color="#0b1b4a"/><stop offset="1" stop-color="#06102e"/></linearGradient><linearGradient id="nyGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".55" stop-color="#e9b949"/><stop offset="1" stop-color="#b9831f"/></linearGradient></defs><rect width="860" height="200" fill="url(#nyBg)"/><g stroke-width="1.4">${burst(150, 55, 50, '#f2c14e')}${burst(105, 112, 42, '#5f95ff')}${burst(175, 140, 30, '#f2c14e')}${burst(235, 25, 26, '#5f95ff')}${burst(585, 48, 38, '#f6dfae')}${burst(785, 24, 28, '#f2c14e')}</g><path d="M0 70C90 90 150 190 310 196C210 215 100 150 0 70Z" fill="url(#nyGold)"/><text x="375" y="55" ${script} font-size="48" fill="#fff" textLength="160" lengthAdjust="spacingAndGlyphs">Happy</text><text x="392" y="135" ${script} font-size="82" fill="url(#nyGold)" textLength="380" lengthAdjust="spacingAndGlyphs">New Year</text><path d="M235 158Q400 137 560 148Q410 150 235 158Z" fill="url(#nyGold)"/><text x="410" y="184" ${serif} font-size="18" textLength="350" lengthAdjust="spacingAndGlyphs">From all of us at Crest Security Services Ltd</text><g ${serif} font-size="18"><text x="732" y="77">May this New Year bring</text><text x="732" y="102">you greater security, peace</text><text x="732" y="127">and prosperity.</text></g><rect x="610" y="145" width="240" height="34" rx="17" fill="url(#nyGold)"/><text x="730" y="167" font-family="Arial,sans-serif" font-size="13" font-weight="700" text-anchor="middle" fill="#0b1b4a" textLength="216" lengthAdjust="spacingAndGlyphs">Thank you for your continued trust!</text></svg></div>`;
 }
 setInterval(() => { if (Date.now() > NY27_END) document.querySelectorAll('.ny27').forEach(x => x.remove()); }, 30000);
-if (Date.now() <= NY27_END) { const s = document.getElementById('ny27Slot'); s.innerHTML = ny27Html(); s.firstChild.insertAdjacentHTML('afterbegin', '<img src="shield.png" alt="Crest Security Services Ltd">'); }
+if (Date.now() <= NY27_END) { const s = document.getElementById('ny27Slot'); s.innerHTML = ny27Html(); }
 </script>
 <main>
 <div id="loading" class="panel"><p>Connecting…</p></div>
