@@ -9463,6 +9463,8 @@ function asgAttGroups(keep) {
     const prev = o.gs.get(r.guardId); if (!prev || at >= prev.at) o.gs.set(r.guardId, { at, name: g ? g.name : '—', typ: attTypeOf(r), shift: keep ? asgShiftOf(r) || '—' : r.shift || (g ? shiftOf(g.id) : '—') });
   });
   aaList().filter(a => !keep && (!a.fromSup || mtwapaBy('', a.by))).forEach(a => { const mt = mtwapaBy('', a.by), ar = mt ? MTWAPA : String(a.area || '').toUpperCase(); if (![...m.values()].some(x => finKey(x.asg) === finKey(asgName(a.name)) && (!mt || x.area === MTWAPA))) get(asgName(a.name), ar); });
+  /* update 'fix-contech-clear': CONTECH LIMITED stays on the dashboard after its attendance is cleared */
+  if (feat('fix-contech-clear') && ![...m.values()].some(x => finKey(x.asg) === finKey('CONTECH LIMITED'))) get('CONTECH LIMITED', 'WESTERN');
   return [...m.values()].map(o => ({ asg: o.asg, area: o.area, total: Math.max(o.total || 0, o.gs.size), people: [...o.gs.values()].sort((a, b) => a.name.localeCompare(b.name)) })).sort((a, b) => a.area.localeCompare(b.area) || a.asg.localeCompare(b.asg));
 }
 function asgAttPage() {
@@ -10849,6 +10851,42 @@ function clear3190() {
   if (save()) { try { logAct('save', 'Shift, division and assignment cleared for ELIUD WAFULA NDOMBI (3190)'); } catch (e) { } toast('ELIUD WAFULA NDOMBI cleared'); render(); }
 }
 setInterval(clear3190, 15000);
+/* Updates 'fix-contech-clear' and 'fix-osano-miritini': one-time attendance corrections (Western), run once from an Administration account. The Planning Officer reads the same attendance, so his list changes too. */
+const FIX0101 = '2027-01-01', fixAsked = {};
+const fixAsg = r => String(r.asg || ((db.sites || []).find(s => s.id === r.siteId) || {}).name || '');
+function fixRemove(KEY, match, question, done, after) {
+  if (fixAsked[KEY] || window.CSMS_DEMO || !user || user.role !== 'admin' || user.viewer || user.viewAs || !firmId || !db || !navigator.onLine || !feat(KEY) || !(db.guards || []).length) return;
+  if (!db.resetDone || typeof db.resetDone !== 'object' || Array.isArray(db.resetDone)) db.resetDone = {};
+  if (db.resetDone[KEY]) return;
+  const hits = (db.attendance || []).filter(match);
+  if (!hits.length) return;
+  fixAsked[KEY] = true;
+  const name = r => (db.guards.find(g => g.id === r.guardId) || {}).name || r.jobNo || '—';
+  if (!confirm(question + '\n\n' + hits.map(r => name(r) + ' (' + r.date + (r.shift ? ', ' + r.shift : '') + ')').join('\n') + '\n\nA backup downloads first. This cannot be undone.')) return;
+  download(`backup-before-${KEY}-${today()}.json`, JSON.stringify(db, null, 1), 'application/json');
+  db.attendance = db.attendance.filter(r => !hits.includes(r));
+  if (after) after(hits);
+  db.resetDone[KEY] = today();
+  if (save()) { try { logAct('save', done + ' (' + hits.length + ')'); } catch (e) { } toast(done); render(); }
+}
+function fixContech() {
+  fixRemove('fix-contech-clear', r => r.date === FIX0101 && /contech/i.test(fixAsg(r)),
+    'Clear these CONTECH LIMITED attendance records of 01/01/2027?', 'CONTECH LIMITED attendance of 01/01/2027 cleared');
+}
+function fixOsano() {
+  const ids = new Set(((db && db.guards) || []).filter(g => /osano/i.test(g.name || '') && /martine/i.test(g.name || '')).map(g => g.id));
+  fixRemove('fix-osano-miritini', r => ids.has(r.guardId) && /miritini/i.test(fixAsg(r)),
+    'Remove OSANO MARTINE OCHIENG from the Miritini assignment?', 'OSANO MARTINE OCHIENG removed from Miritini', hits => {
+      const sites = new Set((db.sites || []).filter(s => /miritini/i.test(s.name || '')).map(s => s.id)), days = new Set(hits.map(r => r.date));
+      /* a Deployment line and assignment made only by the wrong job number are taken off too */
+      const made = (db.deployment || []).filter(d => ids.has(d.guardId) && sites.has(d.siteId) && d.notes === 'Added from signing' && days.has(d.startDate));
+      made.forEach(d => logDep('Removed', d));
+      db.deployment = (db.deployment || []).filter(d => !made.includes(d));
+      db.guards.forEach(g => { if (ids.has(g.id) && sites.has(g.siteId)) g.siteId = ''; });
+    });
+}
+setInterval(fixContech, 15000);
+setInterval(fixOsano, 15000);
 /* Update 'deployment-restore': rebuilds lost Security Officer Deployment records from the Deployment history. It only adds what is missing and never removes anything. */
 let drsAsked = false;
 function restoreDeployment() {

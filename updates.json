@@ -1902,5 +1902,21 @@
     "depts": [
       "all"
     ]
-  }
+  },
+ {
+  "key": "fix-contech-clear",
+  "title": "Correction: clear CONTECH LIMITED attendance of 01/01/2027",
+  "notes": "Removes that day's attendance, also from the Planning Officer. CONTECH LIMITED stays on the Assignments dashboard. Administration confirms once.",
+  "depts": [
+   "all"
+  ]
+ },
+ {
+  "key": "fix-osano-miritini",
+  "title": "Correction: remove OSANO MARTINE OCHIENG from Miritini",
+  "notes": "Removes his attendance under the Miritini assignment, also from the Planning Officer. Administration confirms once.",
+  "depts": [
+   "all"
+  ]
+ }
 ]
