@@ -1918,5 +1918,13 @@
   "depts": [
    "all"
   ]
- }
+ },
+{
+  "key": "absent-record",
+  "title": "ABSENT button, and attendance sent to Accounts and Finance after Planning Officer approval",
+  "notes": "Division Supervisor marks officers absent as Genuine or Not genuine with a reason, and sees only his own absentees for the day. Administration and Planning Officer see them and download a PDF. Planning Officer reviews any period and sends attendance and absentees to Accounts and Finance, who see only what was sent.",
+  "depts": [
+    "all"
+  ]
+}
 ]
